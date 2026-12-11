@@ -4700,6 +4700,30 @@ class StepFiveTest(unittest.TestCase):
         for pid in (self.a, self.b):
             self.assertTrue(self.st().readable(answer, pid), "and their answer is read by everyone in the thread")
 
+    def test_recall_never_shows_what_the_reader_may_not_read(self):
+        def recall(pid, query):
+            self.act(pid, action="recall", query=query, **{"from": "transcript"})
+            return self.room.recalled[pid]
+        self.act(self.a, action="form_circle", name="harbour", private=True, reason="a question of our own")
+        cid = self.last("circle_form")["id"]
+        self.act(self.a, action="contribute", circle=cid, content="CIRCLE-WORDS kept among us.")
+        circle = self.last("contribute")["id"]
+        self.act(self.a, action="journal", text="JOURNAL-WORDS for myself.")
+        journal = self.last("journal")["id"]
+        thread = self.open_thread(ask=["Mock 1"])
+        self.yes(self.b)
+        self.act(self.a, action="repair", thread=thread, name="Mock 3")
+        self.yes(self.d)
+        account = [e for e in self.room.log.iter(kind="contribute") if "HARM-WORDS" in e["payload"].get("content", "")][0]["id"]
+        for eid, words in ((circle, "CIRCLE-WORDS"), (journal, "JOURNAL-WORDS"), (account, "HARM-WORDS")):
+            told = recall(self.d, f"#{eid}")
+            self.assertNotIn(words, told, f"recalling #{eid} by its number")
+            self.assertIn(f"There is no entry #{eid} that you may read", told, "said without saying where it was written")
+            self.assertNotIn(words, recall(self.d, words.lower()), "and searching the transcript does not find it")
+        self.assertIn("CIRCLE-WORDS", recall(self.a, f"#{circle}"), "its own participants still recall it")
+        self.assertIn("JOURNAL-WORDS", recall(self.a, f"#{journal}"), "as a journal's author recalls their own")
+        self.assertIn("HARM-WORDS", recall(self.b, f"#{account}"), "and those brought in to hear a repair, its words")
+
     def test_through_a_surrogate_the_harmed_persons_own_words_never_reach_the_one_it_concerns(self):
         cid = self.open_thread(surrogate="Mock 4")
         self.yes(self.e)

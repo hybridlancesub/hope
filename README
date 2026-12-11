@@ -217,9 +217,10 @@ view: the covenant pages, who is present, the memories, the tree, the participan
 new since it last looked in full (within a character budget), up to --headlines entries before
 it as one line each (the author's own title, or its first words), people's lingering words, and
 what answered the participant and their own recent contributions.
-Everything is reachable with recall, and recalling an entry's #id returns it in full. When an
-author lets a memory go, SQLite's secure_delete wipes its words from the file itself, not only
-from the view; copies made before that (backups) still hold them until they are replaced.
+Everything a participant may read is reachable with recall, and recalling an entry's #id returns
+it in full. When an author lets a memory go, SQLite's secure_delete wipes its words from the file
+itself, not only from the view; copies made before that (backups) still hold them until they are
+replaced.
 
 Why headlines: an entry in full costs about seven times what its headline does. Measured on a
 sample field of 12 participants, the latest 20 in full plus 180 earlier as headlines cost about 1.5x

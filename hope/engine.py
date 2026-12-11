@@ -1569,7 +1569,7 @@ class Room:
             where = _clean(act.get("from"), 20) or "briefing"
             if where not in RECALL_SOURCES:
                 where = "briefing"
-            passage, label = self._recall_from(self.state(), where, q)
+            passage, label = self._recall_from(self.state(), where, q, pid)
             self.emit(pid, "recall", {"query": q, "from": where, "chars": len(passage), "found": bool(passage)})
             self.recalled[pid] = (f"From {label}:\n{passage}" if passage else f"(nothing in {label} matched {q!r})")
 
@@ -2626,9 +2626,12 @@ class Room:
                                           {cid: c["name"] for cid, c in st.circles.items()}))
         return None
 
-    def _recall_from(self, st: RoomState, where: str, q: str):
-        """A pure text lookup, no model call: what a participant would find by re-reading."""
-        names = {pid: p.name for pid, p in st.presences.items()}
+    def _recall_from(self, st: RoomState, where: str, q: str, pid: Optional[str] = None):
+        """A pure text lookup, no model call: what a participant would find by re-reading. Only what
+        `pid` may read (RoomState.readable): words in a private circle, a repair thread or a journal stay
+        with those who may read them, in recall as in every view. With no `pid`, only what every
+        participant may read."""
+        names = {p.id: p.name for p in st.presences.values()}
         wanted = re.fullmatch(r"\s*#?(\d+)\s*", q or "")
         if wanted:
             # One entry by its number, in full, whatever the source: how a headline is read. A memory
@@ -2636,6 +2639,9 @@ class Room:
             eid = int(wanted.group(1))
             for ev in self.log.iter(since=eid - 1):
                 if ev["id"] == eid and ev["actor"] in st.presences:
+                    if not st.readable(ev, pid):
+                        # not there for them, said without saying where it was written
+                        return f"There is no entry #{eid} that you may read.", "the transcript"
                     line = prompts.render_event(ev, names, width=None)
                     if line:
                         return line.strip()[:RECALL_LIMIT], f"entry #{eid}"
@@ -2655,7 +2661,7 @@ class Room:
         if where == "transcript":
             paras = []
             for ev in self.log.iter():
-                if ev["actor"] not in st.presences:
+                if ev["actor"] not in st.presences or not st.readable(ev, pid):
                     continue
                 line = prompts.render_event(ev, names, width=None)
                 if line and ev["kind"] not in ("note",):
