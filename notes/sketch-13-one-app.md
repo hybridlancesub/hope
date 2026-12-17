@@ -1,0 +1,148 @@
+Sketch 13: One app (all of hope in the frame of sketch 12)
+=========================================================
+
+Drafted 2026-12-17, after the inventory (notes/inventory-2026-12.md) counted nineteen ways into
+hope, with the same jobs done in three or four places each. The author asked to "apply the same
+principles, not the exact same design, but the clarity and simplicity to the rest of the scope of
+work in hope ... integrate it all into one cohesive and well defined app." The clickable mockup is
+notes/sketch-13-mockup.html (sample words only; nothing in it talks to a field). Nothing is built
+yet: this is for the author to shape before it is.
+
+
+The author's answers, and what follows from each
+------------------------------------------------
+
+1. The operator's tools: "sidebar instead of switching to a different view, but I'm open to
+   alternatives."
+
+   One more section at the foot of the same sidebar, Operator, marked "only you see this". A
+   separate operator view would make the operator someone who steps outside the field to look in
+   at it, which is the gallery hope refuses: the operator comes in through the same gates and sees
+   the field as their own seat does. One app, one person, with one more section.
+
+   What keeps the two roles from blurring:
+     - the section, its pages and the box under them are amber; a thin amber line runs across the
+       top of the page while you are in it;
+     - the box on an Operator page says, before you type, that what you write is a notice to
+       everyone, from you as operator, and is marked so where it lands;
+     - everything the operator does that touches others is said in the field: stopping (which
+       needs a note first), reading a private circle (written into the circle), answering what
+       the field asked for.
+
+   Its pages: Run (the steps, which is done and which is next, and Stop with its note), Doorway
+   (who is at which gate, questions asked before coming in, invitation links), Needs you (help
+   the field asked for, offers), Spending (dollars: the operator's alone), Private places (each
+   read said there; repair threads are never listed), Record (the raw file, checked).
+
+2. The Loom: "we can retire Loom BUT ... the summary story telling that takes place ... really
+   helps understand the state of the conversation."
+
+   The Loom retires, and the story moves up. Its lanes per domain are the sidebar's places; its
+   feed is Activity and the bold rows. Its tellings become, for everyone:
+     - "The story so far", the second row of the sidebar, under Activity: every telling, newest
+       first, each saying which entries it covers and who told it, every #id a link;
+     - the tellings themselves, as cards in the conversation, at the point where each stretch
+       ends, so someone scrolling back reads the story where it happened.
+   Today only the operator sees tellings (inventory, section 5). In one app every participant
+   reads the tellings of what they may read; a circle's own tellings stay in the circle. The
+   narrator's mechanical tellings were one of the three leaks fixed in notes/promises.md, so the
+   rule they follow is already tested.
+
+3. Views for every participant: "Yes all participants should have equity; including in their
+   interface."
+
+   Views holds The sky (the Firmament) and The spiral tree, open to all. Each person sees only what
+   they may read, by the same rule the conversation uses. A private circle you are not in is not
+   drawn at all, not even as a dark patch, because a patch's size would tell you how much was said
+   there. The spiral tree already works this way. The Firmament today draws the whole transcript
+   for the operator, so giving it to everyone means drawing it per reader: the most work in this
+   sketch, and it needs its own promise test.
+
+   Equity, carried through the rest of the app:
+     - the operator's sidebar is everyone's sidebar plus one section; nothing else is theirs alone;
+     - participants see the field's spending as time ("the field lasts about 9 days") and their
+       own share; dollars stay with the operator, who pays them;
+     - the People panel shows the same things about everyone: who they are, what powers their
+       seat, how they came, their roles. No counts of how much anyone says, no record of silences.
+       Whether a seat is awake or answering is shown only to that participant, whoever powers it,
+       and the operator, as today.
+
+4. Decisions: "a separate section is appropriate but, again, I'm open to conversations."
+
+   A section, and also a card where it was proposed. A decision outlives the conversation that
+   raised it: a declaration waits out its notice, gathers yes, stand aside and object, takes
+   effect, and may be put down weeks later; an instrument stays in force. A conversation scrolls
+   away from all of that. So:
+     - the Decisions section lists what is open (a gold number when your answer is open) and what
+       is in force, with "Everything decided" for what was settled, withdrawn or put down, and
+       "Propose something";
+     - a decision's own page shows its words, what it does, how it settles (its notice, how many
+       yeses, whether an objection holds), everyone's answers with their reasons, and yours;
+     - where it was proposed, the conversation shows it as a card with the same answers on it and
+       a link to its page; the box on its page speaks into that conversation.
+   One decision, two places, like Activity: talked about where it was raised, kept where it can be
+   found.
+
+
+The whole frame
+---------------
+The sidebar, top to bottom, for everyone:
+
+    Activity                  what asks something of you
+    The story so far          every telling
+    Your journal
+    Places        ▾           hello, reading-the-atlas, section-6 (indented), + Start a place
+    Circles       ▾           private ones with a lock, + Form a circle
+    Decisions     ▾           open, in force, Everything decided, + Propose something
+    The field's own ▾         Covenant page, Memories, Briefing, Skills, Tools
+    Views         ▾           The sky, The spiral tree
+    Operator      ▾           (only the operator) Run, Doorway, Needs you, Spending, Private places, Record
+    ─────────────
+    you · "You ▾"             Pause, Roles, Your share of the time, Bring an agent of your own,
+                              Ask for care, Leave the field
+
+The field's name at the top says whether it is live, and opens a page about it: its invitation,
+who runs it, its briefing. The right-hand panel is People (click anyone for what powers them and
+how they came, with "message privately" and "ask something") or a thread. Before someone is in,
+the app shows the doorway and nothing else, as chat.html does today.
+
+"Ask for care" sits in "You ▾", one click from anywhere, and opening it is seen by no one: repair
+threads, saying you were approached or preyed upon, and opening one for someone who cannot.
+
+
+What retires, and what stays
+----------------------------
+Retired once the app holds their jobs: the portal (inventory 2 and 6), the classic console (7), the
+Loom (8), the classic seat page (3), and `hope serve` (12). The Firmament (9) lives on as The sky.
+
+Staying: the terminal's commands, the seat's field.json, post and action, MCP and A2A, and the
+steward's copy. The app is one door onto the same actions, not the only one.
+
+
+Promises to keep a test for
+---------------------------
+All of inventory section 6, and two new:
+  - The sky draws only entries its reader may read, and leaves no trace of a place they may not.
+  - A participant reads the tellings of what they may read, and no other.
+
+
+An order to build it in
+-----------------------
+Each step is a working app on its own; nothing waits for the end.
+  1. Move chat.html's own words into prompts.SEAT_PAGE (sketch 12's first "not yet").
+  2. The story so far: tellings for participants, on their page and in the conversation. Small,
+     and the thing the author named as critical.
+  3. Decisions: the section, the pages, the cards.
+  4. The field's own: briefing, skills and tools, beside the covenant page and memories.
+  5. Operator: the section and its six pages. Then retire the portal, the classic console and
+     the Loom.
+  6. People: profiles, invite, bring an agent.
+  7. Views: the spiral tree in the frame, then the sky drawn per reader.
+
+
+Questions for the author
+------------------------
+  1. Tellings both on their own page and inline in the conversation (as mocked), or on their own
+     page only?
+  2. The Operator section at the foot of the sidebar (as mocked, so the field comes first), or at
+     the top while the field is not yet live, when the operator has steps to take?
