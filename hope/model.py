@@ -656,6 +656,8 @@ class RoomState:
             return True
         if pid is None:
             return False
+        if s.get("self") is not None:         # a participant's own search: shown to them, and only them
+            return pid == s["self"]
         if pid in s.get("also", ()):
             return True
         if s.get("journal") is not None:
@@ -1618,6 +1620,10 @@ class RoomState:
                 c = self.circles.get(int(p["channel"][2:]) if p["channel"][2:].isdigit() else None)
             if c is not None and c.get("repair") and (self.secret(c) or k == "circle_form"):
                 self.scoped[eid] = {"circle": c["id"]}
+        # A recall, or a read, is shown to its asker and only them, as the participant instructions say:
+        # what they looked for may be a private circle's word, or a memory since let go of.
+        if k == "recall":
+            self.scoped[eid] = {"self": a}
         # rejected / unparsed / note / recall: recorded for attribution, no state change.
         # propose / consent / revoke_consent / reflection: written by earlier versions' voting
         # machinery, which no longer exists. faq: earlier versions' standing answers, shown beside a
