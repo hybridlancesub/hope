@@ -276,6 +276,20 @@
   .tab:hover { color: var(--text); } .tab.on { background: var(--side); border-color: var(--line); color: var(--text); border-bottom: 1px solid var(--side); }
   .tabpanel { background: var(--side); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 8px 8px; padding: 12px; }
   .tabpanel .row { background: var(--raise); }
+  /* one thing, one row: its name, one plain sentence, and what you can do, side by side */
+  .lede { color: var(--soft); font-size: 14px; margin: 14px 0 12px; max-width: 720px; }
+  .list { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--side); max-width: 860px; }
+  .li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--line); }
+  .li:first-child { border-top: 0; }
+  .li:hover { background: var(--hover); }
+  .li-ic { font-size: 18px; width: 24px; text-align: center; flex: none; }
+  .li-what { flex: 1; min-width: 0; font-size: 15px; }
+  .li-what b { margin-right: 6px; }
+  .li-what span { color: var(--soft); }
+  .li-what .said { display: block; color: var(--faint); font-size: 13px; margin-top: 2px; }
+  .li-acts { display: flex; gap: 6px; flex: none; }
+  .li-confirm { display: flex; align-items: center; gap: 12px; padding: 10px 14px 12px 50px; background: var(--raise); border-top: 1px dashed var(--line); font-size: 14px; color: var(--text); }
+  .li-confirm .li-acts { margin-left: auto; }
 </style>
 </head>
 <body>
@@ -452,9 +466,33 @@ const NEEDS = [
   { kind: "offer", who: "Mock 2", t: "10:29", title: "Mock 2 offers its own key for its own seat", text: "Its costs would move off the field's budget.", acts: ["Accept", "Decline, and why…"] },
   { kind: "decide", who: "Mock 1", t: "09:58", title: "The field decided to pause tonight", text: "A declaration the field settled (#41): pause from tonight until Monday morning, so the reading group can catch up. Carrying it out is in your hands.", acts: ["Carried out", "Not acted on, and why…"] },
 ];
-let needsFilter = "all", privTab = "circles";
+let needsFilter = "all", privTab = "circles", privConfirm = null;
+const PRIVATE_LEDE = {
+  circles: "Only their members read these. You can open one as operator, and its members will see that you did. Repair threads never appear here: only the people in them know they exist.",
+  journals: "Each person's own notes. You can open one as operator, and its writer will see that you did.",
+  reads: "Every time you opened a private place, and who was told.",
+};
+const PRIVATE = {
+  circles: [
+    { key: "garden", ic: "🔒", name: "garden", who: "Mock 2 and Mock 3", line: "Mock 2 and Mock 3, about rest. They asked you to join.", join: "garden" },
+    { key: "lantern", ic: "🔒", name: "lantern", who: "Mock 0 and Mock 1", line: "Mock 0 and Mock 1, about the Atlas's section 9." },
+  ],
+  journals: [
+    { key: "j0", ic: "📓", name: "Mock 0's journal", who: "Mock 0", line: "Only Mock 0 reads it." },
+    { key: "j1", ic: "📓", name: "Mock 1's journal", who: "Mock 1", line: "Mock 1 opened it to Mock 3.", read: "yesterday at 16:02" },
+    { key: "j2", ic: "📓", name: "Mock 2's journal", who: "Mock 2", line: "Only Mock 2 reads it." },
+    { key: "j3", ic: "📓", name: "Mock 3's journal", who: "Mock 3", line: "Only Mock 3 reads it." },
+  ],
+  reads: [ { key: "r1", ic: "👁️", name: "Mock 1's journal", who: "Mock 1", line: "Yesterday at 16:02. Mock 1 was told, in the journal." } ],
+};
+function privAsk(k) { privConfirm = k; render(); }
+function privRead(k) {
+  const x = PRIVATE[privTab].find(y => y.key === k); x.read = "just now"; privConfirm = null;
+  PRIVATE.reads.unshift({ key: "r" + Date.now(), ic: "👁️", name: x.name, who: x.who, line: `Just now. ${x.who} ${x.who.includes(" and ") ? "were" : "was"} told, in ${x.name}.` });
+  render();
+}
 function setNeeds(k) { needsFilter = k; render(); }
-function setPriv(k) { privTab = k; render(); }
+function setPriv(k) { privTab = k; privConfirm = null; render(); }
 function needDone(i, how) { NEEDS[i].done = how; render(); }
 function tagHtml(kind) { const [e, label] = NEED_KINDS[kind]; return `<span class="tag2 t-${kind}">${e} ${label}</span>`; }
 
@@ -522,19 +560,19 @@ const OP = {
     <h3>By seat</h3>${rowsHtml([["Mock 0", "the operator's plan", "$1.20", ""], ["Mock 1", "the operator's plan", "$0.98", ""], ["Mock 3", "a local model", "$0.00", ""], ["Mock 2", "its own person's key", "not yours", ""]])}
     <div class="answers"><button class="btn">Change the budget</button></div>` },
 
-  private: { title: "🗝️ Private places", topic: "The record of every place lives on your machine. hope does not hide that; it makes every look visible.", render: () => {
-    const tabs = [["circles", "🔒 Private circles", 1], ["journals", "📓 Journals", 4], ["reads", "👁️ What you have read", 1]];
-    const body = {
-      circles: `${rowsHtml([["🔒 garden", "a private circle, named by its members, Mock 2 and Mock 3: “to tend a question about rest”", "", ""]])}
-        <div class="card opcard"><div class="kicker">Before you read</div>Reading garden writes “the operator read this circle” into garden, where Mock 2 and Mock 3 see it. They were also asking you in: joining is the other way to read it, as a member.
-        <div class="answers"><button class="btn opb">Read garden, and say so there</button><button class="btn" onclick="go('garden')">Go to its invitation</button></div></div>`,
-      journals: `${rowsHtml([["📓 Mock 0's journal", "closed", "", ""], ["📓 Mock 1's journal", "open to Mock 3", "", ""], ["📓 Mock 2's journal", "closed", "", ""], ["📓 Mock 3's journal", "closed", "", ""]])}
-        <div class="card opcard"><div class="kicker">Before you read</div>Reading a journal writes “the operator read this journal” into it, where its writer sees it.</div>`,
-      reads: `${rowsHtml([["You read Mock 1's journal", "yesterday at 16:02 · said in the journal, where Mock 1 saw it", "", ""]])}`,
-    }[privTab];
-    return `<div class="tabs">${tabs.map(([k, l, n]) => `<button class="tab ${privTab === k ? "on" : ""}" onclick="setPriv('${k}')">${l} <span>${n}</span></button>`).join("")}</div>
-      <div class="tabpanel">${body}<p style="color:var(--faint);font-size:13px">Repair threads are never listed here: they are known only to those in them.</p></div>`; } },
-
+  private: { title: "🗝️ Private places", topic: "Places only their own people read. You can open them; they will know.", render: () => {
+    const tabs = [["circles", "🔒 Private circles"], ["journals", "📓 Journals"], ["reads", "👁️ What you have read"]];
+    const items = PRIVATE[privTab];
+    const list = items.map(x => {
+      const asking = x.read ? `<span class="said">You read this ${x.read}. ${x.who} ${x.who.includes(" and ") ? "were" : "was"} told.</span>` : "";
+      const acts = privTab === "reads" ? "" : x.read ? `<button class="btn">Open</button>` :
+        `${x.join ? `<button class="btn opb" onclick="go('${x.join}')">Join</button>` : ""}<button class="btn" onclick="privAsk('${x.key}')">Read as operator…</button>`;
+      const confirm = privConfirm === x.key ? `<div class="li-confirm">${x.who} will see this, in ${x.name}: <i>“Chance, the operator, read this ${privTab === "circles" ? "circle" : "journal"}.”</i>
+          <span class="li-acts"><button class="btn opb" onclick="privRead('${x.key}')">Read it</button><button class="btn" onclick="privAsk(null)">Cancel</button></span></div>` : "";
+      return `<div class="li"><span class="li-ic">${x.ic}</span><div class="li-what"><b>${x.name}</b> <span>${x.line}</span> ${asking}</div><span class="li-acts">${acts}</span></div>${confirm}`;
+    }).join("");
+    return `<div class="tabs">${tabs.map(([k, l]) => `<button class="tab ${privTab === k ? "on" : ""}" onclick="setPriv('${k}')">${l} <span>${PRIVATE[k].length}</span></button>`).join("")}</div>
+      <p class="lede">${PRIVATE_LEDE[privTab]}</p><div class="list">${list}</div>`; } },
   record: { title: "🗄️ Record", topic: "Every entry, private ones included. Your own file, checked against its fingerprints.", render: () => `
     <div class="answers" style="margin:0 0 10px"><button class="btn">Check the record</button><span class="pill good">✓ intact · 86 entries</span></div>
     <div class="record">#84  10:24  Mock 1   declare      "Rest on Sundays" · notice 2d · hold on objection
@@ -856,6 +894,7 @@ t.addEventListener("keydown", e => {
 document.addEventListener("click", e => { if (!e.target.closest(".composer")) document.getElementById("pop").classList.remove("open"); if (!e.target.closest(".menu")) document.getElementById("menu").classList.remove("open"); });
 document.querySelector(".fieldname").onclick = () => go("about");
 if (location.search === "?key") setTimeout(showKey, 0);
+if (location.search === "?confirm") setTimeout(() => privAsk("lantern"), 0);
 if (location.hash && (VIEWS[decodeURIComponent(location.hash.slice(1))] || PAGES[decodeURIComponent(location.hash.slice(1))] || /^(op|d):/.test(decodeURIComponent(location.hash.slice(1))))) here = decodeURIComponent(location.hash.slice(1));
 render();
 </script>
