@@ -1224,7 +1224,7 @@ class Room:
             return "\n\n".join(f"Told by {teller(t)} (#{t['id']}):\n{t['story']}" for t in told[-4:])
         if st.last_event <= since:
             return ""
-        d = digest(self.log, since, st.last_event)
+        d = digest(self.log, since, st.last_event, reader=p.id)     # only what they may read
         return mechanical_story(d)
 
     def _listen_to_people(self) -> None:
@@ -1247,7 +1247,7 @@ class Room:
         told = st.field_tellings()
         since = told[-1]["upto"] if told else 0
         upto = self.log.last_id()
-        d = digest(self.log, since, upto)
+        d = digest(self.log, since, upto, reader=None)              # a telling to the field: what everyone may read
         if not any(d[k] for k in ("entries", "covenant", "memories", "statements", "arrivals", "departures")):
             return None
         try:
@@ -2618,7 +2618,7 @@ class Room:
             if ev is None or ev["actor"] not in st.presences or not prompts.render_event(ev, names, width=None):
                 return f"there is no entry #{eid} a participant wrote"
         if not st.readable(ev, pid):
-            return f"#{eid} was written in a private circle you are not in"
+            return f"there is no entry #{eid} that you may read"     # said without saying where it was written
         part = max(1, _int(act.get("part")) or 1)
         self.emit(pid, "recall", {"query": f"#{eid}" + (f" part {part}" if part > 1 else ""), "from": "entry",
                                   "chars": 0, "found": True})
