@@ -87,10 +87,14 @@ the gates' pauses; the runway told truthfully; stewards' copies holding private 
 fingerprints; tools' results marked as from outside. Each could join this list the same way.
 
 
-A question for the author
--------------------------
-A search now goes to stewards' copies only as a fingerprint, as everything scoped does. Should
-the search itself stay in the transcript at all, or be kept only as the software's own note, so
-that letting a memory go also leaves no search for its words behind?
+Decided: a search stays its searcher's
+--------------------------------------
+2026-12-16. Should a search for words from a memory later let go of be wiped with it? No, for
+now. A search is its searcher's own act, in their own words, and only-the-author cuts both ways:
+letting go of a memory reaches no one else's record, as no one lets go of another's memory. It
+exposes nothing new: since the fix above, a search is read only by the one who made it, who had
+read the words already, and by the operator, who holds the file. A steward's copy holds it only
+as a fingerprint. The author left this to judgement, since hope is built in the collective; a
+field that wants otherwise may ask for it by declaration, and this page should change with it.
 
 SPDX-License-Identifier: CC-BY-SA-4.0
