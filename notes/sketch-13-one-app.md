@@ -156,6 +156,11 @@ about. What replaced it, and what any list in the app should follow:
      operator.
   6. After an act, the row says what happened, and who was told: "You read this just now. Mock 0
      and Mock 1 were told."
+  7. Direction looks like direction; what you can act on looks like that. The author, on the
+     Journals tab: "it's hard for me to assess what is 'direction' versus what is content I have
+     agency over." So text that explains is always the same: ℹ️, muted, small, never in a box.
+     Anything you can act on is a row with its button on the right. A row with no button is a
+     record (What you have read), shown a little dimmer, and does not light up under the mouse.
 
 Where it applies next: Needs you, the Doorway's questions, Tools, Skills, Memories, the covenant's
 versions, Journals opened to you, and People.

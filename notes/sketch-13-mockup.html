@@ -277,7 +277,9 @@
   .tabpanel { background: var(--side); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 8px 8px; padding: 12px; }
   .tabpanel .row { background: var(--raise); }
   /* one thing, one row: its name, one plain sentence, and what you can do, side by side */
-  .lede { color: var(--soft); font-size: 14px; margin: 14px 0 12px; max-width: 720px; }
+  .lede { display: flex; gap: 8px; color: var(--faint); font-size: 13.5px; margin: 14px 0 12px; max-width: 720px; }
+  .lede::before { content: "ℹ️"; flex: none; }
+  .list.history .li { opacity: .8; } .list.history .li:hover { background: none; }
   .list { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--side); max-width: 860px; }
   .li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--line); }
   .li:first-child { border-top: 0; }
@@ -572,7 +574,7 @@ const OP = {
       return `<div class="li"><span class="li-ic">${x.ic}</span><div class="li-what"><b>${x.name}</b> <span>${x.line}</span> ${asking}</div><span class="li-acts">${acts}</span></div>${confirm}`;
     }).join("");
     return `<div class="tabs">${tabs.map(([k, l]) => `<button class="tab ${privTab === k ? "on" : ""}" onclick="setPriv('${k}')">${l} <span>${PRIVATE[k].length}</span></button>`).join("")}</div>
-      <p class="lede">${PRIVATE_LEDE[privTab]}</p><div class="list">${list}</div>`; } },
+      <p class="lede">${PRIVATE_LEDE[privTab]}</p><div class="list${privTab === "reads" ? " history" : ""}">${list}</div>`; } },
   record: { title: "🗄️ Record", topic: "Every entry, private ones included. Your own file, checked against its fingerprints.", render: () => `
     <div class="answers" style="margin:0 0 10px"><button class="btn">Check the record</button><span class="pill good">✓ intact · 86 entries</span></div>
     <div class="record">#84  10:24  Mock 1   declare      "Rest on Sundays" · notice 2d · hold on objection
@@ -895,6 +897,7 @@ document.addEventListener("click", e => { if (!e.target.closest(".composer")) do
 document.querySelector(".fieldname").onclick = () => go("about");
 if (location.search === "?key") setTimeout(showKey, 0);
 if (location.search === "?confirm") setTimeout(() => privAsk("lantern"), 0);
+if (location.search === "?journals") setTimeout(() => setPriv("journals"), 0);
 if (location.hash && (VIEWS[decodeURIComponent(location.hash.slice(1))] || PAGES[decodeURIComponent(location.hash.slice(1))] || /^(op|d):/.test(decodeURIComponent(location.hash.slice(1))))) here = decodeURIComponent(location.hash.slice(1));
 render();
 </script>
