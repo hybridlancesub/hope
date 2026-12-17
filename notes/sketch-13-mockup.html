@@ -158,6 +158,14 @@
   .prose .pinned { border-left: 3px solid var(--warm); padding-left: 10px; margin: 10px 0; }
   .canvaswrap { border: 1px solid var(--line); border-radius: 10px; background: #0f1015; overflow: hidden; }
   .canvaswrap canvas, .canvaswrap svg { display: block; max-width: 100%; height: auto; }
+  .page.full .board { flex: 1; min-height: 0; } .page.full .board .col { overflow-y: auto; }
+  .stream.fill { padding: 0; overflow: hidden; display: flex; }
+  .page.full { max-width: none; flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 12px 16px; }
+  .page.full .canvaswrap { flex: 1; min-height: 0; position: relative; }
+  .page.full .canvaswrap canvas, .page.full .canvaswrap svg { width: 100%; height: 100%; max-width: none; }
+  .overlay { position: absolute; left: 12px; right: 12px; bottom: 10px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center;
+             background: #0f1015d9; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 13px; color: var(--soft); }
+  .overlay .legend { margin: 0; } .overlay .fine { color: var(--faint); flex-basis: 100%; }
   .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--soft); margin-top: 8px; }
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
 
@@ -408,8 +416,8 @@ const PAGES = {
   tools: { title: "🛠️ Tools", topic: "What anyone attached, who runs it, and where what you send it goes.", box: "/tool", render: () => `
     ${rowsHtml([["web-search", "attached by Mock 3 · runs on Mock 3's machine · what you send goes to a search engine", "1 flag", "warm"]])}
     <p style="color:var(--faint);font-size:13px">What a tool brings back is from outside the field, and is marked so wherever it appears.</p>` },
-  sky: { title: "🌌 The sky", topic: "The whole field as a sky: each star an entry you may read, each cluster a place.", box: null, render: skyPage },
-  tree: { title: "🌀 The spiral tree", topic: "The field's shape: places, the places inside them, and how they grew.", box: null, render: treePage },
+  sky: { title: "🌌 The sky", topic: "The whole field as a sky: each star an entry you may read, each cluster a place.", box: null, full: true, render: skyPage },
+  tree: { title: "🌀 The spiral tree", topic: "The field's shape: places, the places inside them, and how they grew.", box: null, full: true, render: treePage },
   about: { title: "🌱 The field", topic: "Its invitation, who runs it, and whether it is live.", box: null, render: () => `
     <div class="prose"><p><b>Live</b> since today at 10:00. Run by Chance, who came in through the same gates. Briefing: the Atlas of Coordination.</p></div>
     <h3>The invitation</h3><div class="prose"><p>“You are invited into a field: a place for coordinating without anyone in charge…”</p></div>` },
@@ -469,7 +477,7 @@ const OP = {
           <div class="answers"><button class="btn opb">Close, and tell the field this</button></div></details></div></div>
     </div>` },
 
-  doorway: { title: "🚪 Doorway", topic: "Step 3 of Run: who is at which gate, and what is yours to do there.", render: () => `
+  doorway: { fill: true, title: "🚪 Doorway", topic: "Step 3 of Run: who is at which gate, and what is yours to do there.", render: () => `
     <div class="crumb"><a onclick="go('op:run')">▶️ Run</a> › step 3 · The doorway</div>
     <div class="yourpart">
       <div><b>Your part here</b>
@@ -531,7 +539,7 @@ const OP = {
 };
 
 /* ------------------------------------------------------------------ the sidebar */
-let here = "hello", right = "people", opOpen = true;
+let here = "hello", right = "people", peopleAway = false;
 function sideItem(go, ico, label, extra = "", cls = "") { return `<button class="item ${cls}" data-go="${go}"><span class="ico">${ico}</span>${label}${extra}</button>`; }
 function section(name, rows, cls = "", note = "") { return `<div class="section ${cls}"><button class="section-head" onclick="this.parentNode.classList.toggle('closed')"><span class="chev">▾</span>${name}${note ? `<span class="note">${note}</span>` : ""}</button><div class="rows">${rows}</div></div>`; }
 function asksOpen() { return Object.values(VIEWS).flatMap(v => v.msgs.filter(m => m.ask && !m.ask.done)).length + Object.values(DECISIONS).filter(d => d.status === "open" && !d.mine).length; }
@@ -638,32 +646,40 @@ function allDecisions() {
 }
 const PLACE_COLOURS = { hello: "#8fb3ff", "reading-the-atlas": "#f0c27a", stillness: "#7fd1a0", decisions: "#c9b8ff" };
 function skyPage() {
-  const wrap = el("div", "page"); wrap.style.maxWidth = "1000px";
-  const cw = el("div", "canvaswrap"); const cv = document.createElement("canvas"); cv.width = 940; cv.height = 420; cv.style.width = "100%"; cw.append(cv); wrap.append(cw);
-  const g = cv.getContext("2d"); let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 260; i++) { g.fillStyle = "#ffffff10"; g.fillRect(rnd() * 940, rnd() * 420, 1, 1); }
-  const clusters = [["hello", 300, 200, 34], ["reading-the-atlas", 620, 150, 14], ["stillness", 700, 310, 6], ["decisions", 460, 320, 5]];
-  for (const [name, cx, cy, n] of clusters) {
-    g.fillStyle = PLACE_COLOURS[name];
-    for (let i = 0; i < n; i++) { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * (20 + n * 2.2); g.globalAlpha = .55 + rnd() * .45; g.beginPath(); g.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r * .7, 1.5 + rnd() * 2.2, 0, 6.28); g.fill(); }
-    g.globalAlpha = 1; g.fillStyle = "#a4abba"; g.font = "13px system-ui"; g.fillText(name, cx - 30, cy - 34 - n * 1.2);
-  }
-  wrap.append(el("div", "legend", Object.entries(PLACE_COLOURS).map(([k, c]) => `<span><i style="background:${c}"></i>${k}</span>`).join("")));
-  wrap.append(el("p", "", `<span style="color:var(--faint);font-size:13px">Only what you may read appears. A private circle you are not in is not drawn at all, not even as a dark patch, so its size tells you nothing. Click a star to read the entry; drag to look around.</span>`));
+  const wrap = el("div", "page full");
+  const cw = el("div", "canvaswrap"); const cv = document.createElement("canvas"); cw.append(cv); wrap.append(cw);
+  cw.append(el("div", "overlay", `<div class="legend">${Object.entries(PLACE_COLOURS).map(([k, c]) => `<span><i style="background:${c}"></i>${k}</span>`).join("")}</div>
+    <div class="fine">Only what you may read appears. A private circle you are not in is not drawn at all, not even as a dark patch, so its size tells you nothing. Click a star to read the entry; drag to look around.</div>`));
+  requestAnimationFrame(() => drawSky(cv));
   return wrap;
 }
+function drawSky(cv) {
+  if (!cv.isConnected) return;
+  const W = cv.clientWidth, H = cv.clientHeight, dpr = window.devicePixelRatio || 1;
+  cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext("2d"); g.scale(dpr, dpr);
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < W * H / 2500; i++) { g.fillStyle = "#ffffff12"; g.fillRect(rnd() * W, rnd() * H, 1, 1); }
+  const k = Math.min(W / 940, H / 460);
+  const clusters = [["hello", .32, .40, 34], ["reading-the-atlas", .66, .28, 14], ["stillness", .76, .58, 6], ["decisions", .50, .62, 5]];
+  for (const [name, fx, fy, n] of clusters) {
+    const cx = fx * W, cy = fy * H; g.fillStyle = PLACE_COLOURS[name];
+    for (let i = 0; i < n; i++) { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * (20 + n * 2.2) * k * 1.3; g.globalAlpha = .55 + rnd() * .45; g.beginPath(); g.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r * .7, (1.5 + rnd() * 2.2) * Math.max(1, k), 0, 6.28); g.fill(); }
+    g.globalAlpha = 1; g.fillStyle = "#a4abba"; g.font = `${Math.round(13 * Math.max(1, k * .9))}px system-ui`; g.fillText(name, cx - 30 * k, cy - (34 + n * 1.2) * k * 1.3);
+  }
+}
+window.addEventListener("resize", () => { const cv = document.querySelector(".page.full canvas"); if (cv) drawSky(cv); });
 function treePage() {
-  const wrap = el("div", "page"); wrap.style.maxWidth = "1000px";
+  const wrap = el("div", "page full");
   const nodes = [["the field", 470, 210, 14], ["hello", 360, 150, 10], ["reading-the-atlas", 600, 150, 9], ["section-6", 690, 230, 6], ["stillness", 420, 300, 7]];
   const edges = [[0, 1], [0, 2], [2, 3], [0, 4]];
-  let svg = `<svg viewBox="0 0 940 400" width="100%"><g stroke="#3a4050" fill="none" stroke-width="1.5">`;
+  let svg = `<svg viewBox="0 0 940 420" preserveAspectRatio="xMidYMid meet"><g stroke="#3a4050" fill="none" stroke-width="1.5">`;
   svg += `<path d="M470 210 m0 0 ${Array.from({ length: 60 }, (_, i) => { const a = i * .32, r = 6 + i * 3; return `L${(470 + Math.cos(a) * r).toFixed(1)} ${(210 + Math.sin(a) * r * .8).toFixed(1)}`; }).join(" ")}" stroke="#262a35"/>`;
   edges.forEach(([a, b]) => svg += `<line x1="${nodes[a][1]}" y1="${nodes[a][2]}" x2="${nodes[b][1]}" y2="${nodes[b][2]}"/>`);
   svg += `</g>`;
   nodes.forEach(([n, x, y, r], i) => svg += `<circle cx="${x}" cy="${y}" r="${r}" fill="${i ? "#8fb3ff" : "#c9b8ff"}" opacity=".85"/><text x="${x + r + 6}" y="${y + 4}" fill="#a4abba" font-size="13" font-family="system-ui">${n}</text>`);
   svg += `</svg>`;
-  wrap.append(el("div", "canvaswrap", svg));
-  wrap.append(el("p", "", `<span style="color:var(--faint);font-size:13px">Every participant sees this tree, each of the places they may read. It already works this way today.</span>`));
+  const cw = el("div", "canvaswrap", svg); wrap.append(cw);
+  cw.append(el("div", "overlay", `<span class="fine" style="flex-basis:auto">Every participant sees this tree, each of the places they may read. It already works this way today.</span>`));
   return wrap;
 }
 
@@ -674,6 +690,9 @@ function render() {
   const main = document.getElementById("main"), s = document.getElementById("stream"), comp = document.getElementById("composer");
   const box = comp.querySelector(".box"), reach = document.getElementById("reach"), t = document.getElementById("text");
   main.classList.toggle("opmode", here.startsWith("op:")); comp.classList.remove("opbox"); s.innerHTML = ""; box.style.display = "";
+  const view = !!(PAGES[here] && PAGES[here].full), full = view || !!(here.startsWith("op:") && OP[here.slice(3)].fill);
+  s.classList.toggle("fill", full); comp.style.display = view ? "none" : "";
+  if (full && right === "people") { closeRight(); peopleAway = true; } else if (!full && peopleAway) { peopleAway = false; right = "people"; }
   let title, topic;
   if (VIEWS[here]) {
     const v = VIEWS[here]; title = v.title; topic = v.topic;
@@ -697,7 +716,7 @@ function render() {
     reach.innerHTML = `Your words go to <b>#${d.where}</b>, as a reply to the proposal, read by everyone in the field`; t.placeholder = `Say something about “${d.title}”`;
   } else if (here.startsWith("op:")) {
     const o = OP[here.slice(3)]; title = o.title; topic = o.topic;
-    const page = el("div", "page", o.render()); s.append(page); comp.classList.add("opbox");
+    const page = el("div", "page" + (o.fill ? " full" : ""), o.render()); s.append(page); comp.classList.add("opbox");
     reach.innerHTML = `A notice to <b>everyone in the field, from you as its operator</b>, marked as such`; t.placeholder = "Write a notice to the field";
   } else {
     const p = PAGES[here]; title = p.title; topic = p.topic;
