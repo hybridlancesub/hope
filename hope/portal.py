@@ -46,7 +46,7 @@ from .log import EventLog
 from .model import ACTED_KINDS, IN, OUT, RoomState, acts_as_model
 
 OPERATOR = "operator"
-TABS = ("inbox", "agents", "runtime", "activity")
+TABS = ("inbox", "agents", "runtime", "activity", "chat")
 AWAKE_FOR = 300.0     # seconds after a wake during which an agent is shown as awake
 ACTIVE_FOR = 60.0     # seconds after its own act, or after it was shown the field, during which it is active
 WINDOW = 120.0        # seconds a woken model has to answer, unless the field's engine says otherwise
@@ -284,7 +284,7 @@ def _field_items(st: RoomState, log: EventLog, p, names: Dict[str, str], add) ->
             kind, what = "harvest", f"{by} wrote a harvest for {cname}, to go to the field once everyone in it says yes: {_line(x['text'])}"
         else:
             kind, what = "privacy", f"{by} asks that {cname} become {'private' if x.get('private') else 'open'}"
-        add(kind, what, x["id"], entry=x["id"], by=x["by"], ts=x.get("ts"),
+        add(kind, what, x["id"], entry=x["id"], by=x["by"], ts=x.get("ts"), circle=f"c:{x['circle']}",
             answer=_post("answer", to=x["id"], yes=True, reason=""), note="A no needs a reason; silence is never a yes.")
     for c in st.live_circles():
         if pid not in c["members"]:
@@ -677,6 +677,104 @@ def _runway_words(runway: Dict[str, Any]) -> str:
 
 
 # --------------------------------------------------------------------------- activity
+CHAT_KEEP = 400      # the newest entries of each place a page is given; older ones stay reachable by #id (read)
+
+
+def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[dict] = None,
+         private: Iterable[dict] = (), now: Optional[float] = None, keep: int = CHAT_KEEP) -> Dict[str, Any]:
+    """The field as a conversation (notes/sketch-12): the places a participant may speak in, what has been
+    said in each that they may read, who is here, and what waits on them. Places are the field itself, its
+    domains, the circles they are in or asked into or may join, their journal and the journals opened to
+    them. Every entry passes RoomState.readable and every circle RoomState.knows, as everywhere else, so a
+    private circle's words, a journal and a repair thread stay with the people they belong to. A private
+    circle they are not in shows only its name, its reason, and what asks them in; never who is in it.
+    Nothing here writes: words go through the seat's /post, in the plain grammar or as actions."""
+    if outside(st, viewer, "chat"):
+        return outside(st, viewer, "chat")
+    pid, op = _who(st, viewer)
+    names = prompts.names_of(st)
+    waiting = inbox(st, log, viewer, gate=gate, private=private, now=now)["items"]
+    asked_in = {x.get("circle") for x in waiting if x.get("circle")}
+
+    places: List[Dict[str, Any]] = [{"key": "d:", "kind": "root", "name": "the field", "depth": 0,
+                                     "about": "The field itself: open to everyone in it."}]
+    tree = st.tree()
+    for pth in sorted((q for q in tree if q), key=lambda q: st.domain_display(q).lower()):
+        places.append({"key": f"d:{pth}", "kind": "domain", "name": st.domain_display(pth), "depth": pth.count("/") + 1,
+                       "about": "An open place: anyone in the field can read and speak here."})
+    for c in st.live_circles():
+        key = f"c:{c['id']}"
+        if not st.knows(c, pid):
+            continue
+        member = pid is not None and pid in c["members"]
+        if c["private"] and not member and key not in asked_in:
+            continue          # a private circle is listed for its participants, and for whoever it asks in
+        row = {"key": key, "kind": "circle", "name": c["name"], "private": bool(c["private"]),
+               "repair": bool(c.get("repair")), "member": member,
+               "about": _line(c.get("purpose") or "", 300), "reason": _line(c.get("reason") or "", 300)}
+        if member or not c["private"]:
+            row["members"] = [names.get(m, m) for m in c["members"]]
+        places.append(row)
+    for owner, j in sorted(st.journals.items()):
+        if owner == pid or j.get("everyone") or (pid is not None and pid in (j.get("open_to") or [])):
+            places.append({"key": f"j:{owner}", "kind": "journal", "mine": owner == pid,
+                           "name": "your journal" if owner == pid else f"{names.get(owner, owner)}'s journal",
+                           "about": "Only you read this, unless you open it to someone." if owner == pid
+                                    else f"{names.get(owner, owner)} opened their journal to you."})
+    if pid is not None and pid in st.presences and not any(x["key"] == f"j:{pid}" for x in places):
+        places.append({"key": f"j:{pid}", "kind": "journal", "mine": True, "name": "your journal",
+                       "about": "Only you read this, unless you open it to someone."})
+
+    known = {x["key"] for x in places}
+    by_place: Dict[str, List[Dict[str, Any]]] = {}
+    for eid, ev in sorted(st.contributions.items()):
+        if not st.readable(ev, pid):
+            continue
+        key = st.channel_key(ev)
+        if key not in known:
+            continue
+        pl = ev["payload"]
+        by_place.setdefault(key, []).append({
+            "id": eid, "by": ev["actor"], "name": names.get(ev["actor"], ev["actor"]), "ts": ev.get("ts"),
+            "text": pl.get("content") or "", "title": pl.get("title") or None, "reply_to": pl.get("target"),
+            "to": [names.get(x, x) for x in (pl.get("to") or [])], "ask": bool(pl.get("ask")) and bool(pl.get("to")),
+            "for_me": pid is not None and pid in (pl.get("to") or []), "play": pl.get("play") or None,
+            "announce": bool(pl.get("announce"))})
+    for owner, j in st.journals.items():
+        key = f"j:{owner}"
+        if key not in known:
+            continue
+        for eid in j["entries"]:
+            ev = log.get(eid)
+            if not st.readable({"id": eid, "actor": owner, "payload": {}}, pid):
+                continue
+            by_place.setdefault(key, []).append({"id": eid, "by": owner, "name": names.get(owner, owner),
+                                                 "ts": (ev or {}).get("ts"), "text": j["text"].get(eid, ""),
+                                                 "reply_to": None, "to": [], "ask": False, "for_me": False})
+    for key, rows in by_place.items():
+        rows.sort(key=lambda r: r["id"])
+        by_place[key] = rows[-keep:]
+    for x in places:
+        rows = by_place.get(x["key"], [])
+        x["last"] = rows[-1]["id"] if rows else 0
+        x["last_by"] = rows[-1]["by"] if rows else None
+        x["count"] = len(rows)
+
+    memories = [{"id": m["id"], "by": m["by"], "name": names.get(m["by"], m["by"]), "text": m["text"]}
+                for m in sorted(st.memories.values(), key=lambda m: m["id"])
+                if st.readable({"id": m["id"], "actor": m["by"], "payload": {}}, pid)]
+    people = []
+    for r in agents(st, log, viewer)["agents"]:
+        for x in [r] + r.get("brought", []):
+            if x["joined"]:
+                people.append({k: x.get(k) for k in ("id", "name", "kind", "presence", "pause_note", "roles",
+                                                     "runs_the_software", "brought_by_name", "hails_from")})
+    return {"tab": "chat", "viewer": _viewer_json(st, pid, op), "upto": st.last_event, "places": places,
+            "messages": by_place, "waiting": waiting, "memories": memories, "people": people,
+            "covenant": {"text": st.covenant or "", "by": names.get(st.covenant_by, st.covenant_by) if st.covenant_by else None,
+                         "versions": len(st.covenant_history)}}
+
+
 def activity(log: EventLog, st: RoomState, viewer: Optional[str], days: int = 365,
              now: Optional[float] = None) -> Dict[str, Any]:
     """Per day (UTC), what each participant did that the viewer may read: their entries and acts, and,
