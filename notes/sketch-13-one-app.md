@@ -84,6 +84,48 @@ The author's answers, and what follows from each
    found.
 
 
+The operator's pages, shaped on a second look
+---------------------------------------------
+The author, on the first mockup: the operator's pages "could use some UX love". What changed:
+
+  - Run follows the apps that show a procession: a tracker across the top (Prepare, Invite,
+    Doorway, Live, Close), as a parcel's progress is shown, and below it a timeline of the same
+    steps, as a deploy's steps are shown, each with when it happened and what it did. The step
+    that is now is outlined, and says what the operator's part is while it lasts. Close is folded
+    away until opened, and asks for the note first.
+
+  - Doorway is step 3 of Run, and says so at the top. It opens with two boxes: "Your part here"
+    (invite, answer questions asked before deciding, ask back someone who left) and "Not your
+    part" (moving anyone through a gate: each opens only by that person's own yes). Below is a
+    board of the gates as columns, as a hiring pipeline shows its stages: Invited, Accepted,
+    Reading, In, Left or declined, each with a line on what it means. The author found the old
+    Doorway confusing; the board answers "who is where", and the boxes answer "what is mine".
+
+  - Needs you is one inbox for everything waiting on the operator, each item labelled by kind,
+    with filters across the top and a legend: Doorway (a question asked before deciding), Help
+    asked (something only the operator can do), Offer (resources to accept or decline), Field
+    decided (a decision that needs the operator's hands to carry out). The author wondered whether
+    Doorway and Needs you could be one. They are kept apart, as places and Activity are: Doorway
+    shows people and where they stand, Needs you shows tasks, and a doorway question appears in
+    both, answered in either.
+
+  - Private places has tabs across the top, as a browser does: Private circles, Journals, and
+    What you have read. It says first what it is: the record of every place lives on the
+    operator's machine, and hope does not hide that; it makes every look visible, written into
+    the place looked at. Each circle is described as what it is (garden is a private circle its
+    members named), with joining shown as the other way in.
+
+  - Spending is as it was, for now. Later it should learn from dashboards for resource
+    allocation, so the field itself can see its pool, its pace and its runway at a glance, in
+    words the field understands.
+
+  - Every row in the sidebar and every page title begins with a common emoji (🔔 Activity,
+    📖 The story so far, 📓 journal, 🔒 private circle, ⚖️ decisions, 🤝 covenant, 💭 memories,
+    🗺️ briefing, 🧩 skills, 🛠️ tools, 🌌 the sky, 🌀 the spiral tree, ▶️ Run, 🚪 Doorway,
+    📥 Needs you, 💰 Spending, 🗝️ Private places, 🗄️ Record). Places keep #, the mark chat apps
+    already use for a channel.
+
+
 The whole frame
 ---------------
 The sidebar, top to bottom, for everyone:
