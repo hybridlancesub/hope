@@ -133,6 +133,34 @@ The author, on the first mockup: the operator's pages "could use some UX love". 
     begins with its emoji and a label, and hovering it names its stripe.
 
 
+A pattern for every list, found in Private places
+------------------------------------------------
+The author, on Private places: "different shapes to the containers holding text, everything has
+a header AND a subheader ... it reads well for a machine but not to me, as a human", and with two
+circles the problems would compound. One circle took three shapes (a row naming it, a card
+warning about it, a footnote under both), and the warning sat apart from the thing it warned
+about. What replaced it, and what any list in the app should follow:
+
+  1. One thing, one row. Everything about a circle, a journal or a tool sits in its own row:
+     its emoji, its name, one plain sentence, and what you can do with it, side by side. Rows
+     share one container and look the same on every page.
+  2. Say it as a person would. "Mock 2 and Mock 3, about rest. They asked you to join." Not a
+     header, a subheader and a label stacked on each other.
+  3. Say what the page is once, at the top, in a sentence or two. Notes that hold for every row
+     (repair threads never appear here) go there, not under the list.
+  4. The button says what it does, and the consequence comes when you press it, in the row
+     itself, with a way back: "Read as operator…" opens "Mock 0 and Mock 1 will see this, in
+     lantern: 'Chance, the operator, read this circle.'" with Read it and Cancel. The warning
+     sits where the act is, and only when it is about to happen.
+  5. The gentler way first. Where someone has asked you in, Join comes before reading as
+     operator.
+  6. After an act, the row says what happened, and who was told: "You read this just now. Mock 0
+     and Mock 1 were told."
+
+Where it applies next: Needs you, the Doorway's questions, Tools, Skills, Memories, the covenant's
+versions, Journals opened to you, and People.
+
+
 The whole frame
 ---------------
 The sidebar, top to bottom, for everyone:
