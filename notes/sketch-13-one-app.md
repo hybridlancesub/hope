@@ -125,6 +125,13 @@ The author, on the first mockup: the operator's pages "could use some UX love". 
     📥 Needs you, 💰 Spending, 🗝️ Private places, 🗄️ Record). Places keep #, the mark chat apps
     already use for a channel.
 
+  - The coloured stripe on a card says what kind of card it is, and the author asked that the
+    code be written down where people can find it. A 🎨 Key button in the header opens it: gold,
+    someone asks you something; blue, a decision; purple, the story so far; coral, the operator's
+    (moved from amber, which was too close to gold to tell apart). The Key also explains the
+    sidebar's marks and the dots beside people. No colour stands alone: every striped card also
+    begins with its emoji and a label, and hovering it names its stripe.
+
 
 The whole frame
 ---------------
