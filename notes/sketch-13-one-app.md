@@ -162,8 +162,23 @@ about. What replaced it, and what any list in the app should follow:
      Anything you can act on is a row with its button on the right. A row with no button is a
      record (What you have read), shown a little dimmer, and does not light up under the mouse.
 
-Where it applies next: Needs you, the Doorway's questions, Tools, Skills, Memories, the covenant's
-versions, Journals opened to you, and People.
+The author, seeing it: "Understanding the difference between what was and what is there now is
+where clarity lies for me, and I'd argue for many many others as well." At their word the rules now
+run through every page and tab of the mockup, through one shared row that every list uses, so they
+hold by construction rather than page by page:
+  - Needs you: one list; each item is one sentence with its label, and its buttons. The legend
+    moved into the labels themselves (hover one). Answering asks for a reason where one is owed,
+    in the row, and the item moves to Answered, saying who was told.
+  - Doorway: what is yours and what is not is one ℹ️ line; the actions moved onto the board,
+    where the things are (Answer on Riley's card, + Invite someone under Invited).
+  - Run: the steps are the content; closing is a row with its consequence asked in place.
+  - A decision's own page: what it does and how it settles are rows; your answer is a row with
+    Yes, Stand aside and Object…, which asks for your reason in place; everyone else's answers are
+    records below. In the conversation, its card keeps only the words and the answers.
+  - Everything decided, Memories (Let go… asks first), Tools (Flag… asks for a reason), Skills,
+    the covenant's versions, the briefing's revisions, Spending (records by seat, Change… asks),
+    Record (Check it), Roles, Bring an agent, Ask for care, and the field's own page.
+  - A person, in the People panel: one sentence about them in place of a form of labels.
 
 
 The whole frame
