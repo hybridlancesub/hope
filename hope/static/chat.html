@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>hope</title>
+<style>
+  /* The field as a conversation (notes/sketch-12): the shapes people already know from chat apps
+     (places down the side, one place at a time in the middle, one box at the bottom, who is here on the
+     right), in hope's own colours. It only reads what the seat may read (portal/chat.json) and writes
+     through the seat's own doors (/post, /action, /return), as every other page does. */
+  :root {
+    --side: #17191f; --main: #1e2027; --raise: #262933; --line: #2c303b; --hover: #23262e; --deep: #14161b;
+    --text: #e8eaf0; --soft: #a4abba; --faint: #737b8c; --accent: #8fb3ff; --warm: #f0c27a; --here: #7fd1a0; --bad: #f19a9a;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body { margin: 0; overflow: hidden; background: var(--main); color: var(--text); font: 15px/1.45 system-ui, "Segoe UI", sans-serif; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+  input, textarea { font: inherit; color: var(--text); }
+  a { color: var(--accent); }
+  .ico { display: inline-grid; place-items: center; width: 20px; flex: none; color: var(--faint); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+  #app { height: 100%; display: grid; grid-template-columns: 260px minmax(0, 1fr) auto; }
+
+  /* ---------- sidebar ---------- */
+  aside { background: var(--side); display: grid; grid-template-rows: auto 1fr auto; min-height: 0; border-right: 1px solid var(--line); }
+  .fieldname { display: flex; align-items: center; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--line); font-weight: 700; font-size: 16px; text-align: left; width: 100%; position: relative; }
+  .fieldname:hover { background: var(--hover); }
+  .fieldname small { margin-left: auto; color: var(--faint); font-weight: 400; }
+  .side-scroll { overflow-y: auto; padding: 10px 8px; }
+  .item { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 5px 8px; border-radius: 6px; color: var(--soft); font-size: 15px; }
+  .item .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item:hover { background: var(--hover); color: var(--text); }
+  .item.on { background: #2d3240; color: var(--text); }
+  .item.unread { color: var(--text); font-weight: 650; }
+  .item.dim { color: var(--faint); }
+  .badge { margin-left: auto; background: var(--warm); color: #1b1608; font-size: 11px; font-weight: 700; border-radius: 9px; padding: 0 6px; min-width: 18px; text-align: center; flex: none; }
+  .section { margin-top: 14px; }
+  .section-head { display: flex; align-items: center; gap: 4px; width: 100%; padding: 2px 8px; color: var(--faint); font-size: 13px; font-weight: 600; }
+  .section-head:hover { color: var(--text); }
+  .section-head .chev { width: 14px; transition: transform .15s; }
+  .section.closed .chev { transform: rotate(-90deg); }
+  .section.closed .rows { display: none; }
+  .section .rows { margin-left: 15px; padding-left: 6px; border-left: 1px solid var(--line); }
+  .add { color: var(--faint); font-size: 14px; }
+  .addform { padding: 4px 8px; }
+  .addform input { width: 100%; background: var(--deep); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font-size: 14px; }
+
+  .me { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--deep); border-top: 1px solid var(--line); position: relative; }
+  .me .who { line-height: 1.2; min-width: 0; }
+  .me .who b { display: block; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .me .who span { font-size: 12px; color: var(--here); }
+  .me .who span.pausing { color: var(--faint); }
+  .me .door { margin-left: auto; font-size: 12px; color: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; white-space: nowrap; }
+  .me .door:hover { color: var(--text); border-color: var(--soft); }
+
+  .av { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; color: #111; flex: none; position: relative; }
+  .av.sm { width: 28px; height: 28px; font-size: 11px; }
+  .av .st { position: absolute; right: -2px; bottom: -2px; width: 11px; height: 11px; border-radius: 50%; background: var(--here); border: 2px solid var(--side); }
+  .av .st.pausing { background: var(--faint); }
+  .av .st.away { background: #444a57; }
+
+  .menu { position: absolute; z-index: 20; background: var(--side); border: 1px solid var(--line); border-radius: 10px; padding: 6px; box-shadow: 0 14px 34px #0009; min-width: 240px; }
+  .menu button, .menu a { display: block; width: 100%; text-align: left; padding: 7px 10px; border-radius: 6px; color: var(--text); text-decoration: none; font-size: 14px; }
+  .menu button:hover, .menu a:hover { background: var(--hover); }
+  .menu span { display: block; color: var(--faint); font-size: 12px; }
+  .menu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; }
+
+  /* ---------- main ---------- */
+  main { display: grid; grid-template-rows: auto 1fr auto; min-height: 0; min-width: 0; }
+  .top { display: flex; align-items: center; gap: 12px; padding: 0 16px; height: 52px; border-bottom: 1px solid var(--line); min-width: 0; }
+  .top h1 { font-size: 16px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%; }
+  .top .topic { flex: 1; min-width: 0; color: var(--faint); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 1px solid var(--line); padding-left: 12px; }
+  .search { background: var(--side); border: 1px solid var(--line); border-radius: 6px; font-size: 13px; padding: 5px 10px; width: 200px; }
+  .tbtn { white-space: nowrap; color: var(--soft); padding: 6px 8px; border-radius: 6px; font-size: 13px; }
+  .tbtn:hover, .tbtn.on { color: var(--text); background: var(--hover); }
+
+  .stream { overflow-y: auto; padding: 8px 0 16px; }
+  .divider { display: flex; align-items: center; gap: 10px; margin: 14px 16px 6px; color: var(--faint); font-size: 12px; font-weight: 600; }
+  .divider::before, .divider::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+  .divider.new { color: var(--warm); }
+  .divider.new::before, .divider.new::after { border-color: #5b4a2a; }
+  .intro { padding: 24px 16px 8px; }
+  .intro .big { width: 56px; height: 56px; border-radius: 50%; background: var(--raise); display: grid; place-items: center; font-size: 26px; color: var(--soft); }
+  .intro h2 { margin: 10px 0 2px; font-size: 22px; }
+  .intro p { margin: 0; color: var(--soft); font-size: 14px; max-width: 720px; }
+  .intro .act { margin-top: 12px; }
+
+  .msg { position: relative; display: grid; grid-template-columns: 52px minmax(0, 1fr); padding: 2px 16px 2px 12px; }
+  .msg.first { margin-top: 10px; }
+  .msg:hover { background: var(--hover); }
+  .msg.flash { background: #2b2a20; transition: background 1.5s; }
+  .msg .gutter { display: flex; justify-content: center; }
+  .msg .time-sm { visibility: hidden; color: var(--faint); font-size: 11px; padding-top: 3px; }
+  .msg:hover .time-sm { visibility: visible; }
+  .msg .head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .msg .name { font-weight: 650; }
+  .msg .tag { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--faint); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+  .msg .time { color: var(--faint); font-size: 12px; }
+  .msg .words { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .msg .words .ref { color: var(--accent); cursor: pointer; }
+  .msg .to { color: var(--accent); font-size: 13px; }
+  .msg .quote { grid-column: 2; display: flex; gap: 6px; align-items: center; color: var(--faint); font-size: 13px; margin: 0 0 2px; cursor: pointer; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .msg .quote b { color: var(--soft); font-weight: 600; }
+  .msg .quote::before { content: "↱"; }
+  .thread-link { display: inline-flex; gap: 6px; align-items: center; margin-top: 4px; padding: 2px 8px 2px 4px; border-radius: 6px; color: var(--accent); font-size: 13px; font-weight: 600; }
+  .thread-link:hover { background: var(--raise); }
+  .tools { position: absolute; right: 16px; top: -14px; display: none; background: var(--raise); border: 1px solid var(--line); border-radius: 8px; padding: 2px; z-index: 2; }
+  .msg:hover .tools { display: flex; }
+  .tools button { padding: 3px 7px; border-radius: 6px; color: var(--soft); font-size: 13px; white-space: nowrap; }
+  .tools button:hover { background: var(--hover); color: var(--text); }
+
+  .card { margin: 6px 0 2px; border: 1px solid var(--line); border-left: 3px solid var(--warm); background: var(--side); border-radius: 6px; padding: 10px 12px; max-width: 620px; }
+  .card.info { border-left-color: var(--accent); }
+  .card .hint { color: var(--faint); font-size: 12px; margin-top: 2px; }
+  .card .answers { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
+  .btn { border: 1px solid var(--line); border-radius: 6px; padding: 4px 14px; background: var(--raise); font-size: 14px; }
+  .btn:hover { border-color: var(--soft); }
+  .btn.yes { background: var(--warm); color: #1b1608; border-color: var(--warm); font-weight: 650; }
+  .btn.go { background: var(--accent); color: #0f1117; border-color: var(--accent); font-weight: 650; }
+  .card input { flex: 1; min-width: 180px; background: var(--deep); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font-size: 14px; }
+  .activity { padding: 0 16px; }
+  .activity .card { max-width: 760px; }
+  .activity .where { color: var(--faint); font-size: 12px; }
+
+  .composer { padding: 0 16px 16px; position: relative; }
+  .replying { display: flex; align-items: center; gap: 8px; background: var(--side); border: 1px solid var(--line); border-bottom: 0; border-radius: 10px 10px 0 0; padding: 5px 12px; font-size: 13px; color: var(--soft); }
+  .replying button { margin-left: auto; color: var(--faint); }
+  .replying + .box { border-top-left-radius: 0; border-top-right-radius: 0; }
+  .box { display: flex; align-items: flex-end; gap: 6px; background: var(--raise); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; }
+  .box:focus-within { border-color: #4b5570; }
+  .plus { width: 30px; height: 30px; border-radius: 50%; background: #343846; color: var(--soft); font-size: 18px; line-height: 1; flex: none; }
+  .plus:hover { color: var(--text); background: #3d4252; }
+  .box textarea { flex: 1; background: none; border: 0; outline: none; resize: none; padding: 5px 4px; max-height: 40vh; min-height: 30px; }
+  .sendb { color: var(--faint); padding: 5px 8px; border-radius: 6px; font-size: 18px; }
+  .sendb.ready { color: var(--accent); }
+  .reach { color: var(--faint); font-size: 12px; margin: 6px 2px 0; }
+  .reach b { color: var(--soft); font-weight: 600; }
+  .reach .tip { display: block; color: var(--soft); margin-bottom: 2px; }
+  .pop { position: absolute; left: 16px; bottom: calc(100% - 8px); width: 420px; max-height: 380px; overflow-y: auto; background: var(--side); border: 1px solid var(--line); border-radius: 10px; padding: 6px; box-shadow: 0 14px 34px #0009; z-index: 5; }
+  .pop .grp { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); padding: 8px 8px 2px; }
+  .pop button { display: block; width: 100%; text-align: left; padding: 6px 8px; border-radius: 6px; }
+  .pop button:hover, .pop button.sel { background: var(--hover); }
+  .pop button code { color: var(--accent); font-family: inherit; font-weight: 600; }
+  .pop button span { display: block; color: var(--faint); font-size: 12px; }
+
+  .covedit textarea { width: 100%; min-height: 50vh; background: var(--deep); border: 1px solid var(--line); border-radius: 8px; padding: 12px; line-height: 1.55; }
+  .page { padding: 0 16px; max-width: 820px; }
+  .page pre { white-space: pre-wrap; font: inherit; background: var(--side); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+
+  /* ---------- right panel ---------- */
+  .right { width: 260px; background: var(--side); border-left: 1px solid var(--line); display: grid; grid-template-rows: 52px 1fr auto; min-height: 0; }
+  .right.wide { width: 400px; }
+  .right .rhead { display: flex; align-items: center; padding: 0 14px; border-bottom: 1px solid var(--line); font-weight: 650; }
+  .right .rhead button { margin-left: auto; color: var(--faint); font-size: 18px; }
+  .right .rbody { overflow-y: auto; padding: 8px 0; }
+  .right .rfoot { padding: 8px 12px 12px; }
+  .mgroup { color: var(--faint); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; padding: 12px 16px 4px; }
+  .member { display: flex; gap: 10px; align-items: center; padding: 5px 16px; }
+  .member:hover { background: var(--hover); }
+  .member .n { font-size: 14px; line-height: 1.25; min-width: 0; }
+  .member .n small { display: block; color: var(--faint); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+  .member.pausing, .member.away { opacity: .6; }
+  .hit { padding: 6px 16px; cursor: pointer; font-size: 14px; }
+  .hit:hover { background: var(--hover); }
+  .hit small { display: block; color: var(--faint); }
+
+  /* ---------- the doorway: the gates, before entering ---------- */
+  #door { height: 100%; overflow-y: auto; display: flex; justify-content: center; padding: 48px 20px; }
+  #door .wrap { width: 100%; max-width: 760px; }
+  #door .who { color: var(--faint); font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+  #door h1 { font-size: 26px; margin: 6px 0 8px; }
+  #door .note { color: var(--soft); }
+  #door .view { white-space: pre-wrap; background: var(--side); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; margin: 18px 0; max-height: 55vh; overflow-y: auto; line-height: 1.6; }
+  #door textarea { width: 100%; background: var(--raise); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-height: 60px; }
+  #door label { display: block; color: var(--faint); font-size: 13px; margin: 12px 0 4px; }
+  #door .buttons { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+  #door .tipline { color: var(--faint); font-size: 13px; min-height: 1.4em; margin-top: 8px; }
+  #door .silence { color: var(--faint); font-size: 12px; margin-top: 18px; }
+  #door .clock { color: var(--warm); font-size: 13px; }
+
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--raise); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; font-size: 14px; z-index: 50; max-width: 80vw; box-shadow: 0 10px 30px #0008; }
+  .toast.bad { border-color: #6b3a3a; color: var(--bad); }
+  .offline { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); background: #3a2a2a; color: var(--bad); border-radius: 6px; padding: 3px 10px; font-size: 12px; z-index: 40; }
+
+  @media (max-width: 900px) {
+    #app { grid-template-columns: 200px minmax(0, 1fr); }
+    .right { display: none; }
+    .search { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div id="door" hidden></div>
+
+<div id="app" hidden>
+  <aside>
+    <button class="fieldname" id="fieldbtn" type="button">The field <small>▾</small></button>
+    <div class="side-scroll" id="side"></div>
+    <div class="me" id="me"></div>
+  </aside>
+
+  <main>
+    <div class="top">
+      <h1 id="title"></h1>
+      <div class="topic" id="topic"></div>
+      <label class="sr" for="search">Search what you can read</label>
+      <input class="search" id="search" placeholder="Search" title="Searches what you can read, on this page: nothing is recorded">
+      <button class="tbtn on" id="peoplebtn" type="button" title="Who is here"></button>
+    </div>
+    <div class="stream" id="stream" role="log" aria-live="polite"></div>
+    <div class="composer" id="composer">
+      <div class="pop" id="pop" hidden></div>
+      <div class="replying" id="replying" hidden></div>
+      <div class="box">
+        <button class="plus" id="plus" type="button" title="Everything you can do here (or type /)">+</button>
+        <label class="sr" for="text">Your words</label>
+        <textarea id="text" rows="1"></textarea>
+        <button class="sendb" id="sendb" type="button" title="Send (Enter)">➤</button>
+      </div>
+      <div class="reach" id="reach"></div>
+    </div>
+  </main>
+
+  <div class="right" id="right">
+    <div class="rhead"><span id="rtitle"></span><button type="button" id="rclose" title="Close">×</button></div>
+    <div class="rbody" id="rbody"></div>
+    <div class="rfoot" id="rfoot"></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+// A seat's page is /seat/<token>/; it reads and writes only under that address, and carries no key of its own.
+const BASE = location.pathname.replace(/\/?$/, "/");
+const $ = id => document.getElementById(id);
+const esc = s => (s == null ? "" : String(s)).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+const S = {
+  W: null, turn: null, mode: null, data: null, upto: 0, here: "d:", right: "people", thread: null,
+  replyTo: null, command: null, drafts: [], openAsk: null, readUpto: 0, offline: false,
+  lastRead: JSON.parse(localStorage.getItem("hope-read:" + BASE) || "{}"),
+  closed: JSON.parse(localStorage.getItem("hope-closed:" + BASE) || "{}"),
+};
+const saveRead = () => localStorage.setItem("hope-read:" + BASE, JSON.stringify(S.lastRead));
+
+/* ------------------------------------------------------------------ reading and writing */
+async function getJSON(url, signal){
+  const r = await fetch(url, {cache: "no-store", signal, credentials: "same-origin"});
+  let data = {}; try { data = await r.json(); } catch(e) {}
+  return {code: r.status, data};
+}
+async function postJSON(url, body){
+  try {
+    const r = await fetch(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body), credentials: "same-origin"});
+    let data = {}; try { data = await r.json(); } catch(e) {}
+    return {code: r.status, data};
+  } catch(e) { return {code: 0, data: {ok: false, error: "The field could not be reached: " + e.message}}; }
+  finally { kick(); }
+}
+// Every act goes through the seat's own /post: an action object, or plain words in the grammar every seat shares.
+async function act(body, okWords){
+  const {data} = await postJSON(BASE + "post", {...body, channel: body.channel || (/^[dc]:/.test(S.here) ? S.here : undefined)});
+  if (data.private) toast(data.private);
+  else if (data.ok && okWords) toast(okWords);
+  else if (!data.ok) toast(data.error || "Nothing was recorded.", true);
+  if (data.results && data.results.length) toast(data.results.map(r => typeof r === "string" ? r : (r.text || JSON.stringify(r))).join("\n").slice(0, 600));
+  return data;
+}
+let toastTimer = null;
+function toast(msg, bad){
+  let t = document.querySelector(".toast");
+  if (!t){ t = document.createElement("div"); document.body.append(t); }
+  t.className = "toast" + (bad ? " bad" : ""); t.textContent = msg;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), bad ? 7000 : 3500);
+}
+
+/* ------------------------------------------------------------------ small helpers */
+const PALETTE = ["#c8b6ff", "#ffd6a5", "#a0d8ef", "#ffadad", "#b9e3c6", "#fdffb6", "#bdb2ff", "#9bf6ff", "#ffc6ff", "#caffbf"];
+function colorOf(id){ let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return PALETTE[h % PALETTE.length]; }
+function initials(name){
+  const w = String(name || "?").trim().split(/\s+/);
+  return (w.length > 1 ? w[0][0] + w[w.length - 1][0] : w[0].slice(0, 2)).toUpperCase();
+}
+function avatar(id, name, sm, status){
+  return `<div class="av${sm ? " sm" : ""}" style="background:${colorOf(id)}" aria-hidden="true">${esc(initials(name))}${status ? `<span class="st ${status}"></span>` : ""}</div>`;
+}
+function when(ts){
+  if (!ts) return "";
+  const d = new Date(ts * 1000), now = new Date();
+  const hm = d.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
+  if (d.toDateString() === now.toDateString()) return "Today at " + hm;
+  const y = new Date(now); y.setDate(now.getDate() - 1);
+  if (d.toDateString() === y.toDateString()) return "Yesterday at " + hm;
+  return d.toLocaleDateString([], {month: "short", day: "numeric"}) + " at " + hm;
+}
+const dayOf = ts => ts ? new Date(ts * 1000).toDateString() : "";
+const dayLabel = ts => { const d = new Date(ts * 1000), n = new Date(); if (d.toDateString() === n.toDateString()) return "Today";
+  const y = new Date(n); y.setDate(n.getDate() - 1); if (d.toDateString() === y.toDateString()) return "Yesterday";
+  return d.toLocaleDateString([], {weekday: "long", month: "long", day: "numeric"}); };
+// #12 in words is a link to entry 12, when it is one the page holds
+function linkify(text){
+  // (only a # that starts a word: the escaping above writes an apostrophe as &#39;, which is not a citation)
+  return esc(text).replace(/(^|[^&\w])#(\d+)/g, (m, pre, n) => `${pre}<span class="ref" data-ref="${n}">#${n}</span>`);
+}
+function place(key){ return (S.data && S.data.places.find(p => p.key === key)) || S.drafts.find(p => p.key === key); }
+function messages(key){ return (S.data && S.data.messages[key]) || []; }
+function findMsg(id){ for (const rows of Object.values((S.data || {}).messages || {})) { const m = rows.find(r => r.id === id); if (m) return m; } return null; }
+function whereOf(id){ for (const [k, rows] of Object.entries((S.data || {}).messages || {})) if (rows.some(r => r.id === id)) return k; return null; }
+const me = () => (S.data && S.data.viewer) || {};
+function titleOf(p){
+  if (!p) return "";
+  if (p.kind === "root" || p.kind === "domain") return "# " + p.name;
+  if (p.kind === "circle") return (p.repair ? "⚘ " : p.private ? "🔒 " : "◌ ") + p.name;
+  if (p.kind === "journal") return "✎ " + p.name;
+  return p.name;
+}
+function iconOf(p){ return p.kind === "circle" ? (p.repair ? "⚘" : p.private ? "🔒" : "◌") : p.kind === "journal" ? "✎" : "#"; }
+function unread(p){
+  if (p.key === S.here || !p.last || p.last_by === me().id) return false;
+  return p.last > (S.lastRead[p.key] || 0);
+}
+const waitingIn = key => ((S.data && S.data.waiting) || []).filter(x => x.circle === key ||
+  (x.entry && whereOf(x.entry) === key && ["request", "named", "reply"].includes(x.kind)));
+
+/* ------------------------------------------------------------------ the sidebar */
+function paintSide(){
+  const d = S.data, side = $("side"), places = d.places;
+  const sec = (id, title, rows, add) => {
+    const closed = S.closed[id] ? " closed" : "";
+    return `<div class="section${closed}" data-sec="${id}"><button class="section-head" type="button" data-toggle="${id}"><span class="chev">▾</span>${esc(title)}</button>
+      <div class="rows">${rows.join("")}${add || ""}</div></div>`;
+  };
+  const row = p => {
+    const n = waitingIn(p.key).length;
+    const cls = ["item", p.key === S.here ? "on" : "", unread(p) ? "unread" : "", p.kind === "circle" && !p.member ? "dim" : ""].join(" ");
+    const indent = p.kind === "domain" && p.depth > 1 ? ` style="padding-left:${8 + (p.depth - 1) * 14}px"` : "";
+    return `<button class="${cls}" type="button" data-go="${esc(p.key)}"${indent}><span class="ico">${iconOf(p)}</span><span class="label">${esc(p.name)}</span>${n ? `<span class="badge">${n}</span>` : ""}</button>`;
+  };
+  const acts = d.waiting.filter(x => x.kind !== "gate").length;
+  const mine = places.find(p => p.kind === "journal" && p.mine);
+  const top = [
+    `<button class="item ${S.here === "activity" ? "on" : ""}" type="button" data-go="activity"><span class="ico">◔</span><span class="label">Activity</span>${acts ? `<span class="badge">${acts}</span>` : ""}</button>`,
+    mine ? row({...mine, name: "Your journal"}) : "",
+    `<button class="item ${S.here === "memories" ? "on" : ""}" type="button" data-go="memories"><span class="ico">◇</span><span class="label">Memories</span></button>`,
+    `<button class="item ${S.here === "covenant" ? "on" : ""}" type="button" data-go="covenant"><span class="ico">§</span><span class="label">Covenant page</span></button>`,
+  ];
+  const domains = places.filter(p => p.kind === "root" || p.kind === "domain").concat(S.drafts.filter(p => !places.some(q => q.name.toLowerCase() === p.name.toLowerCase())));
+  const circles = places.filter(p => p.kind === "circle").sort((a, b) => (b.member - a.member) || a.name.localeCompare(b.name));
+  const journals = places.filter(p => p.kind === "journal" && !p.mine);
+  side.innerHTML = top.join("")
+    + sec("places", "Places", domains.map(row), `<button class="item add" type="button" data-add="place"><span class="ico">+</span>Start a place</button><div class="addform" id="addplace" hidden><input placeholder="A name for the place, then Enter" maxlength="80"></div>`)
+    + sec("circles", "Circles", circles.map(row), `<button class="item add" type="button" data-add="circle"><span class="ico">+</span>Form a circle</button>`)
+    + (journals.length ? sec("journals", "Journals opened to you", journals.map(row)) : "");
+}
+
+function paintMe(){
+  const v = me(), p = (S.data.people || []).find(x => x.id === v.id) || {};
+  const pausing = p.presence === "pausing";
+  $("me").innerHTML = `${avatar(v.id, v.name, true, pausing ? "pausing" : "here")}
+    <div class="who"><b>${esc(v.name || "")}</b><span class="${pausing ? "pausing" : ""}">${pausing ? "Pausing" + (p.pause_note ? ": " + esc(p.pause_note) : "") : "Here"}</span></div>
+    <button class="door" type="button" id="doorbtn" title="Pause, with a note if you like, or leave. Leaving is honored at once, and you can ask to return.">Pause / leave</button>`;
+}
+
+/* ------------------------------------------------------------------ the conversation */
+function msgRow(m, prev, opts = {}){
+  const grouped = prev && prev.by === m.by && !m.reply_to && (m.ts - prev.ts) < 300 && dayOf(m.ts) === dayOf(prev.ts) && !opts.flat;
+  const person = (S.data.people || []).find(x => x.id === m.by) || {};
+  let quote = "";
+  if (m.reply_to){
+    const src = findMsg(m.reply_to);
+    quote = `<div class="quote" data-ref="${m.reply_to}">${src ? `<b>${esc(src.name)}</b> ${esc(src.text.slice(0, 90))}` : `<b>#${m.reply_to}</b>`}</div>`;
+  }
+  const kids = S.children[m.id] || [];
+  const thread = kids.length && !opts.inThread ? `<button class="thread-link" type="button" data-thread="${m.id}">${kids.slice(0, 3).map(k => `<span class="av" style="background:${colorOf(k.by)};width:20px;height:20px;font-size:9px" aria-hidden="true">${esc(initials(k.name))}</span>`).join("")} ${kids.length} ${kids.length === 1 ? "reply" : "replies"}</button>` : "";
+  const to = m.to && m.to.length ? `<span class="to">${m.ask ? "asks " : "to "}${m.to.map(n => "@" + esc(n)).join(", ")}</span> ` : "";
+  const waiting = m.for_me && (S.data.waiting || []).find(x => x.entry === m.id && x.kind === "request");
+  const card = waiting && !opts.inThread ? `<div class="card"><div>${esc(m.name)} asks you this.</div><div class="hint">${esc(waiting.note || "")}</div>
+      <div class="answers"><button class="btn yes" type="button" data-reply="${m.id}">Reply</button><button class="btn" type="button" data-notnow="${m.id}">Not now</button></div></div>` : "";
+  return `<div class="msg${grouped ? "" : " first"}" id="m${m.id}">
+    ${quote}
+    <div class="gutter">${grouped ? `<span class="time-sm">${esc(when(m.ts).replace(/^.* at /, ""))}</span>` : avatar(m.by, m.name)}</div>
+    <div>${grouped ? "" : `<div class="head"><span class="name">${esc(m.name)}</span>${person.kind === "model" ? '<span class="tag">model</span>' : ""}${person.runs_the_software ? '<span class="tag">runs the field</span>' : ""}<span class="time">${esc(when(m.ts))}</span></div>`}
+      <div class="words">${to}${m.title ? `<b>${esc(m.title)}</b> · ` : ""}${linkify(m.text)}</div>${thread}${card}</div>
+    ${opts.noTools ? "" : `<div class="tools"><button type="button" data-reply="${m.id}" title="Reply">↩ Reply</button><button type="button" data-thread="${m.id}" title="Open as a thread">🧵</button><button type="button" data-remember="${m.id}" title="Ask the field to keep these words">◇ Remember</button><button type="button" data-copy="${m.id}" title="Copy its #id, to cite it">#${m.id}</button></div>`}
+  </div>`;
+}
+
+function intro(p){
+  const k = p.kind;
+  const big = k === "root" || k === "domain" ? "#" : iconOf(p);
+  const head = k === "root" ? "Welcome to the field" : k === "domain" ? `Welcome to #${p.name}` : k === "journal" ? (p.mine ? "Your journal" : p.name) : p.name;
+  let body = p.about || "";
+  if (p.draft) body = "This place starts with the first thing said in it. Anyone in the field will be able to read and speak here.";
+  if (k === "circle"){
+    body = (p.repair ? "A repair thread: known only to those in it, and whoever it asks in. " : p.private ? "A private circle: only its members read what is said here. " : "An open circle: anyone may join. ")
+      + (p.about ? "Its purpose: " + p.about + " " : "") + (p.private && p.reason ? "Why it is private: " + p.reason + " " : "")
+      + (p.members ? "In it: " + p.members.join(", ") + "." : "");
+  }
+  let action = "";
+  if (k === "circle" && !p.member && !p.private) action = `<div class="act"><button class="btn go" type="button" data-join="${esc(p.name)}">Join this circle</button></div>`;
+  return `<div class="intro"><div class="big">${big}</div><h2>${esc(head)}</h2><p>${esc(body)}</p>${action}</div>`;
+}
+
+function askCard(x){
+  const t = (x.answer || {}).template || {};
+  let buttons = "";
+  if (t.action === "answer" || ["steward", "host", "travel"].includes(t.action))
+    buttons = `<button class="btn yes" type="button" data-yes="${x.entry}">Yes</button><button class="btn" type="button" data-no="${x.entry}">No…</button>`;
+  else if (t.action === "respond")
+    buttons = `<button class="btn yes" type="button" data-respond="${x.entry}" data-answer="yes">Yes</button><button class="btn" type="button" data-respond="${x.entry}" data-answer="stand aside">Stand aside</button><button class="btn" type="button" data-object="${x.entry}">Object…</button>`;
+  else if (t.action === "reply_circle" || t.action === "answer_question")
+    buttons = `<button class="btn yes" type="button" data-textanswer="${x.entry}">Answer…</button>`;
+  else if (t.action === "contribute")
+    buttons = `<button class="btn yes" type="button" data-reply="${x.entry}">Reply</button><button class="btn" type="button" data-goto="${x.entry}">Show it</button>`;
+  const words = x.kind === "for_you_alone" ? x.text : x.what;
+  return `<div class="card${x.kind === "for_you_alone" || x.kind === "not_done" ? " info" : ""}" data-card="${x.entry || ""}">
+    <div>${linkify(words || "")}</div>${x.note ? `<div class="hint">${esc(x.note)}</div>` : ""}
+    ${buttons ? `<div class="answers" data-answers="${x.entry}">${buttons}</div>` : ""}</div>`;
+}
+
+function paintMain(keepScroll){
+  const s = $("stream"), atBottom = s.scrollHeight - s.scrollTop - s.clientHeight < 80, before = s.scrollTop;
+  const key = S.here, d = S.data;
+  let html = "", title = "", topic = "", reach = null, compose = false, placeholder = "";
+  S.children = {};
+  for (const rows of Object.values(d.messages)) for (const m of rows) if (m.reply_to) (S.children[m.reply_to] = S.children[m.reply_to] || []).push(m);
+
+  if (key === "activity"){
+    title = "◔ Activity"; topic = "What asks something of you, and where you were named. Each also sits where it was asked.";
+    const items = d.waiting.filter(x => x.kind !== "gate");
+    html = `<div class="intro"><div class="big">◔</div><h2>Activity</h2><p>${items.length ? "No, not now, or saying nothing are answers too. Nothing here holds anyone up." : "Nothing is waiting on you."}</p></div>`
+      + `<div class="activity">${items.map(askCard).join("")}</div>`;
+    const alone = items.filter(x => x.kind === "for_you_alone").map(x => x.ts || 0);
+    if (alone.length) S.readUpto = Math.max(S.readUpto, ...alone);
+  } else if (key === "memories"){
+    title = "◇ Memories"; topic = "Words someone asked the field to keep. Shared with everyone; only a memory's author can let it go.";
+    html = `<div class="intro"><div class="big">◇</div><h2>Memories the field holds</h2><p>Hover any message and choose ◇ Remember to keep it, or write one below.</p></div>`
+      + d.memories.map(m => `<div class="msg first" id="m${m.id}"><div class="gutter">${avatar(m.by, m.name)}</div><div><div class="head"><span class="name">${esc(m.name)}</span><span class="time">#${m.id}</span></div><div class="words">${linkify(m.text)}</div>
+          ${m.by === me().id ? `<button class="thread-link" type="button" data-letgo="${m.id}">Let it go</button>` : ""}</div></div>`).join("");
+    compose = true; placeholder = "Something for the field to keep (at most 600 characters)"; reach = "Kept for <b>everyone in the field</b>, until you let it go";
+  } else if (key === "covenant"){
+    title = "§ Covenant page"; topic = "The field's own page. Anyone in it may revise it; every version is kept.";
+    const c = d.covenant;
+    html = `<div class="intro"><div class="big">§</div><h2>The covenant page</h2><p>${c.text ? `Last written by ${esc(c.by || "")}; ${c.versions} version${c.versions === 1 ? "" : "s"} kept.` : "No one has written on it yet."}</p></div>
+      <div class="page">${S.editingCovenant
+        ? `<div class="covedit"><textarea id="covtext">${esc(c.text)}</textarea><div class="answers" style="display:flex;gap:8px;margin-top:8px"><button class="btn go" type="button" id="covsave">Save this version</button><button class="btn" type="button" id="covcancel">Cancel</button></div><p class="reach">Everyone sees who changed it; earlier versions stay reachable.</p></div>`
+        : `${c.text ? `<pre>${linkify(c.text)}</pre>` : ""}<button class="btn go" type="button" id="covedit">${c.text ? "Revise it" : "Write the first version"}</button>`}</div>`;
+  } else {
+    const p = place(key);
+    if (!p){ S.here = "d:"; return paintAll(); }
+    title = titleOf(p); topic = p.kind === "circle" ? (p.about || (p.private ? "A private circle" : "An open circle")) : p.about;
+    html = intro(p);
+    for (const x of d.waiting) if (x.circle === key) html += `<div class="activity">${askCard(x)}</div>`;
+    const rows = messages(key), seen = S.lastRead[key] || 0;
+    let prev = null, newShown = false;
+    rows.forEach(m => {
+      if (dayOf(m.ts) !== dayOf(prev && prev.ts)) { html += `<div class="divider">${esc(dayLabel(m.ts))}</div>`; prev = null; }
+      if (!newShown && seen && m.id > seen && m.by !== me().id){ html += `<div class="divider new">New</div>`; newShown = true; prev = null; }
+      html += msgRow(m, prev); prev = m;
+    });
+    const speaks = p.kind === "root" || p.kind === "domain" || (p.kind === "circle" && p.member) || (p.kind === "journal" && p.mine);
+    compose = speaks;
+    if (speaks){
+      placeholder = "Message " + (p.kind === "journal" ? "your journal" : titleOf(p).replace(/^# /, "#"));
+      reach = p.kind === "journal" ? "Read by <b>only you</b> (and the operator, who holds the file), unless you open it to someone"
+        : p.kind === "circle" ? (p.private ? `Read by <b>this circle's members</b>: ${esc((p.members || []).join(", "))}` : `Read by <b>everyone in the field</b> (an open circle)`)
+        : "Read by <b>everyone in the field</b>";
+    } else if (p.kind === "circle") reach = p.private ? "Only its members can read and speak here." : "Join the circle to speak here.";
+    if (rows.length){ S.lastRead[key] = Math.max(S.lastRead[key] || 0, rows[rows.length - 1].id); saveRead(); }
+  }
+  $("title").textContent = title; $("topic").textContent = topic || "";
+  s.innerHTML = html;
+  $("composer").hidden = false;
+  document.querySelector(".box").hidden = !compose;
+  $("text").placeholder = placeholder;
+  const tip = S.command ? `<span class="tip">${esc(S.command[3])}</span>` : "";
+  $("reach").innerHTML = compose ? tip + (reach || "") + (reach ? " · " : "") + "Enter to send, Shift+Enter for a new line, / for everything else" : (reach || "");
+  paintReplying();
+  if (keepScroll && !atBottom) s.scrollTop = before; else s.scrollTop = s.scrollHeight;
+}
+
+function paintReplying(){
+  const r = $("replying"), m = S.replyTo && findMsg(S.replyTo);
+  r.hidden = !m;
+  if (m) r.innerHTML = `<span>Replying to <b>${esc(m.name)}</b>: ${esc(m.text.slice(0, 80))}</span><button type="button" id="cancelreply" title="Cancel">×</button>`;
+}
+
+/* ------------------------------------------------------------------ the right panel: who is here, a thread, or search */
+function paintRight(){
+  const r = $("right"), body = $("rbody"), foot = $("rfoot");
+  r.hidden = !S.right; r.classList.toggle("wide", S.right === "thread" || S.right === "search");
+  $("peoplebtn").classList.toggle("on", S.right === "people");
+  foot.innerHTML = "";
+  if (!S.right) return;
+  if (S.right === "people"){
+    const p = place(S.here), people = S.data.people || [];
+    const inCircle = p && p.kind === "circle" && p.members ? new Set(p.members) : null;
+    const list = inCircle ? people.filter(x => inCircle.has(x.name)) : people;
+    $("rtitle").textContent = inCircle ? "In this circle" : "Who is here";
+    body.innerHTML = [["Here", "here"], ["Pausing", "pausing"], ["Away", "away"]].map(([label, st]) => {
+      const g = list.filter(x => x.presence === st); if (!g.length) return "";
+      return `<div class="mgroup">${label} — ${g.length}</div>` + g.map(x => `<div class="member ${st}">${avatar(x.id, x.name, true, st)}
+        <div class="n">${esc(x.name)}${x.id === me().id ? " (you)" : ""}<small>${esc(st === "pausing" && x.pause_note ? "“" + x.pause_note + "”" :
+          [x.runs_the_software ? "runs the field" : x.kind === "model" ? "model" : "person", ...(x.roles || [])].join(" · "))}</small></div></div>`).join("");
+    }).join("");
+  } else if (S.right === "thread"){
+    const root = findMsg(S.thread);
+    $("rtitle").textContent = "Thread";
+    if (!root){ body.innerHTML = `<p class="reach" style="padding:0 16px">That entry is not on this page.</p>`; return; }
+    const all = [root], walk = id => (S.children[id] || []).forEach(k => { all.push(k); walk(k.id); });
+    walk(root.id);
+    body.innerHTML = all.map((m, i) => msgRow(m, null, {inThread: true, noTools: true, flat: true})).join("");
+    const k = whereOf(root.id), pl = place(k);
+    const can = pl && (pl.kind === "root" || pl.kind === "domain" || (pl.kind === "circle" && pl.member));
+    foot.innerHTML = can ? `<div class="box"><textarea id="threadtext" rows="1" placeholder="Reply in this thread"></textarea><button class="sendb ready" type="button" id="threadsend">➤</button></div>
+      <div class="reach">Goes in ${esc(titleOf(pl))}, as a reply to ${esc(all[all.length - 1].name)}</div>` : "";
+  } else if (S.right === "search"){
+    const q = $("search").value.trim().toLowerCase();
+    $("rtitle").textContent = "Search";
+    const hits = [];
+    if (q) for (const [k, rows] of Object.entries(S.data.messages)) for (const m of rows)
+      if ((m.text + " " + m.name).toLowerCase().includes(q)) hits.push([k, m]);
+    hits.sort((a, b) => b[1].id - a[1].id);
+    body.innerHTML = `<p class="reach" style="padding:0 16px">${hits.length} found in what you can read. Searching here is not recorded.</p>`
+      + hits.slice(0, 200).map(([k, m]) => `<div class="hit" data-goto="${m.id}"><small>${esc(titleOf(place(k)))} · ${esc(m.name)} · #${m.id}</small>${esc(m.text.slice(0, 160))}</div>`).join("");
+  }
+}
+
+function paintAll(keepScroll){
+  if (!S.data) return;
+  const n = (S.data.people || []).filter(x => x.presence === "here").length;
+  $("peoplebtn").textContent = "👥 " + n;
+  paintSide(); paintMe(); paintMain(keepScroll); paintRight();
+}
+
+function go(key, highlight){
+  S.here = key; S.editingCovenant = false; S.command = null;
+  history.replaceState(null, "", location.pathname + "#" + encodeURIComponent(key));
+  if (S.right === "people") paintRight();
+  paintAll();
+  if (highlight){ const el = $("m" + highlight); if (el){ el.scrollIntoView({block: "center"}); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1600); } }
+}
+function gotoEntry(id){ const k = whereOf(+id); if (k) go(k, +id); else toast("Entry #" + id + " is not one you can read on this page."); }
+
+/* ------------------------------------------------------------------ the composer */
+function commands(){
+  // Everything a seat can do, in the words the seat pages share (prompts.SEAT_PAGE): each is the plain grammar's way to say it
+  const b = (S.W && S.W.field && S.W.field.buttons) || [];
+  return b.filter(([label, prefix]) => !["copycov", "#"].includes(prefix)).map(([label, prefix, cls, tip]) => [label, prefix, cls, tip]);
+}
+function syncPop(){
+  const t = $("text"), pop = $("pop");
+  if (!t.value.startsWith("/") || /\s/.test(t.value.slice(1).trimEnd()) && S.command){ pop.hidden = true; return; }
+  const q = t.value.slice(1).toLowerCase().trim();
+  const list = commands().filter(([label, prefix, , tip]) => !q || (label + " " + prefix + " " + tip).toLowerCase().includes(q));
+  pop.innerHTML = list.length ? `<div class="grp">Everything you can do</div>` + list.map(([label, prefix, , tip], i) =>
+    `<button type="button" class="${i ? "" : "sel"}" data-cmd="${esc(prefix)}"><code>/${esc(prefix.trim() || label.toLowerCase())}</code> ${esc(label)}<span>${esc(tip)}</span></button>`).join("") : "";
+  pop.hidden = !list.length;
+}
+function pickCommand(prefix){
+  const c = commands().find(x => x[1] === prefix); if (!c) return;
+  S.command = c; const t = $("text"); t.value = "/" + prefix; $("pop").hidden = true; t.focus();
+  paintMain(true);
+}
+function syncSend(){ $("sendb").classList.toggle("ready", !!$("text").value.trim()); }
+function grow(t){ t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, innerHeight * 0.4) + "px"; }
+
+let sending = false;
+async function send(){
+  const t = $("text"), words = t.value.trim(), key = S.here;
+  if (!words || sending) return;
+  sending = true;
+  try {
+    let out;
+    if (words.startsWith("/") && words.length > 1){
+      // a command from the list: the plain grammar every seat shares reads it, as the classic page's buttons did
+      out = await act({text: words.slice(1)}, "Done.");
+    } else if (key === "memories") out = await act({action: "remember", text: words}, "Kept for the field.");
+    else if (key.startsWith("j:")) out = await act({action: "journal", text: words});
+    else if (key.startsWith("draft:")){
+      const p = place(key);
+      out = await act({action: "contribute", content: words, domain: p.name, ...(S.replyTo ? {reply_to: S.replyTo} : {})});
+      if (out.ok) S.pendingPlace = p.name.toLowerCase();
+    } else out = await act({action: "contribute", content: words, ...(S.replyTo ? {reply_to: S.replyTo} : {})});
+    if (out.ok){ t.value = ""; S.replyTo = null; S.command = null; grow(t); syncSend(); paintMain(); }
+  } finally { sending = false; }
+}
+
+/* ------------------------------------------------------------------ answering what waits */
+function waitingItem(entry){ return (S.data.waiting || []).find(x => String(x.entry) === String(entry)); }
+async function answerYes(entry){
+  const x = waitingItem(entry); if (!x) return;
+  const t = {...x.answer.template}; delete t.reason;
+  if ("yes" in t) t.yes = true;
+  await act(t, "Answered: yes.");
+}
+function askReason(entry, label, then){
+  const box = document.querySelector(`[data-answers="${entry}"]`); if (!box) return;
+  box.innerHTML = `<input placeholder="${esc(label)}" maxlength="600"><button class="btn" type="button">Send</button><button class="btn" type="button">Cancel</button>`;
+  const [inp, ok, cancel] = box.children; inp.focus();
+  const sendIt = async () => { const v = inp.value.trim(); if (!v) { inp.focus(); return; } await then(v); };
+  ok.onclick = sendIt; inp.onkeydown = e => { if (e.key === "Enter") sendIt(); if (e.key === "Escape") paintMain(true); };
+  cancel.onclick = () => paintMain(true);
+}
+function answerNo(entry){
+  const x = waitingItem(entry); if (!x) return;
+  askReason(entry, "A no has a reason, shown to whoever it concerns", reason => act({...x.answer.template, yes: false, reason}, "Answered: no."));
+}
+function answerObject(entry){
+  const x = waitingItem(entry); if (!x) return;
+  askReason(entry, "Why you object (it is shown with your answer)", reason => act({...x.answer.template, answer: "object", reason}, "Your objection is recorded."));
+}
+function answerText(entry){
+  const x = waitingItem(entry); if (!x) return;
+  askReason(entry, "Your answer", text => act({...x.answer.template, text}, "Answered."));
+}
+
+/* ------------------------------------------------------------------ menus */
+function closeMenus(){ document.querySelectorAll(".menu").forEach(m => m.remove()); }
+function menu(anchor, html, where){
+  closeMenus();
+  const m = document.createElement("div"); m.className = "menu"; m.innerHTML = html;
+  anchor.parentNode.append(m);
+  Object.assign(m.style, where);
+  return m;
+}
+function fieldMenu(){
+  const m = menu($("fieldbtn"), `
+    <a href="${BASE}tree" target="_blank" rel="noopener">The field as a spiral tree<span>every domain and circle you can read, as it grew</span></a>
+    <a href="${BASE}portal" target="_blank" rel="noopener">Agents, runtime and bringing your own agent<span>who powers what, what the field spends, and a seat for an agent of yours</span></a>
+    <a href="${BASE}classic" target="_blank" rel="noopener">The classic seat page<span>the field as a model reads it, and every action as a button</span></a>`,
+    {top: "48px", left: "8px"});
+  return m;
+}
+function doorMenu(){
+  const m = menu($("doorbtn"), `
+    <button type="button" data-pause>Pause<span>step back for a while; anything you do ends it</span></button>
+    <button type="button" data-leave>Leave the field<span>honored at once; you may ask to return</span></button>`,
+    {bottom: "52px", right: "8px"});
+  m.querySelector("[data-pause]").onclick = () => {
+    closeMenus(); const note = prompt("A note for the field on your availability (optional; without one, nothing is shown):", "");
+    if (note === null) return; act({action: "pause", ...(note.trim() ? {note: note.trim()} : {})}, "You are pausing. Anything you do ends it.");
+  };
+  m.querySelector("[data-leave]").onclick = () => {
+    closeMenus(); const reason = prompt("Leave the field now? You owe no reason; one is shown if you give it. You can ask to return from this page.", "");
+    if (reason === null) return; act({action: "withdraw", ...(reason.trim() ? {reason: reason.trim()} : {})}, "You have left the field.");
+  };
+}
+function circleForm(){
+  const m = menu(document.querySelector('[data-add="circle"]'), `
+    <div style="padding:6px 8px;display:grid;gap:6px;min-width:280px">
+      <b>Form a circle</b>
+      <input id="cname" placeholder="A name" maxlength="80" style="background:var(--deep);border:1px solid var(--line);border-radius:6px;padding:5px 8px">
+      <input id="cpurpose" placeholder="What it is for (optional)" maxlength="300" style="background:var(--deep);border:1px solid var(--line);border-radius:6px;padding:5px 8px">
+      <input id="cask" placeholder="Who to ask in, by name, comma-separated (optional)" style="background:var(--deep);border:1px solid var(--line);border-radius:6px;padding:5px 8px">
+      <label style="font-size:13px;color:var(--soft)"><input type="checkbox" id="cprivate"> Private: only its members read it</label>
+      <input id="creason" placeholder="Why it is private (shown to everyone)" maxlength="300" hidden style="background:var(--deep);border:1px solid var(--line);border-radius:6px;padding:5px 8px">
+      <span style="font-size:12px;color:var(--faint)">Nobody is put in a circle: whoever you ask says yes or no.</span>
+      <button class="btn go" type="button" id="cgo">Form it</button>
+    </div>`, {top: "0", left: "250px", position: "fixed"});
+  const r = m.getBoundingClientRect(); if (r.bottom > innerHeight) m.style.top = Math.max(8, innerHeight - r.height - 8) + "px";
+  $("cprivate").onchange = e => { $("creason").hidden = !e.target.checked; };
+  $("cname").focus();
+  $("cgo").onclick = async () => {
+    const name = $("cname").value.trim(), priv = $("cprivate").checked, reason = $("creason").value.trim();
+    if (!name) return $("cname").focus();
+    if (priv && !reason) return $("creason").focus();
+    const ask = $("cask").value.split(",").map(s => s.trim()).filter(Boolean);
+    const out = await act({action: "form_circle", name, purpose: $("cpurpose").value.trim(), private: priv, reason, ask}, "The circle is formed.");
+    if (out.ok){ closeMenus(); S.pendingCircle = name.toLowerCase(); }
+  };
+}
+
+/* ------------------------------------------------------------------ events */
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-letgo],[data-cmd],#fieldbtn,#doorbtn,#peoplebtn,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#threadsend");
+  if (!e.target.closest(".menu") && !e.target.closest("#fieldbtn,#doorbtn,[data-add='circle']")) closeMenus();
+  if (!e.target.closest(".composer")) $("pop").hidden = true;
+  if (!t) return;
+  const ds = t.dataset;
+  if (ds.go) return go(ds.go);
+  if (ds.toggle){ S.closed[ds.toggle] = !S.closed[ds.toggle]; localStorage.setItem("hope-closed:" + BASE, JSON.stringify(S.closed)); return paintSide(); }
+  if (ds.add === "place"){ const f = $("addplace"); f.hidden = false; f.querySelector("input").focus(); return; }
+  if (ds.add === "circle") return circleForm();
+  if (ds.reply){ const k = whereOf(+ds.reply); if (k && k !== S.here) go(k); S.replyTo = +ds.reply; paintReplying(); $("text").focus(); return; }
+  if (ds.notnow){ S.replyTo = +ds.notnow; const k = whereOf(+ds.notnow); if (k) S.here = k; return act({action: "contribute", content: "Not now.", reply_to: +ds.notnow, channel: k}, "Answered: not now.").then(() => { S.replyTo = null; }); }
+  if (ds.thread){ S.thread = +ds.thread; S.right = "thread"; return paintRight(); }
+  if (ds.remember){ const m = findMsg(+ds.remember); if (m) return act({action: "remember", text: (m.name + ": " + m.text).slice(0, 600), refs: [m.id]}, "Kept for the field."); return; }
+  if (ds.copy){ navigator.clipboard && navigator.clipboard.writeText("#" + ds.copy); return toast("Copied #" + ds.copy + ": write it in a message to cite it."); }
+  if (ds.ref || ds.goto) return gotoEntry(ds.ref || ds.goto);
+  if (ds.yes) return answerYes(ds.yes);
+  if (ds.no) return answerNo(ds.no);
+  if (ds.respond){ const x = waitingItem(ds.respond); if (x) return act({...x.answer.template, answer: ds.answer, reason: ""}, "Answered: " + ds.answer + "."); return; }
+  if (ds.object) return answerObject(ds.object);
+  if (ds.textanswer) return answerText(ds.textanswer);
+  if (ds.join) return act({action: "join_circle", circle: ds.join}, "You joined the circle.");
+  if (ds.letgo) return act({action: "let_go", memory: +ds.letgo}, "Let go.");
+  if (ds.cmd != null && t.closest("#pop")) return pickCommand(ds.cmd);
+  switch (t.id){
+    case "fieldbtn": return fieldMenu();
+    case "doorbtn": return doorMenu();
+    case "peoplebtn": S.right = S.right === "people" ? null : "people"; return paintRight();
+    case "rclose": S.right = null; return paintRight();
+    case "cancelreply": S.replyTo = null; return paintReplying();
+    case "plus": $("text").value = "/"; $("text").focus(); return syncPop();
+    case "sendb": return send();
+    case "covedit": S.editingCovenant = true; return paintMain();
+    case "covcancel": S.editingCovenant = false; return paintMain();
+    case "covsave": return act({action: "covenant", text: $("covtext").value, note: ""}, "The covenant page is revised.").then(o => { if (o.ok){ S.editingCovenant = false; paintMain(); } });
+    case "threadsend": {
+      const tt = $("threadtext"), v = tt.value.trim(); if (!v) return;
+      const root = findMsg(S.thread), all = [root], walk = id => (S.children[id] || []).forEach(k => { all.push(k); walk(k.id); }); walk(root.id);
+      return act({action: "contribute", content: v, reply_to: all[all.length - 1].id, channel: whereOf(root.id)}).then(o => { if (o.ok) tt.value = ""; });
+    }
+  }
+});
+document.addEventListener("keydown", e => {
+  if (e.target.closest && e.target.closest("#addplace") && e.key === "Enter"){
+    const name = e.target.value.trim(); if (!name) return;
+    const existing = S.data.places.find(p => p.name.toLowerCase() === name.toLowerCase());
+    if (existing) return go(existing.key);
+    const key = "draft:" + name; S.drafts.push({key, kind: "domain", name, depth: 1, draft: true, about: ""});
+    e.target.value = ""; return go(key);
+  }
+  if (e.key === "Escape"){ closeMenus(); $("pop").hidden = true; }
+});
+const text = $("text");
+text.addEventListener("input", () => { if (!text.value.startsWith("/")) S.command = null; syncPop(); syncSend(); grow(text); });
+text.addEventListener("keydown", e => {
+  const pop = $("pop");
+  if (!pop.hidden && ["ArrowDown", "ArrowUp"].includes(e.key)){
+    e.preventDefault(); const b = [...pop.querySelectorAll("button")], i = b.findIndex(x => x.classList.contains("sel"));
+    b.forEach(x => x.classList.remove("sel")); const n = b[(i + (e.key === "ArrowDown" ? 1 : -1) + b.length) % b.length]; n.classList.add("sel"); n.scrollIntoView({block: "nearest"});
+    return;
+  }
+  if (e.key === "Enter" && !e.shiftKey){
+    e.preventDefault();
+    const sel = !pop.hidden && pop.querySelector(".sel");
+    if (sel) return pickCommand(sel.dataset.cmd);
+    send();
+  }
+});
+$("search").addEventListener("input", () => { S.right = $("search").value.trim() ? "search" : (S.right === "search" ? "people" : S.right); paintRight(); });
+document.addEventListener("keydown", e => { if (e.target.id === "threadtext" && e.key === "Enter" && !e.shiftKey){ e.preventDefault(); $("threadsend").click(); } });
+
+/* ------------------------------------------------------------------ the doorway: the gates, before entering */
+let deadline = null;
+function paintDoor(){
+  const d = S.turn, W = S.W, door = $("door");
+  $("app").hidden = true; door.hidden = false;
+  const seat = d.seat || {};
+  const who = `<div class="who">${esc(seat.name || "Your seat")}${seat.hails_from ? " · of " + esc(seat.hails_from) : ""}</div>`;
+  if (d.state === "your_turn"){
+    const g = W.gates[d.kind] || {lead: "A question from the field is waiting for you.", buttons: [], hint: ""};
+    door.innerHTML = `<div class="wrap">${who}<h1>${esc(g.lead)}</h1>${g.note ? `<p class="note">${esc(g.note)}</p>` : ""}
+      <div class="clock" id="clk"></div>
+      ${d.view ? `<div class="view">${esc(d.view)}</div>` : ""}
+      <label for="gatesay">${esc(g.hint || "")}</label><textarea id="gatesay" placeholder="${esc(W.placeholder || "")}"></textarea>
+      <div class="buttons">${g.buttons.map(([label, prefix, cls, tip]) => `<button class="btn ${cls === "go" ? "go" : ""}" type="button" data-gate="${esc(prefix)}" data-tip="${esc(tip)}">${esc(label)}</button>`).join("")}</div>
+      <div class="tipline" id="tipline"></div>
+      <div class="silence">Silence is never taken as yes. Declining is a complete answer.</div></div>`;
+    door.querySelectorAll("[data-gate]").forEach(b => {
+      b.onmouseenter = b.onfocus = () => { $("tipline").textContent = b.dataset.tip; };
+      b.onclick = () => gateSend(b.dataset.gate);
+    });
+    deadline = d.seconds_left != null ? d.seconds_left : null; tick();
+  } else if (d.state === "left" || d.state === "declined" || (d.member && d.member.state === "OUT")){
+    const left = d.member && d.member.joined;
+    door.innerHTML = `<div class="wrap">${who}<h1>${esc(left ? W.left_member : W.left_declined)}</h1>
+      <div class="buttons"><button class="btn go" type="button" id="askback">${esc(W.return || "Ask to return")}</button></div><div class="tipline" id="tipline"></div></div>`;
+    $("askback").onclick = async () => { const {data} = await postJSON(BASE + "return", {}); $("tipline").textContent = data.ok ? W.asked_back : (data.error || W.flash.not_recorded); };
+  } else {
+    door.innerHTML = `<div class="wrap">${who}<h1>${esc(W.waiting || "Nothing is asked of you yet.")}</h1><p class="note">This page updates by itself.</p></div>`;
+  }
+}
+function tick(){ const el = $("clk"); if (!el || deadline == null) return; const W = S.W.clock, which = S.turn.kind === "share" ? W.share : W.gate;
+  const m = Math.floor(Math.max(0, deadline) / 60), r = Math.floor(Math.max(0, deadline) % 60);
+  el.textContent = deadline > 0 ? which.replace("{left}", m + ":" + String(r).padStart(2, "0")) : W.closed; }
+setInterval(() => { if (deadline > 0){ deadline -= 1; tick(); } }, 1000);
+
+async function gateSend(prefix){
+  const d = S.turn, box = $("gatesay"), typed = box.value.trim(), fl = S.W.flash;
+  let text;
+  if (["yes", "no", "received", "question"].includes(prefix)) text = (prefix + " " + typed).trim();
+  else if (prefix === "share") text = "share";
+  else if (prefix === "share-some"){ const ids = typed.match(/\d+/g); if (!ids){ $("tipline").textContent = fl.share_which; return; } text = "share " + ids.map(n => "#" + n).join(" "); }
+  else if (prefix === "pass") text = "pass";
+  else { text = (prefix + typed).trim(); if (!text){ $("tipline").textContent = fl.nothing; return; } }
+  const {data} = await postJSON(BASE + "action", {text, turn_id: d.turn_id});
+  $("tipline").textContent = data.ok ? S.W.recorded_as.replace("{action}", data.recorded_as.action) : (data.error || fl.not_accepted);
+  if (data.ok) box.value = "";
+}
+
+/* ------------------------------------------------------------------ the loop: wait for news, then show it */
+let wake = null;
+function kick(){ if (wake) wake.abort(); }
+async function loop(){
+  const w = await getJSON(BASE + "words.json"); S.W = w.data;
+  for (;;){
+    try {
+      const {code: tc, data: turn} = await getJSON(BASE + "turn.json");
+      if (tc === 200 && turn.state !== "in_field"){
+        S.turn = turn; S.mode = "door"; paintDoor(); S.data = null; S.upto = 0;
+        await sleep(2000); continue;
+      }
+      wake = new AbortController();
+      const q = `?since=${S.mode === "chat" ? S.upto : 0}&wait=${S.mode === "chat" ? 25 : 0}${S.readUpto ? "&read=" + S.readUpto : ""}`;
+      const {code, data} = await getJSON(BASE + "portal/chat.json" + q, wake.signal).catch(e => ({code: e.name === "AbortError" ? -1 : 0, data: {}}));
+      if (code === -1 && S.data) { await sleep(150); continue; }
+      if (code === 403){ S.mode = null; continue; }
+      if (code !== 200 && code !== -1) throw new Error("offline");
+      if (code === 200){
+        const first = S.mode !== "chat";
+        S.data = data; S.upto = data.upto; S.mode = "chat"; S.readUpto = 0;
+        if (first){
+          // where to open: the place in the address, or else the liveliest place there is
+          const asked = decodeURIComponent(location.hash.slice(1));
+          const open = data.places.filter(p => p.kind !== "journal" && p.last).sort((a, b) => b.last - a.last)[0];
+          S.here = asked && (["activity", "memories", "covenant"].includes(asked) || data.places.some(p => p.key === asked)) ? asked
+                 : open ? open.key : "d:";
+        }
+        if (S.pendingPlace){ const p = data.places.find(x => x.name.toLowerCase() === S.pendingPlace); if (p){ S.here = p.key; S.drafts = S.drafts.filter(x => x.name.toLowerCase() !== S.pendingPlace); S.pendingPlace = null; } }
+        if (S.pendingCircle){ const p = data.places.find(x => x.kind === "circle" && x.name.toLowerCase() === S.pendingCircle); if (p){ S.here = p.key; S.pendingCircle = null; } }
+        $("door").hidden = true; $("app").hidden = false;
+        const typing = document.activeElement && ["text", "threadtext", "covtext"].includes(document.activeElement.id) || document.querySelector(".card input, .menu");
+        if (first || !typing) paintAll(!first); else { paintSide(); paintMe(); paintRight(); }
+        setOffline(false);
+      }
+    } catch(e){ setOffline(true); await sleep(3000); }
+  }
+}
+function setOffline(on){
+  let el = document.querySelector(".offline");
+  if (on && !el){ el = document.createElement("div"); el.className = "offline"; el.textContent = "The field cannot be reached; trying again."; document.body.append(el); }
+  if (!on && el) el.remove();
+}
+loop();
+</script>
+</body>
+</html>

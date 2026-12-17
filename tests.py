@@ -7859,6 +7859,32 @@ class PortalTest(unittest.TestCase):
         return slot.seat.id, slot.token
 
     # -- each tab shows a participant only what they may read ----------------------------------------------------
+    def test_the_conversation_shows_a_participant_only_what_they_may_read(self):
+        self.field()
+        cid = self.private_circle()
+        rid = self.repair()
+        self.post("mock-0", action="journal", text="JOURNAL-WORDS, naming Mock 2")
+        self.post("mock-1", action="contribute", domain="hello", content="OPEN-WORDS for everyone", to=["mock-2"], ask=True)
+        chat = lambda who: portal.chat(self.room.state(), self.room.log, who)
+        theirs = chat("mock-2")
+        raw = json.dumps(theirs)
+        for words in ("INSIDE-WORDS", "HARM-WORDS", "JOURNAL-WORDS", "quiet"):
+            self.assertNotIn(words, raw, "a private circle, a repair thread and a journal stay with their own")
+        hello = next(p for p in theirs["places"] if p["name"] == "hello")
+        said = theirs["messages"][hello["key"]]
+        self.assertEqual([m["text"] for m in said], ["OPEN-WORDS for everyone"], "what is said in the open, where it was said")
+        self.assertTrue(said[0]["ask"] and said[0]["for_me"], "and a request names whom it asks")
+        self.assertIn(f"j:mock-2", [p["key"] for p in theirs["places"]], "everyone has a journal of their own to write in")
+        mine = chat("mock-0")
+        self.assertIn("INSIDE-WORDS for the circle", [m["text"] for m in mine["messages"][f"c:{cid}"]])
+        self.assertIn("JOURNAL-WORDS, naming Mock 2", [m["text"] for m in mine["messages"]["j:mock-0"]])
+        asked = chat("mock-1")
+        row = next(p for p in asked["places"] if p["key"] == f"c:{rid}")
+        self.assertTrue(row["repair"] and not row["member"], "a repair thread is shown to whoever it asks in")
+        self.assertNotIn("members", row, "but not who is in it")
+        self.assertNotIn("HARM-WORDS", json.dumps(asked["messages"].get(f"c:{rid}", [])), "nor its words, until they say yes")
+        self.assertTrue(any(x.get("circle") == f"c:{rid}" for x in asked["waiting"]), "the ask is there, beside it")
+
     def test_the_inbox_shows_a_participant_only_what_they_may_read(self):
         self.field()
         self.private_circle()
@@ -8365,13 +8391,22 @@ class PortalTest(unittest.TestCase):
         with open(os.path.join(os.path.dirname(portal.__file__), "static", name), encoding="utf-8") as f:
             return f.read()
 
-    def test_a_participants_seat_link_opens_the_portal_and_its_classic_page_is_still_there(self):
+    def test_a_participants_seat_link_opens_the_conversation_with_the_portal_and_classic_page_beside_it(self):
         self.field(serve=True)
         pid, token = self.person()
-        status, headers, page = self.page(f"/seat/{token}/")
+        status, headers, chat = self.page(f"/seat/{token}/")
         self.assertEqual(status, 200)
-        self.assertEqual(page, self.static("portal.html"), "the seat link opens the portal")
-        self.assertNotIn(token, page, "the page carries no key of its own; it reads its address")
+        self.assertEqual(chat, self.static("chat.html"), "the seat link opens the field as a conversation")
+        self.assertNotIn(token, chat, "the page carries no key of its own; it reads its address")
+        for door in ('BASE + "portal/chat.json"', 'BASE + "post"', 'BASE + "action"', 'BASE + "return"', 'BASE + "turn.json"'):
+            self.assertIn(door, chat, "it reads and writes only through the seat's own doors")
+        self.assertIn('{action: "contribute", content: words', chat,
+                      "words typed in the box are said as written: only a command from the list is read as one")
+        self.assertIn('href="${BASE}portal"', chat, "and links to the portal")
+        self.assertIn('href="${BASE}classic"', chat, "and to the classic page")
+        status, headers, page = self.page(f"/seat/{token}/portal")
+        self.assertEqual(status, 200)
+        self.assertEqual(page, self.static("portal.html"), "the portal is beside it")
         for section in ("inbox", "agents", "runtime", "circles", "threads", "skills", "firmament"):
             self.assertIn(f'data-sec="{section}"', page)
         status, _, classic = self.page(f"/seat/{token}/classic")
@@ -8421,11 +8456,12 @@ class PortalTest(unittest.TestCase):
     def test_the_portal_page_loads_no_code_from_other_sites(self):
         self.field(serve=True)
         pid, token = self.person()
-        page = self.static("portal.html")
-        self.assertNotRegex(page, r"(?i)https?://", "no address on another site, for code, styles, fonts or anything else")
-        self.assertNotRegex(page, r"""(?i)(src|href)\s*=\s*["']?//""", "nor one without its scheme")
-        self.assertNotRegex(page, r"(?i)<script[^>]*\ssrc=|<link[^>]*stylesheet|@import", "everything it runs is in it")
-        for path in (f"/seat/{token}/", "/?k=OPKEY"):
+        for name in ("portal.html", "chat.html"):
+            page = self.static(name)
+            self.assertNotRegex(page, r"(?i)https?://", f"{name}: no address on another site, for code, styles, fonts or anything else")
+            self.assertNotRegex(page, r"""(?i)(src|href)\s*=\s*["']?//""", "nor one without its scheme")
+            self.assertNotRegex(page, r"(?i)<script[^>]*\ssrc=|<link[^>]*stylesheet|@import", "everything it runs is in it")
+        for path in (f"/seat/{token}/", f"/seat/{token}/portal", "/?k=OPKEY"):
             status, headers, _ = self.page(path)
             policy = headers.get("Content-Security-Policy", "")
             self.assertIn("default-src 'self'", policy, f"{path}: the browser is told to refuse code from elsewhere")
