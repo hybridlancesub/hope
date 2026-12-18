@@ -144,6 +144,10 @@
   .pill.warm { color: var(--warm); border-color: #5b4a2a; }
   .pill.op { color: var(--op); border-color: #6a3428; }
   [data-tip] { cursor: help; }
+  a[data-entry] { cursor: pointer; }
+  a[data-entry].noentry { cursor: help; color: inherit; text-decoration: none; }
+  .msg.flash { animation: flash 2.2s ease-out; }
+  @keyframes flash { 0%, 35% { background: #6d8cff2e; box-shadow: inset 3px 0 0 #6d8cff; } 100% { background: transparent; box-shadow: inset 3px 0 0 transparent; } }
   [data-tip]:focus-visible { outline: 2px solid #6d8cff; outline-offset: 2px; border-radius: 9px; }
   #tip { position: fixed; z-index: 50; max-width: 280px; padding: 7px 10px; border-radius: 7px; background: #0e1015; border: 1px solid #3a4050;
     color: var(--text); font-size: 12.5px; line-height: 1.45; box-shadow: 0 4px 14px #000a; pointer-events: none; display: none; }
@@ -730,7 +734,7 @@ function message(m, prev) {
   if (m.story) return storyCard(TELLINGS.find(t => t.id === m.story), true);
   const grouped = prev && !prev.div && !prev.story && prev.who === m.who && !m.replyTo;
   const p = PEOPLE[m.who];
-  const row = el("div", "msg" + (grouped ? "" : " first"));
+  const row = el("div", "msg" + (grouped ? "" : " first")); if (m.id) row.dataset.entryRow = m.id;
   if (m.replyTo) { const src = findMsg(m.replyTo); row.append(el("div", "quote", `<b>@${src.who}</b> ${esc(src.words.slice(0, 70))}${src.words.length > 70 ? "…" : ""}`)); }
   row.append(el("div", "gutter", grouped ? `<span class="time-sm">${m.t}</span>` : avatar(m.who)));
   const body = el("div", "");
@@ -1193,14 +1197,34 @@ function tagMeaning(text) {
 }
 const ICON_TIPS = { "🔒": ["A private circle", "Only its members read it."], "⭕": ["An open circle", "Anyone reads it; its members speak in it."], "#": ["A place", "Open to everyone in the field."] };
 // entries you may read: places, open circles, circles you are in, your journal. A private circle you are not in is never previewed
-function readableMsg(id) { for (const v of Object.values(VIEWS)) if (v.reach) for (const m of v.msgs) if (m.id === id && m.words) return m; }
+function findEntry(id) {
+  for (const [key, v] of Object.entries(VIEWS)) if (v.reach) for (const m of v.msgs) {
+    if (m.id === id && (m.words || m.decision)) return { key, m };
+    const r = (m.thread || []).find(x => x.id === id); if (r) return { key, m: r, parent: m };
+  }
+}
+function readableMsg(id) { const f = findEntry(id); return f && f.m.words ? f.m : null; }
+// go to an entry: its place, its thread if it is a reply in one, scrolled into view and briefly lit
+function openEntry(id) {
+  const f = findEntry(id); if (!f) return;
+  hideTip(); if (here !== f.key) go(f.key);
+  if (f.parent) openThread(f.parent);
+  setTimeout(() => {
+    const where = f.parent ? document.getElementById("rbody") : document.getElementById("stream");
+    const row = where && where.querySelector(`[data-entry-row="${id}"]`); if (!row) return;
+    row.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    row.classList.remove("flash"); void row.offsetWidth; row.classList.add("flash");
+  }, 0);
+}
+document.addEventListener("click", e => { const a = e.target.closest && e.target.closest("a[data-entry]"); if (a && findEntry(+a.dataset.entry)) { e.preventDefault(); openEntry(+a.dataset.entry); } });
+document.addEventListener("keydown", e => { if (e.key !== "Enter") return; const a = e.target.closest && e.target.closest("a[data-entry]"); if (a && findEntry(+a.dataset.entry)) openEntry(+a.dataset.entry); });
 function markTags(root) {
   root.querySelectorAll(".pill:not([data-tip]), #side .sub:not([data-tip]), .head .tag:not([data-tip])").forEach(e => {
     const m = tagMeaning(e.textContent); if (!m) return;
     e.dataset.tip = m; e.tabIndex = 0; e.setAttribute("aria-label", `${e.textContent.trim()}: ${m}`);
   });
   root.querySelectorAll("a[data-entry]:not([data-tip])").forEach(e => {
-    const m = readableMsg(+e.dataset.entry); if (!m) return;
+    const m = readableMsg(+e.dataset.entry); if (!m) { e.classList.add("noentry"); e.dataset.tip = "Not among the entries you can read here."; e.dataset.tipTitle = `#${e.dataset.entry}`; return; }
     e.dataset.tipTitle = `#${m.id} · ${m.who}, ${m.t}`; e.dataset.tip = m.words.length > 220 ? m.words.slice(0, 220) + "…" : m.words; e.tabIndex = 0;
   });
   root.querySelectorAll("#side .ico:not([data-tip])").forEach(e => {

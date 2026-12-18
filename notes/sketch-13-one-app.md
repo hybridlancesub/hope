@@ -351,6 +351,8 @@ Tooltips go only where meaning isn't already in words, so none of them becomes f
 - **Tags and roles:** every tag, and "model" and "runs the software" beside a name, from the one list.
 - **Entry numbers:** pointing at #84 shows who wrote it, when, and its words. Only entries you may read are
   previewed; a private circle you are not in never is.
+  Clicking one goes to it: its place, or its thread if it is a reply in one, scrolled into view and lit for a
+  moment. A number you can't open doesn't look like a link.
 - **Symbols and counts in the sidebar:** 🔒, ⭕ and #, and what each gold number is counting.
 - **Buttons that ask before acting:** pointing at "Object…" or "Stand aside…" shows what it will ask, and
   "Yes, go ahead" says your yes is in the record by name and you can answer again.
