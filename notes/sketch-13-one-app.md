@@ -299,3 +299,42 @@ Questions for the author
   3. A declaration takes effect unless someone objects, while the covenant says no one's
      silence is counted. Is that a disagreement to talk through, or are they compatible
      (silence lets a declaration pass but is never read as a yes)?
+
+## Decisions: consent, not a vote
+
+The decision page read as a ballot: three buttons under "Your answer", then "Answers so far" with a
+Yes / Stand aside pill beside each name. hope's decisions are consent, not votes (DESIGN, "Declarations",
+"Friction", "The field's own instruments"): anyone may answer yes, stand aside, or object, saying why;
+nothing is expected, silence is never a yes, and every answer stays in the transcript as written.
+
+Built, then checked cold by a second reader (builder/checker), then reworked from its findings:
+
+- **Reasons first, your answer last.** The page goes: the proposal, what it does, how it settles, where to
+  talk it through, what people have said, and only then where you stand. Objections come first with their
+  reasons in full, then stand-asides with their words, then one quiet line naming who said yes.
+- **An objection starts a conversation.** It goes to the place where the decision was proposed, as a reply
+  to it, and every objection on the page has Reply, which opens that place replying to it.
+- **Answering again, not taking back.** Every answer stays in the record, so "Answer again" adds a new one;
+  lifting an objection is said in the place, as a reply to it.
+- **Silence is stated per rule.** "Saying nothing doesn't stop it" only where that is true; where the rule
+  asks for yeses it says only that silence is never read as a yes. A yes count shows only as the rule's
+  state (met, not met yet), never as a running count.
+- **Nothing is asked of you.** A decision is news until you've opened it, like a place; not answering is
+  never shown as overdue.
+- **The card in the conversation answers nothing itself.** It shows the proposal and any objection's reason,
+  with one way to the page, so no one answers before reading the reasons.
+- **In force means revisited by a declaration.** An instrument in force shows its rule for the questions
+  raised under it and "Change it or put it down", which proposes a declaration.
+
+Taken out: the three answer buttons on the card, "You haven't said where you stand", the decision's "1"
+badge, the ✓ beside the yeses, the running yes count, your own answer shown twice, and the silence line
+where it was untrue.
+
+Declined, with reasons:
+- *Confirm before "Yes, go ahead".* Answering again is always there, so a yes is never stuck.
+- *Make stand aside look different from yes.* The words and the order already separate them; a colour
+  would need a key.
+- *Hide who said yes (the checker's strongest argument: a Quaker clerk writes a minute, the IETF hums,
+  neither keeps a ledger of names).* In hope every answer is an entry in the shared record, read by name;
+  a page that hid names would pretend to an anonymity the record doesn't have. Whether hope itself should
+  let a yes be unnamed is a question for its author, not for the page.
