@@ -578,7 +578,7 @@ function renderMap(shares, priv, up, total, hl) {
   // if none fits, the name alone; if that cannot fit either, the name waits for hover and focus
   const scr = ([x, y]) => [tx + s * x, ty + s * y], hit = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
   const [PX, PY] = scr([0, 0]), solid = pts.map(q => { const [X, Y] = scr(q); return { x0: X - 31, x1: X + 31, y0: Y - 31, y1: Y + 31 }; });
-  const own = S.circles.map((c, i) => { const [X, Y] = scr(pts[i]); return marks(c).filter(m => m.map !== false).map((m, j) => { const a = (-25 + j * 32) * Math.PI / 180, bx = X + 33 * Math.cos(a), by = Y + 33 * Math.sin(a); return { x0: bx - 13, x1: bx + 13, y0: by - 13, y1: by + 13 }; }); });
+  const own = S.circles.map((c, i) => { const [X, Y] = scr(pts[i]); return marks(c).filter(m => m.map !== false).map((m, j) => { const [ox, oy] = badgeAt(j), bx = X + ox, by = Y + oy; return { x0: bx - 13, x1: bx + 13, y0: by - 13, y1: by + 13 }; }); });
   solid.push({ x0: PX - 44, x1: PX + 44, y0: PY - 44, y1: PY + 44 }, { x0: PX - 115, x1: PX + 115, y0: PY + 44, y1: PY + 64 },
              { x0: 0, x1: 64, y0: H - 64, y1: H }, { x0: seen - 330, x1: seen, y0: H - 58, y1: H });
   if (hl && hl.touches.length > 1) solid.push({ x0: 0, x1: 380, y0: 0, y1: 40 });
@@ -605,7 +605,7 @@ function renderMap(shares, priv, up, total, hl) {
     }
     // the chosen circle's frame holds the circle, its marks and its name; nothing else may sit inside it
     if (c.id === SEL) {
-      const d = { x0: X - 46, x1: X + 46, y0: Y - 46, y1: Y + 46 }, b = got ? got.b : d;
+      const d = { x0: X - 46, x1: X + 53, y0: Y - 53, y1: Y + 46 }, b = got ? got.b : d;
       FRAME = { x0: Math.min(d.x0, b.x0) - 8 - X, x1: Math.max(d.x1, b.x1) + 8 - X, y0: Math.min(d.y0, b.y0) - 6 - Y, y1: Math.max(d.y1, b.y1) + 6 - Y };
       taken.push({ x0: FRAME.x0 + X, x1: FRAME.x1 + X, y0: FRAME.y0 + Y, y1: FRAME.y1 + Y });
     } else if (got) taken.push(got.b);
@@ -639,7 +639,7 @@ function renderMap(shares, priv, up, total, hl) {
       <circle r="21" class="dot${quiet ? " quiet" : ""}"/>
       ${SEL === c.id && FRAME ? (() => { const { x0, x1, y0, y1 } = FRAME, a = 14, f = v => v.toFixed(1);
           return `<path class="selframe" d="M${f(x0)} ${f(y0 + a)} V${f(y0)} H${f(x0 + a)} M${f(x1 - a)} ${f(y0)} H${f(x1)} V${f(y0 + a)} M${f(x1)} ${f(y1 - a)} V${f(y1)} H${f(x1 - a)} M${f(x0 + a)} ${f(y1)} H${f(x0)} V${f(y1 - a)}"/>`; })() : ""}
-      ${badges.map(([g, col, t], j) => { const a = (-25 + j * 32) * Math.PI / 180; return `<g transform="translate(${(33 * Math.cos(a)).toFixed(1)} ${(33 * Math.sin(a)).toFixed(1)})"><circle r="12" class="badge" stroke="${col}"/><text text-anchor="middle" y="4.5" font-size="12">${g}</text><title>${esc(t)}</title></g>`; }).join("")}
+      ${badges.map(([g, col, t], j) => { const [ox, oy] = badgeAt(j); return `<g transform="translate(${ox.toFixed(1)} ${oy.toFixed(1)})"><circle r="12" class="badge" stroke="${col}"/><text text-anchor="middle" y="4.5" font-size="12">${g}</text><title>${esc(t)}</title></g>`; }).join("")}
       ${labels(i, ...scr(pts[i]))}
     </g>`;
   }).join("");
@@ -702,6 +702,9 @@ document.getElementById("legend").innerHTML = keyHtml();
 // ---------- zoom and pan ----------
 const Z = { k: 1, x: 0, y: 0 }; let DRAG = null, DRAGGED = false, ZRAF = 0;
 function mapRedraw() { if (ZRAF) return; ZRAF = requestAnimationFrame(() => { ZRAF = 0; if (VIEW === "map" && MAPARGS.length) renderMap(...MAPARGS); }); }
+// where a circle's marks sit: spaced around its upper right so each shows whole;
+// only when zoomed all the way out do they draw in close and overlap, as a stack
+const badgeAt = j => { const tight = Z.k <= .36, R = tight ? 33 : 39, a = (tight ? -25 + j * 22 : -40 + j * 40) * Math.PI / 180; return [R * Math.cos(a), R * Math.sin(a)]; };
 function zoomAt(f, mx, my) { const k2 = Math.max(.35, Math.min(5, Z.k * f)); Z.x = mx - k2 * (mx - Z.x) / Z.k; Z.y = my - k2 * (my - Z.y) / Z.k; Z.k = k2; mapRedraw(); }
 const MAPEL = document.getElementById("map");
 MAPEL.addEventListener("wheel", e => { e.preventDefault(); const r = MAPEL.getBoundingClientRect(); zoomAt(Math.exp(-e.deltaY * .0015), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
@@ -790,6 +793,9 @@ function selftest() {
       const fb = fr && fr.getBoundingClientRect(), nb = nm && nm.getBoundingClientRect();
       ok("the chosen circle's frame holds its name", !SEL || !nm || (fb && nb.left >= fb.left - 1 && nb.right <= fb.right + 1 && nb.top >= fb.top - 1 && nb.bottom <= fb.bottom + 1)); }
     ok("no NaN or undefined anywhere on the page", !/NaN|undefined/.test(document.body.innerText.replace(document.getElementById("selftest").innerText, "")) && !/NaN|undefined/.test(document.getElementById("energy").innerHTML));
+    { let clash = 0; document.querySelectorAll(".node").forEach(n => { const bs = [...n.querySelectorAll(":scope > g > circle.badge")].map(b => b.getBoundingClientRect());
+        bs.forEach((a, i) => bs.slice(i + 1).forEach(b => { if (Math.hypot(a.x - b.x, a.y - b.y) < a.width - 1) clash++; })); });
+      ok("a circle's marks show whole, never overlapping, unless zoomed all the way out", Z.k <= .36 || !clash, clash + " overlaps"); }
     ok("only the chosen circle has a frame", document.querySelectorAll(".selframe").length === (SEL ? 1 : 0) && (!SEL || !!document.querySelector(`.node[data-sel="${SEL}"] .selframe`)));
     ok("no headcount drawn inside circles", ![...document.querySelectorAll(".node")].some(n => /^\d+$/.test([...n.querySelectorAll(":scope > text")].map(t => t.textContent).join("").trim().split(/\s/)[0] || "")));
   }
