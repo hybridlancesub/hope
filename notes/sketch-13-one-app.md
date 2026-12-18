@@ -358,3 +358,19 @@ Tooltips go only where meaning isn't already in words, so none of them becomes f
   "Yes, go ahead" says your yes is in the record by name and you can answer again.
 - **The browser's own tooltips** (the Key, the people button, +, send, search, the field's name) now use
   the same look and can be reached by keyboard.
+
+## Every link goes somewhere
+
+An audit clicked every visible link and button on every page (about 1,500 clicks) and recorded what each
+did. Nothing went to the wrong place. What did nothing, or less than it said, is fixed:
+- A message's own number on its toolbar now cites it: "#57" goes into your message, and links once sent.
+- 👥 and 🎨 Key close their panel when it is already open.
+- A memory's "See where" goes to the entry it was kept from, not just the place.
+- "Read" and "Open" (a covenant version, a skill, the invitation, a private place or journal you chose to
+  read) show the thing itself in the right-hand panel instead of a one-line notice.
+- "Invite someone" (People panel, Doorway) starts an invitation with a personal note, `/invite`, as
+  hope's design has it.
+- In the earlier sky, clicking a ⚡ line selected it and the same click cleared it again. It stays now.
+
+What still does nothing, on purpose: the page you are on, a filter or tab already chosen, and Send with
+nothing written.
