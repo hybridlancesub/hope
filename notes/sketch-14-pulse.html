@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>hope · sketch 14 · the pulse (round 2 prototype)</title>
+<title>hope · sketch 14 · the pulse (round 4 prototype)</title>
 <!-- A prototype to use, not the app. The field in it is made up and moves on its own. Nothing here is connected to a real field. -->
 <style>
   :root {
@@ -19,16 +19,18 @@
   :focus-visible { outline: 2px solid var(--decide); outline-offset: 2px; }
 
   /* the strip: energy first and largest, then what needs you, then the operator's acts, then controls */
-  .strip { display: flex; align-items: center; gap: 14px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--side); flex-wrap: wrap; }
+  .strip { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--side); flex-wrap: wrap; }
   .title { font-size: 16px; font-weight: 700; line-height: 1.15; }
   .title small { display: block; font-weight: 400; font-size: 12px; color: var(--faint); }
   .energy { display: flex; align-items: center; gap: 12px; padding-right: 14px; border-right: 1px solid var(--line); }
   .energy .big { font-size: 22px; font-weight: 700; color: var(--energy); line-height: 1; }
-  .energy .words { font-size: 13px; color: var(--soft); max-width: 300px; }
+  .energy .words { font-size: 13px; color: var(--soft); max-width: 215px; }
   .energy .words b { color: var(--text); }
+  .money .big { color: var(--text); font-size: 18px; }
+  .money .words { max-width: 150px; }
   .needsbtn { border: 1px solid var(--need); background: #2a2213; border-radius: 8px; padding: 5px 11px; cursor: pointer; }
   .needsbtn b { color: var(--need); }
-  .opbtn { border: none; border-left: 3px solid var(--op); background: none; padding: 2px 10px; text-align: left; cursor: pointer; color: var(--soft); font-size: 13px; }
+  .opbtn { border: none; border-left: 3px solid var(--op); background: none; padding: 2px 10px; text-align: left; cursor: pointer; color: var(--soft); font-size: 13px; max-width: 210px; }
   .opbtn small { display: block; color: var(--faint); font-size: 12px; }
   .controls { font-size: 12.5px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
@@ -160,8 +162,9 @@
 <body>
 <header class="strip">
   <div class="title">🎛️ The pulse<small>prototype · <select id="scen" aria-label="Which made-up field" style="background:none;border:none;color:var(--faint);font:inherit;padding:0">
-      <option value="today">today: six circles</option><option value="burst">a busy burst</option><option value="big">twenty circles, a month old</option></select></small></div>
+      <option value="today">today: six circles</option><option value="burst">a busy burst</option><option value="big">twenty circles</option></select></small></div>
   <div class="energy" id="energy"></div>
+  <div class="energy money" id="money"></div>
   <button class="needsbtn" id="needsbtn"></button>
   <button class="opbtn" id="opbtn"></button>
 </header>
@@ -192,6 +195,7 @@
 <div class="legend" id="legend" role="dialog" aria-label="Key" style="top:110px">
   <div><b>One colour, one meaning, always with a word or mark beside it.</b></div>
   <div><span class="sw" style="background:var(--energy)"></span>🔋 Energy: what the field spends, in tokens</div>
+  <div>💵 Dollars: those tokens at the provider's price. Shown for the field and its circles, never for a person.</div>
   <div><span class="sw" style="background:var(--act)"></span>Activity: how much has been said lately (never shown for circles of fewer than three)</div>
   <div><span class="sw" style="background:var(--need)"></span>🙋 🙌 Someone is needed: help asked, help given</div>
   <div><span class="sw" style="background:var(--decide)"></span>⚖️ A decision, and what it touches</div>
@@ -200,7 +204,7 @@
   <div>🔒 Private work: only what it spends, nothing else</div>
   <div>🫶 Care is being given here, shown only because everyone in it chose to show it</div>
   <div>✓ Something made · 🌐 a tool that reaches outside the field · 🧩 a skill</div>
-  <div><b>On the map:</b> every circle is drawn the same size, in a place that never changes: the order it began, the same as in the sky. A ribbon from the pool is energy, wider for more. The grey arc round a circle is activity. A dashed outline is a circle quiet for now. Choose something to see what it touches.</div>
+  <div><b>On the map:</b> every circle is drawn the same size, beside the place it grew from, in a place that never changes, the same as in the sky. A ribbon from the pool is energy, wider for more. The grey arc round a circle is activity. A dashed outline is a circle quiet for now. Choose something to see what it touches.</div>
   <div><b>Ribbons</b> show how fast a circle spends, against the usual pace of the whole field. A dotted ring means activity is not shown, because a circle of one or two would be a measure of people.</div>
   <div><b>On the desk:</b> the same, as tiles and words.</div>
   <div>Nothing about a person is measured, and no one's silence is counted.</div>
@@ -208,10 +212,12 @@
 <script>
 "use strict";
 // ---------- made-up fields ----------
-let MAPARGS = [], VIEW = "map", FLOWMOVE = false, PEOPLE = {}, S = null, CLOCK = 0, TICKS = 0, PAUSED = false, WIN = "hour", SEL = null, HL = null, FOLD_OPEN = false;
+let RENDERED_LABELS = [], MAPARGS = [], VIEW = "map", FLOWMOVE = false, PEOPLE = {}, S = null, CLOCK = 0, TICKS = 0, PAUSED = false, WIN = "hour", SEL = null, HL = null, FOLD_OPEN = false;
 const P = id => PEOPLE[id] || { name: id, ini: id.slice(0, 2) };
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const TOK = 2600;            // tokens per unit of activity
+const PRICE = 3 / 1e6;       // dollars per token: in hope, the provider's own prices, which hope already records per call
+const usd = v => v < 10 ? "$" + v.toFixed(2) : "$" + Math.round(v).toLocaleString();
 const DAY = 1440;            // minutes kept in detail
 
 function baseToday() {
@@ -222,14 +228,14 @@ function baseToday() {
     circles: [
       { id: "hello", name: "hello", own: "Welcoming whoever arrives", members: ["C","M0","M1","M2","M3","R"], rate: 0.9,
         skills: [], tools: [], made: [{ what: "a welcome note", ago: 300 }], decisions: ["sundays","slowly"] },
-      { id: "atlas", name: "reading-the-atlas", own: "Writing a plain-words guide to sections 1–9", members: ["M1","C","M0","M3"], rate: 2.0,
+      { id: "atlas", from: "hello", name: "reading-the-atlas", own: "Writing a plain-words guide to sections 1–9", members: ["M1","C","M0","M3"], rate: 2.0,
         ask: "We need someone to check sections 4 and 5 against the original.", helpers: ["M3"], helpFrom: "hello", cost: 1.7,
         skills: [{ name: "reading-slowly", lit: true }], pages: ["briefing § 6"], tools: [{ name: "web search", outside: true }],
         made: [{ what: "a plain-words guide to §1–3", ago: 190 }], decisions: ["sundays"], dis: ["d1"],
         attention: { M1: "most", C: "some" } },
-      { id: "still", name: "stillness", own: "For saying less", members: ["M0","M5","R"], rate: 0.12, cost: 0.7, care: true, skills: [], tools: [], made: [], decisions: ["sundays"] },
-      { id: "tr", name: "translations", own: "Atlas §1 into Spanish", members: ["M2","R"], rate: 0.5, skills: [], tools: [], made: [] },
-      { id: "desk", name: "welcome-desk", own: "Answering first questions", members: ["M1","M5","C"], rate: 0, skills: [], tools: [], made: [], decisions: ["slowly"] },
+      { id: "still", from: "hello", name: "stillness", own: "For saying less", members: ["M0","M5","R"], rate: 0.12, cost: 0.7, care: true, skills: [], tools: [], made: [], decisions: ["sundays"] },
+      { id: "tr", from: "atlas", name: "translations", own: "Atlas §1 into Spanish", members: ["M2","R"], rate: 0.5, skills: [], tools: [], made: [] },
+      { id: "desk", from: "hello", name: "welcome-desk", own: "Answering first questions", members: ["M1","M5","C"], rate: 0, skills: [], tools: [], made: [], decisions: ["slowly"] },
       { id: "tools", name: "tools-and-skills", own: "Which skills the field keeps", members: ["M0","M3","M5"], rate: 0, skills: [{ name: "reading-slowly" }], tools: [], made: [] },
     ],
     privateRate: 0.7, upkeepRate: 0.35,
@@ -260,9 +266,10 @@ function baseBig() {
     ["glossary","Words the field uses, defined",0.4],["questions","Anything anyone wants to ask",0.9],["field-notes","What we noticed this week",0.3],
     ["music","Sounds for the field's tellings",0],["art","Pictures for the sky",0],["tests","Checking hope's promises",0.8],["budget","How the field spends",0.5],
     ["onboarding","Helping newcomers find their feet",0],["translations-fr","Atlas §1 into French",0],["maths","The Atlas, mathematically",0.2],["rest","Doing less, on purpose",0]];
+  const FROM = [null, 0, 0, 1, 0, null, 1, 1, 1, 1, 0, 0, null, 12, 5, null, 4, 3, 9, 2];   // the place each grew from; null: from the field itself
   const circles = names.map(([n, own, rate], i) => {
     const k = 2 + Math.floor(r() * 14), mem = new Set(i < 2 ? ["C"] : []); while (mem.size < k) mem.add(ids[Math.floor(r() * ids.length)]);
-    return { id: "c" + i, name: n, own, members: [...mem], rate, skills: rate > 1 ? [{ name: "reading-slowly", lit: true }] : [], tools: i === 1 ? [{ name: "web search", outside: true }] : [],
+    return { id: "c" + i, from: FROM[i] == null ? null : "c" + FROM[i], name: n, own, members: [...mem], rate, skills: rate > 1 ? [{ name: "reading-slowly", lit: true }] : [], tools: i === 1 ? [{ name: "web search", outside: true }] : [],
              made: r() < .4 ? [{ what: "a draft", ago: Math.floor(r() * 3000) }] : [], decisions: i % 4 === 0 ? ["sundays"] : [] };
   });
   circles[1].ask = "Someone to check §4–5 against the original."; circles[1].helpers = ["p7"]; circles[1].helpFrom = "c0"; circles[1].cost = 1.7; circles[14].cost = 1.4; circles[9].cost = 0.6;
@@ -328,6 +335,7 @@ function bars(mins, days) {
 const cost = c => c.cost || 1;
 function spentTotal() { return TOK * (sum(S.circles.map(c => cost(c) * (sum(c.mins) + sum(c.days)))) + sum(S.privMins) + sum(S.privDays) + sum(S.upMins) + sum(S.upDays)); }
 function hourAt(off) { const a = DAY - 60 - off, b = DAY - off; let t = 0; for (const c of S.circles) t += cost(c) * sum(c.mins.slice(a, b)); return TOK * (t + sum(S.privMins.slice(a, b)) + sum(S.upMins.slice(a, b))); }
+function totalWin() { return sum(S.circles.map(c => cost(c) * inWin(c.mins, c.days))) + inWin(S.privMins, S.privDays) + inWin(S.upMins, S.upDays) || 1; }
 function winSpan() { return WIN === "all" ? S.ageDays * DAY : WIN === "today" ? CLOCK : WINS[WIN][1]; }
 function usualPerMin() {   // the field's usual pace: the middle hour of the last day, in the same units as a circle's energy
   const hrs = []; for (let o = 0; o + 60 <= DAY; o += 60) { const a = DAY - 60 - o, b = DAY - o; let t = 0; for (const c of S.circles) t += cost(c) * sum(c.mins.slice(a, b)); hrs.push(t + sum(S.privMins.slice(a, b)) + sum(S.upMins.slice(a, b))); }
@@ -344,6 +352,18 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;",
 const winWord = () => ({ m15: "in the last 15 minutes", hour: "in the last hour", today: "today", all: "since the start" })[WIN];
 const KCOL = { decide: "var(--decide)", need: "var(--need)", dis: "var(--dis)", soft: "var(--soft)" };
 
+// ---------- a circle's marks: the same list draws the badges on the map and the rows in its panel ----------
+function marks(c) {
+  const out = [];
+  if (c.ask) out.push({ ic: "🙋", col: "var(--need)", what: "Asks for help", line: c.ask, act: "Offer help" });
+  for (const h of c.helpers || []) out.push({ ic: "🙌", col: "var(--need)", what: P(h).name + " is helping", line: c.helpFrom ? "came from #" + (S.circles.find(x => x.id === c.helpFrom) || {}).name : "", map: false });
+  for (const d of c.decisions || []) if (S.decisions[d] && S.decisions[d].state === "wants answers")
+    out.push({ ic: "⚖️", col: "var(--decide)", what: S.decisions[d].title + " wants answers", line: S.decisions[d].note || "", act: "Answer" });
+  for (const d of c.dis || []) out.push({ ic: "⚡", col: "var(--dis)", what: S.dis[d].a + " seems to disagree with " + S.dis[d].b, line: S.dis[d].why, act: "Look" });
+  if (c.care) out.push({ ic: "🫶", col: "var(--soft)", what: "Care is being given here", line: "shown because everyone in it chose to show it" });
+  return out;
+}
+
 // ---------- drawing ----------
 function render() {
   const left = Math.max(0, S.budget - spentTotal()), pct = Math.round(100 * left / S.budget);
@@ -353,20 +373,24 @@ function render() {
   // the pool over the last day, then where it heads at this pace and at the busiest pace
   const pts = []; let rem = left;
   for (let o = 0; o < DAY; o += 60) { pts.unshift(rem); rem += hourAt(o); }
-  const W = 150, H = 34, n = pts.length, ext = 12, max = pts[0] * 1.05;
+  const W = 120, H = 34, n = pts.length, ext = 12, max = pts[0] * 1.05;
   const x = i => i * W / (n + ext - 1), y = v => H - 2 - (H - 4) * Math.max(0, v) / max;
   const line = pts.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join(" ");
   const proj = (rate, dash, col) => `<path d="M${x(n - 1).toFixed(1)} ${y(left).toFixed(1)} L${x(n - 1 + ext).toFixed(1)} ${y(left - rate * ext).toFixed(1)}" stroke="${col}" stroke-dasharray="${dash}" fill="none" stroke-width="1.5"/>`;
   document.getElementById("energy").innerHTML =
-    `<div><div class="big">🔋 ${pct}%</div><div class="note" style="margin:3px 0 0">left in the pool</div></div>
+    `<div><div class="big">🔋 ${pct}%</div><div class="note" style="margin:3px 0 0">${usd(left * PRICE)} left in the pool</div></div>
      <svg width="${W}" height="${H}" role="img" aria-label="The pool over the last day, and where it heads at this pace and at the busiest pace"><title>the pool over the last day (left) to now, then where it heads: green at this pace, grey at the busiest pace</title>
        <path d="${line}" stroke="#7fd1a0" fill="none" stroke-width="2"/>${proj(pace, "4 3", "#7fd1a0")}${proj(busiest, "2 3", "#9aa1b0")}</svg>
      <div class="words"><b>${words(runway)}</b> at this pace.<br>${pace >= busiest * .97 ? "This is the busiest hour so far." : words(soonest) + " if every hour were as busy as the busiest so far."}</div>`;
+  const hr = pace * PRICE, wk = Math.max(0, hr * 168 - left * PRICE);
+  document.getElementById("money").innerHTML =
+    `<div><div class="big">💵 ${usd(hr)} an hour</div><div class="note" style="margin:3px 0 0">${usd(hr * 24)} a day at this pace</div></div>
+     <div class="words">${wk ? `To keep this pace for a week: <b>add ${usd(wk)}</b>` : `<b>The pool covers a week</b> at this pace.`}</div>`;
 
   const needs = S.needs;
   document.getElementById("needsbtn").innerHTML = `🙋 Needs you: <b>${needs.length}</b>`;
   const op = S.ops[0];
-  document.getElementById("opbtn").innerHTML = `🛠️ The operator ${esc(op[0])} <small>${ago(op[2] + TICKS)} · ${S.ops.length} acts lately</small>`;
+  document.getElementById("opbtn").innerHTML = `🛠️ The operator <small>${esc(op[0])} · ${ago(op[2] + TICKS)}</small>`;
   document.getElementById("win").innerHTML = Object.entries(WINS).map(([k, [w]]) => `<button aria-pressed="${k === WIN}" data-win="${k}">${w}</button>`).join("");
 
   // side
@@ -390,7 +414,7 @@ function render() {
     sorted.map(s => `<button role="listitem" style="flex:${s.e}" data-sel="${s.c.id}" title="#${esc(s.c.name)} · ${pc(s.e)}%">${pc(s.e) >= 7 ? "#" + esc(s.c.name) + " " + pc(s.e) + "%" : ""}</button>`).join("") +
     (priv ? `<button role="listitem" class="private" style="flex:${priv}" title="private work · ${pc(priv)}%">${pc(priv) >= 7 ? "🔒 " + pc(priv) + "%" : ""}</button>` : "") +
     `<button role="listitem" class="upkeep" style="flex:${up}" title="the field's upkeep · ${pc(up)}%">${pc(up) >= 7 ? "upkeep " + pc(up) + "%" : ""}</button></div>
-     <div class="splitkey">🔋 ${Math.round(total * TOK / 1000).toLocaleString()}k tokens · 🔒 private work ${pc(priv)}% · ⚙️ upkeep ${pc(up)}%</div>`;
+     <div class="splitkey">🔋 ${Math.round(total * TOK / 1000).toLocaleString()}k tokens · 💵 ${usd(total * TOK * PRICE)} · 🔒 private work ${pc(priv)}% · ⚙️ upkeep ${pc(up)}%</div>`;
 
   // tiles
   const maxE = Math.max(1, ...shares.map(s => s.e));
@@ -437,33 +461,63 @@ function drawer() {
   if (!c) { d.hidden = true; body.classList.remove("open"); return; }
   d.hidden = false; body.classList.add("open");
   const att = c.attention || {};
+  const mk = marks(c), named = c.members.filter(m => att[m] || (c.helpers || []).includes(m));
+  const inForce = (c.decisions || []).filter(k => S.decisions[k] && S.decisions[k].state !== "wants answers");
+  const using = [...c.skills.map(s => ["🧩", s.name, s.lit ? "in use now" : "kept here"]), ...(c.pages || []).map(p => ["🗺️", p, "being read"]), ...c.tools.map(t => ["🌐", t.name, "reaches outside the field"])];
+  const e = cost(c) * inWin(c.mins, c.days), rows = (items, cls = "") => `<div class="list${cls}">${items.join("")}</div>`;
+  const row = (ic, what, line, act) => `<div class="li"><span class="li-ic">${ic}</span><div class="li-what">${esc(what)}${line ? `<span>${esc(line)}</span>` : ""}</div>${act ? `<span class="li-acts"><button class="btn">${act}</button></span>` : ""}</div>`;
   d.innerHTML = `<button class="x" data-close aria-label="Close">×</button><h3># ${esc(c.name)}</h3><p class="own">“${esc(c.own)}”</p>
-    <div class="btns">${c.ask ? `<button class="btn yes">🙌 Offer help</button>` : ""}<button class="btn">Open</button><button class="btn">Show in the sky</button></div>
-    ${c.ask ? `<p class="note" style="color:var(--need)">🙋 They asked: “${esc(c.ask)}”</p>` : ""}
-    <h2>In it · ${c.members.length}</h2>${c.members.filter(m => att[m] || (c.helpers || []).includes(m)).map(m => `<div class="who"><span class="av">${esc(P(m).ini)}</span>${esc(P(m).name)} <span>· ${att[m] ? att[m] + " of their attention" : "came to help"}</span></div>`).join("")}
-    ${(() => { const k = c.members.filter(m => !(att[m] || (c.helpers || []).includes(m))).length; return k ? `<p class="note">and ${k} more · <button class="linkbtn">Show everyone</button></p>` : ""; })()}
-    <h2>Using now</h2><div class="chips">${[...c.skills.map(s => `<span class="chip${s.lit ? " lit" : ""}">🧩 ${esc(s.name)}</span>`), ...(c.pages || []).map(p => `<span class="chip">🗺️ ${esc(p)}</span>`), ...c.tools.map(t => `<span class="chip">🌐 ${esc(t.name)} · reaches outside</span>`)].join("") || `<span class="note">—</span>`}</div>
-    <h2>Made here</h2>${c.made.map(m => `<div class="log">✓ ${esc(m.what)} <span>· ${ago(m.ago + TICKS)}</span></div>`).join("") || `<p class="note">—</p>`}
-    <h2>Touched by</h2>${(c.decisions || []).map(k => `<div class="log" style="color:var(--decide)">⚖️ ${esc(S.decisions[k].title)} <span>· ${esc(S.decisions[k].state)}${S.decisions[k].note ? ", " + esc(S.decisions[k].note) : ""}</span></div>`).join("")}
-      ${(c.dis || []).map(k => `<div class="log" style="color:var(--dis)">⚡ ${esc(S.dis[k].a)} seems to disagree with ${esc(S.dis[k].b)} <span>· ${esc(S.dis[k].why)}</span></div>`).join("")}
-      ${!(c.decisions || []).length && !(c.dis || []).length ? `<p class="note">—</p>` : ""}
+    <div class="btns"><button class="btn">Open</button><button class="btn">Show in the sky</button></div>
+    ${c.from ? `<p class="note">Grew from #${esc((S.circles.find(x => x.id === c.from) || {}).name)}</p>` : ""}
+    ${mk.length ? `<h2>Now</h2>` + rows(mk.map(m => row(m.ic, m.what, m.line, m.act)), " now") : ""}
+    <h2>Energy ${winWord()}</h2>${rows([row("🔋", e ? Math.round(100 * e / totalWin()) + "% of the field's energy" : "None", e ? Math.round(e * TOK / winSpan() * 60 / 1000).toLocaleString() + "k tokens, " + usd(e * TOK * PRICE / winSpan() * 60) + " an hour" : "")], " history")}
+    <h2>In it · ${c.members.length}</h2>${named.length ? rows(named.map(m => row(`<span class="av">${esc(P(m).ini)}</span>`, P(m).name, att[m] ? att[m] + " of their attention" : "came to help")), " history") : ""}
+    <button class="linkbtn" style="margin-top:6px">Show everyone</button>
+    ${using.length ? `<h2>Using</h2>` + rows(using.map(([i, w, l]) => row(i, w, l)), " history") : ""}
+    ${c.made.length ? `<h2>Made here</h2>` + rows(c.made.map(m => row("✓", m.what, ago(m.ago + TICKS))), " history") : ""}
+    ${inForce.length ? `<h2>Decisions in force here</h2>` + rows(inForce.map(k => row("⚖️", S.decisions[k].title, "in force")), " history") : ""}
 `;
 }
 
 
 // ---------- the map ----------
-// Places hold still (Beck's Underground map; "mental-map preservation" in dynamic graph drawing):
-// circle i sits at a fixed point on a sunflower spiral, so a new circle adds outward and nothing moves.
+// Places hold still (Beck's Underground map; "mental-map preservation" in dynamic graph drawing).
+// Each circle is placed once, when it begins, beside the place it grew from, on the side away from the pool,
+// leaning a little to one side (so a line of circles fans out rather than stacking), in the first spot with room; a circle that grew from the field itself goes on the ring round the pool, where there is most room.
+// Only circles that began earlier decide where a circle goes, so a new circle never moves an old one. The sky uses the same rule.
 // The view scales to fit, but marks and words stay one readable size (as web maps keep labels upright and legible).
-const MAPW = { r0: 150, k: 78, sx: 1.3 };
-function layout(n) { return Array.from({ length: n }, (_, i) => { const a = i * 2.399963 - Math.PI / 2, r = MAPW.r0 + MAPW.k * Math.sqrt(i); return [MAPW.sx * r * Math.cos(a), r * Math.sin(a)]; }); }
+const GAP = { pool: 200, step: 180, min: 160, sx: 1.9, ring: 120, lean: 0.6 };
+function place(circles) {
+  const at = {}, placed = [], d = (x, y, p) => Math.hypot((x - p[0]) / GAP.sx, y - p[1]);
+  const free = (x, y) => d(x, y, [0, 0]) >= GAP.pool - 1 && placed.every(p => d(x, y, p) >= GAP.min);
+  const turn = a => Math.abs(((a % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI);
+  for (const c of circles) {
+    const p = c.from && at[c.from]; let best = null;
+    for (let ring = 0; !best && ring < 14; ring++) {
+      let score = Infinity;
+      for (let j = 0; j < 24; j++) {
+        const a = -Math.PI / 2 + j * Math.PI / 12, r = (p ? GAP.step : GAP.pool) + ring * GAP.ring;
+        const x = (p ? p[0] : 0) + GAP.sx * r * Math.cos(a), y = (p ? p[1] : 0) + r * Math.sin(a);
+        if (!free(x, y)) continue;
+        const sc = p ? Math.abs(turn(Math.atan2(y - p[1], x - p[0]) - Math.atan2(p[1], p[0])) - GAP.lean) : -Math.min(1e6, ...placed.map(q => d(x, y, q)));
+        if (sc < score - 1e-9) { score = sc; best = [Math.round(x * 10) / 10, Math.round(y * 10) / 10]; }
+      }
+    }
+    at[c.id] = best; placed.push(best);
+  }
+  return at;
+}
 function renderMap(shares, priv, up, total, hl) {
   const box = document.getElementById("map"), W = box.clientWidth || 1000, H = box.clientHeight || 700;
-  const pts = layout(S.circles.length), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
-  const minX = Math.min(...xs, -140) - 95, maxX = Math.max(...xs, 140) + 95, minY = Math.min(...ys, -130) - 100, maxY = Math.max(...ys, 130) + 95;
-  const s = Math.min(1.25, W / (maxX - minX), (H - 30) / (maxY - minY)), u = 1 / s;   // u turns screen pixels into map units
+  const where = place(S.circles), pts = S.circles.map(c => where[c.id]), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const minX = Math.min(...xs, -140), maxX = Math.max(...xs, 140), minY = Math.min(...ys, -130), maxY = Math.max(...ys, 130);
+  // margins in screen pixels, since names keep one size on screen whatever the zoom
+  const s = Math.min(1.25, (W - 240) / (maxX - minX), (H - 150) / (maxY - minY)), u = 1 / s;   // u turns screen pixels into map units
   const seen = SEL && !document.getElementById("drawer").hidden ? W - 360 : W;   // the zoom never changes; with the panel open, the whole map slides left as one
-  const tx = seen / 2 - s * (minX + maxX) / 2, ty = (H - 30) / 2 - s * (minY + maxY) / 2;
+  const ty = H / 2 - s * (minY + maxY) / 2;
+  // with the panel open the map slides left, as one and never re-zoomed, far enough to clear the panel if it can, never past the map's own left edge
+  let tx = W / 2 - s * (minX + maxX) / 2;
+  if (seen < W) { const i = S.circles.findIndex(c => c.id === SEL), X = tx + s * pts[i][0], need = Math.max(0, X - (seen - 150), tx + s * maxX + 110 - seen), room = Math.max(0, tx + s * minX - 110); tx -= Math.min(need, room); }
   const at = Object.fromEntries(S.circles.map((c, i) => [c.id, pts[i]]));
   const maxA = Math.max(1, ...shares.filter(o => o.c.members.length >= 3).map(o => o.a)), roomy = s >= .9;
   const pc = v => Math.round(100 * v / total);
@@ -475,7 +529,7 @@ function renderMap(shares, priv, up, total, hl) {
   };
   // width = how fast a circle spends, against the field's usual pace (all of it): a circle spending half the usual pace is 12px, a burst grows past it
   const span = winSpan(), usual = usualPerMin(), rate = e => e / span, wid = e => e ? Math.min(46, Math.max(1.5, 24 * rate(e) / usual)) : 0;
-  const tph = e => Math.round(rate(e) * 60 * TOK / 1000).toLocaleString() + "k tokens an hour";
+  const tph = e => Math.round(rate(e) * 60 * TOK / 1000).toLocaleString() + "k tokens, " + usd(rate(e) * 60 * TOK * PRICE) + " an hour";
   // F9 and the hairball: ribbons only for circles that spend at least 3%; smaller ones keep their number
   let ribs = shares.filter(o => o.e && pc(o.e) >= 3).map(o => rib(at[o.c.id], wid(o.e), "", `#${o.c.name}: ${pc(o.e)}% of the energy ${winWord()}, about ${tph(o.e)}`)).join("");
   // help being given: from where the helper came to the circle that asked
@@ -484,14 +538,47 @@ function renderMap(shares, priv, up, total, hl) {
     return `<path class="help" d="M${ax} ${ay} Q${mx} ${my} ${bx} ${by}" stroke-width="${2 * u}" stroke-dasharray="${6 * u} ${5 * u}"><title>help being given to #${esc(c.name)}</title></path>
       <g transform="translate(${(4 * ax + 4 * mx + bx) / 9} ${(4 * ay + 4 * my + by) / 9}) scale(${u})"><circle r="11" class="badge" stroke="var(--need)"/><text text-anchor="middle" y="4" font-size="11">🙌</text></g>`;
   }).join("");
+  // names placed as a map places labels: for each circle in turn (the chosen first, then what needs someone, then by age),
+  // the first of above, below, right or left that clashes with no circle and no name already placed;
+  // if none fits, the name alone; if that cannot fit either, the name waits for hover and focus
+  const scr = ([x, y]) => [tx + s * x, ty + s * y], hit = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+  const [PX, PY] = scr([0, 0]), solid = pts.map(q => { const [X, Y] = scr(q); return { x0: X - 31, x1: X + 31, y0: Y - 31, y1: Y + 31 }; });
+  const own = S.circles.map((c, i) => { const [X, Y] = scr(pts[i]); return marks(c).filter(m => m.map !== false).map((m, j) => { const a = (-25 + j * 32) * Math.PI / 180, bx = X + 33 * Math.cos(a), by = Y + 33 * Math.sin(a); return { x0: bx - 13, x1: bx + 13, y0: by - 13, y1: by + 13 }; }); });
+  solid.push({ x0: PX - 44, x1: PX + 44, y0: PY - 44, y1: PY + 44 }, { x0: PX - 115, x1: PX + 115, y0: PY + 44, y1: PY + 64 });
+  if (hl && hl.touches.length > 1) solid.push({ x0: 0, x1: 380, y0: 0, y1: 40 });
+  const prio = i => { const c = S.circles[i]; return (SEL === c.id ? 0 : hl && hl.touches.includes(c.id) ? 1 : marks(c).length ? 2 : 3) * 1000 + i; };
+  const LAB = [], taken = [];
+  for (const i of S.circles.map((c, i) => i).sort((a, b) => prio(a) - prio(b))) {
+    const c = S.circles[i], o = shares[i], quiet = !o.e, [X, Y] = scr(pts[i]), name = c.name.length > 18 ? c.name.slice(0, 17) + "…" : c.name;
+    const full = [["lbl", "#" + name, 7.2], ["sub" + (quiet ? "" : " e"), quiet ? "quiet for now" : "🔋 " + (pc(o.e) ? pc(o.e) + "%" : "under 1%"), 6.2]];
+    if (roomy && !quiet) full.push(["sub", "“" + (c.own.length > 30 ? c.own.slice(0, 29) + "…" : c.own) + "”", 6.4]);
+    let got = null;
+    for (const set of [full, full.slice(0, 2), full.slice(0, 1)]) {
+      const w = Math.max(...set.map(([, t, k]) => t.length * k)) + 6, h = 16 * set.length + 2;
+      // the eight places a map puts a name (Imhof): straight above, below, right, left, then the four corners
+      for (const [pos, x0, y0] of [["above", X - w / 2, Y - 33 - h], ["below", X - w / 2, Y + 33], ["right", X + 48, Y - h / 2], ["left", X - 36 - w, Y - h / 2],
+                                   ["right", X + 26, Y - 26 - h], ["right", X + 26, Y + 26], ["left", X - 26 - w, Y - 26 - h], ["left", X - 26 - w, Y + 26]]) {
+        const b = { x0, x1: x0 + w, y0, y1: y0 + h };
+        if (b.x0 < 4 || b.y0 < 4 || b.x1 > seen - 4 || b.y1 > H - 4) continue;
+        if (solid.some((d, j) => j !== i && hit(b, d)) || own.some(bs => bs.some(d => hit(b, d))) || taken.some(t => hit(b, t))) continue;
+        got = { pos, b, set }; break;
+      }
+      if (got) break;
+    }
+    if (got) taken.push(got.b);
+    LAB[i] = got;
+  }
+  const labels = (i, X, Y) => { const L = LAB[i]; if (!L) return "";
+    const anchor = L.pos === "right" ? "start" : L.pos === "left" ? "end" : "middle", lx = L.pos === "right" ? L.b.x0 - X + 3 : L.pos === "left" ? L.b.x1 - X - 3 : 0;
+    return `<g class="names">` + L.set.map(([cls, t], k) => `<text class="${cls}" text-anchor="${anchor}" x="${lx}" y="${(L.b.y0 - Y + 13 + 16 * k).toFixed(1)}">${esc(t)}</text>`).join("") + `</g>`; };
   // what the chosen thing touches, bundled through one point, only while it is chosen
   let links = "", hub = "";
   if (hl && hl.touches.length) {
     const tp = hl.touches.map(id => at[id]).filter(Boolean), col = KCOL[hl.k];
     const full = hl.ic + " " + hl.name + (tp.length > 4 ? ` · ${tp.length} circles, outlined` : ""), hubT = full.length > 52 ? full.slice(0, 51) + "…" : full, hubW = Math.max(120, hubT.length * 6.6 + 24);
     let hx = sum(tp.map(p => p[0])) / tp.length, hy = sum(tp.map(p => p[1])) / tp.length;
-    if (tp.length === 1) { const [x, y] = tp[0]; hx = x; hy = y < -20 ? y + 100 * u : y - 62 * u; }   // just beside the circle, on the side its words are not
-    else { hx = minX + (hubW / 2 + 8) * u; hy = minY + 18 * u; }   // a thing touching several circles is named once, in the empty top corner, with a line to each
+    if (tp.length === 1) { const [x, y] = tp[0], L = LAB[S.circles.findIndex(c => c.id === hl.touches[0])]; hx = x; hy = L && L.pos === "below" ? y - 62 * u : y + 62 * u + (L ? 0 : 0); }   // just beside the circle, on the side its name is not
+    else { hx = (12 + hubW / 2 - tx) / s; hy = (24 - ty) / s; }   // a thing touching several circles is named once, in the empty top corner, with a line to each
     if (tp.length <= 4) links = tp.map(([x, y]) => `<path class="link" stroke="${col}" stroke-width="${2 * u}" d="M${hx} ${hy} Q${(hx + x) / 2} ${hy} ${x} ${y}"/>`).join("");
     hub = `<g class="hub" transform="translate(${hx} ${hy}) scale(${u})"><rect x="${-hubW / 2}" y="-13" width="${hubW}" height="26" rx="13" stroke="${col}"/><text text-anchor="middle" y="4">${esc(hubT)}</text></g>`;
   }
@@ -500,21 +587,19 @@ function renderMap(shares, priv, up, total, hl) {
     const o = shares[i], [x, y] = pts[i], quiet = !o.e, small = c.members.length < 3;
     const on = hl && hl.touches.includes(c.id), cls = (SEL === c.id ? " sel" : "") + (on ? " hl" : hl ? " dim" : "");
     const C = 2 * Math.PI * 27, frac = small || quiet ? 0 : o.a / maxA;
-    const badges = [c.ask && ["🙋", "var(--need)", "asks for help"], (c.decisions || []).some(d => S.decisions[d] && S.decisions[d].state === "wants answers") && ["⚖️", "var(--decide)", "a decision wants answers"],
-      (c.dis || []).length && ["⚡", "var(--dis)", "seems to disagree"], c.care && ["🫶", "var(--soft)", "care is being given here, shown by choice"]].filter(Boolean);
+    const badges = marks(c).filter(m => m.map !== false).map(m => [m.ic, m.col, m.what]);
     const name = c.name.length > 18 ? c.name.slice(0, 17) + "…" : c.name;
     return `<g class="node${cls}" style="--k:${KCOL[hl ? hl.k : "soft"]}" data-sel="${c.id}" tabindex="0" role="button" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${u.toFixed(4)})"
         aria-label="#${esc(c.name)}: ${esc(c.own)}. ${quiet ? "Quiet for now." : pc(o.e) + " percent of the energy " + winWord() + "."}${c.ask ? " Asks for help." : ""}">
       <title>#${esc(c.name)} · “${esc(c.own)}” · ${c.members.length} in it${small ? " · activity not shown, fewer than three in it" : ""}</title>
       ${quiet ? "" : small ? `<circle r="27" class="track small"><title>activity not shown: fewer than three in it</title></circle>` : `<circle r="27" class="track"/>${frac ? `<circle r="27" class="arc" transform="rotate(-90)" stroke-dasharray="${(C * frac).toFixed(1)} ${C.toFixed(1)}"/>` : ""}`}
       <circle r="21" class="dot${quiet ? " quiet" : ""}"/>
-      ${badges.map(([g, col, t], j) => { const a = (-25 + j * 32) * Math.PI / 180; return `<g transform="translate(${(33 * Math.cos(a)).toFixed(1)} ${(33 * Math.sin(a)).toFixed(1)})"><circle r="12" class="badge" stroke="${col}"/><text text-anchor="middle" y="4.5" font-size="12">${g}</text><title>${t}</title></g>`; }).join("")}
-      <text class="lbl" text-anchor="middle" y="${y < -20 ? -52 : 48}">#${esc(name)}</text>
-      <text class="sub${quiet ? "" : " e"}" text-anchor="middle" y="${y < -20 ? -36 : 64}">${quiet ? "quiet for now" : "🔋 " + (pc(o.e) ? pc(o.e) + "%" : "under 1%")}</text>
-      ${roomy && !quiet ? `<text class="sub" text-anchor="middle" y="${y < -20 ? -68 : 80}">“${esc(c.own.length > 30 ? c.own.slice(0, 29) + "…" : c.own)}”</text>` : ""}
+      ${badges.map(([g, col, t], j) => { const a = (-25 + j * 32) * Math.PI / 180; return `<g transform="translate(${(33 * Math.cos(a)).toFixed(1)} ${(33 * Math.sin(a)).toFixed(1)})"><circle r="12" class="badge" stroke="${col}"/><text text-anchor="middle" y="4.5" font-size="12">${g}</text><title>${esc(t)}</title></g>`; }).join("")}
+      ${labels(i, ...scr(pts[i]))}
     </g>`;
   }).join("");
   const others = "";
+  RENDERED_LABELS = LAB;
   const left = Math.max(0, S.budget - spentTotal()), pct = Math.round(100 * left / S.budget);
   const pool = `<g transform="scale(${u})"><circle r="38" fill="#16201b" stroke="var(--energy)" stroke-width="2"/><circle r="38" fill="none" stroke="var(--energy)" stroke-width="5" stroke-opacity=".35" transform="rotate(-90)" stroke-dasharray="${(2 * Math.PI * 38 * pct / 100).toFixed(1)} 999"/>
     <text class="poollbl" text-anchor="middle" y="-2">🔋 ${pct}%</text><text text-anchor="middle" y="15" font-size="11" fill="var(--soft)">the pool</text>
@@ -559,8 +644,12 @@ function selftest() {
   if (VIEW === "map") {
     const dots = [...document.querySelectorAll(".node .dot")].map(d => d.getAttribute("r"));
     ok("every circle on the map is drawn the same size", new Set(dots).size === 1, [...new Set(dots)].join(","));
-    const a = layout(S.circles.length), b = layout(S.circles.length + 3);
-    ok("adding circles moves none of the others", a.every((p, i) => p[0] === b[i][0] && p[1] === b[i][1]));
+    const extra = [0, 1, 2].map(k => ({ id: "new" + k, from: S.circles[k % S.circles.length].id })), a = place(S.circles.slice(0, -2)), b = place([...S.circles, ...extra]);
+    ok("adding circles moves none of the others", Object.keys(a).every(k => a[k][0] === b[k][0] && a[k][1] === b[k][1]));
+    const w = place(S.circles), far = S.circles.filter(c => c.from && Math.hypot((w[c.id][0] - w[c.from][0]) / GAP.sx, w[c.id][1] - w[c.from][1]) > GAP.step + 2 * GAP.ring + 1).map(c => c.name);
+    ok("each circle sits beside the place it grew from (within its first three rings)", !far.length, far.join(", "));
+    const mis = S.circles.filter(c => { const node = document.querySelector(`.node[data-sel="${c.id}"]`); return [...node.querySelectorAll(":scope > g:not(.names) > text")].map(t => t.textContent).join("") !== marks(c).filter(m => m.map !== false).map(m => m.ic).join(""); }).map(c => c.name);
+    ok("every mark on a circle is one of its rows under Now", !mis.length, mis.join(", "));
     const lbls = [...document.querySelectorAll(".node .lbl")].map(t => parseFloat(getComputedStyle(t).fontSize) * t.getScreenCTM().a);
     ok("map words stay at least 12px on screen", lbls.every(v => v >= 11.9), Math.min(...lbls).toFixed(1));
     ok("circles on the map are reachable by keyboard and named", [...document.querySelectorAll(".node")].every(n => n.getAttribute("tabindex") === "0" && n.getAttribute("aria-label")));
@@ -569,13 +658,19 @@ function selftest() {
     const s1 = document.querySelector("#map svg > g").getAttribute("transform"); SEL = keep; drawer(); renderMap(...MAPARGS);
     const zoom = t => t.match(/scale\(([^)]+)\)/)[1], ty = t => t.match(/translate\([^ ]+ ([^)]+)\)/)[1];
     ok("opening a circle's panel never re-zooms the map (it only slides left as one)", zoom(s0) === zoom(s1) && ty(s0) === ty(s1), s0 + " / " + s1);
+    const nb = [...document.querySelectorAll(".node .names")].map(g => g.getBoundingClientRect()), db = [...document.querySelectorAll(".node .dot")].map(d => d.getBoundingClientRect());
+    const ov = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+    ok("no name overlaps another name or another circle", !nb.some((a, i) => nb.some((b, j) => j > i && ov(a, b)) || db.some(d => ov(a, d))));
+    const unnamed = S.circles.filter((c, i) => !RENDERED_LABELS[i]).map(c => c.name);
+    ok("a circle whose name has no room still names itself on hover and to screen readers", unnamed.every(n => document.querySelector(`.node[aria-label^="#${n}"]`)), unnamed.length + " waiting for hover: " + unnamed.join(", "));
     ok("no headcount drawn inside circles", ![...document.querySelectorAll(".node")].some(n => /^\d+$/.test([...n.querySelectorAll(":scope > text")].map(t => t.textContent).join("").trim().split(/\s/)[0] || "")));
   }
   ok("no private circle is named anywhere on the page", !new RegExp("\\b(" + S.privateNames.join("|") + ")\\b", "i").test(document.body.innerText + " " + document.getElementById("map").innerHTML));
   ok("no roll of who has not said", !/has not said/.test(document.body.innerText));
   ok("circles of fewer than three show no activity meter", S.circles.filter(c => c.members.length < 3).every(c => { const el = document.querySelector(`.tile[data-sel="${c.id}"]`); return !el || !el.querySelector(".meter"); }));
   ok("no count of who is here", !/here now|of \d+ here/i.test(document.body.innerText));
-  ok("no dollars shown (still to be decided)", !/\$\d/.test(document.body.innerText));
+  ok("dollars are shown for the field", /\$\d/.test(document.getElementById("money").innerText) && /\$\d/.test(document.getElementById("energy").innerText));
+  ok("no person is given a dollar figure", ![...document.querySelectorAll(".drawer .li, .who")].some(el => el.querySelector(".av") && /\$/.test(el.innerText)));
   ok("each thing that needs you is listed once", new Set(S.needs.map(n => n.name + n.line)).size === S.needs.length);
   ok("nothing moves on its own unless asked", !document.getAnimations().some(a => a.effect.getTiming().iterations === Infinity));
   ok("reduced motion is respected", [...document.styleSheets[0].cssRules].some(r => r.media && /prefers-reduced-motion/.test(r.media.mediaText)));

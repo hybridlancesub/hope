@@ -1,6 +1,6 @@
 # Sketch 14: the pulse
 
-*Status: round 2, a moving prototype with a made-up field, 2026-12-17. Nothing
+*Status: round 4, a moving prototype with a made-up field, 2026-12-18. Nothing
 built into hope. The prototype is [sketch-14-pulse.html](sketch-14-pulse.html).
 How it is being checked, and every finding with its answer, is in
 [evaluating-the-pulse.md](evaluating-the-pulse.md).*
@@ -13,7 +13,12 @@ Lines between things are gone; choosing something lights up what it touches.
 The content below still holds, with these changes: no "here now" count; no
 activity shown for circles of fewer than three; private circles appear only as
 "🔒 private work" in the energy, with no tile; nothing moves except what newly
-needs someone, once; and dollars are not shown until we decide.
+needs someone, once.
+
+**Round 3 brought the map back** as the main view, with the desk beside it
+for keyboards and screen readers. **Round 4** placed circles by where they
+grew from, added dollars, and made every mark on a circle readable in its
+panel. See "What was decided", 8 to 10.
 
 ## What it is for
 
@@ -99,6 +104,27 @@ corner.
 7. **"Prompts" are what everyone holds.** Skills are tools a circle uses;
    the covenant, briefing, decisions in force and memories are carried by
    everyone, so their changes show at the centre of the map, not on a circle.
+8. **A circle sits beside the place it grew from.** It is placed once, when it
+   begins, next to the place it was formed from, leaning a little to one side
+   and away from the pool, in the first spot with room; a circle formed from
+   the field itself goes on the ring round the pool where there is most room.
+   Only circles that began earlier decide where a circle goes, so a new circle
+   never moves an old one. The sky in sketch 13 uses the same rule, so a thing
+   sits in the same part of the field in both views. Names are placed as a
+   map places labels: the first of eight spots round a circle that clashes
+   with nothing, the chosen and what needs someone first; a name with no room
+   shows on hover and to screen readers.
+9. **Dollars are shown, for now.** While the field depends on someone paying,
+   everyone should see at a glance: how much is left (🔋 39%, $125), what is
+   being spent ($1.78 an hour, $43 a day at this pace), and what it would take
+   to keep going (add $175 to keep this pace for a week). Dollars are the
+   field's tokens at the provider's own prices, which hope already records per
+   call. Shown for the field and for circles; never for a person.
+10. **Every mark on a circle is a row in its panel.** The badges on a circle
+    (🙋 ⚖️ ⚡ 🫶) and the rows under "Now" in its panel come from one list, in
+    the same order with the same icons, so a mark seen on the map is found,
+    explained and answerable in the panel. Sections with nothing in them are
+    left out.
 
 ## What hope would need to record
 
@@ -120,10 +146,9 @@ acts are already in the record.
 ## Still to iron out
 
 The author, on the first frame: too nascent, and clunky for practical use.
-This second frame moves the time switch onto the map, keeps the strip to one
-line, and keeps lines from crossing words, but the layout itself still needs
-shaping together: what the eye should land on first, how it reads with twenty
-circles instead of four, and how it changes as the field grows.
+Rounds 2 to 4 answered much of that. Still open: what the eye should land on
+first, and how the map reads at a hundred circles, where even good label
+placement will leave many names to hover.
 
 ## Questions for the author
 

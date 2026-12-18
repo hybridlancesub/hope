@@ -208,8 +208,9 @@ may follow either. What the sky takes, and where it goes the other way:
          This is the "where local truths fail to join" chart from the math notes, made into
          something to do.
   - Against Obsidian, because of the Atlas: Obsidian's layout pulls the busiest notes to the
-    middle, which in a field would quietly crown whoever speaks most. Here things sit on a
-    spiral by when they began, from "where it began" in the middle outward. Every dot is the
+    middle, which in a field would quietly crown whoever speaks most. Here each thing is placed
+    once, when it begins, beside what it grew from, and never moved (the pulse's rule, sketch
+    14), with "where it began" in the middle. Every dot is the
     same size; nothing is sized by activity. People are off by default; turned on, they appear
     only through the places they speak in, with no line from person to person (no map of who
     talks to whom). A private circle you are not in is not drawn at all.
