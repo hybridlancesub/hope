@@ -275,7 +275,7 @@ Each step is a working app on its own; nothing waits for the end.
   5. Operator: the section and its six pages. Then retire the portal, the classic console and
      the Loom.
   6. People: profiles, invite, bring an agent.
-  7. Views: the pulse (sketch 14), the spiral tree in the frame, then the sky drawn per reader.
+  7. Views: Overview (sketch 14) and its three lenses, each drawn per reader; then retire the sky and the spiral tree.
 
 Overview joins the views
 ------------------------
