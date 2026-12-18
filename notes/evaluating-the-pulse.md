@@ -261,3 +261,32 @@ made-up price ($3 per million tokens). In hope they would come from the
 provider's prices per call, which differ by model and by input or output.
 "$1.78 an hour" will only be as honest as that record.
 
+### Round 5 (2026-12-18): the map gets the room, the key gets pictures
+
+**The author's look:** the map sat in a bordered box with a short scrollbar;
+it should fill the space under a single line, zoom and pan, with a grid that
+fades at the edges. The key should be a small circle at the bottom left, in
+the row format, with a picture of each thing it names. Flow and pause belong
+at the bottom right of the map. And on attention: hope starts with nothing
+about it; what attention is, and whether it is shared, is each field's own
+decision (see sketch 14, decision 4). "Energy" stays as the word.
+
+**Built:**
+- The map fills everything under the circles' heading line, with no border
+  and no scrollbar. Wheel or +/− to zoom, drag to pan, ⤢ or 0 to fit again.
+  Words and marks keep one size at any zoom. A circle chosen while zoomed is
+  brought into view once. A faint grid moves with the map and fades out
+  toward the edges.
+- 🎨 at the bottom left opens the key: Circles, Lines, Marks on a circle,
+  The pool, Colours, each row a small drawing of the thing, its name and one
+  sentence. The ribbon's row says it shows cost, not attention.
+- Zoom, Flow and Pause at the bottom right; they move left of the panel
+  when it opens. Names on the map keep clear of both corners.
+
+**Checks added:** zooming in or out keeps words one size on screen; the map
+fills its stage with no scrollbar; nothing about anyone's attention shows
+until a field decides how.
+
+**Taken out:** the map's border and inner scroll, the controls row above the
+map, the attention panel, the old text key.
+
