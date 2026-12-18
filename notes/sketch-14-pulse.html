@@ -667,7 +667,7 @@ function renderMap(shares, priv, up, total, hl) {
     return `<g class="node${cls}" style="--k:${KCOL[hl ? hl.k : "soft"]}" data-sel="${c.id}" tabindex="0" role="button" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${u.toFixed(4)})"
         aria-label="#${esc(c.name)}: ${esc(c.own)}. ${quiet ? "Quiet for now." : pc(o.e) + " percent of the energy " + winWord() + "."}${c.ask ? " Asks for help." : ""}">
       <title>#${esc(c.name)} · “${esc(c.own)}” · ${c.members.length} in it${small ? " · activity not shown, fewer than three in it" : ""}</title>
-      ${SEL === c.id ? `<circle r="50" class="selglow" fill="url(#selglow)"/>` : ""}
+      ${SEL === c.id ? `<circle r="64" class="selglow" fill="url(#selglow)"/>` : ""}
       ${quiet ? "" : small ? `<circle r="27" class="track small"><title>activity not shown: fewer than three in it</title></circle>` : `<circle r="27" class="track"/>${frac ? `<circle r="27" class="arc" transform="rotate(-90)" stroke-dasharray="${(C * frac).toFixed(1)} ${C.toFixed(1)}"/>` : ""}`}
       <circle r="21" class="dot${quiet ? " quiet" : ""}"${SEL === c.id ? ` fill="url(#selfill)" style="fill:url(#selfill)"` : ""}/>
       ${SEL === c.id && FRAME ? (() => { const { x0, x1, y0, y1 } = FRAME, a = 14, f = v => v.toFixed(1);
@@ -683,7 +683,7 @@ function renderMap(shares, priv, up, total, hl) {
     <text class="sub" text-anchor="middle" y="56">🔒 private work ${pc(priv)}% · ⚙️ upkeep ${pc(up)}%</text></g>`;
   const grid = `<defs><pattern id="gridp" width="100" height="100" patternUnits="userSpaceOnUse" patternTransform="translate(${tx.toFixed(1)} ${ty.toFixed(1)}) scale(${s.toFixed(4)})">
       <path d="M100 0 L0 0 0 100" fill="none" stroke="#ffffff" stroke-opacity=".07" stroke-width="${(1 / s).toFixed(3)}"/></pattern>
-      <radialGradient id="selglow"><stop offset=".45" stop-color="#dfe5f5" stop-opacity=".22"/><stop offset="1" stop-color="#dfe5f5" stop-opacity="0"/></radialGradient>
+      <radialGradient id="selglow"><stop offset=".3" stop-color="#dfe5f5" stop-opacity=".3"/><stop offset=".45" stop-color="#dfe5f5" stop-opacity=".21"/><stop offset=".6" stop-color="#dfe5f5" stop-opacity=".12"/><stop offset=".75" stop-color="#dfe5f5" stop-opacity=".05"/><stop offset=".88" stop-color="#dfe5f5" stop-opacity=".012"/><stop offset="1" stop-color="#dfe5f5" stop-opacity="0"/></radialGradient>
       <radialGradient id="selfill" cx="40%" cy="35%" r="75%"><stop offset="0" stop-color="#4a5163"/><stop offset="1" stop-color="#1b1e27"/></radialGradient>
       <radialGradient id="gfade" cx="50%" cy="50%" r="55%"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>
       <mask id="gmask"><rect width="${W}" height="${H}" fill="url(#gfade)"/></mask></defs>
