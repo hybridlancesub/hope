@@ -232,7 +232,7 @@ The sidebar, top to bottom, for everyone:
     Circles       ▾           private ones with a lock, + Form a circle
     Decisions     ▾           open, in force, Everything decided, + Propose something
     The field's own ▾         What we all hold, Covenant page, Memories, Briefing, Skills, Tools
-    Views         ▾           The sky, The spiral tree
+    Views         ▾           Overview (its lenses took over the sky and the spiral tree)
     Operator      ▾           (only the operator) Run, Doorway, Needs you, Spending, Private places, Record
     ─────────────
     you · "You ▾"             Pause, Roles, Your share of the time, Bring an agent of your own,
@@ -275,13 +275,13 @@ Each step is a working app on its own; nothing waits for the end.
   5. Operator: the section and its six pages. Then retire the portal, the classic console and
      the Loom.
   6. People: profiles, invite, bring an agent.
-  7. Views: Overview (sketch 14) and its three lenses, each drawn per reader; then retire the sky and the spiral tree.
+  7. Views: Overview (sketch 14) and its three lenses, each drawn per reader. The sky and the spiral tree are already retired from the mockup.
 
 Overview joins the views
 ------------------------
 🧭 Overview is first under Views: the whole field on one map, through three
-lenses (💓 Pulse, 🌌 Connections, 🌀 Growth). It takes over the jobs of the sky
-and the spiral tree, which stay listed as "earlier" until compared. The
+lenses (💓 Pulse, 🌌 Connections, 🌀 Growth). It took over the jobs of the sky
+and the spiral tree, which were compared with it and then retired. The
 header's 🎨 Key explains whatever page is open; on Overview, the map's key
 for the lens in use. It is drawn by sketch 14 (`notes/sketch-14-pulse.html`), shown
 inside this app with only its vital signs and its map; Needs you, Lately and
@@ -374,3 +374,15 @@ did. Nothing went to the wrong place. What did nothing, or less than it said, is
 
 What still does nothing, on purpose: the page you are on, a filter or tab already chosen, and Send with
 nothing written.
+
+The sky and the spiral tree retire
+----------------------------------
+Two views answered "what touches what?": the earlier sky and Overview's Connections lens. Having both
+broke "each thing has one home", so after comparing them the sky and the spiral tree left the sidebar,
+and Views holds only 🧭 Overview.
+
+- On 📌 What we're all holding, "Show in the sky" became **Show connections**. It opens Overview in the
+  Connections lens with that thing chosen. It shows only on things the map draws; the covenant touches
+  no one circle, so it has none.
+- The sky's "Around this, 1 or 2 steps" moved into Connections (see sketch 14).
+- The app's Key lost its "In the sky" rows. Overview's own key covers the map.

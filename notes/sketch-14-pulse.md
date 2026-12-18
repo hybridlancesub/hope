@@ -183,9 +183,21 @@ same place in all three, and a check confirms it.
   seconds, and the slider holds any moment. This is the one clock in Growth.
 
 What was lost, and accepted as sad but not tragic: the spiral tree's spiral
-shape, and the sky's clouds of entries drawn round each place. The old sky
-and tree stay in the app's sidebar, marked "earlier", until the lenses have
-been compared with them.
+shape, and the sky's clouds of entries drawn round each place. Once compared,
+the sky and the tree were retired from the app (2026-12-18): two views doing
+one job broke "each thing has one home".
+
+One thing carried over from the sky. **Around this**: with something chosen in
+Connections, the header offers Whole field · 1 step around · 2 steps around.
+A step is a line on the map: a held thing to a circle it touches, or two held
+things that seem to disagree. What lies further fades to a trace. Nothing
+moves or disappears, so positions still match the other lenses, and a faded
+thing can still be chosen. A check confirms that exactly what is within the
+steps stays lit.
+
+Not carried over: the sky's entry clouds (a count of how much each place has
+said; Pulse's activity arc says it more quietly) and people as dots (already
+decided against: a map of who talks to whom watches people).
 
 The map's Key changes with the lens and always starts with what the three
 lenses are.
