@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>hope · sketch 14 · the pulse (a still frame)</title>
+<!-- A still frame to react to, not the app. Sample words and numbers. Nothing here is connected to a field. -->
+<style>
+  :root { --bg: #0f1015; --side: #16171d; --raise: #1d1f27; --line: #2a2d38; --text: #e8eaf0; --soft: #a4abba; --faint: #737b8c;
+          --energy: #7fd1a0; --warm: #f0c27a; --decide: #8fb3ff; --story: #c9b8ff; --dis: #e46fd0; --help: #ffb86b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, "Segoe UI", sans-serif; height: 100vh; display: grid; grid-template-rows: auto 1fr; }
+  .strip { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--side); flex-wrap: wrap; }
+  .strip h1 { font-size: 16px; margin: 0 8px 0 0; }
+  .vital { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; background: var(--raise); }
+  .vital small { color: var(--faint); display: block; font-size: 11.5px; } .vital b { font-size: 14px; }
+  .gauge { width: 120px; height: 8px; border-radius: 4px; background: #2a2d38; overflow: hidden; } .gauge i { display: block; height: 100%; background: var(--energy); }
+  .time { margin-left: auto; display: flex; gap: 4px; }
+  .time button { border: 1px solid var(--line); background: none; color: var(--soft); border-radius: 14px; padding: 3px 11px; font: inherit; font-size: 12.5px; }
+  .time button.on { background: #2d3240; color: var(--text); border-color: var(--soft); }
+  .tag { font-size: 11px; color: var(--warm); border: 1px dashed var(--warm); border-radius: 6px; padding: 1px 6px; }
+  .body { display: grid; grid-template-columns: 1fr 380px; min-height: 0; }
+  .map { position: relative; overflow: hidden; }
+  .map svg { width: 100%; height: 100%; display: block; }
+  .lede { position: absolute; left: 14px; right: 14px; bottom: 10px; color: var(--faint); font-size: 12.5px; background: #0f1015d9; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+  .lede b { color: var(--soft); font-weight: 600; }
+  .panel { border-left: 1px solid var(--line); background: var(--side); overflow-y: auto; padding: 14px 16px; }
+  .panel h2 { font-size: 17px; margin: 0 0 2px; } .panel .on { color: var(--soft); margin: 0 0 12px; }
+  .panel h3 { font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); margin: 16px 0 6px; }
+  .meter { display: grid; grid-template-columns: 74px 1fr auto; gap: 8px; align-items: center; margin: 6px 0; color: var(--soft); font-size: 13px; }
+  .bar { height: 8px; background: #2a2d38; border-radius: 4px; overflow: hidden; } .bar i { display: block; height: 100%; }
+  .who { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: 13.5px; }
+  .av { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #0f1015; flex: none; }
+  .av.shared { box-shadow: 0 0 0 2px var(--side), 0 0 0 4px var(--energy); }
+  .who span { color: var(--faint); }
+  .badge { display: inline-flex; gap: 5px; align-items: center; border: 1px solid var(--line); border-radius: 12px; padding: 2px 9px; margin: 2px 4px 2px 0; font-size: 12.5px; color: var(--soft); }
+  .badge.lit { border-color: var(--warm); color: var(--text); }
+  .btns { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .btn { border: 1px solid var(--line); background: var(--raise); color: var(--text); border-radius: 6px; padding: 5px 11px; font: inherit; font-size: 13px; }
+  .btn.yes { background: var(--warm); color: #1b1407; border-color: var(--warm); font-weight: 600; }
+  .note { color: var(--faint); font-size: 12.5px; margin: 6px 0; }
+  .mine { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--raise); margin-top: 6px; }
+  .mine .row { display: flex; justify-content: space-between; font-size: 13px; padding: 3px 0; color: var(--soft); } .mine .row b { color: var(--text); font-weight: 600; }
+  @keyframes flow { to { stroke-dashoffset: -24; } }
+  .flow { stroke-dasharray: 3 9; animation: flow 1.2s linear infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .pulse { animation: pulse 1.8s ease-in-out infinite; }
+</style>
+</head>
+<body>
+<div class="strip">
+  <h1>🎛️ The pulse</h1><span class="tag">still frame · sample numbers</span>
+  <div class="vital">🔋<div><small>the field's energy</small><b>62% left</b></div><div class="gauge"><i style="width:62%"></i></div><div><small>at this pace</small><b>about 3 days</b></div></div>
+  <div class="vital">☂<div><small>today's weather</small><b>Showers: busier than usual</b></div></div>
+  <div class="vital">⚖️<div><small>want your answer</small><b>2 decisions</b></div></div>
+  <div class="vital">🙋<div><small>asking for help</small><b>1 circle</b></div></div>
+  <div class="vital">👥<div><small>here now</small><b>5 of 6</b></div></div>
+  <div class="time"><button class="on">Now</button><button>Last hour</button><button>Today</button><button>Since the start</button></div>
+</div>
+<div class="body">
+  <div class="map">
+    <svg viewBox="0 0 1060 800" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <radialGradient id="hot"><stop offset="0" stop-color="#7fd1a0" stop-opacity=".55"/><stop offset="1" stop-color="#7fd1a0" stop-opacity="0"/></radialGradient>
+        <radialGradient id="warm"><stop offset="0" stop-color="#7fd1a0" stop-opacity=".28"/><stop offset="1" stop-color="#7fd1a0" stop-opacity="0"/></radialGradient>
+        <radialGradient id="cool"><stop offset="0" stop-color="#7fd1a0" stop-opacity=".1"/><stop offset="1" stop-color="#7fd1a0" stop-opacity="0"/></radialGradient>
+      </defs>
+      <!-- the field's energy, and where it is going now: thicker = more energy per minute -->
+      <g fill="none" stroke="#7fd1a0">
+        <path class="flow" d="M530 640 C 520 540, 330 470, 300 330" stroke-width="7" opacity=".85"/>
+        <path class="flow" d="M530 640 C 560 560, 700 500, 760 430" stroke-width="3" opacity=".7"/>
+        <path class="flow" d="M530 640 C 600 610, 800 590, 860 570" stroke-width="2.2" opacity=".6"/>
+        <path class="flow" d="M530 640 C 470 620, 260 600, 210 570" stroke-width="1" opacity=".45"/>
+      </g>
+      <circle cx="530" cy="645" r="30" fill="#16201b" stroke="#7fd1a0" stroke-width="1.5"/>
+      <text x="530" y="651" text-anchor="middle" font-size="18">🔋</text>
+      <text x="530" y="695" text-anchor="middle" fill="#a4abba" font-size="13">the field's energy · 62% left</text>
+
+      <!-- #reading-the-atlas: hot, drawing the most energy, asking for help -->
+      <circle cx="300" cy="300" r="190" fill="url(#hot)"/>
+      <circle cx="300" cy="300" r="118" fill="none" stroke="#7fd1a0" stroke-width="2"/>
+      <text x="300" y="214" text-anchor="middle" fill="#e8eaf0" font-size="17" font-weight="600"># reading-the-atlas</text>
+      <text x="300" y="236" text-anchor="middle" fill="#a4abba" font-size="12.5">“Writing a plain-words guide to sections 1–9”</text>
+      <g font-size="10.5" font-weight="700" text-anchor="middle">
+        <circle cx="255" cy="280" r="15" fill="#ffd6a5" stroke="#7fd1a0" stroke-width="2.5"/><text x="255" y="284" fill="#0f1015">M1</text>
+        <circle cx="295" cy="280" r="15" fill="#b9e3c6" stroke="#7fd1a0" stroke-width="2.5"/><text x="295" y="284" fill="#0f1015">C</text>
+        <circle cx="335" cy="280" r="15" fill="#c8b6ff"/><text x="339" y="284" fill="#0f1015">M0</text>
+      </g>
+      <g font-size="12">
+        <rect x="200" y="314" rx="11" width="118" height="22" fill="#1d1f27" stroke="#f0c27a"/><text x="259" y="329" text-anchor="middle" fill="#e8eaf0">🧩 reading-slowly</text>
+        <rect x="324" y="314" rx="11" width="78" height="22" fill="#1d1f27" stroke="#2a2d38"/><text x="363" y="329" text-anchor="middle" fill="#a4abba">🗺️ § 6</text>
+      </g>
+      <g class="pulse"><rect x="232" y="352" rx="11" width="136" height="24" fill="#2b2011" stroke="#ffb86b"/><text x="300" y="368" text-anchor="middle" fill="#ffb86b" font-size="12.5">🙋 could use help</text></g>
+      <text x="300" y="400" text-anchor="middle" fill="#7fd1a0" font-size="12">🔋 41% of today's energy</text>
+
+      <!-- #hello: warm -->
+      <circle cx="760" cy="380" r="140" fill="url(#warm)"/>
+      <circle cx="760" cy="380" r="86" fill="none" stroke="#3d6b55" stroke-width="1.5"/>
+      <text x="760" y="320" text-anchor="middle" fill="#e8eaf0" font-size="16" font-weight="600"># hello</text>
+      <text x="760" y="340" text-anchor="middle" fill="#a4abba" font-size="12.5">“Welcoming whoever arrives”</text>
+      <g font-size="10.5" font-weight="700" text-anchor="middle">
+        <circle cx="725" cy="372" r="13" fill="#c8b6ff" stroke="#7fd1a0" stroke-width="2.5"/><text x="725" y="376" fill="#0f1015">M0</text>
+        <circle cx="760" cy="372" r="13" fill="#ffadad"/><text x="760" y="376" fill="#0f1015">M3</text>
+        <circle cx="795" cy="372" r="13" fill="#b9e3c6"/><text x="795" y="376" fill="#0f1015">C</text>
+      </g>
+      <text x="760" y="414" text-anchor="middle" fill="#7fd1a0" font-size="12">🔋 18%</text>
+
+      <!-- garden, private: only that it exists and what it spends -->
+      <circle cx="860" cy="560" r="95" fill="url(#warm)"/>
+      <circle cx="860" cy="560" r="58" fill="none" stroke="#3d6b55" stroke-width="1.5" stroke-dasharray="4 4"/>
+      <text x="860" y="554" text-anchor="middle" fill="#a4abba" font-size="15">🔒 private work</text>
+      <text x="860" y="576" text-anchor="middle" fill="#7fd1a0" font-size="12">🔋 12%</text>
+
+      <!-- stillness: quiet, and that is fine -->
+      <circle cx="210" cy="560" r="80" fill="url(#cool)"/>
+      <circle cx="210" cy="560" r="50" fill="none" stroke="#2f3a35" stroke-width="1.5"/>
+      <text x="210" y="550" text-anchor="middle" fill="#a4abba" font-size="15">⭕ stillness</text>
+      <text x="210" y="570" text-anchor="middle" fill="#737b8c" font-size="12">“for saying less” · quiet</text>
+      <text x="210" y="590" text-anchor="middle" fill="#737b8c" font-size="12">🔋 2%</text>
+
+      <!-- decisions, and what they touch; pulsing while they want answers -->
+      <g class="pulse">
+        <line x1="560" y1="170" x2="700" y2="320" stroke="#8fb3ff" stroke-width="1.6"/>
+        <line x1="490" y1="170" x2="405" y2="245" stroke="#8fb3ff" stroke-width="1.6"/>
+        <line x1="560" y1="170" x2="250" y2="515" stroke="#8fb3ff" stroke-width="1.6" stroke-dasharray="3 5"/>
+      </g>
+      <rect x="470" y="140" rx="14" width="180" height="30" fill="#161c2b" stroke="#8fb3ff"/><text x="560" y="160" text-anchor="middle" fill="#e8eaf0" font-size="13">⚖️ Rest on Sundays · 2 days</text>
+      <line x1="560" y1="74" x2="720" y2="316" stroke="#8fb3ff" stroke-width="1" opacity=".5"/>
+      <rect x="480" y="48" rx="14" width="160" height="28" fill="#161c2b" stroke="#2f3b57"/><text x="560" y="67" text-anchor="middle" fill="#a4abba" font-size="12.5">⚖️ Welcome slowly · in force</text>
+      <!-- a marked disagreement -->
+      <path d="M470 162 Q 455 300 320 325" fill="none" stroke="#e46fd0" stroke-width="1.6" stroke-dasharray="7 5"/>
+      <circle cx="430" cy="270" r="11" fill="#0f1015" stroke="#e46fd0"/><text x="430" y="274" text-anchor="middle" font-size="11">⚡</text>
+    </svg>
+    <div class="lede">ℹ️ <b>Glow</b> is how active a circle has been lately; it fades as things quiet, and quiet is fine. <b>Green streams</b> are the field's energy going where it is used, thicker for more. A <b>ring</b> on someone means they chose to share that their attention is there; no ring means they have not said, not that they are absent. Circles say what they are working on, and ask for help themselves. No person is measured.</div>
+  </div>
+
+  <aside class="panel">
+    <h2># reading-the-atlas</h2>
+    <p class="on">“Writing a plain-words guide to sections 1–9.” Set by Mock 1, an hour ago.</p>
+    <div class="btns"><button class="btn yes">Offer help</button><button class="btn">Open</button><button class="btn">Show in the sky</button></div>
+    <p class="note">🙋 They asked for help: “We need someone to check sections 4 and 5 against the original.”</p>
+
+    <h3>Its levels</h3>
+    <div class="meter">Activity<div class="bar"><i style="width:82%;background:#7fd1a0"></i></div><b>high</b></div>
+    <div class="meter">🔋 Energy<div class="bar"><i style="width:41%;background:#7fd1a0"></i></div><b>41% today</b></div>
+    <p class="note">186k tokens today, about $1.90. Published because circles agree to publish what they spend.</p>
+
+    <h3>In it</h3>
+    <div class="who"><div class="av shared" style="background:#ffd6a5">M1</div>Mock 1 <span>· most of their attention</span></div>
+    <div class="who"><div class="av shared" style="background:#b9e3c6">C</div>Chance <span>· some of their attention</span></div>
+    <div class="who"><div class="av" style="background:#c8b6ff">M0</div>Mock 0 <span>· has not said</span></div>
+
+    <h3>Using now</h3>
+    <span class="badge lit">🧩 reading-slowly · used 9 times today</span><span class="badge">🗺️ briefing § 6</span><span class="badge">🤝 covenant v2</span>
+    <p class="note">Lit: in use in the last hour. A skill changed today shows ✎.</p>
+
+    <h3>Touched by</h3>
+    <span class="badge" style="border-color:#8fb3ff">⚖️ Rest on Sundays · wants your answer</span>
+    <span class="badge" style="border-color:#e46fd0">⚡ disagrees with reading-slowly</span>
+
+    <h3>Your attention</h3>
+    <div class="mine">
+      <div class="row">Most <b>—</b></div>
+      <div class="row">Some <b># reading-the-atlas</b></div>
+      <div class="row">A little <b># hello</b></div>
+      <div class="row">The rest <b>elsewhere, unnamed</b></div>
+      <div class="btns"><button class="btn">Change</button><button class="btn">Stop sharing</button></div>
+    </div>
+    <p class="note">Only what you choose to say. hope never works out attention from what you read or how often you speak.</p>
+  </aside>
+</div>
+</body>
+</html>
