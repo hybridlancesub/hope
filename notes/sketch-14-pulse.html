@@ -123,6 +123,7 @@
   .rib.private { stroke: #7d8494; stroke-dasharray: 5 4; }
   .rib.upkeep { stroke: #7d8494; }
   .moving .rib { stroke-dasharray: 2 12; animation: flow 1.6s linear infinite; }
+  .moving .ribcase { display: none; }   /* moving: only the marching dashes, no dark line beneath them */
   .paused .rib { animation-play-state: paused; }
   @keyframes flow { to { stroke-dashoffset: -28; } }
   .node { cursor: pointer; }
@@ -862,6 +863,9 @@ function selftest() {
             let best = 1e9, bk = 0; for (let k = 0; k <= 200; k++) { const [X, Y] = at(k / 200), d = Math.hypot(X - cx, Y - cy); if (d < best) { best = d; bk = k / 200; } }
             if (best > 1.5 || Math.abs(bk - .5) > .06) off++; });
           ok("a mark on a wire sits on it, halfway along", !off, off + " off"); }
+        { const svg = document.querySelector("#map svg"), was = svg.classList.contains("moving"); svg.classList.add("moving");
+          const shown = [...document.querySelectorAll(".ribcase")].filter(e => getComputedStyle(e).display !== "none").length; if (!was) svg.classList.remove("moving");
+          ok("moving flow shows only the dashes, with no dark line beneath", !shown, shown + " dark lines shown"); }
         ok("every name sits under its circle unless something is in the way there", P.every(L => L.pos === "below" || L.tried >= 3), below + " of " + P.length + " under"); }
       const centres = [...document.querySelectorAll(".node")].map(n => { const r = n.querySelector(".dot").getBoundingClientRect(); return [n.dataset.sel, r.x + r.width / 2, r.y + r.height / 2]; });
       const mr = document.getElementById("map").getBoundingClientRect();
@@ -898,6 +902,7 @@ if (Q.get("ticks")) { for (let i = 0; i < +Q.get("ticks"); i++) tick(); }
 if (Q.get("sel")) SEL = Q.get("sel");
 if (Q.has("everyone")) EVERYONE = true;
 if (Q.has("tucked")) TUCKED = true;
+if (Q.has("flow")) FLOWMOVE = true;
 if (Q.has("key")) { document.getElementById("legend").classList.add("show"); document.getElementById("keybtn").setAttribute("aria-expanded", "true"); }
 if (Q.get("zoom")) { Z.k = +Q.get("zoom"); FOCUS = true; }
 if (Q.get("need")) { HL = +Q.get("need"); SEL = S.needs[HL].touches[0] || null; }
