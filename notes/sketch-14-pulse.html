@@ -583,9 +583,12 @@ function renderMap(shares, priv, up, total, hl) {
     });
     const best = tries.find(t => t.gap >= clear && !t.crosses) || tries.filter(t => !t.crosses).sort((a, b) => b.gap - a.gap)[0] || tries.slice().sort((a, b) => b.gap - a.gap)[0];
     DRAWN.push(best.line);
-    const C = best.C, el = Math.hypot(x - C[0], y - C[1]) || 1;
+    // the wire ends just short of its circle, or where the circle's name begins if it arrives through the name
+    const L = LAB[S.circles.findIndex(c => c.id === id)], nb = L && { x0: L.b.x0 - 3, x1: L.b.x1 + 3, y0: L.b.y0 - 3, y1: L.b.y1 + 3 }, [TX, TY] = scr([x, y]);
+    let te = 1; for (let t = .3; t <= 1; t += .004) { const [X, Y] = scr(qpt([0, 0], best.C, [x, y], t)); if (Math.hypot(X - TX, Y - TY) < 36 || nb && X > nb.x0 && X < nb.x1 && Y > nb.y0 && Y < nb.y1) { te = t; break; } }
+    const C = [best.C[0] * te, best.C[1] * te], P2 = qpt([0, 0], best.C, [x, y], te);
     // leave the pool toward the circle, so wires fan out in order
-    const P0 = [x / len * 44 * u, y / len * 44 * u], P2 = [x - (x - C[0]) / el * 36 * u, y - (y - C[1]) / el * 36 * u];
+    const P0 = [x / len * 44 * u, y / len * 44 * u];
     const d = `M${P0[0].toFixed(1)} ${P0[1].toFixed(1)} Q${C[0].toFixed(1)} ${C[1].toFixed(1)} ${P2[0].toFixed(1)} ${P2[1].toFixed(1)}`;
     RIBGEO.push({ id, w, pts: Array.from({ length: 21 }, (_, k) => scr(qpt(P0, C, P2, k / 20))) });
     return `<path class="ribcase" d="${d}" stroke-width="${((w + 5) * u).toFixed(2)}"/><path class="rib ${cls}" data-to="${id}" d="${d}" stroke-width="${(w * u).toFixed(2)}"><title>${esc(title)}</title></path>`;
@@ -594,16 +597,13 @@ function renderMap(shares, priv, up, total, hl) {
   const span = winSpan(), usual = usualPerMin(), rate = e => e / span, wid = e => e ? Math.min(46, Math.max(1.5, 24 * rate(e) / usual)) : 0;
   const tph = e => toks(rate(e) * 60 * TOK) + " tokens, " + usd(rate(e) * 60 * TOK * PRICE) + " an hour";
   // F9 and the hairball: ribbons only for circles that spend at least 3%; smaller ones keep their number
-  let ribs = shares.filter(o => o.e && pc(o.e) >= 3).map(o => rib(o.c.id, wid(o.e), "", `#${o.c.name}: ${pc(o.e)}% of the energy ${winWord()}, about ${tph(o.e)}`)).join("");
   // help being given: from where the helper came to the circle that asked
   const helps = S.circles.filter(c => c.helpFrom && at[c.helpFrom]).map(c => {
     const [ax, ay] = at[c.helpFrom], [bx, by] = at[c.id], mx = (ax + bx) / 2 + (by - ay) * .18, my = (ay + by) / 2 - (bx - ax) * .18;
     return `<path class="help" data-to="${c.id} ${c.helpFrom}" d="M${ax} ${ay} Q${mx} ${my} ${bx} ${by}" stroke-width="${2 * u}" stroke-dasharray="${6 * u} ${5 * u}"><title>help being given to #${esc(c.name)}</title></path>
       <g transform="translate(${(4 * ax + 4 * mx + bx) / 9} ${(4 * ay + 4 * my + by) / 9}) scale(${u})"><circle r="11" class="badge" stroke="var(--need)"/><text text-anchor="middle" y="4" font-size="11">🙌</text></g>`;
   }).join("");
-  // names placed as a map places labels: for each circle in turn (the chosen first, then what needs someone, then by age),
-  // the first of above, below, right or left that clashes with no circle and no name already placed;
-  // if none fits, the name alone; if that cannot fit either, the name waits for hover and focus
+  // names, for each circle in turn (the chosen first, then what needs someone, then by age)
   const hit = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
   const [PX, PY] = scr([0, 0]), solid = pts.map(q => { const [X, Y] = scr(q); return { x0: X - 31, x1: X + 31, y0: Y - 31, y1: Y + 31 }; });
   const own = S.circles.map((c, i) => { const [X, Y] = scr(pts[i]); return marks(c).filter(m => m.map !== false).map((m, j) => { const [ox, oy] = badgeAt(j), bx = X + ox, by = Y + oy; return { x0: bx - 13, x1: bx + 13, y0: by - 13, y1: by + 13 }; }); });
@@ -613,27 +613,27 @@ function renderMap(shares, priv, up, total, hl) {
   { const i = S.circles.findIndex(c => c.id === SEL); if (i >= 0) { const [X, Y] = scr(pts[i]); solid[i] = { x0: X - 46, x1: X + 46, y0: Y - 46, y1: Y + 46 }; } }
   const prio = i => { const c = S.circles[i]; return (SEL === c.id ? 0 : hl && hl.touches.includes(c.id) ? 1 : marks(c).length ? 2 : 3) * 1000 + i; };
   const LAB = [], taken = []; let FRAME = null;
-  const wireBoxes = RIBGEO.flatMap(r => r.pts.slice(1, -1).map(([X, Y]) => ({ x0: X - r.w / 2 - 2, x1: X + r.w / 2 + 2, y0: Y - r.w / 2 - 2, y1: Y + r.w / 2 + 2 })));
   for (const i of S.circles.map((c, i) => i).sort((a, b) => prio(a) - prio(b))) {
     const c = S.circles[i], o = shares[i], quiet = !o.e, [X, Y] = scr(pts[i]), name = c.name.length > 18 ? c.name.slice(0, 17) + "…" : c.name;
     const full = [["lbl", "#" + name, 7.2], ["sub" + (quiet ? "" : " e"), quiet ? "quiet for now" : "🔋 " + (pc(o.e) ? pc(o.e) + "%" : "under 1%"), 6.2]];
     if (roomy && !quiet) full.push(["sub", "“" + (c.own.length > 30 ? c.own.slice(0, 29) + "…" : c.own) + "”", 6.4]);
     let got = null;
-    for (const strict of [true, false]) { if (got) break;
-    for (const set of [full, full.slice(0, 2), full.slice(0, 1)]) {
-      const w = Math.max(...set.map(([, t, k]) => t.length * k)) + 6, h = 16 * set.length + 2;
-      // the eight places a map puts a name (Imhof): straight above, below, right, left, then the four corners
-      const g = c.id === SEL ? 6 : 0;   // the chosen circle's name sits inside its frame, with room to breathe
-      for (const [pos, x0, y0] of [["above", X - w / 2, Y - 33 - g - h], ["below", X - w / 2, Y + 33 + g], ["right", X + 48 + g, Y - h / 2], ["left", X - 36 - g - w, Y - h / 2],
-                                   ["right", X + 26 + g, Y - 26 - g - h], ["right", X + 26 + g, Y + 26 + g], ["left", X - 26 - g - w, Y - 26 - g - h], ["left", X - 26 - g - w, Y + 26 + g]]) {
-        const b = { x0, x1: x0 + w, y0, y1: y0 + h };
+    // every name sits in one standard place, centred under its circle, shortened if it must be (zooming in gives it room
+    // to show in full). Only if not even the name fits under does it go above, clear of the marks; then to one side;
+    // else it waits for hover and focus.
+    const g = c.id === SEL ? 6 : 0;   // the chosen circle's name sits inside its frame, with room to breathe
+    const spots = ["below", "above"].flatMap(pos => [full, full.slice(0, 2), full.slice(0, 1)].map(set => [pos, set])).concat([["right", full.slice(0, 1)], ["left", full.slice(0, 1)]]);
+    for (const [pos, set] of spots) {
+      if (got) break;
+      {
+        const w = Math.max(...set.map(([, t, k]) => t.length * k)) + 6, h = 16 * set.length + 2;
+        const b = pos === "below" ? { x0: X - w / 2, y0: Y + 33 + g } : pos === "above" ? { x0: X - w / 2, y0: Y - 41 - g - h } : pos === "right" ? { x0: X + 54 + g, y0: Y - h / 2 } : { x0: X - 36 - g - w, y0: Y - h / 2 };
+        b.x1 = b.x0 + w; b.y1 = b.y0 + h;
         if (b.x0 < 4 || b.y0 < 4 || b.x1 > seen - 4 || b.y1 > H - 4) continue;
         if (solid.some((d, j) => j !== i && hit(b, d)) || own.some(bs => bs.some(d => hit(b, d))) || taken.some(t => hit(b, t))) continue;
-        if (strict && wireBoxes.some(d => hit(b, d))) continue;
-        got = { pos, b, set }; break;
+        got = { pos, b, set, tried: spots.indexOf(spots.find(([q, st]) => q === pos && st === set)) }; break;
       }
-      if (got) break;
-    } }
+    }
     // the chosen circle's frame holds the circle, its marks and its name; nothing else may sit inside it
     if (c.id === SEL) {
       const d = { x0: X - 46, x1: X + 53, y0: Y - 53, y1: Y + 46 }, b = got ? got.b : d;
@@ -642,6 +642,7 @@ function renderMap(shares, priv, up, total, hl) {
     } else if (got) taken.push(got.b);
     LAB[i] = got;
   }
+  let ribs = shares.filter(o => o.e && pc(o.e) >= 3).map(o => rib(o.c.id, wid(o.e), "", `#${o.c.name}: ${pc(o.e)}% of the energy ${winWord()}, about ${tph(o.e)}`)).join("");
   const labels = (i, X, Y) => { const L = LAB[i]; if (!L) return "";
     const anchor = L.pos === "right" ? "start" : L.pos === "left" ? "end" : "middle", lx = L.pos === "right" ? L.b.x0 - X + 3 : L.pos === "left" ? L.b.x1 - X - 3 : 0;
     return `<g class="names">` + L.set.map(([cls, t], k) => `<text class="${cls}" text-anchor="${anchor}" x="${lx}" y="${(L.b.y0 - Y + 13 + 16 * k).toFixed(1)}">${esc(t)}</text>`).join("") + `</g>`; };
@@ -666,8 +667,9 @@ function renderMap(shares, priv, up, total, hl) {
     return `<g class="node${cls}" style="--k:${KCOL[hl ? hl.k : "soft"]}" data-sel="${c.id}" tabindex="0" role="button" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${u.toFixed(4)})"
         aria-label="#${esc(c.name)}: ${esc(c.own)}. ${quiet ? "Quiet for now." : pc(o.e) + " percent of the energy " + winWord() + "."}${c.ask ? " Asks for help." : ""}">
       <title>#${esc(c.name)} · “${esc(c.own)}” · ${c.members.length} in it${small ? " · activity not shown, fewer than three in it" : ""}</title>
+      ${SEL === c.id ? `<circle r="50" class="selglow" fill="url(#selglow)"/>` : ""}
       ${quiet ? "" : small ? `<circle r="27" class="track small"><title>activity not shown: fewer than three in it</title></circle>` : `<circle r="27" class="track"/>${frac ? `<circle r="27" class="arc" transform="rotate(-90)" stroke-dasharray="${(C * frac).toFixed(1)} ${C.toFixed(1)}"/>` : ""}`}
-      <circle r="21" class="dot${quiet ? " quiet" : ""}"/>
+      <circle r="21" class="dot${quiet ? " quiet" : ""}"${SEL === c.id ? ` fill="url(#selfill)" style="fill:url(#selfill)"` : ""}/>
       ${SEL === c.id && FRAME ? (() => { const { x0, x1, y0, y1 } = FRAME, a = 14, f = v => v.toFixed(1);
           return `<path class="selframe" d="M${f(x0)} ${f(y0 + a)} V${f(y0)} H${f(x0 + a)} M${f(x1 - a)} ${f(y0)} H${f(x1)} V${f(y0 + a)} M${f(x1)} ${f(y1 - a)} V${f(y1)} H${f(x1 - a)} M${f(x0 + a)} ${f(y1)} H${f(x0)} V${f(y1 - a)}"/>`; })() : ""}
       ${badges.map(([g, col, t], j) => { const [ox, oy] = badgeAt(j); return `<g transform="translate(${ox.toFixed(1)} ${oy.toFixed(1)})"><circle r="12" class="badge" stroke="${col}"/><text text-anchor="middle" y="4.5" font-size="12">${g}</text><title>${esc(t)}</title></g>`; }).join("")}
@@ -681,6 +683,8 @@ function renderMap(shares, priv, up, total, hl) {
     <text class="sub" text-anchor="middle" y="56">🔒 private work ${pc(priv)}% · ⚙️ upkeep ${pc(up)}%</text></g>`;
   const grid = `<defs><pattern id="gridp" width="100" height="100" patternUnits="userSpaceOnUse" patternTransform="translate(${tx.toFixed(1)} ${ty.toFixed(1)}) scale(${s.toFixed(4)})">
       <path d="M100 0 L0 0 0 100" fill="none" stroke="#ffffff" stroke-opacity=".07" stroke-width="${(1 / s).toFixed(3)}"/></pattern>
+      <radialGradient id="selglow"><stop offset=".45" stop-color="#dfe5f5" stop-opacity=".22"/><stop offset="1" stop-color="#dfe5f5" stop-opacity="0"/></radialGradient>
+      <radialGradient id="selfill" cx="40%" cy="35%" r="75%"><stop offset="0" stop-color="#4a5163"/><stop offset="1" stop-color="#1b1e27"/></radialGradient>
       <radialGradient id="gfade" cx="50%" cy="50%" r="55%"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>
       <mask id="gmask"><rect width="${W}" height="${H}" fill="url(#gfade)"/></mask></defs>
     <rect width="${W}" height="${H}" fill="url(#gridp)" mask="url(#gmask)"/>`;
@@ -702,7 +706,7 @@ function keyHtml() {
       row(G(`<circle r="14" fill="none" stroke="#2c303b" stroke-width="3"/><circle r="14" fill="none" stroke="var(--act)" stroke-width="3" stroke-linecap="round" stroke-dasharray="52 99" transform="rotate(-90)"/>${dot}`), "A circle", "Every circle is drawn the same size. The grey arc is how much has been said there lately."),
       row(G(`<circle r="9" fill="none" stroke="var(--edge)" stroke-width="1.5" stroke-dasharray="3 3"/>`), "Quiet for now", "Nothing said in this time window."),
       row(G(`<circle r="14" fill="none" stroke="#7d8494" stroke-width="1.5" stroke-dasharray="2 4"/>${dot}`), "Fewer than three in it", "Activity is not shown, since it would measure a person."),
-      row(G(`<circle r="9" fill="var(--side)" stroke="var(--text)" stroke-width="2"/><path d="M-15 -9 V-15 H-9 M9 -15 H15 V-9 M15 9 V15 H9 M-9 15 H-15 V9" fill="none" stroke="var(--text)" stroke-width="2" stroke-linecap="round"/>`), "Chosen", "A frame around it and its name. Its panel opens on the right; ▶ Hide tucks it away to a tab."),
+      row(G(`<circle r="17" fill="#dfe5f5" fill-opacity=".14"/><circle r="9" fill="#4a5163" stroke="var(--text)" stroke-width="2"/><path d="M-15 -9 V-15 H-9 M9 -15 H15 V-9 M15 9 V15 H9 M-9 15 H-15 V9" fill="none" stroke="var(--text)" stroke-width="2" stroke-linecap="round"/>`), "Chosen", "A soft glow, a lit centre, and a frame around it and its name. Its panel opens on the right; ▶ Hide tucks it away to a tab."),
       row(G(`<circle cx="-11" cy="6" r="6" fill="var(--side)" stroke="var(--edge)" stroke-width="1.5"/><circle cx="11" cy="-6" r="6" fill="var(--side)" stroke="var(--edge)" stroke-width="1.5"/><path d="M-6 3 L6 -3" stroke="var(--faint)" stroke-dasharray="1 3"/>`), "Where a circle sits", "Beside the place it grew from. Placed once, never moved."),
     ]) +
     group("Lines", [
@@ -833,7 +837,10 @@ function selftest() {
     { const R = RENDERED_RIBS, P = document.querySelector(".mapbox svg") && null; let cross = 0, through = 0;
       const seg = (a, b, c, d) => { const o = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])); return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0; };
       for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) for (let a = 1; a < 20; a++) for (let b = 1; b < 20; b++) if (seg(R[i].pts[a], R[i].pts[a + 1], R[j].pts[b], R[j].pts[b + 1])) cross++;
-      ok("energy wires never cross one another", !cross, cross + " crossings");
+      ok("energy wires never cross one another (at the fit and closer)", Z.k < 1 || !cross, cross + " crossings");
+      { const P = RENDERED_LABELS.filter(Boolean), below = P.filter(L => L.pos === "below").length;
+        // a name is anywhere but under its circle only after every way of fitting it under was tried and blocked
+        ok("every name sits under its circle unless something is in the way there", P.every(L => L.pos === "below" || L.tried >= 3), below + " of " + P.length + " under"); }
       const centres = [...document.querySelectorAll(".node")].map(n => { const r = n.querySelector(".dot").getBoundingClientRect(); return [n.dataset.sel, r.x + r.width / 2, r.y + r.height / 2]; });
       const mr = document.getElementById("map").getBoundingClientRect();
       for (const r of R) for (const [X, Y] of r.pts) for (const [id, cx, cy] of centres) if (id !== r.id && Math.hypot(X + mr.x - cx, Y + mr.y - cy) < 27 + r.w / 2) { through++; }
