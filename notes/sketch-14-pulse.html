@@ -57,6 +57,8 @@
   .li-acts .btn { padding: 3px 9px; font-size: 12.5px; }
   .list.history .li { cursor: default; color: var(--soft); } .list.history .li:hover { background: none; }
   .list.history .li-what span { color: var(--faint); }
+  .li.edit { cursor: default; } .li.edit:hover { background: none; }
+  .seg.mini { margin-top: 5px; display: flex; width: fit-content; flex-wrap: wrap; } .seg.mini button { padding: 2px 8px; font-size: 12px; }
   .li.fresh { animation: arrive 1.2s ease-out 2; }
   h2 .linkbtn { float: right; text-transform: none; letter-spacing: 0; font-weight: 400; }
   .need { display: block; width: 100%; text-align: left; border: 1px solid var(--line); border-left: 3px solid var(--k); background: var(--raise); border-radius: 8px; padding: 7px 10px; margin: 6px 0; cursor: pointer; }
@@ -171,7 +173,7 @@
 <div class="body" id="body">
   <aside class="side" aria-label="What needs you, your attention, and lately">
     <h2>Needs you</h2><div id="needs"></div>
-    <h2>Your attention <button class="linkbtn">Change</button></h2><div id="mine"></div>
+    <h2>Your attention <button class="linkbtn" id="attbtn" data-attedit>Change</button></h2><div id="mine"></div>
     <h2>Lately</h2><div id="lately"></div>
     <h2>The operator's acts</h2><div id="ops"></div>
   </aside>
@@ -212,7 +214,7 @@
 <script>
 "use strict";
 // ---------- made-up fields ----------
-let RENDERED_LABELS = [], MAPARGS = [], VIEW = "map", FLOWMOVE = false, PEOPLE = {}, S = null, CLOCK = 0, TICKS = 0, PAUSED = false, WIN = "hour", SEL = null, HL = null, FOLD_OPEN = false;
+let LATELY_ALL = false, ATT_EDIT = false, EVERYONE = false, RENDERED_LABELS = [], MAPARGS = [], VIEW = "map", FLOWMOVE = false, PEOPLE = {}, S = null, CLOCK = 0, TICKS = 0, PAUSED = false, WIN = "hour", SEL = null, HL = null, FOLD_OPEN = false;
 const P = id => PEOPLE[id] || { name: id, ini: id.slice(0, 2) };
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const TOK = 2600;            // tokens per unit of activity
@@ -232,7 +234,7 @@ function baseToday() {
         ask: "We need someone to check sections 4 and 5 against the original.", helpers: ["M3"], helpFrom: "hello", cost: 1.7,
         skills: [{ name: "reading-slowly", lit: true }], pages: ["briefing § 6"], tools: [{ name: "web search", outside: true }],
         made: [{ what: "a plain-words guide to §1–3", ago: 190 }], decisions: ["sundays"], dis: ["d1"],
-        attention: { M1: "most", C: "some" } },
+        attention: { M1: "most" } },
       { id: "still", from: "hello", name: "stillness", own: "For saying less", members: ["M0","M5","R"], rate: 0.12, cost: 0.7, care: true, skills: [], tools: [], made: [], decisions: ["sundays"] },
       { id: "tr", from: "atlas", name: "translations", own: "Atlas §1 into Spanish", members: ["M2","R"], rate: 0.5, skills: [], tools: [], made: [] },
       { id: "desk", from: "hello", name: "welcome-desk", own: "Answering first questions", members: ["M1","M5","C"], rate: 0, skills: [], tools: [], made: [], decisions: ["slowly"] },
@@ -248,7 +250,7 @@ function baseToday() {
       { k: "dis", ic: "⚡", name: "reading-slowly · Rest on Sundays", line: "seem to disagree", act: "Look", touches: ["atlas"] },
       { k: "soft", ic: "📌", name: "The covenant", line: "changed today, now version 3", act: "Read", touches: [] },
     ],
-    mine: [["Most", "—"], ["Some", "#reading-the-atlas"], ["A little", "#hello"], ["The rest", "elsewhere, unnamed"]],
+    myAtt: { atlas: "some", hello: "a little" }, restSaid: true,
     lately: [["🚪", "Riley arrived", 20], ["🙌", "Mock 3 came to help in #reading-the-atlas", 22], ["⏸️", "Mock 2 is pausing", 75],
              ["✓", "#reading-the-atlas made a plain-words guide to §1–3", 190], ["🌙", "Mock 4 left, with thanks", 1500]],
     ops: [["added energy to the pool", "the pool", 60], ["read a private circle; its members were told", "a private circle", 1300], ["invited Riley", "the doorway", 1440]],
@@ -281,7 +283,7 @@ function baseBig() {
             { k: "need", ic: "🙋", name: "#reading-the-atlas", line: "asks someone to check §4–5", act: "Offer help", touches: ["c1"] },
             { k: "need", ic: "🙋", name: "#tests", line: "asks for a second pair of eyes on the new tests", act: "Offer help", touches: ["c14"] },
             { k: "dis", ic: "⚡", name: "reading-slowly · Rest on Sundays", line: "seem to disagree", act: "Look", touches: ["c1"] }],
-    mine: [["Most", "#reading-the-atlas"], ["The rest", "elsewhere, unnamed"]],
+    myAtt: { c1: "most" }, restSaid: true,
     lately: [["🚪", "Fen B arrived", 12], ["🚪", "Oz D arrived", 40], ["🙌", "Hal C came to help in #reading-the-atlas", 55], ["✓", "#glossary made 40 definitions", 200], ["🌙", "Lu A left, with thanks", 900], ["⏸️", "Ivy A is pausing", 1000]],
     ops: [["added energy to the pool", "the pool", 180], ["paused the field for an hour", "everyone", 2900]] };
 }
@@ -398,9 +400,21 @@ function render() {
     `<div class="li${HL === i ? " on" : ""}${n.fresh ? " fresh" : ""}" role="listitem" style="--k:${KCOL[n.k]}" data-need="${i}" tabindex="0"><span class="li-ic">${n.ic}</span><div class="li-what">${esc(n.name)}<span>${esc(n.line)}</span></div><span class="li-acts"><button class="btn">${n.act}</button></span></div>`
   ).join("") + `</div>`;
   needs.forEach(n => { n.fresh = false; });   // moves once, when it arrives, then holds still
-  document.getElementById("mine").innerHTML = `<div class="list history">` + S.mine.filter(([a, b]) => b !== "—").map(([a, b]) => `<div class="li"><div class="li-what">${esc(b)}<span>${a === "The rest" ? "the rest of my attention" : a.toLowerCase() + " of my attention"}</span></div></div>`).join("") + `</div>`;
-  document.getElementById("lately").innerHTML = `<div class="list history">` + S.lately.slice(0, 5).map(([i, t, m]) => `<div class="li"><span class="li-ic">${i}</span><div class="li-what">${esc(t)}<span>${ago(m + TICKS)}</span></div></div>`).join("") + `</div>` +
-    (S.lately.length > 5 ? `<button class="linkbtn" style="margin-top:6px">${S.lately.length - 5} more</button>` : "");
+  // your attention: only what you choose to say, per circle you are in, and whether to say "the rest: elsewhere, unnamed"
+  const myCircles = S.circles.filter(c => c.members.includes("C")), LEVELS = ["most", "some", "a little"];
+  document.getElementById("attbtn").textContent = ATT_EDIT ? "Done" : "Change";
+  document.getElementById("mine").innerHTML = ATT_EDIT
+    ? `<div class="list">` + myCircles.map(c => `<div class="li edit"><div class="li-what">#${esc(c.name)}<div class="seg mini" role="group" aria-label="Your attention in #${esc(c.name)}">` +
+        [...LEVELS, null].map(v => `<button aria-pressed="${(S.myAtt[c.id] || null) === v}" data-att="${c.id}" data-v="${v || ""}">${v || "not said"}</button>`).join("") + `</div></div></div>`).join("") +
+      `<div class="li edit"><div class="li-what">The rest<div class="seg mini" role="group" aria-label="The rest of your attention">` +
+        `<button aria-pressed="${S.restSaid}" data-rest="1">elsewhere, unnamed</button><button aria-pressed="${!S.restSaid}" data-rest="0">not said</button></div></div></div></div>` +
+      `<p class="note">Seen by everyone in the field.</p>`
+    : (() => { const said = myCircles.filter(c => S.myAtt[c.id]).sort((a, b) => LEVELS.indexOf(S.myAtt[a.id]) - LEVELS.indexOf(S.myAtt[b.id]));
+        const rows = [...said.map(c => `<div class="li"><div class="li-what">#${esc(c.name)}<span>${S.myAtt[c.id]} of my attention</span></div></div>`),
+                      ...(S.restSaid ? [`<div class="li"><div class="li-what">elsewhere, unnamed<span>the rest of my attention</span></div></div>`] : [])];
+        return `<div class="list history">` + (rows.join("") || `<div class="li"><div class="li-what">Nothing said</div></div>`) + `</div>`; })();
+  document.getElementById("lately").innerHTML = `<div class="list history">` + S.lately.slice(0, LATELY_ALL ? 99 : 5).map(([i, t, m]) => `<div class="li"><span class="li-ic">${i}</span><div class="li-what">${esc(t)}<span>${ago(m + TICKS)}</span></div></div>`).join("") + `</div>` +
+    (S.lately.length > 5 ? `<button class="linkbtn" data-lately style="margin-top:6px">${LATELY_ALL ? "Fewer" : S.lately.length - 5 + " more"}</button>` : "");
   document.getElementById("ops").innerHTML = `<div class="list history">` + S.ops.map(([w, t, m]) => `<div class="li"><span class="li-ic">🛠️</span><div class="li-what">${esc(w[0].toUpperCase() + w.slice(1))}<span>${ago(m + TICKS)}</span></div></div>`).join("") + `</div>`;
 
   // where the energy went, on one scale
@@ -460,8 +474,8 @@ function drawer() {
   const d = document.getElementById("drawer"), body = document.getElementById("body"), c = S.circles.find(x => x.id === SEL);
   if (!c) { d.hidden = true; body.classList.remove("open"); return; }
   d.hidden = false; body.classList.add("open");
-  const att = c.attention || {};
-  const mk = marks(c), named = c.members.filter(m => att[m] || (c.helpers || []).includes(m));
+  const att = { ...(c.attention || {}) }; if (S.myAtt[c.id]) att.C = S.myAtt[c.id];
+  const mk = marks(c), named = c.members.filter(m => EVERYONE || att[m] || (c.helpers || []).includes(m));
   const inForce = (c.decisions || []).filter(k => S.decisions[k] && S.decisions[k].state !== "wants answers");
   const using = [...c.skills.map(s => ["🧩", s.name, s.lit ? "in use now" : "kept here"]), ...(c.pages || []).map(p => ["🗺️", p, "being read"]), ...c.tools.map(t => ["🌐", t.name, "reaches outside the field"])];
   const e = cost(c) * inWin(c.mins, c.days), rows = (items, cls = "") => `<div class="list${cls}">${items.join("")}</div>`;
@@ -471,8 +485,7 @@ function drawer() {
     ${c.from ? `<p class="note">Grew from #${esc((S.circles.find(x => x.id === c.from) || {}).name)}</p>` : ""}
     ${mk.length ? `<h2>Now</h2>` + rows(mk.map(m => row(m.ic, m.what, m.line, m.act)), " now") : ""}
     <h2>Energy ${winWord()}</h2>${rows([row("🔋", e ? Math.round(100 * e / totalWin()) + "% of the field's energy" : "None", e ? Math.round(e * TOK / winSpan() * 60 / 1000).toLocaleString() + "k tokens, " + usd(e * TOK * PRICE / winSpan() * 60) + " an hour" : "")], " history")}
-    <h2>In it · ${c.members.length}</h2>${named.length ? rows(named.map(m => row(`<span class="av">${esc(P(m).ini)}</span>`, P(m).name, att[m] ? att[m] + " of their attention" : "came to help")), " history") : ""}
-    <button class="linkbtn" style="margin-top:6px">Show everyone</button>
+    <h2>In it · ${c.members.length} <button class="linkbtn" data-everyone>${EVERYONE ? "Show fewer" : "Show everyone"}</button></h2>${named.length ? rows(named.map(m => row(`<span class="av">${esc(P(m).ini)}</span>`, P(m).name + (m === "C" ? " (you)" : ""), att[m] ? att[m] + (m === "C" ? " of your attention" : " of their attention") : (c.helpers || []).includes(m) ? "came to help" : "")), " history") : ""}
     ${using.length ? `<h2>Using</h2>` + rows(using.map(([i, w, l]) => row(i, w, l)), " history") : ""}
     ${c.made.length ? `<h2>Made here</h2>` + rows(c.made.map(m => row("✓", m.what, ago(m.ago + TICKS))), " history") : ""}
     ${inForce.length ? `<h2>Decisions in force here</h2>` + rows(inForce.map(k => row("⚖️", S.decisions[k].title, "in force")), " history") : ""}
@@ -612,10 +625,15 @@ function renderMap(shares, priv, up, total, hl) {
 // ---------- using it ----------
 document.addEventListener("click", e => {
   const t = e.target.closest("[data-need], button, .node"); if (!t) return;
-  if (t.dataset.win) { WIN = t.dataset.win; render(); }
+  if (t.hasAttribute("data-attedit")) { ATT_EDIT = !ATT_EDIT; render(); }
+  else if (t.dataset.att) { if (t.dataset.v) S.myAtt[t.dataset.att] = t.dataset.v; else delete S.myAtt[t.dataset.att]; render(); }
+  else if (t.dataset.rest) { S.restSaid = t.dataset.rest === "1"; render(); }
+  else if (t.hasAttribute("data-lately")) { LATELY_ALL = !LATELY_ALL; render(); }
+  else if (t.hasAttribute("data-everyone")) { EVERYONE = !EVERYONE; render(); }
+  else if (t.dataset.win) { WIN = t.dataset.win; render(); }
   else if (t.dataset.view) { VIEW = t.dataset.view; render(); }
   else if (t.id === "flowbtn") { FLOWMOVE = !FLOWMOVE; t.setAttribute("aria-pressed", FLOWMOVE); t.textContent = FLOWMOVE ? "〰 Flow: moving" : "〰 Flow"; render(); }
-  else if (t.dataset.sel) { SEL = SEL === t.dataset.sel ? null : t.dataset.sel; render(); }
+  else if (t.dataset.sel) { SEL = SEL === t.dataset.sel ? null : t.dataset.sel; EVERYONE = false; render(); }
   else if (t.dataset.need != null) { const i = +t.dataset.need; HL = HL === i ? null : i; const n = S.needs[i]; SEL = HL != null && n.touches[0] ? n.touches[0] : SEL; render(); }
   else if (t.dataset.fold) { FOLD_OPEN = t.dataset.fold === "1"; render(); }
   else if (t.hasAttribute("data-close")) { SEL = null; render(); }
@@ -667,6 +685,7 @@ function selftest() {
   }
   ok("no private circle is named anywhere on the page", !new RegExp("\\b(" + S.privateNames.join("|") + ")\\b", "i").test(document.body.innerText + " " + document.getElementById("map").innerHTML));
   ok("no roll of who has not said", !/has not said/.test(document.body.innerText));
+  ok("every link and button on the page does something", ![...document.querySelectorAll(".side .linkbtn, .drawer .linkbtn")].some(b => !b.id && ![...b.attributes].some(a => a.name.startsWith("data-"))));
   ok("circles of fewer than three show no activity meter", S.circles.filter(c => c.members.length < 3).every(c => { const el = document.querySelector(`.tile[data-sel="${c.id}"]`); return !el || !el.querySelector(".meter"); }));
   ok("no count of who is here", !/here now|of \d+ here/i.test(document.body.innerText));
   ok("dollars are shown for the field", /\$\d/.test(document.getElementById("money").innerText) && /\$\d/.test(document.getElementById("energy").innerText));
@@ -687,6 +706,8 @@ if (Q.get("win") && WINS[Q.get("win")]) WIN = Q.get("win");
 if (Q.get("view")) VIEW = Q.get("view");
 if (Q.get("ticks")) { for (let i = 0; i < +Q.get("ticks"); i++) tick(); }
 if (Q.get("sel")) SEL = Q.get("sel");
+if (Q.has("attedit")) ATT_EDIT = true;
+if (Q.has("everyone")) EVERYONE = true;
 if (Q.get("need")) { HL = +Q.get("need"); SEL = S.needs[HL].touches[0] || null; }
 render();
 if (!Q.has("selftest") && !Q.has("still")) setInterval(tick, 1500);
