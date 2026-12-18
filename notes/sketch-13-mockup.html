@@ -317,6 +317,8 @@
   .li-what span { color: var(--soft); }
   .li-what .said { display: block; color: var(--faint); font-size: 13px; margin-top: 2px; }
   .li-acts { display: flex; gap: 6px; flex: none; }
+  .li-acts.slots { display: grid; grid-template-columns: repeat(2, 152px); gap: 6px; align-items: center; }
+  .li-acts.slots .btn { width: 100%; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .li-confirm { display: flex; align-items: center; gap: 12px; padding: 10px 14px 12px 50px; background: var(--raise); border-top: 1px dashed var(--line); font-size: 14px; color: var(--text); }
   .li-confirm .li-acts { margin-left: auto; }
   .li.dim { opacity: .82; } .li.dim:hover { background: none; }
@@ -478,7 +480,9 @@ function rowHtml(x) {
   const done = DONE[x.key], said = done || x.said;
   const acts = done ? (x.after || []) : (x.acts || []);
   const tipOf = a => { const t = a.tip || a.ask; return t ? ` data-tip="${String(t).replace(/<[^>]+>/g, "").replace(/"/g, "&quot;")}" data-tip-title=""` : ""; };
-  const btns = acts.map((a, i) => `<button class="btn ${a.primary ? (x.op ? "opb" : "yes") : ""}"${tipOf(a)} onclick="rowAct('${x.key}', ${i}, ${done ? 1 : 0})">${a.label}</button>`).join("");
+  // the operator's rows keep a fixed action column: the main action always in the first slot, the alternative in the second
+  const slot = (a, i) => x.op ? ` style="grid-column:${acts.length === 1 ? (a.primary ? 1 : 2) : i + 1}"` : "";
+  const btns = acts.map((a, i) => `<button class="btn ${a.primary ? (x.op ? "opb" : "yes") : ""}"${slot(a, i)}${tipOf(a)} onclick="rowAct('${x.key}', ${i}, ${done ? 1 : 0})">${a.label}</button>`).join("");
   let conf = "";
   if (confirmAt && confirmAt[0] === x.key) {
     const a = x.acts[confirmAt[1]];
@@ -486,7 +490,7 @@ function rowHtml(x) {
       <span class="li-acts"><button class="btn ${x.op ? "opb" : "yes"}" onclick="rowConfirm()">${a.yes || "Yes"}</button><button class="btn" onclick="confirmAt = null; render()">Cancel</button></span></div>`;
   }
   const lead = x.av ? avatar(x.av, "sm") : x.avHtml || `<span class="li-ic">${x.ic || ""}</span>`;
-  return `<div class="li${x.dim || (!btns && !x.keep) ? " dim" : ""}">${lead}<div class="li-what">${x.tag || ""}<b>${x.name}</b> <span>${x.line || ""}</span>${said ? `<span class="said">${said}</span>` : ""}</div>${x.pill ? `<span class="pill ${x.pillCls || ""}">${x.pill}</span>` : ""}<span class="li-acts">${btns}</span></div>${conf}`;
+  return `<div class="li${x.dim || (!btns && !x.keep) ? " dim" : ""}">${lead}<div class="li-what">${x.tag || ""}<b>${x.name}</b> <span>${x.line || ""}</span>${said ? `<span class="said">${said}</span>` : ""}</div>${x.pill ? `<span class="pill ${x.pillCls || ""}">${x.pill}</span>` : ""}<span class="li-acts${x.op ? " slots" : ""}">${btns}</span></div>${conf}`;
 }
 function rowAct(key, i, after) {
   const x = ROWS[key], a = (after ? x.after : x.acts)[i];
