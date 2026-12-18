@@ -24,7 +24,8 @@
   .title small { display: block; font-weight: 400; font-size: 12px; color: var(--faint); }
   .energy { display: flex; align-items: center; gap: 12px; padding-right: 14px; border-right: 1px solid var(--line); }
   .energy .big { font-size: 22px; font-weight: 700; color: var(--energy); line-height: 1; }
-  .energy .words { font-size: 13px; color: var(--soft); max-width: 215px; }
+  .energy .words { font-size: 13px; color: var(--soft); max-width: 240px; }
+  .runway { display: grid; gap: 3px; }
   .energy .words b { color: var(--text); }
   .money .big { color: var(--text); font-size: 18px; }
   .money .words { max-width: 150px; }
@@ -380,18 +381,32 @@ function render() {
   const pace = hourAt(0), runway = pace ? left / pace : Infinity;
   let busiest = 0; for (let o = 0; o <= DAY - 60; o += 30) busiest = Math.max(busiest, hourAt(o));
   const soonest = busiest ? left / busiest : Infinity;
-  // the pool over the last day, then where it heads at this pace and at the busiest pace
-  const pts = []; let rem = left;
-  for (let o = 0; o < DAY; o += 60) { pts.unshift(rem); rem += hourAt(o); }
-  const W = 120, H = 34, n = pts.length, ext = 12, max = pts[0] * 1.05;
-  const x = i => i * W / (n + ext - 1), y = v => H - 2 - (H - 4) * Math.max(0, v) / max;
-  const line = pts.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join(" ");
-  const proj = (rate, dash, col) => `<path d="M${x(n - 1).toFixed(1)} ${y(left).toFixed(1)} L${x(n - 1 + ext).toFixed(1)} ${y(left - rate * ext).toFixed(1)}" stroke="${col}" stroke-dasharray="${dash}" fill="none" stroke-width="1.5"/>`;
+  // the runway: a bar from now to empty. Solid green lasts even if every hour were the busiest; the paler part lasts only at this pace.
+  const SCALES = [[24, [[24, "1 day"]]], [72, [[24, "1 day"], [72, "3 days"]]], [168, [[72, "3 days"], [168, "1 week"]]],
+                  [336, [[168, "1 week"], [336, "2 weeks"]]], [672, [[168, "1 week"], [336, "2 weeks"], [672, "4 weeks"]]]];
+  const [SC, RTICKS] = SCALES.find(([h]) => h >= runway * 1.15) || SCALES[SCALES.length - 1], beyond = runway > SC;
+  const RW = 240, bx = h => Math.min(RW, RW * h / SC), short = h => words(h).replace("about ", "");
+  const ranged = isFinite(soonest) && pace < busiest * .97;
+  let rmarks = [[0, "now", "start", "var(--faint)"]];
+  if (ranged) rmarks.push([bx(soonest), short(soonest) + " if busiest", "middle", "var(--soft)"]);
+  for (const [h, t] of RTICKS) rmarks.push([bx(h), t, bx(h) >= RW - 1 ? "end" : "middle", "var(--faint)"]);
+  const placed = [];
+  const tickText = rmarks.filter(([x, t, a]) => { const w = t.length * 5.8, x0 = a === "start" ? x : a === "end" ? x - w : x - w / 2, x1 = x0 + w;
+      if (x0 < 0 || x1 > RW || placed.some(([p0, p1]) => x0 < p1 + 6 && p0 < x1 + 6)) return false; placed.push([x0, x1]); return true; })
+    .map(([x, t, a, col]) => `<text x="${x.toFixed(1)}" y="31" text-anchor="${a}" font-size="10.5" fill="${col}">${t}</text>`).join("");
+  const tickLines = RTICKS.filter(([h]) => h < SC).map(([h]) => `<line x1="${bx(h)}" x2="${bx(h)}" y1="6" y2="16" stroke="var(--side)" stroke-width="2"/><line x1="${bx(h)}" x2="${bx(h)}" y1="16" y2="20" stroke="var(--edge)" stroke-width="1"/>`).join("");
+  const rw = isFinite(runway) ? bx(runway) : RW, sw = ranged ? bx(soonest) : rw;
   document.getElementById("energy").innerHTML =
     `<div><div class="big">🔋 ${pct}%</div><div class="note" style="margin:3px 0 0">${usd(left * PRICE)} left in the pool</div></div>
-     <svg width="${W}" height="${H}" role="img" aria-label="The pool over the last day, and where it heads at this pace and at the busiest pace"><title>the pool over the last day (left) to now, then where it heads: green at this pace, grey at the busiest pace</title>
-       <path d="${line}" stroke="#7fd1a0" fill="none" stroke-width="2"/>${proj(pace, "4 3", "#7fd1a0")}${proj(busiest, "2 3", "#9aa1b0")}</svg>
-     <div class="words"><b>${words(runway)}</b> at this pace.<br>${pace >= busiest * .97 ? "This is the busiest hour so far." : words(soonest) + " if every hour were as busy as the busiest so far."}</div>`;
+     <div class="runway"><div class="words"><b>${isFinite(runway) ? words(runway) + (beyond ? " or more" : "") : "No end in sight"}</b>${isFinite(runway) ? " until empty, at this pace" : ": nothing is being spent"}</div>
+       <svg width="${RW}" height="34" role="img" aria-label="Runway: ${words(runway)} at this pace${ranged ? ", " + words(soonest) + " if every hour were as busy as the busiest so far" : ""}.">
+         <title>from now (left) to empty. Solid: lasts even if every hour were as busy as the busiest so far. Paler: lasts only at this pace.</title>
+         <rect x="0" y="7" width="${RW}" height="8" rx="4" fill="#262a33"/>
+         <rect x="0" y="7" width="${rw.toFixed(1)}" height="8" rx="4" fill="var(--energy)" fill-opacity="${ranged ? .4 : 1}"/>
+         ${ranged ? `<rect x="0" y="7" width="${sw.toFixed(1)}" height="8" rx="4" fill="var(--energy)"/><line x1="${sw.toFixed(1)}" x2="${sw.toFixed(1)}" y1="3" y2="19" stroke="var(--soft)" stroke-width="2"/>` : ""}
+         ${tickLines}
+         ${beyond ? `<path d="M${RW - 7} 5 L${RW} 11 L${RW - 7} 17" fill="none" stroke="var(--energy)" stroke-width="2"/>` : ""}
+         ${tickText}</svg></div>`;
   const hr = pace * PRICE, wk = Math.max(0, hr * 168 - left * PRICE);
   document.getElementById("money").innerHTML =
     `<div><div class="big">💵 ${usd(hr)} an hour</div><div class="note" style="margin:3px 0 0">${usd(hr * 24)} a day at this pace</div></div>
@@ -774,6 +789,7 @@ function selftest() {
     { const n = SEL && document.querySelector(`.node[data-sel="${SEL}"]`), fr = n && n.querySelector(".selframe"), nm = n && n.querySelector(".names");
       const fb = fr && fr.getBoundingClientRect(), nb = nm && nm.getBoundingClientRect();
       ok("the chosen circle's frame holds its name", !SEL || !nm || (fb && nb.left >= fb.left - 1 && nb.right <= fb.right + 1 && nb.top >= fb.top - 1 && nb.bottom <= fb.bottom + 1)); }
+    ok("no NaN or undefined anywhere on the page", !/NaN|undefined/.test(document.body.innerText.replace(document.getElementById("selftest").innerText, "")) && !/NaN|undefined/.test(document.getElementById("energy").innerHTML));
     ok("only the chosen circle has a frame", document.querySelectorAll(".selframe").length === (SEL ? 1 : 0) && (!SEL || !!document.querySelector(`.node[data-sel="${SEL}"] .selframe`)));
     ok("no headcount drawn inside circles", ![...document.querySelectorAll(".node")].some(n => /^\d+$/.test([...n.querySelectorAll(":scope > text")].map(t => t.textContent).join("").trim().split(/\s/)[0] || "")));
   }
