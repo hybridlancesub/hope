@@ -172,3 +172,62 @@ it: each circle a channel strip, with its level and its share.
 
 **Open, for us to work out together:** do participants see dollars, or
 energy only? And does losing the flowing streams cost too much?
+
+### Round 2 (2026-12-17): the desk, and the author's look
+
+The desk answered round 1's findings. The author's look: "a LOT was lost by
+migrating away from the map format". The map's sight of the whole field, and
+of energy going somewhere, was what made it worth having. So round 3 brought
+the map back, built to round 2's rules, with established work as the guide:
+places that never move (Beck's Underground map; "mental-map preservation" in
+dynamic graph drawing), energy as ribbons of honest width (Sankey, Minard),
+links only for what is chosen (Obsidian's local graph), and a view that
+scales while its words stay readable (web maps). The desk stays, as the text
+version.
+
+### Round 3 (2026-12-18): the map returns
+
+**Checker:** a fresh agent on a lighter model, asked to argue the case against
+as well. The check in full is
+[evaluating-the-pulse-round3-check.md](evaluating-the-pulse-round3-check.md).
+
+| # | Finding | Severity | Answer |
+|---|---|---|---|
+| F1 | The operator's list named a private circle ("lantern") | 4 | **Taken.** It now says "read a private circle; its members were told". The check now looks for every private circle's name anywhere on the page, not one spelling of it. |
+| F2 | The map re-zoomed on every click that opened the panel | 3 | **Taken.** The panel lies over the map. The zoom never changes; with the panel open the whole map slides left as one, so the chosen circle stays in sight. Checked. |
+| F3 | Ribbons showed share, not speed, so a burst looked the same | 3 | **Taken.** A ribbon's width is how fast a circle spends, against the field's usual pace. In the burst the ribbon swells. |
+| F4 | The map answers "who, on what" less well than the desk | 3 | **Taken, in part.** A circle's own words show under its name when there is room, and in its panel. People stay in the panel: a hundred people drawn on the map would be the hairball round 1 warned of. |
+| F5 | A chosen decision fans lines through words at 20 circles | 3 | **Taken.** Lines only for four circles or fewer; more are outlined and counted. Dimmed circles stay readable. |
+| F6 | Redrawing every 1.5 s would drop focus and hover | 3 | **Taken.** The map holds still while you look at it or work in it, and catches up when you leave. |
+| F7 | Hiding activity for small circles was silent | 2 | **Taken.** A dotted ring, explained in the Key. |
+| F8 | "has not said" printed for each person: a roll of the silent | 2–3 | **Taken.** Only what people chose to share is named; the rest is a count. Checked. |
+| F9 | Marks collide; private work and upkeep sit on the ribbons | 2 | **Taken.** Private work and upkeep are words under the pool; ribbons only for circles spending 3% or more. |
+| F10 | At 1280 the controls wrap to three rows | 3 | **Taken.** One row of controls; the made-up field's picker moved to the title. |
+| F11 | A headcount at the centre of every circle | 2 | **Taken.** Removed; the count is in the panel. |
+| F12 | Smaller things | 1–2 | **Taken:** the runway lines agree; the pool's chart is labelled; badges larger. |
+
+**The case against, and the builder's answer.** The checker argued that a
+circle's place should come from its meaning, not its age: the three
+#atlas-* circles sit far apart. That is right, and it is not built yet. The
+way to do it without breaking "places never move": a new circle is placed
+once, near the place it was formed from, and never moved after. It should be
+the same geography as the sky, so a circle is in one place in both. Declined:
+"the oldest at the centre reads as rank". The centre is the pool, and age
+runs outward like rings in a tree. Declined: "energy is now the loudest
+signal". The author asked to see where energy goes, circles agree to publish
+it, and it measures no person.
+
+**The author's look, during the round:** the map is "very lovely". Lists
+should follow the row format of the journal (icon, name, one sentence, its
+action on the right), and text that adds no value, clarity or signal comes
+out, here and in future. Done: "Needs you", your attention, lately and the
+operator's acts are rows; every explanatory line on the page is gone or in
+the Key.
+
+**Taken out this round:** the headcount in circles, the private and upkeep
+markers, ribbons for circles under 3%, the per-person "has not said", the
+map's caption, and every flavor line.
+
+**Open, to work out together:** circles placed by meaning (near the place they
+began from), shared with the sky; and dollars, still.
+
