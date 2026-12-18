@@ -116,7 +116,10 @@
   .mapbox.panning { cursor: grabbing; }
   .mapbox .node { cursor: pointer; }
   .mapbox svg { width: 100%; height: 100%; display: block; }
-  .rib { fill: none; stroke: var(--energy); stroke-opacity: .5; stroke-linecap: round; }
+  .rib { fill: none; stroke: var(--energy); stroke-opacity: .55; stroke-linecap: round; transition: stroke-opacity .15s; }
+  .ribcase { fill: none; stroke: var(--bg); stroke-opacity: .85; stroke-linecap: round; }
+  .rib.on { stroke-opacity: .95; } .rib.fade { stroke-opacity: .14; }
+  .help.on { stroke-width: 3; } .help.fade { opacity: .25; }
   .rib.private { stroke: #7d8494; stroke-dasharray: 5 4; }
   .rib.upkeep { stroke: #7d8494; }
   .moving .rib { stroke-dasharray: 2 12; animation: flow 1.6s linear infinite; }
@@ -133,8 +136,8 @@
   .node.hl .dot { stroke: var(--k); stroke-width: 3; }
   .node.dim { opacity: .55; }
   .node:focus-visible { outline: none; } .node:focus-visible .dot { stroke: var(--decide); stroke-width: 3; }
-  .lbl { fill: var(--text); font-size: 13px; font-weight: 600; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
-  .sub { fill: var(--soft); font-size: 12px; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
+  .lbl { fill: var(--text); font-size: 13px; font-weight: 600; paint-order: stroke; stroke: var(--bg); stroke-width: 6px; stroke-linejoin: round; }
+  .sub { fill: var(--soft); font-size: 12px; paint-order: stroke; stroke: var(--bg); stroke-width: 6px; stroke-linejoin: round; }
   .sub.e { fill: var(--energy); }
   .badge { stroke-width: 1.5; fill: var(--bg); }
   .link { fill: none; stroke-width: 2; }
@@ -328,7 +331,11 @@ function tick() {
   if (looking()) { BEHIND = true; return; }
   render();
 }
-let HOVER = false, BEHIND = false;
+let HOVER = false, BEHIND = false, POINT = null, RENDERED_RIBS = [];
+function focusWires() {
+  const f = POINT || SEL, m = document.getElementById("map"); if (!m) return;
+  m.querySelectorAll(".rib, .help").forEach(w => { const on = !!f && (w.dataset.to || "").split(" ").includes(f); w.classList.toggle("on", on); w.classList.toggle("fade", !!f && !on); });
+}
 const looking = () => HOVER || !!(document.activeElement && document.activeElement.closest && document.activeElement.closest(".node, .need, .tile, .drawer"));
 function catchUp() { if (BEHIND && !looking()) { BEHIND = false; render(); } }
 
@@ -557,26 +564,47 @@ function renderMap(shares, priv, up, total, hl) {
   const maxA = Math.max(1, ...shares.filter(o => o.c.members.length >= 3).map(o => o.a)), roomy = s >= .9;
   const pc = v => Math.round(100 * v / total);
   // ribbons: energy from the pool, wider for more (Sankey, Minard). Still unless asked to move.
-  const rib = ([x, y], w, cls, title) => {
-    const len = Math.hypot(x, y) || 1, ux = x / len, uy = y / len, x0 = ux * 40 * u, y0 = uy * 40 * u, x1 = x - ux * 30 * u, y1 = y - uy * 30 * u;
-    const mx = (x0 + x1) / 2 - uy * len * .1, my = (y0 + y1) / 2 + ux * len * .1;
-    return `<path class="rib ${cls}" d="M${x0.toFixed(1)} ${y0.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}" stroke-width="${(w * u).toFixed(2)}"><title>${esc(title)}</title></path>`;
+  const scr = ([x, y]) => [tx + s * x, ty + s * y];
+  // energy wires: straight rays from the pool, which can never cross one another. A ray bends only when
+  // another circle sits in its way, as little as it must to pass clear. Each has a dark edge and stops short of the circle.
+  const qpt = (P0, C, P2, t) => [(1 - t) * (1 - t) * P0[0] + 2 * (1 - t) * t * C[0] + t * t * P2[0], (1 - t) * (1 - t) * P0[1] + 2 * (1 - t) * t * C[1] + t * t * P2[1]];
+  const others = id => S.circles.filter(c => c.id !== id).map(c => at[c.id]);
+  const RIBGEO = [], DRAWN = [];
+  const xing = (A, B) => { const o = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
+    for (let a = 0; a < A.length - 1; a++) for (let b = 0; b < B.length - 1; b++) if (o(A[a], A[a + 1], B[b]) * o(A[a], A[a + 1], B[b + 1]) < 0 && o(B[b], B[b + 1], A[a]) * o(B[b], B[b + 1], A[a + 1]) < 0) return true; return false; };
+  const rib = (id, w, cls, title) => {
+    const [x, y] = at[id], len = Math.hypot(x, y) || 1, px = -y / len, py = x / len, clear = (36 + w / 2) * u, obs = others(id);
+    // the gentlest bend that passes clear of every other circle and crosses no wire already drawn;
+    // failing that, the one that passes most clear without crossing; failing that, the one that passes most clear
+    const tries = [0, .12, -.12, .24, -.24, .36, -.36, .5, -.5].map(o => {
+      const C = [x / 2 + px * o * len, y / 2 + py * o * len], line = Array.from({ length: 17 }, (_, k) => qpt([0, 0], C, [x, y], .14 + .8 * k / 16));
+      let gap = Infinity; for (const [qx, qy] of line) for (const [ox, oy] of obs) gap = Math.min(gap, Math.hypot(qx - ox, qy - oy));
+      return { C, gap, line, crosses: DRAWN.some(L => xing(line, L)) };
+    });
+    const best = tries.find(t => t.gap >= clear && !t.crosses) || tries.filter(t => !t.crosses).sort((a, b) => b.gap - a.gap)[0] || tries.slice().sort((a, b) => b.gap - a.gap)[0];
+    DRAWN.push(best.line);
+    const C = best.C, el = Math.hypot(x - C[0], y - C[1]) || 1;
+    // leave the pool toward the circle, so wires fan out in order
+    const P0 = [x / len * 44 * u, y / len * 44 * u], P2 = [x - (x - C[0]) / el * 36 * u, y - (y - C[1]) / el * 36 * u];
+    const d = `M${P0[0].toFixed(1)} ${P0[1].toFixed(1)} Q${C[0].toFixed(1)} ${C[1].toFixed(1)} ${P2[0].toFixed(1)} ${P2[1].toFixed(1)}`;
+    RIBGEO.push({ id, w, pts: Array.from({ length: 21 }, (_, k) => scr(qpt(P0, C, P2, k / 20))) });
+    return `<path class="ribcase" d="${d}" stroke-width="${((w + 5) * u).toFixed(2)}"/><path class="rib ${cls}" data-to="${id}" d="${d}" stroke-width="${(w * u).toFixed(2)}"><title>${esc(title)}</title></path>`;
   };
   // width = how fast a circle spends, against the field's usual pace (all of it): a circle spending half the usual pace is 12px, a burst grows past it
   const span = winSpan(), usual = usualPerMin(), rate = e => e / span, wid = e => e ? Math.min(46, Math.max(1.5, 24 * rate(e) / usual)) : 0;
   const tph = e => toks(rate(e) * 60 * TOK) + " tokens, " + usd(rate(e) * 60 * TOK * PRICE) + " an hour";
   // F9 and the hairball: ribbons only for circles that spend at least 3%; smaller ones keep their number
-  let ribs = shares.filter(o => o.e && pc(o.e) >= 3).map(o => rib(at[o.c.id], wid(o.e), "", `#${o.c.name}: ${pc(o.e)}% of the energy ${winWord()}, about ${tph(o.e)}`)).join("");
+  let ribs = shares.filter(o => o.e && pc(o.e) >= 3).map(o => rib(o.c.id, wid(o.e), "", `#${o.c.name}: ${pc(o.e)}% of the energy ${winWord()}, about ${tph(o.e)}`)).join("");
   // help being given: from where the helper came to the circle that asked
   const helps = S.circles.filter(c => c.helpFrom && at[c.helpFrom]).map(c => {
     const [ax, ay] = at[c.helpFrom], [bx, by] = at[c.id], mx = (ax + bx) / 2 + (by - ay) * .18, my = (ay + by) / 2 - (bx - ax) * .18;
-    return `<path class="help" d="M${ax} ${ay} Q${mx} ${my} ${bx} ${by}" stroke-width="${2 * u}" stroke-dasharray="${6 * u} ${5 * u}"><title>help being given to #${esc(c.name)}</title></path>
+    return `<path class="help" data-to="${c.id} ${c.helpFrom}" d="M${ax} ${ay} Q${mx} ${my} ${bx} ${by}" stroke-width="${2 * u}" stroke-dasharray="${6 * u} ${5 * u}"><title>help being given to #${esc(c.name)}</title></path>
       <g transform="translate(${(4 * ax + 4 * mx + bx) / 9} ${(4 * ay + 4 * my + by) / 9}) scale(${u})"><circle r="11" class="badge" stroke="var(--need)"/><text text-anchor="middle" y="4" font-size="11">🙌</text></g>`;
   }).join("");
   // names placed as a map places labels: for each circle in turn (the chosen first, then what needs someone, then by age),
   // the first of above, below, right or left that clashes with no circle and no name already placed;
   // if none fits, the name alone; if that cannot fit either, the name waits for hover and focus
-  const scr = ([x, y]) => [tx + s * x, ty + s * y], hit = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+  const hit = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
   const [PX, PY] = scr([0, 0]), solid = pts.map(q => { const [X, Y] = scr(q); return { x0: X - 31, x1: X + 31, y0: Y - 31, y1: Y + 31 }; });
   const own = S.circles.map((c, i) => { const [X, Y] = scr(pts[i]); return marks(c).filter(m => m.map !== false).map((m, j) => { const [ox, oy] = badgeAt(j), bx = X + ox, by = Y + oy; return { x0: bx - 13, x1: bx + 13, y0: by - 13, y1: by + 13 }; }); });
   solid.push({ x0: PX - 44, x1: PX + 44, y0: PY - 44, y1: PY + 44 }, { x0: PX - 115, x1: PX + 115, y0: PY + 44, y1: PY + 64 },
@@ -585,11 +613,13 @@ function renderMap(shares, priv, up, total, hl) {
   { const i = S.circles.findIndex(c => c.id === SEL); if (i >= 0) { const [X, Y] = scr(pts[i]); solid[i] = { x0: X - 46, x1: X + 46, y0: Y - 46, y1: Y + 46 }; } }
   const prio = i => { const c = S.circles[i]; return (SEL === c.id ? 0 : hl && hl.touches.includes(c.id) ? 1 : marks(c).length ? 2 : 3) * 1000 + i; };
   const LAB = [], taken = []; let FRAME = null;
+  const wireBoxes = RIBGEO.flatMap(r => r.pts.slice(1, -1).map(([X, Y]) => ({ x0: X - r.w / 2 - 2, x1: X + r.w / 2 + 2, y0: Y - r.w / 2 - 2, y1: Y + r.w / 2 + 2 })));
   for (const i of S.circles.map((c, i) => i).sort((a, b) => prio(a) - prio(b))) {
     const c = S.circles[i], o = shares[i], quiet = !o.e, [X, Y] = scr(pts[i]), name = c.name.length > 18 ? c.name.slice(0, 17) + "…" : c.name;
     const full = [["lbl", "#" + name, 7.2], ["sub" + (quiet ? "" : " e"), quiet ? "quiet for now" : "🔋 " + (pc(o.e) ? pc(o.e) + "%" : "under 1%"), 6.2]];
     if (roomy && !quiet) full.push(["sub", "“" + (c.own.length > 30 ? c.own.slice(0, 29) + "…" : c.own) + "”", 6.4]);
     let got = null;
+    for (const strict of [true, false]) { if (got) break;
     for (const set of [full, full.slice(0, 2), full.slice(0, 1)]) {
       const w = Math.max(...set.map(([, t, k]) => t.length * k)) + 6, h = 16 * set.length + 2;
       // the eight places a map puts a name (Imhof): straight above, below, right, left, then the four corners
@@ -599,10 +629,11 @@ function renderMap(shares, priv, up, total, hl) {
         const b = { x0, x1: x0 + w, y0, y1: y0 + h };
         if (b.x0 < 4 || b.y0 < 4 || b.x1 > seen - 4 || b.y1 > H - 4) continue;
         if (solid.some((d, j) => j !== i && hit(b, d)) || own.some(bs => bs.some(d => hit(b, d))) || taken.some(t => hit(b, t))) continue;
+        if (strict && wireBoxes.some(d => hit(b, d))) continue;
         got = { pos, b, set }; break;
       }
       if (got) break;
-    }
+    } }
     // the chosen circle's frame holds the circle, its marks and its name; nothing else may sit inside it
     if (c.id === SEL) {
       const d = { x0: X - 46, x1: X + 53, y0: Y - 53, y1: Y + 46 }, b = got ? got.b : d;
@@ -643,8 +674,7 @@ function renderMap(shares, priv, up, total, hl) {
       ${labels(i, ...scr(pts[i]))}
     </g>`;
   }).join("");
-  const others = "";
-  RENDERED_LABELS = LAB;
+  RENDERED_LABELS = LAB; RENDERED_RIBS = RIBGEO;
   const left = Math.max(0, S.budget - spentTotal()), pct = Math.round(100 * left / S.budget);
   const pool = `<g transform="scale(${u})"><circle r="38" fill="#16201b" stroke="var(--energy)" stroke-width="2"/><circle r="38" fill="none" stroke="var(--energy)" stroke-width="5" stroke-opacity=".35" transform="rotate(-90)" stroke-dasharray="${(2 * Math.PI * 38 * pct / 100).toFixed(1)} 999"/>
     <text class="poollbl" text-anchor="middle" y="-2">🔋 ${pct}%</text><text text-anchor="middle" y="15" font-size="11" fill="var(--soft)">the pool</text>
@@ -655,8 +685,9 @@ function renderMap(shares, priv, up, total, hl) {
       <mask id="gmask"><rect width="${W}" height="${H}" fill="url(#gfade)"/></mask></defs>
     <rect width="${W}" height="${H}" fill="url(#gridp)" mask="url(#gmask)"/>`;
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="${FLOWMOVE ? "moving" : ""}${PAUSED ? " paused" : ""}" role="group" aria-label="Map of the circles and where the energy goes ${winWord()}">${grid}
-    <g transform="translate(${tx.toFixed(1)} ${ty.toFixed(1)}) scale(${s.toFixed(4)})">${ribs}${helps}${links}${others}${pool}${nodes}${hub}</g></svg>
+    <g transform="translate(${tx.toFixed(1)} ${ty.toFixed(1)}) scale(${s.toFixed(4)})">${ribs}${helps}${links}${pool}${nodes}${hub}</g></svg>
 `;
+  focusWires();
 }
 
 // ---------- the key: each row a small picture of the thing, its name, one sentence ----------
@@ -675,7 +706,7 @@ function keyHtml() {
       row(G(`<circle cx="-11" cy="6" r="6" fill="var(--side)" stroke="var(--edge)" stroke-width="1.5"/><circle cx="11" cy="-6" r="6" fill="var(--side)" stroke="var(--edge)" stroke-width="1.5"/><path d="M-6 3 L6 -3" stroke="var(--faint)" stroke-dasharray="1 3"/>`), "Where a circle sits", "Beside the place it grew from. Placed once, never moved."),
     ]) +
     group("Lines", [
-      row(G(`<path d="M-20 12 Q0 10 18 -10" stroke="var(--energy)" stroke-opacity=".6" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M-20 14 Q-4 14 6 4" stroke="var(--energy)" stroke-opacity=".6" stroke-width="2" fill="none" stroke-linecap="round"/>`), "Energy", "Flows from the pool to each circle spending it. Wider means faster than the field's usual pace. It shows cost, not attention."),
+      row(G(`<path d="M-20 12 Q0 10 18 -10" stroke="var(--energy)" stroke-opacity=".6" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M-20 14 Q-4 14 6 4" stroke="var(--energy)" stroke-opacity=".6" stroke-width="2" fill="none" stroke-linecap="round"/>`), "Energy", "Flows from the pool to each circle spending it. Wider means faster than the field's usual pace. It shows cost, not attention. Point at or choose a circle to brighten its wires."),
       row(G(`<path d="M-20 10 Q0 -14 20 8" stroke="var(--need)" stroke-width="2" stroke-dasharray="5 4" fill="none"/><text x="0" y="-1" text-anchor="middle" font-size="10">🙌</text>`), "Help being given", "From the place the helper came from to the circle that asked."),
       row(G(`<rect x="-21" y="-14" width="20" height="10" rx="5" fill="var(--raise)" stroke="var(--decide)"/><path d="M-1 -9 Q12 -9 15 8" stroke="var(--decide)" stroke-width="2" fill="none"/><circle cx="15" cy="10" r="5" fill="var(--side)" stroke="var(--decide)" stroke-width="2"/>`), "What a chosen thing touches", "Drawn only while it is chosen, for four circles or fewer."),
     ]) +
@@ -743,6 +774,9 @@ document.addEventListener("keydown", e => { const n = e.target.closest && e.targ
   if (VIEW === "map" && (e.key === "+" || e.key === "=")) { const r = MAPEL.getBoundingClientRect(); zoomAt(1.3, r.width / 2, r.height / 2); }
   if (VIEW === "map" && e.key === "-") { const r = MAPEL.getBoundingClientRect(); zoomAt(1 / 1.3, r.width / 2, r.height / 2); }
   if (VIEW === "map" && e.key === "0") { Z.k = 1; Z.x = 0; Z.y = 0; mapRedraw(); } });
+{ const m = document.getElementById("map");
+  m.addEventListener("pointerover", e => { const n = e.target.closest && e.target.closest(".node"); const id = n ? n.dataset.sel : null; if (id !== POINT) { POINT = id; focusWires(); } });
+  m.addEventListener("pointerleave", () => { POINT = null; focusWires(); }); }
 for (const id of ["map", "deskscroll", "drawer"]) { const el = document.getElementById(id); el.addEventListener("mouseenter", () => { HOVER = true; }); el.addEventListener("mouseleave", () => { HOVER = false; setTimeout(catchUp, 50); }); }
 document.addEventListener("focusout", () => setTimeout(catchUp, 50));
 let RT; window.addEventListener("resize", () => { clearTimeout(RT); RT = setTimeout(render, 120); });
@@ -796,6 +830,16 @@ function selftest() {
     { let clash = 0; document.querySelectorAll(".node").forEach(n => { const bs = [...n.querySelectorAll(":scope > g > circle.badge")].map(b => b.getBoundingClientRect());
         bs.forEach((a, i) => bs.slice(i + 1).forEach(b => { if (Math.hypot(a.x - b.x, a.y - b.y) < a.width - 1) clash++; })); });
       ok("a circle's marks show whole, never overlapping, at every zoom", !clash, clash + " overlaps"); }
+    { const R = RENDERED_RIBS, P = document.querySelector(".mapbox svg") && null; let cross = 0, through = 0;
+      const seg = (a, b, c, d) => { const o = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])); return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0; };
+      for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) for (let a = 1; a < 20; a++) for (let b = 1; b < 20; b++) if (seg(R[i].pts[a], R[i].pts[a + 1], R[j].pts[b], R[j].pts[b + 1])) cross++;
+      ok("energy wires never cross one another", !cross, cross + " crossings");
+      const centres = [...document.querySelectorAll(".node")].map(n => { const r = n.querySelector(".dot").getBoundingClientRect(); return [n.dataset.sel, r.x + r.width / 2, r.y + r.height / 2]; });
+      const mr = document.getElementById("map").getBoundingClientRect();
+      for (const r of R) for (const [X, Y] of r.pts) for (const [id, cx, cy] of centres) if (id !== r.id && Math.hypot(X + mr.x - cx, Y + mr.y - cy) < 27 + r.w / 2) { through++; }
+      // zoomed out past the fit, circles overlap one another and no route can pass clear
+      ok("no energy wire runs through a circle it does not go to (at the fit and closer)", Z.k < 1 || !through, through + " points inside other circles");
+      if (SEL) { const f = [...document.querySelectorAll(".rib")]; ok("choosing a circle brightens its wires and fades the rest", f.every(w => w.classList.contains(w.dataset.to === SEL ? "on" : "fade"))); } }
     ok("only the chosen circle has a frame", document.querySelectorAll(".selframe").length === (SEL ? 1 : 0) && (!SEL || !!document.querySelector(`.node[data-sel="${SEL}"] .selframe`)));
     ok("no headcount drawn inside circles", ![...document.querySelectorAll(".node")].some(n => /^\d+$/.test([...n.querySelectorAll(":scope > text")].map(t => t.textContent).join("").trim().split(/\s/)[0] || "")));
   }
