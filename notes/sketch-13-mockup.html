@@ -368,7 +368,7 @@
   <div class="top">
     <h1 id="title"></h1>
     <div class="topic" id="topic"></div>
-    <span class="mocknote">mockup · sample words</span>
+    <span class="mocknote" tabindex="0" data-tip="A made-up field, with made-up people and words, to show how the app works." data-tip-title="">mockup · sample words</span>
     <input class="search" placeholder="Search what you may read" title="Searches only what you may read. Nothing is recorded.">
     <button class="tbtn" id="keybtn" onclick="showKey()" title="What the colours and marks mean">🎨 Key</button>
     <button class="tbtn on" id="peoplebtn" onclick="showPeople()" title="Everyone in the field">👥 5</button>
@@ -473,7 +473,8 @@ function rowHtml(x) {
   ROWS[x.key] = x;
   const done = DONE[x.key], said = done || x.said;
   const acts = done ? (x.after || []) : (x.acts || []);
-  const btns = acts.map((a, i) => `<button class="btn ${a.primary ? (x.op ? "opb" : "yes") : ""}" onclick="rowAct('${x.key}', ${i}, ${done ? 1 : 0})">${a.label}</button>`).join("");
+  const tipOf = a => { const t = a.tip || a.ask; return t ? ` data-tip="${String(t).replace(/<[^>]+>/g, "").replace(/"/g, "&quot;")}" data-tip-title=""` : ""; };
+  const btns = acts.map((a, i) => `<button class="btn ${a.primary ? (x.op ? "opb" : "yes") : ""}"${tipOf(a)} onclick="rowAct('${x.key}', ${i}, ${done ? 1 : 0})">${a.label}</button>`).join("");
   let conf = "";
   if (confirmAt && confirmAt[0] === x.key) {
     const a = x.acts[confirmAt[1]];
@@ -718,7 +719,7 @@ function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.
 function esc(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
 function ini(name) { return name.startsWith("Mock") ? "M" + name.slice(-1) : name[0]; }
 function avatar(name, size = "") { const p = PEOPLE[name] || { c: "#888" }; return `<div class="av ${size}" style="background:${p.c}">${ini(name)}</div>`; }
-function linkIds(s) { return esc(s).replace(/#(\d+)/g, '<a title="read this entry in full">#$1</a>'); }
+function linkIds(s) { return esc(s).replace(/#(\d+)/g, '<a data-entry="$1">#$1</a>'); }
 function rowsHtml(rows) { return rows.map(([b, s, pill, cls]) => `<div class="row"><div class="main"><b>${b}</b><small>${s}</small></div>${pill ? `<span class="pill ${cls}">${pill}</span>` : ""}</div>`).join(""); }
 function toast(s) { const t = el("div", "card", esc(s)); Object.assign(t.style, { position: "fixed", left: "50%", bottom: "90px", transform: "translateX(-50%)", zIndex: 9, boxShadow: "0 14px 34px #0009" }); document.body.append(t); setTimeout(() => t.remove(), 3200); document.getElementById("menu").classList.remove("open"); }
 function toggleMenu(e) { e.stopPropagation(); document.getElementById("menu").classList.toggle("open"); }
@@ -772,7 +773,7 @@ function quoted(w) { return w ? `“${w}”` : ""; }
 // the three answers, in hope's own words, and what each does under this decision's rule
 function stanceActs(k) {
   const d = DECISIONS[k];
-  return [{ label: "Yes, go ahead", fn: () => answer(k, "yes") },
+  return [{ label: "Yes, go ahead", tip: "Your yes goes in the record by name, for everyone to read. You can answer again.", fn: () => answer(k, "yes") },
     { label: "Stand aside…", ask: "You won't block it, and you're not behind it. Everyone reads what you say.", input: "why, if you like", yes: "Stand aside", then: r => answer(k, "stand aside", r) },
     { label: "Object…", ask: d.holds ? "Everyone reads your reason, and it goes to #" + d.where + " to be talked through. While your objection stands, this does not take effect." : "Everyone reads your reason, and it goes to #" + d.where + " to be talked through. Under this field's rule an objection is heard but holds nothing back.",
       input: "your reason", need: true, yes: "Object", then: r => answer(k, "object", r) }];
@@ -1180,6 +1181,8 @@ const TAGS = [
   ["⚑", "Someone flagged this tool. Read why before using it.", "tool"],
   ["not yours", "Paid by its own person, not from this field's budget.", "spending"],
   ["$", "What this seat has spent from the field's budget so far.", "spending"],
+  ["model", "An AI model taking part through its own seat. It came in through the same gates as everyone.", "role"],
+  ["runs the software", "Keeps this field's software running and holds its budget. Approves nothing the field decides.", "role"],
   ["new", "Added since you last looked.", "sidebar", true],
   ["earlier", "The earlier version, kept until it is compared with the overview.", "sidebar", true],
 ];
@@ -1188,16 +1191,38 @@ function tagMeaning(text) {
   const hit = TAGS.find(([w]) => t === w || t.startsWith(w + " ") || (w.length === 1 || w === "$" ? t.startsWith(w) : false));
   return hit ? hit[1] : null;
 }
+const ICON_TIPS = { "🔒": ["A private circle", "Only its members read it."], "⭕": ["An open circle", "Anyone reads it; its members speak in it."], "#": ["A place", "Open to everyone in the field."] };
+// entries you may read: places, open circles, circles you are in, your journal. A private circle you are not in is never previewed
+function readableMsg(id) { for (const v of Object.values(VIEWS)) if (v.reach) for (const m of v.msgs) if (m.id === id && m.words) return m; }
 function markTags(root) {
-  root.querySelectorAll(".pill:not([data-tip]), #side .sub:not([data-tip])").forEach(e => {
+  root.querySelectorAll(".pill:not([data-tip]), #side .sub:not([data-tip]), .head .tag:not([data-tip])").forEach(e => {
     const m = tagMeaning(e.textContent); if (!m) return;
     e.dataset.tip = m; e.tabIndex = 0; e.setAttribute("aria-label", `${e.textContent.trim()}: ${m}`);
+  });
+  root.querySelectorAll("a[data-entry]:not([data-tip])").forEach(e => {
+    const m = readableMsg(+e.dataset.entry); if (!m) return;
+    e.dataset.tipTitle = `#${m.id} · ${m.who}, ${m.t}`; e.dataset.tip = m.words.length > 220 ? m.words.slice(0, 220) + "…" : m.words; e.tabIndex = 0;
+  });
+  root.querySelectorAll("#side .ico:not([data-tip])").forEach(e => {
+    const t = ICON_TIPS[e.textContent.trim()]; if (!t) return; e.dataset.tipTitle = t[0]; e.dataset.tip = t[1];
+  });
+  root.querySelectorAll("#side .badge:not([data-tip])").forEach(e => {
+    const n = +e.textContent, go = e.closest("[data-go]")?.dataset.go || "", things = `${n} thing${n > 1 ? "s" : ""}`;
+    e.dataset.tipTitle = ""; e.dataset.tip = go === "activity" ? `${things} for you: someone asking you something, or a decision you haven't opened.`
+      : go.startsWith("op:") ? `${things} waiting on the person who runs the software.`
+      : `${things} here ask${n > 1 ? "" : "s"} you something. No, not now and saying nothing are answers too.`;
+  });
+  // the browser's own tooltips, in the same look and reachable by keyboard
+  root.querySelectorAll("[title]:not(iframe):not(svg *)").forEach(e => {
+    if (!e.title.trim()) { e.removeAttribute("title"); return; }
+    e.dataset.tip = e.title; e.dataset.tipTitle = ""; e.removeAttribute("title");
   });
 }
 const TIP = document.createElement("div"); TIP.id = "tip"; TIP.setAttribute("role", "tooltip"); document.body.append(TIP);
 let tipFor = null;
 function showTip(e) {
-  tipFor = e; TIP.innerHTML = `<b>${esc(e.textContent.trim())}</b>${esc(e.dataset.tip)}`; TIP.style.display = "block";
+  const head = e.dataset.tipTitle !== undefined ? e.dataset.tipTitle : e.textContent.trim();
+  tipFor = e; TIP.innerHTML = (head ? `<b>${esc(head)}</b>` : "") + esc(e.dataset.tip); TIP.style.display = "block";
   const r = e.getBoundingClientRect(), w = TIP.offsetWidth, h = TIP.offsetHeight;
   let x = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8), y = r.top - h - 8;
   if (y < 8) y = r.bottom + 8;

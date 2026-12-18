@@ -346,3 +346,13 @@ Tags (open, in force, held, withdrawn, suggested, a flag, a seat's spending, and
 it, tab to it, or tap it, and a one-sentence tooltip says what it means. The Key lists every tag with the
 same sentence, under "Tags". Both read one list in the mockup (`TAGS`), so the tooltip and the Key can
 never disagree, and a new tag needs its meaning written once.
+
+Tooltips go only where meaning isn't already in words, so none of them becomes flavor text:
+- **Tags and roles:** every tag, and "model" and "runs the software" beside a name, from the one list.
+- **Entry numbers:** pointing at #84 shows who wrote it, when, and its words. Only entries you may read are
+  previewed; a private circle you are not in never is.
+- **Symbols and counts in the sidebar:** 🔒, ⭕ and #, and what each gold number is counting.
+- **Buttons that ask before acting:** pointing at "Object…" or "Stand aside…" shows what it will ask, and
+  "Yes, go ahead" says your yes is in the record by name and you can answer again.
+- **The browser's own tooltips** (the Key, the people button, +, send, search, the field's name) now use
+  the same look and can be reached by keyboard.
