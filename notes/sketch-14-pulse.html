@@ -41,6 +41,7 @@
   .grow { display: flex; align-items: center; gap: 10px; } .grow input { width: 220px; accent-color: var(--soft); } .grow span { color: var(--soft); font-size: 12.5px; min-width: 90px; }
   .grow .ctl { border: 1px solid var(--line); border-radius: 8px; background: none; color: var(--soft); padding: 4px 10px; font-size: 12.5px; cursor: pointer; }
   .hdot { fill: var(--raise); stroke-width: 2; } .hnode { cursor: pointer; } .hnode.sel .hdot { stroke-width: 3.5; fill: #2d3240; } .hnode:focus-visible { outline: none; } .hnode:focus-visible .hdot { stroke: var(--text); }
+  .far { opacity: .13; transition: opacity .2s; }
   .hline { fill: none; stroke-opacity: .55; } .hline.on, .dline.on, .gline.on { stroke-opacity: 1; } .hline.fade, .gline.fade { stroke-opacity: .12; } .dline.fade { stroke-opacity: .25; }
   .dline { fill: none; stroke: var(--dis); } .gline { fill: none; stroke: #8a93a6; stroke-opacity: .7; } .root { fill: #17201a; stroke: var(--soft); stroke-width: 1.5; }
   .ctl { border: 1px solid var(--line); background: var(--raise); border-radius: 8px; padding: 4px 10px; font-size: 12.5px; cursor: pointer; }
@@ -220,6 +221,7 @@
       <div class="deskhead"><div class="seg lens" role="group" aria-label="Lens" id="lens"></div>
         <div class="seg" role="group" aria-label="View" id="view"></div>
         <div class="grow" id="grow" hidden><button class="ctl" id="replay" aria-pressed="false">▶ Replay</button><input type="range" id="gt" min="0" step="1" aria-label="When in the field's life"><span id="gtl"></span></div>
+        <div class="seg" role="group" aria-label="How much to show around what you chose" id="near" hidden></div>
         <div class="seg" role="group" aria-label="Time window" id="win"></div>
         <div class="splitkey" id="splitkey"></div>
       </div>
@@ -244,7 +246,8 @@
 "use strict";
 // ---------- made-up fields ----------
 let TUCKED = false, FOCUS = false, LATELY_ALL = false, EVERYONE = false, RENDERED_LABELS = [], MAPARGS = [], VIEW = "map", FLOWMOVE = false, PEOPLE = {}, S = null, CLOCK = 0, TICKS = 0, PAUSED = false, WIN = "hour", SEL = null, HL = null, FOLD_OPEN = false,
-    LENS = "pulse", GT = null, RP = 0;   // the lens (pulse, links, growth); in Growth, the moment shown (minutes since the field began; null: now) and the replay running
+    LENS = "pulse", GT = null, RP = 0, AROUND = 0;   // AROUND: in Connections, how many steps around the chosen thing stay lit (0: the whole field)
+      // the lens (pulse, links, growth); in Growth, the moment shown (minutes since the field began; null: now) and the replay running
 const P = id => PEOPLE[id] || { name: id, ini: id.slice(0, 2) };
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 let TOK = 2600;              // tokens per unit of activity (each made-up field sets its own scale)
@@ -555,6 +558,8 @@ function render() {
   const pulse = LENS === "pulse";   // the desk, the time window and the energy shares belong to the pulse; Growth has its own clock
   document.getElementById("view").hidden = !pulse; document.getElementById("win").hidden = !pulse; document.getElementById("splitkey").hidden = !pulse;
   document.getElementById("grow").hidden = LENS !== "growth"; syncGrow();
+  const nearOn = LENS === "links" && !!SEL, near = document.getElementById("near"); near.hidden = !nearOn;
+  if (nearOn) near.innerHTML = [[0, "Whole field"], [1, "1 step around"], [2, "2 steps around"]].map(([k, w]) => `<button aria-pressed="${k === AROUND}" data-near="${k}">${w}</button>`).join("");
   document.getElementById("legend").innerHTML = keyHtml();
   document.getElementById("map").hidden = VIEW !== "map"; document.getElementById("deskscroll").hidden = VIEW !== "desk"; document.getElementById("zoomctl").hidden = VIEW !== "map";
   document.querySelector(".splitbar").hidden = VIEW !== "desk"; document.getElementById("flowbtn").hidden = VIEW !== "map" || !pulse;
@@ -810,7 +815,7 @@ function renderMap(shares, priv, up, total, hl) {
       return `<path class="hline" data-to="${id} ${h.id}" stroke="${h.col}" stroke-width="${(1.6 * u).toFixed(2)}" d="M${f1(A[0])} ${f1(A[1])} L${f1(B[0])} ${f1(B[1])}"><title>${esc(h.name)} · #${esc(S.circles.find(c => c.id === id).name)}</title></path>`; })).join("") +
       Object.values(S.dis).filter(d => hat[d.ha] && hat[d.hb]).map(d => { const g = cut(hat[d.ha], hat[d.hb], 17, 17, HBOX[d.ha].name, HBOX[d.hb].name); if (!g) return ""; const [A, B] = g, M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
       return `<path class="dline" data-to="${d.ha} ${d.hb}" d="M${f1(A[0])} ${f1(A[1])} L${f1(B[0])} ${f1(B[1])}" stroke-width="${2 * u}" stroke-dasharray="${5 * u} ${4 * u}"><title>${esc(d.a)} seems to disagree with ${esc(d.b)}: ${esc(d.why)}</title></path>
-        <g class="onwire" transform="translate(${f1(M[0])} ${f1(M[1])}) scale(${u})"><circle r="11" class="badge" stroke="var(--dis)"/><text text-anchor="middle" y="4" font-size="11">⚡</text><title>seem to disagree</title></g>`; }).join("");
+        <g class="onwire" data-to="${d.ha} ${d.hb}" transform="translate(${f1(M[0])} ${f1(M[1])}) scale(${u})"><circle r="11" class="badge" stroke="var(--dis)"/><text text-anchor="middle" y="4" font-size="11">⚡</text><title>seem to disagree</title></g>`; }).join("");
     lensTop = HS.map(h => { const [x, y] = hat[h.id];
       return `<g class="hnode${SEL === h.id ? " sel" : ""}" data-sel="${h.id}" tabindex="0" role="button" aria-label="${esc(h.name)}: ${esc(h.line)}. Touches ${h.touches.length} circle${h.touches.length > 1 ? "s" : ""}." transform="translate(${f1(x)} ${f1(y)}) scale(${u.toFixed(4)})">
         <title>${esc(h.name)} · ${esc(h.line)}</title>${SEL === h.id ? `<circle r="44" fill="url(#selglow)"/>` : ""}<circle r="15" class="hdot" stroke="${h.col}"/><text text-anchor="middle" y="5" font-size="14">${h.ic}</text>
@@ -838,7 +843,7 @@ function renderMap(shares, priv, up, total, hl) {
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="${FLOWMOVE ? "moving" : ""}${PAUSED ? " paused" : ""}" role="group" aria-label="${LENS === "pulse" ? "Map of the circles and where the energy goes " + winWord() : LENS === "links" ? "Map of the circles and what we all hold" : "Map of the circles and how the field grew"}">${grid}
     <g transform="translate(${tx.toFixed(1)} ${ty.toFixed(1)}) scale(${s.toFixed(4)})">${ribs}${helps}${links}${lensLines}${pool}${nodes}${lensTop}${hub}</g></svg>
 `;
-  focusWires();
+  focusWires(); markNear(box);
 }
 
 // ---------- the key: each row a small picture of the thing, its name, one sentence ----------
@@ -938,6 +943,20 @@ MAPEL.addEventListener("pointerup", endDrag); MAPEL.addEventListener("pointercan
 // ---------- using it ----------
 // changing lens moves nothing: the same circles in the same places, asked a different question.
 // What is chosen stays chosen where it can; a held thing is only on the map in Connections.
+function nearSet(from, steps) {
+  const adj = {}, link = (a, b) => { (adj[a] = adj[a] || new Set()).add(b); (adj[b] = adj[b] || new Set()).add(a); };
+  holdings().forEach(h => h.touches.forEach(c => link(h.id, c)));
+  Object.values(S.dis).forEach(d => link(d.ha, d.hb));
+  let seen = new Set([from]), edge = [from];
+  for (let i = 0; i < steps; i++) { const next = []; edge.forEach(a => (adj[a] || []).forEach(b => { if (!seen.has(b)) { seen.add(b); next.push(b); } })); edge = next; }
+  return seen;
+}
+// fade, don't move: what is further than the chosen steps stays where it is, dimmed, and can still be chosen
+function markNear(root) {
+  const on = LENS === "links" && SEL && AROUND, keep = on ? nearSet(SEL, AROUND) : null;
+  root.querySelectorAll(".node[data-sel], .hnode[data-sel]").forEach(n => n.classList.toggle("far", !!on && !keep.has(n.dataset.sel)));
+  root.querySelectorAll(".hline, .dline, .onwire").forEach(l => l.classList.toggle("far", !!on && !(l.dataset.to || "").split(" ").every(x => keep.has(x))));
+}
 function setLens(k) {
   if (RP) { cancelAnimationFrame(RP); RP = 0; }
   LENS = k; GT = null; if (k !== "pulse") VIEW = "map"; HL = k === "pulse" ? HL : null;
@@ -955,6 +974,7 @@ document.addEventListener("click", e => {
   else if (t.dataset.win) { WIN = t.dataset.win; render(); }
   else if (t.dataset.view) { VIEW = t.dataset.view; render(); }
   else if (t.dataset.lens) { setLens(t.dataset.lens); }
+  else if ("near" in t.dataset) { AROUND = +t.dataset.near; render(); }
   else if (t.id === "replay") { replay(); }
   else if (t.id === "flowbtn") { FLOWMOVE = !FLOWMOVE; t.setAttribute("aria-pressed", FLOWMOVE); t.textContent = FLOWMOVE ? "〰 Flow: moving" : "〰 Flow"; render(); }
   else if (t.dataset.sel) { SEL = SEL === t.dataset.sel ? null : t.dataset.sel; EVERYONE = false; FOCUS = true; TUCKED = false; render(); }
@@ -1065,6 +1085,8 @@ function selftest() {
       const hn = [...document.querySelectorAll(".hname")].map(t => t.getBoundingClientRect()), cn = [...document.querySelectorAll(".node .names, .node .dot, .hdot")].map(t => t.getBoundingClientRect());
       const ov = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
       ok("held things' names overlap nothing", !hn.some((a, i) => hn.some((b, j) => j > i && ov(a, b)) || cn.some(b => ov(a, b))));
+      if (SEL && AROUND) { const keep = nearSet(SEL, AROUND), wrong = [...document.querySelectorAll(".node[data-sel], .hnode[data-sel]")].filter(n => n.classList.contains("far") === keep.has(n.dataset.sel)).map(n => n.dataset.sel);
+        ok(`around what you chose, only what is within ${AROUND} step${AROUND > 1 ? "s" : ""} stays lit`, !wrong.length, wrong.join(", ")); }
       ok("where held things seem to disagree, a dashed line joins them", Object.values(S.dis).every(d => !HS.find(h => h.id === d.ha) || !HS.find(h => h.id === d.hb) || document.querySelector(`.dline[data-to="${d.ha} ${d.hb}"]`)));
     }
     if (LENS === "growth") {
@@ -1096,7 +1118,8 @@ function selftest() {
 
 const Q = new URLSearchParams(location.search);
 const EMBED = Q.has("embed"); if (EMBED) document.body.classList.add("embed");
-window.addEventListener("message", e => { const m = e.data || {}; if (m.pulseShow) { SEL = m.pulseShow; FOCUS = true; TUCKED = false; render(); }
+window.addEventListener("message", e => { const m = e.data || {}; if (m.pulseShow && !S.circles.some(c => c.id === m.pulseShow)) { const h = holdings().find(x => x.id === m.pulseShow) || holdings().find(x => x.id.startsWith(m.pulseShow)); if (h) m.pulseShow = h.id; }
+  if (m.pulseShow) { if (m.lens && m.lens !== LENS) { if (RP) { cancelAnimationFrame(RP); RP = 0; } LENS = m.lens; GT = null; VIEW = "map"; } SEL = m.pulseShow; FOCUS = true; TUCKED = false; render(); }
   if (m.pulseKey) { const l = document.getElementById("legend"); l.classList.toggle("show"); document.getElementById("keybtn").setAttribute("aria-expanded", l.classList.contains("show")); appKeyState(); } });
 const appKeyState = () => { if (EMBED) try { parent.postMessage({ pulseKeyOpen: document.getElementById("legend").classList.contains("show") }, "*"); } catch (e) {} };
 const appGo = key => { try { parent.postMessage({ pulseGo: key }, "*"); } catch (e) {} };
@@ -1108,6 +1131,7 @@ if (Q.get("lens")) LENS = Q.get("lens");
 if (Q.get("grow")) GT = +Q.get("grow") * S.ageMin;
 if (Q.get("ticks")) { for (let i = 0; i < +Q.get("ticks"); i++) tick(); }
 if (Q.get("sel")) SEL = Q.get("sel");
+if (Q.get("around")) AROUND = +Q.get("around");
 if (Q.has("everyone")) EVERYONE = true;
 if (Q.has("tucked")) TUCKED = true;
 if (Q.has("flow")) FLOWMOVE = true;
