@@ -58,6 +58,8 @@
   .list.history .li { cursor: default; color: var(--soft); } .list.history .li:hover { background: none; }
   .list.history .li-what span { color: var(--faint); }
   .li.edit { cursor: default; } .li.edit:hover { background: none; }
+  .arow { display: flex; align-items: center; gap: 8px; } .arow b { font-weight: 600; font-size: 12.5px; color: var(--soft); min-width: 34px; text-align: right; }
+  .am { flex: 1; height: 6px; background: #2a2d38; border-radius: 3px; overflow: hidden; } .am i { display: block; height: 100%; background: var(--act); }
   .seg.mini { margin-top: 5px; display: flex; width: fit-content; flex-wrap: wrap; } .seg.mini button { padding: 2px 8px; font-size: 12px; }
   .li.fresh { animation: arrive 1.2s ease-out 2; }
   h2 .linkbtn { float: right; text-transform: none; letter-spacing: 0; font-weight: 400; }
@@ -173,7 +175,7 @@
 <div class="body" id="body">
   <aside class="side" aria-label="What needs you, your attention, and lately">
     <h2>Needs you</h2><div id="needs"></div>
-    <h2>Your attention <button class="linkbtn" id="attbtn" data-attedit>Change</button></h2><div id="mine"></div>
+    <h2>Your attention <span style="text-transform:none;letter-spacing:0;font-weight:400">· this week</span></h2><div id="mine"></div>
     <h2>Lately</h2><div id="lately"></div>
     <h2>The operator's acts</h2><div id="ops"></div>
   </aside>
@@ -214,7 +216,7 @@
 <script>
 "use strict";
 // ---------- made-up fields ----------
-let LATELY_ALL = false, ATT_DRAFT = null, SAVED_AT = null, EVERYONE = false, RENDERED_LABELS = [], MAPARGS = [], VIEW = "map", FLOWMOVE = false, PEOPLE = {}, S = null, CLOCK = 0, TICKS = 0, PAUSED = false, WIN = "hour", SEL = null, HL = null, FOLD_OPEN = false;
+let LATELY_ALL = false, EVERYONE = false, RENDERED_LABELS = [], MAPARGS = [], VIEW = "map", FLOWMOVE = false, PEOPLE = {}, S = null, CLOCK = 0, TICKS = 0, PAUSED = false, WIN = "hour", SEL = null, HL = null, FOLD_OPEN = false;
 const P = id => PEOPLE[id] || { name: id, ini: id.slice(0, 2) };
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const TOK = 2600;            // tokens per unit of activity
@@ -250,7 +252,7 @@ function baseToday() {
       { k: "dis", ic: "⚡", name: "reading-slowly · Rest on Sundays", line: "seem to disagree", act: "Look", touches: ["atlas"] },
       { k: "soft", ic: "📌", name: "The covenant", line: "changed today, now version 3", act: "Read", touches: [] },
     ],
-    myAtt: { atlas: "most", hello: "just looking" }, restSaid: true,
+    myCalc: { atlas: 0.55, hello: 0.25, desk: 0, elsewhere: 0.20 }, myShare: { atlas: "word" }, restShared: false,
     lately: [["🚪", "Riley arrived", 20], ["🙌", "Mock 3 came to help in #reading-the-atlas", 22], ["⏸️", "Mock 2 is pausing", 75],
              ["✓", "#reading-the-atlas made a plain-words guide to §1–3", 190], ["🌙", "Mock 4 left, with thanks", 1500]],
     ops: [["added energy to the pool", "the pool", 60], ["read a private circle; its members were told", "a private circle", 1300], ["invited Riley", "the doorway", 1440]],
@@ -283,7 +285,7 @@ function baseBig() {
             { k: "need", ic: "🙋", name: "#reading-the-atlas", line: "asks someone to check §4–5", act: "Offer help", touches: ["c1"] },
             { k: "need", ic: "🙋", name: "#tests", line: "asks for a second pair of eyes on the new tests", act: "Offer help", touches: ["c14"] },
             { k: "dis", ic: "⚡", name: "reading-slowly · Rest on Sundays", line: "seem to disagree", act: "Look", touches: ["c1"] }],
-    myAtt: { c1: "most" }, restSaid: true,
+    myCalc: { c0: 0.15, c1: 0.55, elsewhere: 0.30 }, myShare: { c1: "word" }, restShared: true,
     lately: [["🚪", "Fen B arrived", 12], ["🚪", "Oz D arrived", 40], ["🙌", "Hal C came to help in #reading-the-atlas", 55], ["✓", "#glossary made 40 definitions", 200], ["🌙", "Lu A left, with thanks", 900], ["⏸️", "Ivy A is pausing", 1000]],
     ops: [["added energy to the pool", "the pool", 180], ["paused the field for an hour", "everyone", 2900]] };
 }
@@ -320,7 +322,7 @@ function tick() {
   render();
 }
 let HOVER = false, BEHIND = false;
-const looking = () => HOVER || !!ATT_DRAFT || !!(document.activeElement && document.activeElement.closest && document.activeElement.closest(".node, .need, .tile, .drawer"));
+const looking = () => HOVER || !!(document.activeElement && document.activeElement.closest && document.activeElement.closest(".node, .need, .tile, .drawer"));
 function catchUp() { if (BEHIND && !looking()) { BEHIND = false; render(); } }
 
 // ---------- reading the made-up field ----------
@@ -355,9 +357,10 @@ const winWord = () => ({ m15: "in the last 15 minutes", hour: "in the last hour"
 const KCOL = { decide: "var(--decide)", need: "var(--need)", dis: "var(--dis)", soft: "var(--soft)" };
 
 // what others see beside a person's name in a circle
-function focusWords(v, you, rest) {
-  if (v === "just looking") return "just looking";
-  return v + (you ? " of your attention here" : " of their attention here") + (rest ? ", the rest elsewhere" : "");
+const roughWord = f => f >= .5 ? "most" : f >= .2 ? "some" : f > 0 ? "a little" : "just looking";
+function focusWords(f, how, you, rest) {   // what others see beside a name, built only from what that person chose to share
+  if (!f) return "just looking";
+  return (how === "number" ? Math.round(100 * f) + "%" : roughWord(f)) + (you ? " of your attention here" : " of their attention here") + (rest ? ", the rest elsewhere" : "");
 }
 // ---------- a circle's marks: the same list draws the badges on the map and the rows in its panel ----------
 function marks(c) {
@@ -405,22 +408,21 @@ function render() {
     `<div class="li${HL === i ? " on" : ""}${n.fresh ? " fresh" : ""}" role="listitem" style="--k:${KCOL[n.k]}" data-need="${i}" tabindex="0"><span class="li-ic">${n.ic}</span><div class="li-what">${esc(n.name)}<span>${esc(n.line)}</span></div><span class="li-acts"><button class="btn">${n.act}</button></span></div>`
   ).join("") + `</div>`;
   needs.forEach(n => { n.fresh = false; });   // moves once, when it arrives, then holds still
-  // your attention: optional; says, for each circle you are in, whether you are working in it or just looking
-  const myCircles = S.circles.filter(c => c.members.includes("C")), D = ATT_DRAFT;
-  const attBtn = document.getElementById("attbtn"); attBtn.hidden = !!D; attBtn.textContent = Object.keys(S.myAtt).length || S.restSaid ? "Change" : "Share";
-  const choice = (id, v, label, cur) => `<button aria-pressed="${(cur || null) === v}" data-att="${id}" data-v="${v || ""}">${label}</button>`;
-  document.getElementById("mine").innerHTML = D
-    ? `<p class="note">ℹ️ Optional. Lets others in a circle see whether you are working in it or just looking. Shown beside your name in that circle's “In it” list.</p>` +
-      `<div class="list">` + myCircles.map(c => `<div class="li edit"><div class="li-what">#${esc(c.name)}
-          <span>Others see: ${D.att[c.id] ? "Chance · " + focusWords(D.att[c.id], false, D.rest) : "Chance, with nothing beside the name"}</span>
-          <div class="seg mini" role="group" aria-label="Your attention in #${esc(c.name)}">${choice(c.id, "most", "Most", D.att[c.id])}${choice(c.id, "some", "Some", D.att[c.id])}${choice(c.id, "just looking", "Just looking", D.att[c.id])}${choice(c.id, null, "Don't say", D.att[c.id])}</div></div></div>`).join("") +
-      `<div class="li edit"><div class="li-what">The rest of your attention<span>${D.rest ? "Adds “the rest elsewhere” after Most or Some, without naming where" : "Nothing added"}</span>
-          <div class="seg mini" role="group" aria-label="The rest of your attention"><button aria-pressed="${D.rest}" data-rest="1">Say it's elsewhere</button><button aria-pressed="${!D.rest}" data-rest="0">Don't say</button></div></div></div></div>` +
-      `<div class="btns"><button class="btn yes" data-attsave>Save</button><button class="btn" data-attcancel>Cancel</button></div>`
-    : (() => { const order = ["most", "some", "just looking"], said = myCircles.filter(c => S.myAtt[c.id]).sort((a, b) => order.indexOf(S.myAtt[a.id]) - order.indexOf(S.myAtt[b.id]));
-        const rows = said.map(c => `<div class="li"><div class="li-what">#${esc(c.name)}<span>${focusWords(S.myAtt[c.id], true, S.restSaid)}</span></div></div>`);
-        return `<div class="list history">` + (rows.join("") || `<div class="li"><div class="li-what">Not shared</div></div>`) + `</div>` +
-          (SAVED_AT != null && TICKS - SAVED_AT < 4 ? `<p class="note" style="color:var(--energy)">✓ Saved. Shown beside your name in each circle's “In it” list.</p>` : ""); })();
+  // your attention: worked out for you alone from what you said and did in each circle this week (never from what you read);
+  // nothing leaves this list unless you share it, circle by circle, as a rough word or as a number
+  const myCircles = S.circles.filter(c => c.members.includes("C")).sort((x, y) => (S.myCalc[y.id] || 0) - (S.myCalc[x.id] || 0));
+  const opt = (id, v, label, cur) => `<button aria-pressed="${(cur || "") === v}" data-share="${id}" data-v="${v}">${label}</button>`;
+  const meter = f => `<span class="am" aria-hidden="true"><i style="width:${Math.round(100 * f)}%"></i></span>`;
+  document.getElementById("mine").innerHTML =
+    `<p class="note">ℹ️ Only you see this. Worked out from what you said and did in each circle this week; what you read is not counted. Share any part of it, or none.</p>` +
+    `<div class="list">` + myCircles.map(c => { const f = S.myCalc[c.id] || 0, sh = S.myShare[c.id] || "";
+      return `<div class="li edit"><div class="li-what"><div class="arow">#${esc(c.name)}${meter(f)}<b>${Math.round(100 * f)}%</b></div>
+        <span>${sh ? `Shared. Others in #${esc(c.name)} see: Chance · ${esc(focusWords(f, sh, false, S.restShared))}` : "Not shared"}</span>
+        <div class="seg mini" role="group" aria-label="Share your attention in #${esc(c.name)}">${opt(c.id, "", "Don't share", sh)}${opt(c.id, "word", "Share “" + roughWord(f) + "”", sh)}${f ? opt(c.id, "number", "Share “" + Math.round(100 * f) + "%”", sh) : ""}</div></div></div>`; }).join("") +
+    (() => { const f = S.myCalc.elsewhere || 0; return `<div class="li edit"><div class="li-what"><div class="arow">Elsewhere${meter(f)}<b>${Math.round(100 * f)}%</b></div>
+        <span>${S.restShared ? "Shared. Adds “the rest elsewhere” to what you share, without naming where" : "Not shared. Private circles and places you are not a member of"}</span>
+        <div class="seg mini" role="group" aria-label="Share that the rest of your attention is elsewhere"><button aria-pressed="${!S.restShared}" data-rest="0">Don't share</button><button aria-pressed="${S.restShared}" data-rest="1">Share “the rest elsewhere”</button></div></div></div>`; })() +
+    `</div>`;
   document.getElementById("lately").innerHTML = `<div class="list history">` + S.lately.slice(0, LATELY_ALL ? 99 : 5).map(([i, t, m]) => `<div class="li"><span class="li-ic">${i}</span><div class="li-what">${esc(t)}<span>${ago(m + TICKS)}</span></div></div>`).join("") + `</div>` +
     (S.lately.length > 5 ? `<button class="linkbtn" data-lately style="margin-top:6px">${LATELY_ALL ? "Fewer" : S.lately.length - 5 + " more"}</button>` : "");
   document.getElementById("ops").innerHTML = `<div class="list history">` + S.ops.map(([w, t, m]) => `<div class="li"><span class="li-ic">🛠️</span><div class="li-what">${esc(w[0].toUpperCase() + w.slice(1))}<span>${ago(m + TICKS)}</span></div></div>`).join("") + `</div>`;
@@ -482,7 +484,8 @@ function drawer() {
   const d = document.getElementById("drawer"), body = document.getElementById("body"), c = S.circles.find(x => x.id === SEL);
   if (!c) { d.hidden = true; body.classList.remove("open"); return; }
   d.hidden = false; body.classList.add("open");
-  const att = { ...(c.attention || {}) }; if (S.myAtt[c.id]) att.C = S.myAtt[c.id];
+  const att = Object.fromEntries(Object.entries(c.attention || {}).map(([m, w]) => [m, w + " of their attention here"]));
+  if (S.myShare[c.id]) att.C = focusWords(S.myCalc[c.id] || 0, S.myShare[c.id], true, S.restShared);
   const mk = marks(c), named = c.members.filter(m => EVERYONE || att[m] || (c.helpers || []).includes(m));
   const inForce = (c.decisions || []).filter(k => S.decisions[k] && S.decisions[k].state !== "wants answers");
   const using = [...c.skills.map(s => ["🧩", s.name, s.lit ? "in use now" : "kept here"]), ...(c.pages || []).map(p => ["🗺️", p, "being read"]), ...c.tools.map(t => ["🌐", t.name, "reaches outside the field"])];
@@ -493,7 +496,7 @@ function drawer() {
     ${c.from ? `<p class="note">Grew from #${esc((S.circles.find(x => x.id === c.from) || {}).name)}</p>` : ""}
     ${mk.length ? `<h2>Now</h2>` + rows(mk.map(m => row(m.ic, m.what, m.line, m.act)), " now") : ""}
     <h2>Energy ${winWord()}</h2>${rows([row("🔋", e ? Math.round(100 * e / totalWin()) + "% of the field's energy" : "None", e ? Math.round(e * TOK / winSpan() * 60 / 1000).toLocaleString() + "k tokens, " + usd(e * TOK * PRICE / winSpan() * 60) + " an hour" : "")], " history")}
-    <h2>In it · ${c.members.length} <button class="linkbtn" data-everyone>${EVERYONE ? "Show fewer" : "Show everyone"}</button></h2>${named.length ? rows(named.map(m => row(`<span class="av">${esc(P(m).ini)}</span>`, P(m).name + (m === "C" ? " (you)" : ""), att[m] ? focusWords(att[m], m === "C", m === "C" && S.restSaid) : (c.helpers || []).includes(m) ? "came to help" : "")), " history") : ""}
+    <h2>In it · ${c.members.length} <button class="linkbtn" data-everyone>${EVERYONE ? "Show fewer" : "Show everyone"}</button></h2>${named.length ? rows(named.map(m => row(`<span class="av">${esc(P(m).ini)}</span>`, P(m).name + (m === "C" ? " (you)" : ""), att[m] ? att[m] : (c.helpers || []).includes(m) ? "came to help" : "")), " history") : ""}
     ${using.length ? `<h2>Using</h2>` + rows(using.map(([i, w, l]) => row(i, w, l)), " history") : ""}
     ${c.made.length ? `<h2>Made here</h2>` + rows(c.made.map(m => row("✓", m.what, ago(m.ago + TICKS))), " history") : ""}
     ${inForce.length ? `<h2>Decisions in force here</h2>` + rows(inForce.map(k => row("⚖️", S.decisions[k].title, "in force")), " history") : ""}
@@ -633,11 +636,8 @@ function renderMap(shares, priv, up, total, hl) {
 // ---------- using it ----------
 document.addEventListener("click", e => {
   const t = e.target.closest("[data-need], button, .node"); if (!t) return;
-  if (t.hasAttribute("data-attedit")) { ATT_DRAFT = { att: { ...S.myAtt }, rest: S.restSaid }; SAVED_AT = null; render(); }
-  else if (t.dataset.att) { if (t.dataset.v) ATT_DRAFT.att[t.dataset.att] = t.dataset.v; else delete ATT_DRAFT.att[t.dataset.att]; render(); }
-  else if (t.dataset.rest) { ATT_DRAFT.rest = t.dataset.rest === "1"; render(); }
-  else if (t.hasAttribute("data-attsave")) { S.myAtt = ATT_DRAFT.att; S.restSaid = ATT_DRAFT.rest; ATT_DRAFT = null; SAVED_AT = TICKS; render(); }
-  else if (t.hasAttribute("data-attcancel")) { ATT_DRAFT = null; render(); }
+  if (t.dataset.share != null) { if (t.dataset.v) S.myShare[t.dataset.share] = t.dataset.v; else delete S.myShare[t.dataset.share]; render(); }
+  else if (t.dataset.rest) { S.restShared = t.dataset.rest === "1"; render(); }
   else if (t.hasAttribute("data-lately")) { LATELY_ALL = !LATELY_ALL; render(); }
   else if (t.hasAttribute("data-everyone")) { EVERYONE = !EVERYONE; render(); }
   else if (t.dataset.win) { WIN = t.dataset.win; render(); }
@@ -694,6 +694,7 @@ function selftest() {
     ok("no headcount drawn inside circles", ![...document.querySelectorAll(".node")].some(n => /^\d+$/.test([...n.querySelectorAll(":scope > text")].map(t => t.textContent).join("").trim().split(/\s/)[0] || "")));
   }
   ok("no private circle is named anywhere on the page", !new RegExp("\\b(" + S.privateNames.join("|") + ")\\b", "i").test(document.body.innerText + " " + document.getElementById("map").innerHTML));
+  ok("your attention reaches a circle's panel only where you shared it", S.circles.filter(c => c.members.includes("C") && !S.myShare[c.id]).every(c => { const k = SEL; SEL = c.id; drawer(); const t = document.getElementById("drawer").innerText; SEL = k; drawer(); return !/Chance \(you\)\s*\n?\s*\S*.*attention/.test(t); }));
   ok("no roll of who has not said", !/has not said/.test(document.body.innerText));
   ok("every link and button on the page does something", ![...document.querySelectorAll(".side .linkbtn, .drawer .linkbtn")].some(b => !b.id && ![...b.attributes].some(a => a.name.startsWith("data-"))));
   ok("circles of fewer than three show no activity meter", S.circles.filter(c => c.members.length < 3).every(c => { const el = document.querySelector(`.tile[data-sel="${c.id}"]`); return !el || !el.querySelector(".meter"); }));
@@ -716,7 +717,6 @@ if (Q.get("win") && WINS[Q.get("win")]) WIN = Q.get("win");
 if (Q.get("view")) VIEW = Q.get("view");
 if (Q.get("ticks")) { for (let i = 0; i < +Q.get("ticks"); i++) tick(); }
 if (Q.get("sel")) SEL = Q.get("sel");
-if (Q.has("attedit")) ATT_DRAFT = { att: { ...S.myAtt }, rest: S.restSaid };
 if (Q.has("everyone")) EVERYONE = true;
 if (Q.get("need")) { HL = +Q.get("need"); SEL = S.needs[HL].touches[0] || null; }
 render();
