@@ -166,7 +166,19 @@
   .overlay { position: absolute; left: 12px; right: 12px; bottom: 10px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center;
              background: #0f1015d9; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 13px; color: var(--soft); }
   .overlay .legend { margin: 0; } .overlay .fine { color: var(--faint); flex-basis: 100%; }
-  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--soft); margin-top: 8px; }
+  .skyrow { flex: 1; display: flex; gap: 12px; min-height: 0; }
+  .skymain { flex: 1; min-width: 0; position: relative; }
+  .holdcol { width: 340px; flex: none; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--side); padding: 10px 12px; }
+  .holdcol h3 { margin: 2px 0 4px; } .holdcol .li { padding: 9px 6px; gap: 8px; flex-wrap: wrap; } .holdcol .li-what { font-size: 13.5px; min-width: 180px; } .holdcol .li-acts { margin-left: auto; }
+  .holdcol .li-confirm { padding-left: 10px; }
+  @media (max-width: 1150px) { .holdcol { display: none; } }
+  .skybar { position: absolute; top: 10px; left: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .skybar .chip { cursor: pointer; } .skybar .chip i, .mark i.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+  .skybar .sep { width: 1px; height: 18px; background: var(--line); margin: 0 4px; } .growing { color: var(--faint); font-size: 12px; }
+  .skycard { position: absolute; top: 88px; right: 12px; width: min(460px, 62%); background: var(--raise); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 14px 34px #0008; }
+  .skycard .li { border-top: 0; padding-right: 34px; flex-wrap: wrap; } .skycard .li-what { flex: 1 1 260px; } .skycard .li-acts { margin-left: auto; } .skycard .x { position: absolute; top: 8px; right: 10px; background: none; border: 0; color: var(--faint); cursor: pointer; font-size: 14px; }
+  #skysvg .dim { opacity: .14; } #skysvg g, #skysvg line { transition: opacity .15s; }
+  .legend { flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--soft); margin-top: 8px; }
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
 
   .composer { padding: 0 16px 18px; position: relative; }
@@ -499,13 +511,14 @@ const PAGES = {
     listHtml([{ key: "brief-1", ic: "📄", name: "Section 9", line: "revised by Mock 1, today at 10:22. It is not pinned, so it took effect at once." }]) },
   skills: { title: "🧩 Skills", topic: "Instructions the field writes for itself.", box: "/skill", render: () =>
     lede("Instructions the field writes for itself, in the open SKILL.md form. Every revision is kept and credited.") +
-    listHtml([{ key: "sk-1", ic: "🧩", name: "reading-slowly", line: "how to read one section a day and say one thing about it. By Mock 1; revised twice.",
+    listHtml([{ key: "sk-1", ic: "🧩", name: "reading-slowly", line: "how to read one section of the Atlas every day and say one thing about it. By Mock 1; revised twice.",
       acts: [{ label: "Read", fn: () => toast("reading-slowly, as the field wrote it.") }, { label: "Revise", fn: () => openPop("/skill reading-slowly ") }] }]) },
   tools: { title: "🛠️ Tools", topic: "What anyone attached, who runs it, and where what you send goes.", box: "/tool", render: () =>
     lede("What anyone attached to the field. Each says who runs it and where what you send it goes. What a tool brings back is from outside the field, and is marked so wherever it appears.") +
     listHtml([{ key: "tool-1", ic: "🛠️", name: "web-search", line: "attached by Mock 3, runs on Mock 3's machine. What you send it goes to a search engine.", pill: "⚑ 1 flag", pillCls: "warm",
       acts: [{ label: "Use", primary: true, fn: () => openPop("/tool web-search ") }, { label: "Flag…", ask: "Your flag and your reason are shown on the tool, to everyone.", input: "why you are flagging it", yes: "Flag it", done: "You flagged it: {reason}. Everyone sees the flag." }] }]) },
-  sky: { title: "🌌 The sky", topic: "The whole field as a sky: each star an entry you may read, each cluster a place.", box: null, full: true, render: skyPage },
+  sky: { title: "🌌 The sky", topic: "Everything the field holds and how it connects. Hover, click, or watch it grow.", box: null, full: true, render: skyPage },
+  holding: { title: "📌 What we're all holding", topic: "What everyone carries into every conversation, and where it seems to disagree.", box: null, render: () => holdingHtml(false) },
   tree: { title: "🌀 The spiral tree", topic: "The field's shape: places, the places inside them, and how they grew.", box: null, full: true, render: treePage },
   about: { title: "🌱 The field", topic: "Its invitation, who runs it, and whether it is live.", box: null, render: () =>
     lede("What this field is, and how it began.") +
@@ -677,7 +690,7 @@ function paintSide() {
     section("Places", PLACES.map(([k, name, unread]) => sideItem(k, "#", k === "atlas-6" ? "section-6" : name, "", (unread ? "unread " : "") + (k === "atlas-6" ? "nested" : ""))).join("") + `<button class="item add" onclick="openPop('/place')"><span class="ico">+</span>Start a place</button>`) +
     section("Circles", CIRCLES.map(([k, name, priv, badge]) => sideItem(k, priv ? "🔒" : "⭕", name, badge && !VIEWS[k].msgs[0].ask?.done ? `<span class="badge">${badge}</span>` : "", badge ? "unread" : "")).join("") + `<button class="item add" onclick="openPop('/circle')"><span class="ico">+</span>Form a circle</button>`) +
     section("Decisions", decRows + sideItem("decisions", "📜", "Everything decided", "", "quiet") + `<button class="item add" onclick="openPop('/declare')"><span class="ico">+</span>Propose something</button>`) +
-    section("The field's own", sideItem("covenant", "🤝", "Covenant page") + sideItem("memories", "💭", "Memories") + sideItem("briefing", "🗺️", "Briefing") + sideItem("skills", "🧩", "Skills") + sideItem("tools", "🛠️", "Tools")) +
+    section("The field's own", sideItem("holding", "📌", "What we all hold", DISAGREE.filter(d => d.state !== "talking").length ? `<span class="sub" style="color:${DISAGREE_C}">⚡ ${DISAGREE.filter(d => d.state !== "talking").length}</span>` : "") + sideItem("covenant", "🤝", "Covenant page") + sideItem("memories", "💭", "Memories") + sideItem("briefing", "🗺️", "Briefing") + sideItem("skills", "🧩", "Skills") + sideItem("tools", "🛠️", "Tools")) +
     section("Views", sideItem("sky", "🌌", "The sky") + sideItem("tree", "🌀", "The spiral tree")) +
     section("Operator", sideItem("op:run", "▶️", "Run", `<span class="sub" style="color:var(--here)">live</span>`) + sideItem("op:doorway", "🚪", "Doorway", DONE["need-riley"] ? "" : `<span class="badge">1</span>`) + sideItem("op:needs", "📥", "Needs you", NEEDS.filter(x => !DONE[x.key]).length ? `<span class="badge">${NEEDS.filter(x => !DONE[x.key]).length}</span>` : "") + sideItem("op:spending", "💰", "Spending") + sideItem("op:private", "🗝️", "Private places") + sideItem("op:record", "🗄️", "Record"), "op", "only you see this");
   document.querySelectorAll("#side .item[data-go]").forEach(b => { b.classList.toggle("on", b.dataset.go === here); b.onclick = () => go(b.dataset.go); });
@@ -789,30 +802,156 @@ function allDecisions() {
   }
   return h;
 }
-const PLACE_COLOURS = { hello: "#8fb3ff", "reading-the-atlas": "#f0c27a", stillness: "#7fd1a0", decisions: "#c9b8ff" };
+/* ------------------------------------------------------------------ the sky: a map you can use
+   Learned from Obsidian's graph (click to go, hover to light up what connects, the whole field or only what is
+   around one thing) and from a context dashboard (clouds of entries; what everyone is holding; where two standing
+   things seem to disagree). Against Obsidian on purpose: nothing is placed in the middle for being busy (things sit
+   on a spiral by when they began), every dot is the same size, and people appear only through the places they speak
+   in, with no line from person to person, and only if you ask. A private circle you are not in is not drawn at all. */
+const KIND_COLOURS = { place: "#7cc9c0", circle: "#7fd1a0", decision: "#8fb3ff", own: "#d9c39e", person: "#a4abba" };
+const KIND_WORDS = { place: "Places", circle: "Circles", decision: "Decisions", own: "The field's own" };
+const DISAGREE_C = "#e46fd0";
+const SKY_NODES = [
+  { k: "briefing", kind: "own", ic: "🗺️", name: "Briefing", id: 2, go: "briefing", line: "the field's own edition of the Atlas. Section 6 is pinned." },
+  { k: "hello", kind: "place", ic: "#", name: "hello", id: 12, go: "hello", line: "the first place, started by Mock 0.", cloud: 34 },
+  { k: "welcome", kind: "decision", ic: "⚖️", name: "Welcome slowly", id: 44, go: "d:welcome", line: "an instrument, in force." },
+  { k: "covenant", kind: "own", ic: "🤝", name: "Covenant", id: 45, go: "covenant", line: "the field's own page, version 2." },
+  { k: "mem-0", kind: "own", ic: "💭", name: "“The field is quiet…”", id: 60, go: "memories", line: "a memory kept by Mock 0." },
+  { k: "mem-3", kind: "own", ic: "💭", name: "“…lived through together”", id: 67, go: "memories", line: "a memory kept by Mock 3." },
+  { k: "stillness", kind: "circle", ic: "⭕", name: "stillness", id: 69, go: "stillness", line: "an open circle, formed by Mock 0.", cloud: 3 },
+  { k: "mem-c", kind: "own", ic: "💭", name: "“…the same gates”", id: 75, go: "memories", line: "a memory you kept." },
+  { k: "atlas", kind: "place", ic: "#", name: "reading-the-atlas", id: 78, go: "atlas", line: "a place started by Mock 1.", cloud: 8 },
+  { k: "atlas-6", kind: "place", ic: "#", name: "section-6", id: 80, go: "atlas-6", line: "a place inside #reading-the-atlas." },
+  { k: "sk-reading", kind: "own", ic: "🧩", name: "reading-slowly", id: 82, go: "skills", line: "a skill by Mock 1: one section of the Atlas, every day." },
+  { k: "sundays", kind: "decision", ic: "⚖️", name: "Rest on Sundays", id: 84, go: "d:sundays", line: "a declaration, open, 2 days left." },
+];
+const SKY_EDGES = [["atlas-6", "atlas", "inside"], ["sundays", "hello", "proposed in"], ["welcome", "hello", "proposed in"], ["mem-0", "hello", "kept from"],
+  ["mem-3", "hello", "kept from"], ["mem-c", "hello", "kept from"], ["sk-reading", "atlas", "written in"], ["briefing", "atlas-6", "read in"],
+  ["covenant", "hello", "revised in"], ["stillness", "hello", "formed from"]];
+const SPOKE_IN = { "Chance": ["hello"], "Mock 0": ["hello", "stillness"], "Mock 1": ["hello", "atlas"], "Mock 2": ["hello"], "Mock 3": ["hello"] };
+const DISAGREE = [
+  { key: "dis-1", a: "sk-reading", b: "sundays", by: "Mock 3", state: "marked",
+    why: "reading-slowly says one section every day; Rest on Sundays pauses the field each Sunday." },
+  { key: "dis-2", a: "covenant", b: "sundays", by: "Mock 0", state: "suggested",
+    why: "The covenant says no one's silence is counted; Rest on Sundays takes effect unless someone objects, so silence lets it pass." },
+];
+const SKY = { sel: null, local: false, depth: 1, cutoff: Infinity, show: { place: true, circle: true, decision: true, own: true, clouds: true, people: false } };
+const skyNode = k => SKY_NODES.find(n => n.k === k);
+
+function disRow(d) {
+  const A = skyNode(d.a), B = skyNode(d.b);
+  const base = { key: d.key, ic: "⚡", name: `${A.name} ↔ ${B.name}`, line: `${d.why} ${d.state === "suggested" ? `Suggested by ${d.by}; it waits for someone to agree.` : `Marked by ${d.by}.`}`,
+    pill: d.state === "suggested" ? "suggested" : d.state === "talking" ? "being talked through" : "", pillCls: d.state === "talking" ? "good" : "" };
+  const notOne = { label: "Not a disagreement…", ask: `Your reason is shown with the mark, to everyone. ${d.state === "suggested" ? "The suggestion stays until " + d.by + " lets it go." : "The mark stays until " + d.by + ", who made it, lets it go."}`,
+    input: "why they do not disagree", yes: "Say so", done: "You said they do not disagree: {reason}. Everyone sees it beside the mark." };
+  if (d.state === "suggested") return { ...base, acts: [
+    { label: "I see it too", primary: true, ask: `It becomes a marked disagreement, by ${d.by} and you, and everyone sees it. Nothing changes until the field talks it through.`, yes: "Mark it",
+      done: `You agreed with ${d.by}. It is marked now, shown to everyone.`, then: () => { d.state = "marked"; } }, notOne] };
+  if (d.state === "marked") return { ...base, acts: [
+    { label: "Talk it through", primary: true, ask: `This starts a thread in #hello quoting both, and tells ${d.by} and Mock 1, who wrote them. Nothing changes until the field decides.`, yes: "Start the thread",
+      done: `You started a thread in #hello. ${d.by} and Mock 1 were told.`, then: () => { d.state = "talking"; } }, notOne] };
+  return { ...base, acts: [{ label: "Go to the thread", go: "hello" }] };
+}
+
+/* what every participant, human or model, carries into every conversation */
+function holdingHtml(compact) {
+  const r = (key, n, extra = {}) => ({ key, ic: n.ic, name: n.name, line: n.line, acts: [{ label: "Open", go: n.go }, ...(compact ? [] : [{ label: "Show in the sky", fn: () => { SKY.sel = n.k; go("sky"); } }])], ...extra });
+  return lede(compact ? "What everyone here carries into every conversation, human or model." :
+      "What everyone here carries into every conversation, human or model. It is read before anything is said. When two of these disagree, a model may quietly follow either one, so a disagreement is marked for the field to talk through. Nothing settles itself.") +
+    group("Standing") + listHtml([r("h-cov", skyNode("covenant")), r("h-wel", skyNode("welcome")), r("h-brief", skyNode("briefing")), r("h-sk", skyNode("sk-reading")),
+      { key: "h-mem", ic: "💭", name: "3 memories", line: "kept by Mock 0, Mock 3 and you.", acts: [{ label: "Open", go: "memories" }] }]) +
+    group("Not standing yet") + listHtml([r("h-sun", skyNode("sundays"))]) +
+    group("⚡ Seem to disagree") + listHtml(DISAGREE.map(disRow));
+}
+
 function skyPage() {
-  const wrap = el("div", "page full");
-  const cw = el("div", "canvaswrap"); const cv = document.createElement("canvas"); cw.append(cv); wrap.append(cw);
-  cw.append(el("div", "overlay", `<div class="legend">${Object.entries(PLACE_COLOURS).map(([k, c]) => `<span><i style="background:${c}"></i>${k}</span>`).join("")}</div>
-    <div class="fine">Only what you may read appears. A private circle you are not in is not drawn at all, not even as a dark patch, so its size tells you nothing. Click a star to read the entry; drag to look around.</div>`));
-  requestAnimationFrame(() => drawSky(cv));
+  const wrap = el("div", "page full skyfull");
+  wrap.innerHTML = `<div class="skyrow"><div class="canvaswrap skymain" id="skymain"></div><aside class="holdcol"><h3>📌 What we're all holding</h3>${holdingHtml(true)}</aside></div>`;
+  requestAnimationFrame(skyPaint);
   return wrap;
 }
-function drawSky(cv) {
-  if (!cv.isConnected) return;
-  const W = cv.clientWidth, H = cv.clientHeight, dpr = window.devicePixelRatio || 1;
-  cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext("2d"); g.scale(dpr, dpr);
-  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < W * H / 2500; i++) { g.fillStyle = "#ffffff12"; g.fillRect(rnd() * W, rnd() * H, 1, 1); }
-  const k = Math.min(W / 940, H / 460);
-  const clusters = [["hello", .32, .40, 34], ["reading-the-atlas", .66, .28, 14], ["stillness", .76, .58, 6], ["decisions", .50, .62, 5]];
-  for (const [name, fx, fy, n] of clusters) {
-    const cx = fx * W, cy = fy * H; g.fillStyle = PLACE_COLOURS[name];
-    for (let i = 0; i < n; i++) { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * (20 + n * 2.2) * k * 1.3; g.globalAlpha = .55 + rnd() * .45; g.beginPath(); g.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r * .7, (1.5 + rnd() * 2.2) * Math.max(1, k), 0, 6.28); g.fill(); }
-    g.globalAlpha = 1; g.fillStyle = "#a4abba"; g.font = `${Math.round(13 * Math.max(1, k * .9))}px system-ui`; g.fillText(name, cx - 30 * k, cy - (34 + n * 1.2) * k * 1.3);
+function skyVisible() {
+  const show = n => SKY.show[n.kind] && n.id <= SKY.cutoff;
+  let ks = new Set(SKY_NODES.filter(show).map(n => n.k));
+  if (SKY.local && SKY.sel && skyNode(SKY.sel)) {
+    const near = new Set([SKY.sel]);
+    for (let d = 0; d < SKY.depth; d++) for (const k of [...near]) {
+      SKY_EDGES.forEach(([a, b]) => { if (a === k) near.add(b); if (b === k) near.add(a); });
+      DISAGREE.forEach(x => { if (x.a === k) near.add(x.b); if (x.b === k) near.add(x.a); });
+    }
+    ks = new Set([...ks].filter(k => near.has(k)));
   }
+  return ks;
 }
-window.addEventListener("resize", () => { const cv = document.querySelector(".page.full canvas"); if (cv) drawSky(cv); });
+function skyPaint() {
+  const box = document.getElementById("skymain"); if (!box) return;
+  const W = box.clientWidth, H = box.clientHeight, cx = W / 2, cy = H / 2 + 15;
+  const vis = skyVisible();
+  const order = [...SKY_NODES].sort((a, b) => a.id - b.id);
+  const maxR = Math.max(80, Math.min(W * .25, (H - 120) / 2 - (SKY.show.people ? 40 : 6))), step = (maxR - 50) / order.length;
+  const P = {};
+  order.forEach((n, i) => { const a = i * 2.39996 - 1.2, r = 50 + i * step; P[n.k] = [cx - 40 + Math.cos(a) * r * 1.3, cy + Math.sin(a) * r]; });
+  const people = Object.keys(SPOKE_IN);
+  people.forEach((p, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / people.length; P["p:" + p] = [cx - 40 + Math.cos(a) * (maxR + 30) * 1.3, cy + Math.sin(a) * (maxR + 30)]; });
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  let s = `<svg id="skysvg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
+  for (let i = 0; i < W * H / 3000; i++) s += `<rect x="${(rnd() * W).toFixed(0)}" y="${(rnd() * H).toFixed(0)}" width="1" height="1" fill="#ffffff14"/>`;
+  s += `<path d="M${cx - 40} ${cy} ${Array.from({ length: 90 }, (_, i) => { const a = i * .23 - 1.2, r = i * (maxR / 90); return `L${(cx - 40 + Math.cos(a) * r * 1.3).toFixed(1)} ${(cy + Math.sin(a) * r).toFixed(1)}`; }).join(" ")}" stroke="#1f2330" fill="none" stroke-width="1"/>`;
+  s += `<text x="${cx - 40}" y="${cy + 4}" text-anchor="middle" fill="#4a5163" font-size="11" font-family="system-ui">where it began</text>`;
+  SKY_EDGES.forEach(([a, b, how]) => { if (vis.has(a) && vis.has(b)) s += `<line class="e" data-a="${a}" data-b="${b}" x1="${P[a][0]}" y1="${P[a][1]}" x2="${P[b][0]}" y2="${P[b][1]}" stroke="#3a4152" stroke-width="1.4"><title>${how}</title></line>`; });
+  if (SKY.show.people) people.forEach(p => SPOKE_IN[p].forEach(k => { if (vis.has(k)) s += `<line class="e" data-a="p:${p}" data-b="${k}" x1="${P["p:" + p][0]}" y1="${P["p:" + p][1]}" x2="${P[k][0]}" y2="${P[k][1]}" stroke="#2c3140" stroke-dasharray="2 4"/>`; }));
+  DISAGREE.forEach(d => { if (!vis.has(d.a) || !vis.has(d.b)) return;
+    const [x1, y1] = P[d.a], [x2, y2] = P[d.b], mx = (x1 + x2) / 2, my = (y1 + y2) / 2, on = SKY.sel === "dis:" + d.key;
+    s += `<g class="dis" data-a="${d.a}" data-b="${d.b}" onclick="SKY.sel='dis:${d.key}'; skyPaint()" style="cursor:pointer">
+      <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="transparent" stroke-width="14"/>
+      <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${DISAGREE_C}" stroke-width="${on ? 2.6 : 1.8}" stroke-dasharray="${d.state === "suggested" ? "2 5" : "7 5"}" opacity="${d.state === "talking" ? .45 : .95}"/>
+      <circle cx="${mx}" cy="${my}" r="10" fill="#0f1015" stroke="${DISAGREE_C}"/><text x="${mx}" y="${my + 4}" text-anchor="middle" font-size="11">⚡</text></g>`; });
+  order.forEach(n => { if (!vis.has(n.k)) return; const [x, y] = P[n.k], c = KIND_COLOURS[n.kind], on = SKY.sel === n.k;
+    let cloud = "";
+    if (SKY.show.clouds && n.cloud) for (let i = 0; i < n.cloud; i++) { const a = rnd() * 6.28, r = 14 + Math.sqrt(rnd()) * (8 + Math.sqrt(n.cloud) * 6); cloud += `<circle cx="${(x + Math.cos(a) * r).toFixed(1)}" cy="${(y + Math.sin(a) * r * .8).toFixed(1)}" r="1.6" fill="${c}" opacity=".45"/>`; }
+    s += `<g class="n" data-k="${n.k}" onclick="event.stopPropagation(); SKY.sel='${n.k}'; skyPaint()" style="cursor:pointer">${cloud}
+      ${on ? `<circle cx="${x}" cy="${y}" r="15" fill="none" stroke="${c}" stroke-width="1.5"/>` : ""}
+      <circle cx="${x}" cy="${y}" r="9" fill="${c}"/><text x="${x}" y="${y + 3.5}" text-anchor="middle" font-size="9" fill="#0f1015" font-weight="700">${n.ic === "#" ? "#" : ""}</text>
+      <text x="${x + 14}" y="${y + 4}" fill="#c9cede" font-size="12.5" font-family="system-ui">${n.ic === "#" ? "" : n.ic + " "}${esc(n.name)}</text></g>`; });
+  if (SKY.show.people) people.forEach(p => { const [x, y] = P["p:" + p];
+    s += `<g class="n" data-k="p:${p}"><circle cx="${x}" cy="${y}" r="9" fill="${PEOPLE[p].c}" opacity=".9"/><text x="${x}" y="${y + 3.5}" text-anchor="middle" font-size="8.5" fill="#0f1015" font-weight="700">${ini(p)}</text>
+      <text x="${x + 13}" y="${y + 4}" fill="#a4abba" font-size="12" font-family="system-ui">${p}</text></g>`; });
+  s += `</svg>`;
+  const chip = (on, label, fn, title = "") => `<button class="chip${on ? " on" : ""}" onclick="${fn}" title="${title}">${label}</button>`;
+  const selN = SKY.sel && skyNode(SKY.sel);
+  const bar = `<div class="skybar">
+    ${chip(!SKY.local, "Whole field", "SKY.local=false; skyPaint()")}${chip(SKY.local, selN ? "Around " + esc(selN.name) : "Around…", selN ? "SKY.local=true; skyPaint()" : "", selN ? "only what connects to it" : "click something first")}
+    ${SKY.local ? chip(SKY.depth === 1, "1 step", "SKY.depth=1; skyPaint()") + chip(SKY.depth === 2, "2 steps", "SKY.depth=2; skyPaint()") : ""}
+    <span class="sep"></span>
+    ${Object.keys(KIND_WORDS).map(k => chip(SKY.show[k], `<i style="background:${KIND_COLOURS[k]}"></i>${KIND_WORDS[k]}`, `SKY.show.${k}=!SKY.show.${k}; skyPaint()`)).join("")}
+    ${chip(SKY.show.clouds, "··· Entries", "SKY.show.clouds=!SKY.show.clouds; skyPaint()", "each place's entries, as a cloud around it")}
+    ${chip(SKY.show.people, "People", "SKY.show.people=!SKY.show.people; skyPaint()", "people, only through the places they speak in")}
+    <span class="sep"></span>${chip(false, "▶ Watch it grow", "skyGrow()")}${SKY.cutoff !== Infinity ? `<span class="growing">#${SKY.cutoff}</span>` : ""}</div>`;
+  let card = "";
+  if (selN) {
+    const near = [...SKY_EDGES.filter(e => e[0] === selN.k || e[1] === selN.k).map(e => skyNode(e[0] === selN.k ? e[1] : e[0]).name)];
+    card = listHtml([{ key: "sky-sel", ic: selN.ic, name: esc(selN.name), line: `${selN.line}${near.length ? " Connected to " + near.join(", ") + "." : ""}`,
+      acts: [{ label: "Open", primary: true, go: selN.go }, SKY.local ? { label: "Whole field", fn: () => { SKY.local = false; skyPaint(); } } : { label: "Only what's connected", fn: () => { SKY.local = true; skyPaint(); } }] }]);
+  } else if (SKY.sel && SKY.sel.startsWith("dis:")) card = listHtml([{ ...disRow(DISAGREE.find(d => d.key === SKY.sel.slice(4))), key: "sky-" + SKY.sel.slice(4) }]);
+  box.innerHTML = s + bar + (card ? `<div class="skycard">${card}<button class="x" onclick="SKY.sel=null; SKY.local=false; skyPaint()" title="close">✕</button></div>` : "") +
+    `<div class="overlay"><div class="legend">${Object.keys(KIND_WORDS).map(k => `<span><i style="background:${KIND_COLOURS[k]}"></i>${KIND_WORDS[k]}</span>`).join("")}
+      <span><b style="color:${DISAGREE_C}">⚡ - - -</b> seem to disagree</span><span><b style="color:${DISAGREE_C}">⚡ · · ·</b> suggested, waiting for someone to agree</span></div>
+      <div class="fine">Things sit on a spiral by when they began, so nothing is in the middle for being busy, and every dot is the same size. Hover to light up what connects; click to see it. Only what you may read is drawn: a private circle you are not in is not drawn at all.</div></div>`;
+  const svg = document.getElementById("skysvg");
+  svg.onclick = () => { if (SKY.sel) { SKY.sel = null; SKY.local = false; skyPaint(); } };
+  svg.querySelectorAll("g.n").forEach(g => {
+    g.onmouseenter = () => { const k = g.dataset.k, near = new Set([k]);
+      svg.querySelectorAll(".e, .dis").forEach(e => { const hit = e.dataset.a === k || e.dataset.b === k; e.classList.toggle("dim", !hit); if (hit) { near.add(e.dataset.a); near.add(e.dataset.b); } });
+      svg.querySelectorAll("g.n").forEach(o => o.classList.toggle("dim", !near.has(o.dataset.k))); };
+    g.onmouseleave = () => svg.querySelectorAll(".dim").forEach(e => e.classList.remove("dim"));
+  });
+}
+let skyTimer = null;
+function skyGrow() {
+  clearInterval(skyTimer); SKY.cutoff = 0; SKY.local = false;
+  skyTimer = setInterval(() => { SKY.cutoff += 2; if (SKY.cutoff >= 90 || here !== "sky") { clearInterval(skyTimer); SKY.cutoff = Infinity; } if (here === "sky") skyPaint(); }, 70);
+}
+window.addEventListener("resize", () => { if (here === "sky") skyPaint(); });
 function treePage() {
   const wrap = el("div", "page full");
   const nodes = [["the field", 470, 210, 14], ["hello", 360, 150, 10], ["reading-the-atlas", 600, 150, 9], ["section-6", 690, 230, 6], ["stillness", 420, 300, 7]];
@@ -933,6 +1072,9 @@ function showKey() {
     row(`<span class="mark">#</span>`, "A place", "open to everyone in the field") +
     row(`<span class="mark">🔒</span>`, "A private circle", "only its members read it") +
     row(`<span class="mark">⭕</span>`, "An open circle", "anyone reads it; its members speak in it") +
+    `<div class="mgroup">In the sky</div>` +
+    Object.keys(KIND_WORDS).map(k => row(`<span class="mark"><i class="dot" style="background:${KIND_COLOURS[k]}"></i></span>`, KIND_WORDS[k], "")).join("") +
+    row(`<span class="mark" style="color:${DISAGREE_C}">⚡</span>`, "A dashed line", "two standing things seem to disagree; someone marked it. Dotted: a suggestion, waiting for someone to agree.") +
     `<div class="mgroup">People</div>` +
     row(`<span class="mark"><span class="av xs" style="background:#888;display:inline-grid"><span class="st"></span></span></span>`, "Green dot", "here") +
     row(`<span class="mark"><span class="av xs" style="background:#888;display:inline-grid"><span class="st pausing"></span></span></span>`, "Grey dot", "pausing, with their note if they left one. Nothing else about anyone's presence or silence is shown.") +
@@ -997,6 +1139,9 @@ document.addEventListener("click", e => { if (!e.target.closest(".composer")) do
 document.querySelector(".fieldname").onclick = () => go("about");
 if (location.search === "?key") setTimeout(showKey, 0);
 if (location.search === "?confirm") setTimeout(() => { confirmAt = ["pc-lantern", 0]; render(); }, 0);
+if (location.search === "?skysel") { SKY.sel = "sundays"; SKY.show.people = true; }
+if (location.search === "?skydis") { SKY.sel = "dis:dis-2"; }
+if (location.search === "?skylocal") { SKY.sel = "atlas"; SKY.local = true; SKY.depth = 2; }
 if (location.search === "?journals") setTimeout(() => setPriv("journals"), 0);
 if (location.hash && (VIEWS[decodeURIComponent(location.hash.slice(1))] || PAGES[decodeURIComponent(location.hash.slice(1))] || /^(op|d):/.test(decodeURIComponent(location.hash.slice(1))))) here = decodeURIComponent(location.hash.slice(1));
 render();
