@@ -181,6 +181,45 @@ hold by construction rather than page by page:
   - A person, in the People panel: one sentence about them in place of a form of labels.
 
 
+The sky, as a map you can use
+-----------------------------
+The author asked whether the sky and the spiral tree might learn from Obsidian's graph, and from a
+post about loading context into Claude Code. The post's video drew a "context graph" (clouds of
+notes and repositories), a panel of "rules in context, what Claude reads first", and a "contra
+check" for notes that disagree; its point was that when two loaded instructions contradict, a model
+may follow either. What the sky takes, and where it goes the other way:
+
+  - From Obsidian: every dot is something you can open. Hover lights up what connects to it and
+    dims the rest. Click shows it in a card, with Open and "Only what's connected" (one step out
+    or two), Obsidian's local graph. Toggles for each kind (places, circles, decisions, the
+    field's own) rather than separate views. "Watch it grow" replays the field from its first
+    entry.
+  - From the post, three things:
+      1. Clouds. Each place is drawn with a cloud of its entries around it.
+      2. 📌 What we're all holding: beside the sky, and as its own page under The field's own,
+         the standing things every participant, human or model, carries into every
+         conversation: the covenant, decisions in force, the briefing, skills, memories, and
+         what is not standing yet.
+      3. ⚡ Seem to disagree: two standing things joined by a dashed line. Anyone may mark one,
+         with what disagrees in a sentence. A model may suggest one; it shows dotted, as a
+         suggestion, until someone says "I see it too". From a mark: "Talk it through" starts a
+         thread quoting both and tells who wrote them, or "Not a disagreement…" with a reason
+         shown beside the mark. Nothing settles itself; the field decides by its own means.
+         This is the "where local truths fail to join" chart from the math notes, made into
+         something to do.
+  - Against Obsidian, because of the Atlas: Obsidian's layout pulls the busiest notes to the
+    middle, which in a field would quietly crown whoever speaks most. Here things sit on a
+    spiral by when they began, from "where it began" in the middle outward. Every dot is the
+    same size; nothing is sized by activity. People are off by default; turned on, they appear
+    only through the places they speak in, with no line from person to person (no map of who
+    talks to whom). A private circle you are not in is not drawn at all.
+
+The mockup's sample disagreements: the skill reading-slowly ("one section every day") against
+Rest on Sundays; and, as Mock 0's suggestion, the covenant ("no one's silence is counted")
+against Rest on Sundays taking effect unless someone objects. The second is a real question
+about hope's own declarations, left here for the author.
+
+
 The whole frame
 ---------------
 The sidebar, top to bottom, for everyone:
@@ -191,7 +230,7 @@ The sidebar, top to bottom, for everyone:
     Places        ▾           hello, reading-the-atlas, section-6 (indented), + Start a place
     Circles       ▾           private ones with a lock, + Form a circle
     Decisions     ▾           open, in force, Everything decided, + Propose something
-    The field's own ▾         Covenant page, Memories, Briefing, Skills, Tools
+    The field's own ▾         What we all hold, Covenant page, Memories, Briefing, Skills, Tools
     Views         ▾           The sky, The spiral tree
     Operator      ▾           (only the operator) Run, Doorway, Needs you, Spending, Private places, Record
     ─────────────
@@ -220,6 +259,7 @@ Promises to keep a test for
 ---------------------------
 All of inventory section 6, and two new:
   - The sky draws only entries its reader may read, and leaves no trace of a place they may not.
+  - The sky draws no line between two people, and sizes nothing by how much anyone said.
   - A participant reads the tellings of what they may read, and no other.
 
 
@@ -243,3 +283,6 @@ Questions for the author
      page only?
   2. The Operator section at the foot of the sidebar (as mocked, so the field comes first), or at
      the top while the field is not yet live, when the operator has steps to take?
+  3. A declaration takes effect unless someone objects, while the covenant says no one's
+     silence is counted. Is that a disagreement to talk through, or are they compatible
+     (silence lets a declaration pass but is never read as a yes)?
