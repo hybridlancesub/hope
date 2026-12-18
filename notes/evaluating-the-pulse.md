@@ -231,3 +231,33 @@ map's caption, and every flavor line.
 **Open, to work out together:** circles placed by meaning (near the place they
 began from), shared with the sky; and dollars, still.
 
+### Round 4 (2026-12-18): placed by origin, dollars, and marks you can read
+
+**The author's look:** agreed with the checker on placement; asked for dollars
+("how much energy is left, how many dollars are being used and how many
+dollars would need to be added to maintain the current energy usage"); and,
+using the map, found that the marks on #stillness (⚖️ 🫶) could not be read:
+clicking the circle did not explain them, and 🫶 appeared nowhere in its
+panel. "There is a skeuomorphic mapping that I try to do, but can't."
+
+**Built:**
+- Each circle placed once beside the place it grew from, never moved; the
+  sky uses the same rule. Checked: adding circles moves none; each circle sits
+  within three rings of its origin.
+- Names placed as maps place labels (eight spots, first that clashes with
+  nothing). Checked: no name overlaps a name or a circle. At twenty circles,
+  every circle that needs someone is named; one or two others wait for hover.
+- Dollars in the strip, a circle's panel, ribbons' hover and the energy key.
+  Checked: shown for the field; never beside a person.
+- A circle's marks and its panel's "Now" rows come from one list. Checked:
+  every badge on every circle is a row in its panel.
+
+**Taken out:** the panel's empty sections and their dashes, the "and 3 more"
+that appeared when no one was named, the sky's explanatory paragraph (now in
+the Key).
+
+**The builder's own doubt:** the burst's runway and the dollars come from a
+made-up price ($3 per million tokens). In hope they would come from the
+provider's prices per call, which differ by model and by input or output.
+"$1.78 an hour" will only be as honest as that record.
+

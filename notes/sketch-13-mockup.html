@@ -807,7 +807,9 @@ function allDecisions() {
    around one thing) and from a context dashboard (clouds of entries; what everyone is holding; where two standing
    things seem to disagree). Against Obsidian on purpose: nothing is placed in the middle for being busy (things sit
    on a spiral by when they began), every dot is the same size, and people appear only through the places they speak
-   in, with no line from person to person, and only if you ask. A private circle you are not in is not drawn at all. */
+   in, with no line from person to person, and only if you ask. A private circle you are not in is not drawn at all.
+   Placement is the pulse's rule (sketch 14): each thing is placed once, when it begins, beside what it grew from,
+   leaning away from the centre, and never moved; only things that began earlier decide where it goes. */
 const KIND_COLOURS = { place: "#7cc9c0", circle: "#7fd1a0", decision: "#8fb3ff", own: "#d9c39e", person: "#a4abba" };
 const KIND_WORDS = { place: "Places", circle: "Circles", decision: "Decisions", own: "The field's own" };
 const DISAGREE_C = "#e46fd0";
@@ -827,7 +829,29 @@ const SKY_NODES = [
 ];
 const SKY_EDGES = [["atlas-6", "atlas", "inside"], ["sundays", "hello", "proposed in"], ["welcome", "hello", "proposed in"], ["mem-0", "hello", "kept from"],
   ["mem-3", "hello", "kept from"], ["mem-c", "hello", "kept from"], ["sk-reading", "atlas", "written in"], ["briefing", "atlas-6", "read in"],
-  ["covenant", "hello", "revised in"], ["stillness", "hello", "formed from"]];
+  ["covenant", "hello", "revised in"], ["stillness", "hello", "formed from"], ["atlas", "hello", "grew from"]];
+// the same rule as the pulse's map: placed once, beside what it grew from, never moved
+const SKY_GAP = { centre: 110, step: 120, min: 100, sx: 1.35, ring: 80, lean: 0.6 };
+function skyPlace(nodes) {
+  const at = {}, placed = [], d = (x, y, p) => Math.hypot((x - p[0]) / SKY_GAP.sx, y - p[1]), began = k => (skyNode(k) || { id: 1e9 }).id;
+  const free = (x, y) => d(x, y, [0, 0]) >= SKY_GAP.centre - 1 && placed.every(p => d(x, y, p) >= SKY_GAP.min);
+  const turn = a => Math.abs(((a % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI);
+  for (const n of nodes) {
+    const e = SKY_EDGES.find(([a, b]) => a === n.k && began(b) < n.id), p = e && at[e[1]]; let best = null;
+    for (let ring = 0; !best && ring < 14; ring++) {
+      let score = Infinity;
+      for (let j = 0; j < 24; j++) {
+        const a = -Math.PI / 2 + j * Math.PI / 12, r = (p ? SKY_GAP.step : SKY_GAP.centre) + ring * SKY_GAP.ring;
+        const x = (p ? p[0] : 0) + SKY_GAP.sx * r * Math.cos(a), y = (p ? p[1] : 0) + r * Math.sin(a);
+        if (!free(x, y)) continue;
+        const sc = p ? Math.abs(turn(Math.atan2(y - p[1], x - p[0]) - Math.atan2(p[1], p[0])) - SKY_GAP.lean) : -Math.min(1e6, ...placed.map(q => d(x, y, q)));
+        if (sc < score - 1e-9) { score = sc; best = [x, y]; }
+      }
+    }
+    at[n.k] = best; placed.push(best);
+  }
+  return at;
+}
 const SPOKE_IN = { "Chance": ["hello"], "Mock 0": ["hello", "stillness"], "Mock 1": ["hello", "atlas"], "Mock 2": ["hello"], "Mock 3": ["hello"] };
 const DISAGREE = [
   { key: "dis-1", a: "sk-reading", b: "sundays", by: "Mock 3", state: "marked",
@@ -883,21 +907,42 @@ function skyVisible() {
   }
   return ks;
 }
+function skyNames(items, W, H) {   // items: [{k, x, y, text, prio}] -> {k: {x, y, anchor}} ; same method as the pulse's map
+  const hit = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1, dots = items.map(i => ({ x0: i.x - 12, x1: i.x + 12, y0: i.y - 12, y1: i.y + 12 }));
+  const out = {}, taken = [];
+  [...items].sort((a, b) => a.prio - b.prio).forEach(it => {
+    const w = it.text.length * 6.9 + 4, h = 16, X = it.x, Y = it.y;
+    for (const [an, x0, y0] of [["start", X + 13, Y - 8], ["end", X - 13 - w, Y - 8], ["middle", X - w / 2, Y - 14 - h], ["middle", X - w / 2, Y + 13],
+                                ["start", X + 9, Y - 10 - h], ["start", X + 9, Y + 9], ["end", X - 9 - w, Y - 10 - h], ["end", X - 9 - w, Y + 9]]) {
+      const b = { x0, x1: x0 + w, y0, y1: y0 + h };
+      if (b.x0 < 4 || b.y0 < 40 || b.x1 > W - 4 || b.y1 > H - 50) continue;
+      if (dots.some((d, j) => items[j].k !== it.k && hit(b, d)) || taken.some(t => hit(b, t))) continue;
+      taken.push(b); out[it.k] = { x: an === "start" ? x0 + 2 : an === "end" ? x0 + w - 2 : X, y: y0 + 12, anchor: an }; return;
+    }
+  });
+  return out;
+}
 function skyPaint() {
   const box = document.getElementById("skymain"); if (!box) return;
   const W = box.clientWidth, H = box.clientHeight, cx = W / 2, cy = H / 2 + 15;
   const vis = skyVisible();
   const order = [...SKY_NODES].sort((a, b) => a.id - b.id);
-  const maxR = Math.max(80, Math.min(W * .25, (H - 120) / 2 - (SKY.show.people ? 40 : 6))), step = (maxR - 50) / order.length;
+  const at = skyPlace(order), xs = order.map(n => at[n.k][0]), ys = order.map(n => at[n.k][1]);
+  // people, only when asked for, on a ring just outside everything else, never placed among the places
+  const people = Object.keys(SPOKE_IN), ext = Math.max(...order.map(n => Math.hypot(at[n.k][0] / SKY_GAP.sx, at[n.k][1]))) + 60;
+  const pAt = Object.fromEntries(people.map((p, i) => { const a = -Math.PI / 2 + (i + .5) * 2 * Math.PI / people.length; return ["p:" + p, [SKY_GAP.sx * ext * Math.cos(a), ext * Math.sin(a)]]; }));
+  const bx = [...xs, ...(SKY.show.people ? Object.values(pAt).map(q => q[0]) : [])], by = [...ys, ...(SKY.show.people ? Object.values(pAt).map(q => q[1]) : [])];
+  const x0 = Math.min(0, ...bx), x1 = Math.max(0, ...bx), y0 = Math.min(0, ...by), y1 = Math.max(0, ...by);
+  const sc = Math.min(1.6, (W - 260) / (x1 - x0), (H - 200) / (y1 - y0)), ox = W / 2 - 50 - sc * (x0 + x1) / 2, oy = H / 2 + 20 - sc * (y0 + y1) / 2;
   const P = {};
-  order.forEach((n, i) => { const a = i * 2.39996 - 1.2, r = 50 + i * step; P[n.k] = [cx - 40 + Math.cos(a) * r * 1.3, cy + Math.sin(a) * r]; });
-  const people = Object.keys(SPOKE_IN);
-  people.forEach((p, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / people.length; P["p:" + p] = [cx - 40 + Math.cos(a) * (maxR + 30) * 1.3, cy + Math.sin(a) * (maxR + 30)]; });
+  order.forEach(n => { P[n.k] = [ox + at[n.k][0] * sc, oy + at[n.k][1] * sc]; });
+  people.forEach(p => { P["p:" + p] = [ox + pAt["p:" + p][0] * sc, oy + pAt["p:" + p][1] * sc]; });
+  const NAMES = skyNames([...order.filter(n => vis.has(n.k)).map(n => ({ k: n.k, x: P[n.k][0], y: P[n.k][1], text: (n.ic === "#" ? "" : n.ic + " ") + n.name, prio: (SKY.sel === n.k ? 0 : 1) * 1000 + n.id })),
+    ...(SKY.show.people ? people.map((p, i) => ({ k: "p:" + p, x: P["p:" + p][0], y: P["p:" + p][1], text: p, prio: 5000 + i })) : [])], W, H);
   let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   let s = `<svg id="skysvg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
   for (let i = 0; i < W * H / 3000; i++) s += `<rect x="${(rnd() * W).toFixed(0)}" y="${(rnd() * H).toFixed(0)}" width="1" height="1" fill="#ffffff14"/>`;
-  s += `<path d="M${cx - 40} ${cy} ${Array.from({ length: 90 }, (_, i) => { const a = i * .23 - 1.2, r = i * (maxR / 90); return `L${(cx - 40 + Math.cos(a) * r * 1.3).toFixed(1)} ${(cy + Math.sin(a) * r).toFixed(1)}`; }).join(" ")}" stroke="#1f2330" fill="none" stroke-width="1"/>`;
-  s += `<text x="${cx - 40}" y="${cy + 4}" text-anchor="middle" fill="#4a5163" font-size="11" font-family="system-ui">where it began</text>`;
+  s += `<text x="${ox}" y="${oy + 4}" text-anchor="middle" fill="#4a5163" font-size="11" font-family="system-ui">where it began</text>`;
   SKY_EDGES.forEach(([a, b, how]) => { if (vis.has(a) && vis.has(b)) s += `<line class="e" data-a="${a}" data-b="${b}" x1="${P[a][0]}" y1="${P[a][1]}" x2="${P[b][0]}" y2="${P[b][1]}" stroke="#3a4152" stroke-width="1.4"><title>${how}</title></line>`; });
   if (SKY.show.people) people.forEach(p => SPOKE_IN[p].forEach(k => { if (vis.has(k)) s += `<line class="e" data-a="p:${p}" data-b="${k}" x1="${P["p:" + p][0]}" y1="${P["p:" + p][1]}" x2="${P[k][0]}" y2="${P[k][1]}" stroke="#2c3140" stroke-dasharray="2 4"/>`; }));
   DISAGREE.forEach(d => { if (!vis.has(d.a) || !vis.has(d.b)) return;
@@ -912,10 +957,10 @@ function skyPaint() {
     s += `<g class="n" data-k="${n.k}" onclick="event.stopPropagation(); SKY.sel='${n.k}'; skyPaint()" style="cursor:pointer">${cloud}
       ${on ? `<circle cx="${x}" cy="${y}" r="15" fill="none" stroke="${c}" stroke-width="1.5"/>` : ""}
       <circle cx="${x}" cy="${y}" r="9" fill="${c}"/><text x="${x}" y="${y + 3.5}" text-anchor="middle" font-size="9" fill="#0f1015" font-weight="700">${n.ic === "#" ? "#" : ""}</text>
-      <text x="${x + 14}" y="${y + 4}" fill="#c9cede" font-size="12.5" font-family="system-ui">${n.ic === "#" ? "" : n.ic + " "}${esc(n.name)}</text></g>`; });
+      ${NAMES[n.k] ? `<text x="${NAMES[n.k].x}" y="${NAMES[n.k].y}" text-anchor="${NAMES[n.k].anchor}" fill="#c9cede" font-size="12.5" font-family="system-ui" paint-order="stroke" stroke="#0f1015" stroke-width="4">${n.ic === "#" ? "" : n.ic + " "}${esc(n.name)}</text>` : ""}<title>${esc(n.name)}</title></g>`; });
   if (SKY.show.people) people.forEach(p => { const [x, y] = P["p:" + p];
     s += `<g class="n" data-k="p:${p}"><circle cx="${x}" cy="${y}" r="9" fill="${PEOPLE[p].c}" opacity=".9"/><text x="${x}" y="${y + 3.5}" text-anchor="middle" font-size="8.5" fill="#0f1015" font-weight="700">${ini(p)}</text>
-      <text x="${x + 13}" y="${y + 4}" fill="#a4abba" font-size="12" font-family="system-ui">${p}</text></g>`; });
+      ${NAMES["p:" + p] ? `<text x="${NAMES["p:" + p].x}" y="${NAMES["p:" + p].y}" text-anchor="${NAMES["p:" + p].anchor}" fill="#a4abba" font-size="12" font-family="system-ui" paint-order="stroke" stroke="#0f1015" stroke-width="4">${p}</text>` : ""}<title>${p}</title></g>`; });
   s += `</svg>`;
   const chip = (on, label, fn, title = "") => `<button class="chip${on ? " on" : ""}" onclick="${fn}" title="${title}">${label}</button>`;
   const selN = SKY.sel && skyNode(SKY.sel);
@@ -936,7 +981,7 @@ function skyPaint() {
   box.innerHTML = s + bar + (card ? `<div class="skycard">${card}<button class="x" onclick="SKY.sel=null; SKY.local=false; skyPaint()" title="close">✕</button></div>` : "") +
     `<div class="overlay"><div class="legend">${Object.keys(KIND_WORDS).map(k => `<span><i style="background:${KIND_COLOURS[k]}"></i>${KIND_WORDS[k]}</span>`).join("")}
       <span><b style="color:${DISAGREE_C}">⚡ - - -</b> seem to disagree</span><span><b style="color:${DISAGREE_C}">⚡ · · ·</b> suggested, waiting for someone to agree</span></div>
-      <div class="fine">Things sit on a spiral by when they began, so nothing is in the middle for being busy, and every dot is the same size. Hover to light up what connects; click to see it. Only what you may read is drawn: a private circle you are not in is not drawn at all.</div></div>`;
+</div>`;
   const svg = document.getElementById("skysvg");
   svg.onclick = () => { if (SKY.sel) { SKY.sel = null; SKY.local = false; skyPaint(); } };
   svg.querySelectorAll("g.n").forEach(g => {
@@ -1075,6 +1120,7 @@ function showKey() {
     `<div class="mgroup">In the sky</div>` +
     Object.keys(KIND_WORDS).map(k => row(`<span class="mark"><i class="dot" style="background:${KIND_COLOURS[k]}"></i></span>`, KIND_WORDS[k], "")).join("") +
     row(`<span class="mark" style="color:${DISAGREE_C}">⚡</span>`, "A dashed line", "two standing things seem to disagree; someone marked it. Dotted: a suggestion, waiting for someone to agree.") +
+    row(`<span class="mark">📍</span>`, "Where a thing sits", "beside what it grew from, placed once when it began and never moved; the same as on the pulse. Nothing is in the middle for being busy, and every dot is the same size. Only what you may read is drawn.") +
     `<div class="mgroup">People</div>` +
     row(`<span class="mark"><span class="av xs" style="background:#888;display:inline-grid"><span class="st"></span></span></span>`, "Green dot", "here") +
     row(`<span class="mark"><span class="av xs" style="background:#888;display:inline-grid"><span class="st pausing"></span></span></span>`, "Grey dot", "pausing, with their note if they left one. Nothing else about anyone's presence or silence is shown.") +
