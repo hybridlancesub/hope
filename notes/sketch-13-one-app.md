@@ -275,7 +275,16 @@ Each step is a working app on its own; nothing waits for the end.
   5. Operator: the section and its six pages. Then retire the portal, the classic console and
      the Loom.
   6. People: profiles, invite, bring an agent.
-  7. Views: the spiral tree in the frame, then the sky drawn per reader.
+  7. Views: the pulse (sketch 14), the spiral tree in the frame, then the sky drawn per reader.
+
+The pulse joins the views
+-------------------------
+💓 The pulse is first under Views: where the field's energy and effort are
+going now. It is drawn by sketch 14 (`notes/sketch-14-pulse.html`), shown
+inside this app with only its vital signs and its map; Needs you, Lately and
+the operator's acts stay in this sidebar, their one home. The operator's
+Spending page links to it ("Where it goes"). Choosing a circle there and
+"Open" goes to that place here.
 
 
 Questions for the author

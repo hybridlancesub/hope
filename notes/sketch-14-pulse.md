@@ -162,10 +162,21 @@ Rounds 2 to 4 answered much of that. Still open: what the eye should land on
 first, and how the map reads at a hundred circles, where even good label
 placement will leave many names to hover.
 
+## In the whole app
+
+The pulse is a view in sketch 13's app (`notes/sketch-13-mockup.html`), first
+under Views, above the sky, and reached from the operator's Spending page by
+"Where it goes". Inside the app it shows only the vital signs and the map or
+desk: the app's own sidebar already holds Needs you, Lately and the
+operator's acts, so each has one home. Its field is the app's field (#hello,
+#reading-the-atlas, #section-6, #stillness, the private circle garden as
+private work), with dollars matching the Spending page. A circle's "Open"
+goes to that place; "Show in the sky" goes to the sky.
+
 ## Questions for the author
 
-1. Should "energy" be called "spending" on the map, so a thick ribbon is not read as attention?
-2. "About 3 days at this pace" assumes the pace holds. Should the runway also
-   show the soonest it could run out, at the busiest pace so far?
+1. Settled: the word stays "energy". The Key says a thick ribbon means
+   costly now, not attention.
+2. Settled: the runway bar shows both, the pace now and the busiest pace so far.
 3. The frame shows everything at once. If it feels crowded, which few things
    matter most, with the rest behind a click?
