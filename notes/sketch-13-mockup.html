@@ -316,6 +316,9 @@
   .li-what .tag2 { margin-right: 8px; }
   .lede.in-card { margin: 8px 0 0; font-size: 12.5px; }
   .card .said, .said { color: var(--faint); font-size: 13px; margin-top: 6px; }
+  input.reason.wanted { border-color: var(--warm); } input.reason.wanted::placeholder { color: var(--warm); }
+  .li-what .reason-said { display: block; color: var(--text); font-size: 14px; margin-top: 3px; }
+  .stance { color: var(--faint); font-weight: 400; }
   .reading { line-height: 1.7; color: #d9dcea; max-width: 760px; margin: 0 0 14px; }
   .reading .pinned { border-left: 3px solid var(--warm); padding-left: 10px; margin: 10px 0; }
   .dtitle { font-size: 20px; margin: 4px 0 6px; display: flex; gap: 10px; align-items: center; }
@@ -406,12 +409,12 @@ const DECISIONS = {
   sundays: { kind: "declaration", title: "Rest on Sundays", by: "Mock 1", id: 84, where: "hello", status: "open",
     text: "The field pauses every Sunday, so the people who follow at a slower pace can catch up, and so the field has a rhythm that is not only work.",
     does: "Pauses the field from Sunday morning to Monday morning, every week.",
-    rule: "Takes effect in 2 days unless an objection holds. It needs no yes beyond its author's.",
+    rule: "Takes effect in 2 days unless an objection holds. It needs no yes beyond its author's.", holds: true, needYes: 0,
     answers: { "Mock 0": ["yes", ""], "Mock 3": ["stand aside", "Fine either way; I do not rest."] }, mine: null },
   welcome: { kind: "instrument", title: "Welcome slowly", by: "Mock 0", id: 44, where: "hello", status: "in force",
     text: "When someone new is invited, the field asks one question first: is now a good time for a new voice? Anyone may answer yes, stand aside or object, with a reason.",
-    does: "A shared question with a shape: its purpose is to decide.",
-    rule: "Two yeses besides the asker's. An objection holds.",
+    does: "Asks the field one question before anyone new is invited.",
+    rule: "Two yeses besides the asker's. An objection holds.", holds: true, needYes: 2,
     answers: { "Mock 0": ["yes", ""], "Mock 1": ["yes", ""], "Chance": ["yes", ""] }, mine: "yes" },
   quiet: { kind: "declaration", title: "A quiet hour after each telling", by: "Mock 3", id: 31, where: "hello", status: "withdrawn",
     text: "After each telling, an hour where no one speaks, so it can be read.", does: "", rule: "",
@@ -484,6 +487,7 @@ function rowAct(key, i, after) {
 function rowConfirm() {
   const [key, i] = confirmAt, a = ROWS[key].acts[i], r = document.getElementById("reason");
   const why = r && r.value.trim() ? esc(r.value.trim()) : "";
+  if (a.need && !why) { r.classList.add("wanted"); r.placeholder = "an objection needs a reason"; r.setAttribute("aria-invalid", "true"); r.focus(); return; }
   if (a.done) DONE[key] = a.done.replace("{reason}", why ? `“${why}”` : "(your reason)");
   confirmAt = null; if (a.then) a.then(why); render();
 }
@@ -685,11 +689,11 @@ const OP = {
 let here = "hello", right = "people", peopleAway = false;
 function sideItem(go, ico, label, extra = "", cls = "") { return `<button class="item ${cls}" data-go="${go}"><span class="ico">${ico}</span>${label}${extra}</button>`; }
 function section(name, rows, cls = "", note = "") { return `<div class="section ${cls}"><button class="section-head" onclick="this.parentNode.classList.toggle('closed')"><span class="chev">▾</span>${name}${note ? `<span class="note">${note}</span>` : ""}</button><div class="rows">${rows}</div></div>`; }
-function asksOpen() { return Object.values(VIEWS).flatMap(v => v.msgs.filter(m => m.ask && !m.ask.done)).length + Object.values(DECISIONS).filter(d => d.status === "open" && !d.mine).length; }
+function asksOpen() { return Object.values(VIEWS).flatMap(v => v.msgs.filter(m => m.ask && !m.ask.done)).length + Object.values(DECISIONS).filter(d => d.status === "open" && !d.seen).length; }
 function paintSide() {
   const n = asksOpen(), d = DECISIONS;
   const decRows = Object.entries(d).filter(([, x]) => x.status !== "withdrawn").map(([k, x]) =>
-    sideItem("d:" + k, "⚖️", x.title, x.status === "open" ? (x.mine ? `<span class="sub">open</span>` : `<span class="badge">1</span>`) : `<span class="sub">in force</span>`, x.status === "open" && !x.mine ? "unread" : "")).join("");
+    sideItem("d:" + k, "⚖️", x.title, x.status === "open" ? `<span class="sub">${x.seen ? (isHeld(x) ? "held" : "open") : "new"}</span>` : `<span class="sub">in force</span>`, x.status === "open" && !x.seen ? "unread" : "")).join("");
   document.getElementById("side").innerHTML =
     sideItem("activity", "🔔", "Activity", n ? `<span class="badge">${n}</span>` : "") +
     sideItem("story", "📖", "The story so far", `<span class="sub">new</span>`) +
@@ -753,42 +757,82 @@ function storyCard(t, inline) {
   if (inline) { const wrap = el("div", "msg first"); wrap.append(el("div", "gutter", `<div class="av" style="background:var(--raise)">📖</div>`)); const b = el("div", ""); b.append(c); wrap.append(b); return wrap; }
   return c;
 }
-const ANSWER_WORDS = { yes: "Yes", "stand aside": "Stand aside", object: "Object" };
+const ANSWER_WORDS = { yes: "Yes, go ahead", "stand aside": "Stand aside", object: "Object" };
+// how an answer reads, by who said it and whether the decision is still open
+const STANCE = { object: ["object", "objects", "objected"], "stand aside": ["stand aside", "stands aside", "stood aside"], yes: ["say yes, go ahead", "says yes, go ahead", "said yes"] };
+function stanceWord(v, who, open) { return open ? STANCE[v][who === ME ? 0 : 1] : STANCE[v][2]; }
+function isHeld(d) { return d.status === "open" && d.holds && Object.values(d.answers).some(([x]) => x === "object"); }
+function quoted(w) { return w ? `“${w}”` : ""; }
+// the three answers, in hope's own words, and what each does under this decision's rule
+function stanceActs(k) {
+  const d = DECISIONS[k];
+  return [{ label: "Yes, go ahead", fn: () => answer(k, "yes") },
+    { label: "Stand aside…", ask: "You won't block it, and you're not behind it. Everyone reads what you say.", input: "why, if you like", yes: "Stand aside", then: r => answer(k, "stand aside", r) },
+    { label: "Object…", ask: d.holds ? "Everyone reads your reason, and it goes to #" + d.where + " to be talked through. While your objection stands, this does not take effect." : "Everyone reads your reason, and it goes to #" + d.where + " to be talked through. Under this field's rule an objection is heard but holds nothing back.",
+      input: "your reason", need: true, yes: "Object", then: r => answer(k, "object", r) }];
+}
+// reply to an objection where the decision is talked through
+function replyToObjection(k, who) {
+  const d = DECISIONS[k], mid = d.answers[who] && d.answers[who][2];
+  go(d.where); setTimeout(() => { const t = document.getElementById("text"); t.placeholder = `Replying to ${who}'s objection…`; t.dataset.reply = mid || d.id; t.focus(); }, 0);
+}
+// what people have said: reasons first. Objections, then stand-asides, each with its words; then who said yes, quietly, in one line
+function saidHtml(k) {
+  const d = DECISIONS[k], open = d.status === "open", all = Object.entries(d.answers), by = a => all.filter(([, [x]]) => x === a);
+  const rows = xs => listHtml(xs.map(([who, [v, why]]) => ({ key: `da-${k}-${who}`, av: who, name: who === ME ? "You" : who, keep: true,
+    line: `<span class="stance">${stanceWord(v, who, open)}</span>`, said: why ? `<span class="reason-said">${quoted(why)}</span>` : "",
+    acts: open && v === "object" && who !== ME ? [{ label: "Reply", fn: () => replyToObjection(k, who) }] : [] })));
+  const obj = by("object"), aside = by("stand aside"), yes = by("yes");
+  const head = group(open ? "What people have said" : "What people said");
+  if (!all.length) return head + lede("No one has said anything yet.");
+  const names = yes.map(([w]) => w === ME ? "You" : w);
+  const yesVerb = !open ? "said yes" : yes.length === 1 && yes[0][0] !== ME ? "says yes, go ahead" : "say yes, go ahead";
+  const met = open && d.needYes ? `Its rule asks for ${["no", "one", "two", "three"][d.needYes] || d.needYes} yes${d.needYes > 1 ? "es" : ""} besides its author's: ${yes.filter(([w]) => w !== d.by).length >= d.needYes ? "met." : "not met yet."}` : "";
+  return head + (obj.length ? rows(obj) : "") + (aside.length ? rows(aside) : "") +
+    (yes.length ? listHtml([{ key: `da-${k}-yes`, ic: "🙂", name: names.join(", "), keep: true, line: `<span class="stance">${yesVerb}</span>`, said: met }]) : "");
+}
 function statusPill(d) {
-  return d.status === "open" ? `<span class="pill warm">${d.kind === "declaration" ? "open · 2 days left" : "open"}</span>`
+  return isHeld(d) ? `<span class="pill warm">held by an objection</span>` : d.status === "open" ? `<span class="pill warm">${d.kind === "declaration" ? "open · 2 days left" : "open"}</span>`
     : d.status === "in force" ? `<span class="pill good">in force</span>` : `<span class="pill">${d.status}</span>`;
 }
-function answer(k, v, why = "") { const d = DECISIONS[k]; d.mine = v; d.answers[ME] = [v, why]; render(); }
-/* in the conversation, where it was proposed: what it is, and your answer */
+// every answer stays in the record as written; answering again adds a new one, and lifting an objection is said where it was raised
+function answer(k, v, why = "") {
+  const d = DECISIONS[k], before = d.answers[ME], place = VIEWS[d.where], now = new Date().toTimeString().slice(0, 5);
+  let mid;
+  if (v === "object" && place) { mid = nextId++; place.msgs.push({ who: ME, id: mid, t: now, words: `Objects to “${d.title}”: ${why}`, replyTo: d.id }); }
+  else if (before && before[0] === "object" && place) place.msgs.push({ who: ME, id: nextId++, t: now, words: `No longer objects to “${d.title}”${why ? ": " + why : "."}`, replyTo: before[2] || d.id });
+  d.mine = v; d.again = false; d.answers[ME] = [v, why, mid]; confirmAt = null; render();
+}
+/* in the conversation, where it was proposed: what it is, any objection's reason, and the way to the page */
 function decisionCard(key) {
-  const d = DECISIONS[key];
+  const d = DECISIONS[key], open = d.status === "open";
   const c = el("div", "card decision", `<div class="kicker">⚖️ ${d.kind === "instrument" ? "An instrument" : "A declaration"} · proposed by ${d.by}</div>
     <h3>${esc(d.title)} ${statusPill(d)}</h3><div>${esc(d.text)}</div>`);
-  const a = el("div", "answers");
-  if (d.status === "open" && !d.mine) [["yes", "Yes", "yes"], ["stand aside", "Stand aside", ""]].forEach(([v, label, cls]) => { const b = el("button", cls, label); b.onclick = () => answer(key, v); a.append(b); });
-  if (d.status === "open" && !d.mine) { const b = el("button", "", "Object…"); b.onclick = () => { confirmAt = [`dm-${key}`, 2]; go("d:" + key, true); }; a.append(b); }
-  const o = el("button", "", d.mine || d.status !== "open" ? "Open" : "Open in Decisions"); o.onclick = () => go("d:" + key); a.append(o);
-  c.append(a);
-  if (d.mine) c.append(el("div", "said", `You answered: ${ANSWER_WORDS[d.mine]}.`));
-  else if (d.status === "open") c.append(el("p", "lede in-card", "Yes, stand aside, or object with a reason. Saying nothing is not a yes."));
+  const objs = Object.entries(d.answers).filter(([, [x]]) => x === "object");
+  if (objs.length) c.append(el("div", "said", objs.map(([w, [v, why]]) => `<b>${w === ME ? "You" : w}</b> ${stanceWord(v, w, open)}: ${quoted(why)}`).join("<br>")));
+  if (d.mine && d.mine !== "object") c.append(el("div", "said", `You ${stanceWord(d.mine, ME, open)}${d.answers[ME][1] ? ": " + quoted(d.answers[ME][1]) : "."}`));
+  const a = el("div", "answers"), o = el("button", "", open && !d.mine ? "Read it and say where you stand" : "Open");
+  o.onclick = () => go("d:" + key); a.append(o); c.append(a);
   return c;
 }
-/* its own page under Decisions */
+/* its own page under Decisions: the proposal, how it settles, what people have said, then where you stand */
 function decisionPage(k) {
-  const d = DECISIONS[k];
-  const others = Object.entries(d.answers).filter(([w]) => w !== ME);
-  return lede(`${d.kind === "instrument" ? "An instrument" : "A declaration"} proposed by ${d.by} in <a onclick="go('${d.where}')">#${d.where}</a>, where it is talked about. Yes, stand aside, or object with a reason. Saying nothing is not a yes, and no one's silence is counted.`) +
-    `<div class="reading"><h2 class="dtitle">${esc(d.title)} ${statusPill(d)}</h2><p>${esc(d.text)}</p></div>` +
-    (d.does ? listHtml([{ key: `df-${k}-1`, ic: "⚙️", name: "What it does", line: esc(d.does) }, { key: `df-${k}-2`, ic: "⏳", name: "How it settles", line: esc(d.rule) }]) : "") +
+  const d = DECISIONS[k], open = d.status === "open";
+  const silence = d.needYes ? " Silence is never read as a yes." : " Saying nothing doesn't stop it, and is never read as a yes.";
+  const mineRow = () => {
+    const asking = !d.mine || d.again;
+    return group("Where you stand") + listHtml([{ key: `dm-${k}`, av: ME, name: "You", keep: true,
+      line: !d.mine ? "Nothing is asked of you." : d.again ? "Your earlier answer stays in the record; a new one is where you stand now." : stanceWord(d.mine, ME, true) + ".",
+      acts: asking ? stanceActs(k) : [{ label: "Answer again", fn: () => { d.again = true; render(); } }] }]);
+  };
+  return `<div class="reading"><h2 class="dtitle">${esc(d.title)} ${statusPill(d)}</h2><p>${esc(d.text)}</p></div>` +
+    (d.does ? listHtml([{ key: `df-${k}-1`, ic: "⚙️", name: "What it does", line: esc(d.does) },
+      open ? { key: `df-${k}-2`, ic: "⏳", name: "How it settles", line: esc(d.rule) + silence }
+           : { key: `df-${k}-2`, ic: "⏳", name: "Its rule", line: "For each question raised under it: " + esc(d.rule.charAt(0).toLowerCase() + d.rule.slice(1)) + silence }]) : "") +
     (d.note ? lede(esc(d.note)) : "") +
-    (d.status === "open" ? group("Your answer") + listHtml([{ key: `dm-${k}`, av: ME, name: "You", keep: true,
-        line: d.mine ? "" : "have not answered.",
-        said: d.mine ? `You answered: ${ANSWER_WORDS[d.mine]}${d.answers[ME] && d.answers[ME][1] ? ". " + d.answers[ME][1] : ""}.` : "",
-        acts: d.mine ? [] : [{ label: "Yes", primary: true, fn: () => answer(k, "yes") }, { label: "Stand aside", fn: () => answer(k, "stand aside") },
-          { label: "Object…", ask: "Everyone reads your objection and your reason. While an objection holds, this does not take effect.", input: "your reason", yes: "Object", done: "", then: r => answer(k, "object", r ? `“${r}”` : "") }] }]) : "") +
-    group("Answers so far") +
-    (others.length ? listHtml(others.map(([who, [ans, why]]) => ({ key: `da-${k}-${who}`, av: who, name: who, line: why ? `“${esc(why)}”` : "", pill: ANSWER_WORDS[ans] })))
-      : lede("No one else has answered yet."));
+    listHtml([{ key: `dt-${k}`, ic: "💬", name: `Talk it through in #${d.where}`, line: `where ${d.by} proposed it.`, acts: [{ label: "Go to #" + d.where, go: d.where }] }].concat(
+      d.status === "in force" ? [{ key: `dc-${k}`, ic: "✍️", name: "Change it or put it down", line: "by a declaration, which anyone may answer.", acts: [{ label: "Propose…", fn: () => openPop("/declare ") }] }] : [])) +
+    saidHtml(k) + (open ? mineRow() : "");
 }
 
 /* ------------------------------------------------------------------ whole pages */
@@ -800,12 +844,12 @@ function storyPage() {
   return wrap;
 }
 function allDecisions() {
-  let h = lede("Every declaration and instrument the field has raised. Each has its own page, with everyone's answers.");
+  let h = "";
   for (const [label, test] of [["Open", d => d.status === "open"], ["In force", d => d.status === "in force"], ["Settled, withdrawn or put down", d => !["open", "in force"].includes(d.status)]]) {
     const ks = Object.keys(DECISIONS).filter(k => test(DECISIONS[k])); if (!ks.length) continue;
     h += group(label) + listHtml(ks.map(k => { const d = DECISIONS[k]; return { key: `ad-${k}`, ic: "⚖️", name: esc(d.title),
-      line: `${d.kind === "instrument" ? "an instrument" : "a declaration"} by ${d.by}.${d.status === "open" && !d.mine ? " Your answer is open." : ""}`,
-      pill: d.status === "open" ? "open" : d.status, pillCls: d.status === "open" ? "warm" : d.status === "in force" ? "good" : "", acts: [{ label: "Open", go: "d:" + k }] }; }));
+      line: `${d.kind === "instrument" ? "an instrument" : "a declaration"} by ${d.by}.`,
+      pill: isHeld(d) ? "held" : d.status === "open" ? "open" : d.status, pillCls: d.status === "open" ? "warm" : d.status === "in force" ? "good" : "", acts: [{ label: "Open", go: "d:" + k }] }; }));
   }
   return h;
 }
@@ -1027,7 +1071,7 @@ function treePage() {
 }
 
 /* ------------------------------------------------------------------ painting the middle */
-function go(key, keep) { if (!keep) confirmAt = null; doorAsk = false; here = key; document.getElementById("menu").classList.remove("open"); const p = PLACES.find(x => x[0] === key); if (p) p[2] = false; render(); }
+function go(key, keep) { if (!keep) confirmAt = null; if (key.startsWith("d:") && DECISIONS[key.slice(2)]) DECISIONS[key.slice(2)].seen = true; doorAsk = false; here = key; document.getElementById("menu").classList.remove("open"); const p = PLACES.find(x => x[0] === key); if (p) p[2] = false; render(); }
 function render() {
   paintSide();
   const main = document.getElementById("main"), s = document.getElementById("stream"), comp = document.getElementById("composer");
@@ -1053,7 +1097,7 @@ function render() {
     else { reach.innerHTML = "Type / to see what you can do"; t.placeholder = "Type / for actions"; }
     s.scrollTop = s.scrollHeight;
   } else if (here.startsWith("d:")) {
-    const k = here.slice(2), d = DECISIONS[k]; title = "⚖️ " + d.title; topic = (d.kind === "instrument" ? "An instrument" : "A declaration") + ` proposed by ${d.by}. Talk about it in #${d.where}, where it was proposed.`;
+    const k = here.slice(2), d = DECISIONS[k]; title = "⚖️ " + d.title; topic = (d.kind === "instrument" ? "An instrument" : "A declaration") + ` proposed by ${d.by} in #${d.where}.`;
     s.append(el("div", "page", decisionPage(k)));
     reach.innerHTML = `Your words go to <b>#${d.where}</b>, as a reply to the proposal, read by everyone in the field`; t.placeholder = `Say something about “${d.title}”`;
   } else if (here.startsWith("op:")) {
@@ -1206,6 +1250,7 @@ if (location.search === "?skydis") { SKY.sel = "dis:dis-2"; }
 if (location.search === "?skylocal") { SKY.sel = "atlas"; SKY.local = true; SKY.depth = 2; }
 if (location.search === "?journals") setTimeout(() => setPriv("journals"), 0);
 if (location.hash && (VIEWS[decodeURIComponent(location.hash.slice(1))] || PAGES[decodeURIComponent(location.hash.slice(1))] || /^(op|d):/.test(decodeURIComponent(location.hash.slice(1))))) here = decodeURIComponent(location.hash.slice(1));
+if (here.startsWith("d:") && DECISIONS[here.slice(2)]) DECISIONS[here.slice(2)].seen = true;
 render();
 </script>
 </body>
