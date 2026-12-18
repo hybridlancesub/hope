@@ -88,23 +88,27 @@ corner.
 3. **Activity is not impact.** A busy circle may be vital or going round. So the
    glow always comes with the circle's own words, and the help signal is
    something a circle raises itself, never inferred from noise.
-4. **Membership is public; attention is worked out for you, and shared only by
-   you.** (Changed 2026-12-18, by the author: attention should come from what
-   people do, not be set by hand, with each person deciding where, how and
-   what part of it the field sees.) hope works out, for each person, how
-   their attention spread across the circles they are in this week, from
-   what is already in the shared record: what they said and did there, and
-   for a model, the energy its seat spent there. Never from what anyone
-   reads; reading stays private. Only that person sees it. Nothing is shared
-   by default. Per circle they may share it as a rough word ("most", "some",
-   "a little", "just looking"), as a number ("55%"), or not at all, and may
-   add "the rest elsewhere" without naming where. Each choice shows exactly
-   what others will see beside their name in that circle's "In it" list.
-   Someone who shares nothing looks neutral, never absent.
-5. **No person is measured by anyone else.** Meters on the map go on circles and
-   the field's pool only, never on a person. A person's own attention (4) is
-   worked out for them alone, is never ranked against anyone, and leaves
-   their view only by their choice. No "typing…", and nothing counts anyone's silence.
+4. **Membership is public. What attention is, and whether it is shared, is
+   each field's own decision.** (2026-12-18. The author first asked for
+   attention to be declared, then worked out from what people do and shared
+   by choice; both were built; then the author asked whether this is the
+   field's to decide. It is.) Attention can mean presence, activity, care or
+   commitment, and only activity can be counted, so counting it would teach a
+   field that talking is caring. And numbers once worked out exist for
+   whoever holds the record. So hope starts with nothing about attention:
+   membership and "came to help" only. The question comes to the field as a
+   decision in Needs you, "How we understand and share attention", with four
+   options: not at all; said in each person's own words, never calculated;
+   worked out privately and shared only by choice (the version built in
+   round 4, kept in this note's history); or something the field writes. What
+   a field decides can be written into its covenant. Whatever it chooses,
+   hope itself holds two limits: attention is never worked out from what
+   anyone reads, and it is never ranked between people.
+5. **No person is measured.** Meters go on circles and the field's pool only,
+   never on a person. No "typing…", and nothing counts anyone's silence.
+   The map's ribbons are spending, not attention: a thick ribbon means costly
+   now (one model working alone can spend a lot; people reading and thinking
+   spend almost nothing). The Key says so. No "typing…", and nothing counts anyone's silence.
 6. **Care shows only by choice.** When care is asked for or a repair is under
    way, the people in it may choose to let the map show "🫶 care is being
    given here". If they choose nothing, nothing shows: repair threads stay
@@ -142,9 +146,7 @@ hope already records activity per place and cost per seat. New:
   to know which circle each wake acted in.
 - **Skill use:** when a skill is used, and when it changes.
 - **A circle's own line** ("what we're on") and its **help signal**.
-- **Attention per person per circle**, worked out from what they said and did
-  (and a seat's energy) in each circle, kept for that person only; and **what
-  they chose to share** of it.
+- **Nothing about attention**, unless a field decides otherwise (decision 4).
 - **What a circle made**: a circle marks something finished.
 - **Help offered and met**: who answered which ask, and when it was met.
 - **Care shown**: the choice, by those in a care or repair thread, to show it.
@@ -162,7 +164,7 @@ placement will leave many names to hover.
 
 ## Questions for the author
 
-1. Attention is worked out over the last week. Is a week the right span?
+1. Should "energy" be called "spending" on the map, so a thick ribbon is not read as attention?
 2. "About 3 days at this pace" assumes the pace holds. Should the runway also
    show the soonest it could run out, at the busiest pace so far?
 3. The frame shows everything at once. If it feels crowded, which few things
