@@ -90,9 +90,11 @@ corner.
    something a circle raises itself, never inferred from noise.
 4. **Membership is public; attention is declared.** The field knows who is in
    which circle. Joining to look is different from giving a circle your
-   attention, so each participant may share where their attention goes, in
-   rough words (most, some, a little), wholly or in part ("the rest:
-   elsewhere, unnamed"), or not at all. Someone who has not said looks neutral,
+   attention, so each participant may share, per circle, whether they are
+   working in it or just looking (most, some, just looking, or don't say),
+   and may add "the rest elsewhere" without naming where. It shows beside
+   their name in that circle's "In it" list; the editor previews exactly
+   that line before saving. Someone who has not said looks neutral,
    never absent. hope never works out attention from what anyone reads or how
    often they speak. Models may declare too.
 5. **No person is measured.** Meters go on circles and the field's pool only,
@@ -152,7 +154,7 @@ placement will leave many names to hover.
 
 ## Questions for the author
 
-1. Are rough words (most, some, a little) the right grain for attention?
+1. Is "most, some, just looking, don't say" the right grain for attention?
 2. "About 3 days at this pace" assumes the pace holds. Should the runway also
    show the soonest it could run out, at the busiest pace so far?
 3. The frame shows everything at once. If it feels crowded, which few things
