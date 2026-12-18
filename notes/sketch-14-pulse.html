@@ -598,10 +598,20 @@ function renderMap(shares, priv, up, total, hl) {
   const tph = e => toks(rate(e) * 60 * TOK) + " tokens, " + usd(rate(e) * 60 * TOK * PRICE) + " an hour";
   // F9 and the hairball: ribbons only for circles that spend at least 3%; smaller ones keep their number
   // help being given: from where the helper came to the circle that asked
-  const helps = S.circles.filter(c => c.helpFrom && at[c.helpFrom]).map(c => {
-    const [ax, ay] = at[c.helpFrom], [bx, by] = at[c.id], mx = (ax + bx) / 2 + (by - ay) * .18, my = (ay + by) / 2 - (bx - ax) * .18;
-    return `<path class="help" data-to="${c.id} ${c.helpFrom}" d="M${ax} ${ay} Q${mx} ${my} ${bx} ${by}" stroke-width="${2 * u}" stroke-dasharray="${6 * u} ${5 * u}"><title>help being given to #${esc(c.name)}</title></path>
-      <g transform="translate(${(4 * ax + 4 * mx + bx) / 9} ${(4 * ay + 4 * my + by) / 9}) scale(${u})"><circle r="11" class="badge" stroke="var(--need)"/><text text-anchor="middle" y="4" font-size="11">🙌</text></g>`;
+  // help being given: a line from where the helper came to the circle that asked. Like the energy wires it stops at each
+  // circle's edge and where a name begins; its mark sits halfway along the part you can see. Drawn once names are placed.
+  const helpLines = () => S.circles.filter(c => c.helpFrom && at[c.helpFrom]).map(c => {
+    const A = at[c.helpFrom], B = at[c.id], M = [(A[0] + B[0]) / 2 + (B[1] - A[1]) * .18, (A[1] + B[1]) / 2 - (B[0] - A[0]) * .18];
+    const box = id => { const L = LAB[S.circles.findIndex(k => k.id === id)]; return L && { x0: L.b.x0 - 3, x1: L.b.x1 + 3, y0: L.b.y0 - 3, y1: L.b.y1 + 3 }; };
+    const [SA, SB] = [scr(A), scr(B)], nA = box(c.helpFrom), nB = box(c.id), inside = (P, n) => n && P[0] > n.x0 && P[0] < n.x1 && P[1] > n.y0 && P[1] < n.y1;
+    const blocked = t => { const P = scr(qpt(A, M, B, t)); return Math.hypot(P[0] - SA[0], P[1] - SA[1]) < 36 || Math.hypot(P[0] - SB[0], P[1] - SB[1]) < 36 || inside(P, nA) || inside(P, nB); };
+    // from where it leaves the helper's circle (and name) to the first thing it meets: the asking circle or its name
+    let t0 = 0; while (t0 < .95 && blocked(t0)) t0 += .004;
+    let t1 = t0 + .004; while (t1 < 1 && !blocked(t1)) t1 += .004; t1 = Math.min(1, t1 - .004);
+    const K = [(1 - t0) * (1 - t1) * A[0] + ((1 - t0) * t1 + t0 * (1 - t1)) * M[0] + t0 * t1 * B[0], (1 - t0) * (1 - t1) * A[1] + ((1 - t0) * t1 + t0 * (1 - t1)) * M[1] + t0 * t1 * B[1]];
+    const P0 = qpt(A, M, B, t0), P2 = qpt(A, M, B, t1), mid = qpt(P0, K, P2, .5), f = v => v.toFixed(1);
+    return `<path class="help" data-to="${c.id} ${c.helpFrom}" d="M${f(P0[0])} ${f(P0[1])} Q${f(K[0])} ${f(K[1])} ${f(P2[0])} ${f(P2[1])}" stroke-width="${2 * u}" stroke-dasharray="${6 * u} ${5 * u}"><title>help being given to #${esc(c.name)}</title></path>
+      <g class="onwire" transform="translate(${f(mid[0])} ${f(mid[1])}) scale(${u})"><circle r="11" class="badge" stroke="var(--need)"/><text text-anchor="middle" y="4" font-size="11">🙌</text></g>`;
   }).join("");
   // names, for each circle in turn (the chosen first, then what needs someone, then by age)
   const hit = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
@@ -642,6 +652,7 @@ function renderMap(shares, priv, up, total, hl) {
     } else if (got) taken.push(got.b);
     LAB[i] = got;
   }
+  const helps = helpLines();
   let ribs = shares.filter(o => o.e && pc(o.e) >= 3).map(o => rib(o.c.id, wid(o.e), "", `#${o.c.name}: ${pc(o.e)}% of the energy ${winWord()}, about ${tph(o.e)}`)).join("");
   const labels = (i, X, Y) => { const L = LAB[i]; if (!L) return "";
     const anchor = L.pos === "right" ? "start" : L.pos === "left" ? "end" : "middle", lx = L.pos === "right" ? L.b.x0 - X + 3 : L.pos === "left" ? L.b.x1 - X - 3 : 0;
@@ -844,6 +855,13 @@ function selftest() {
       ok("energy wires never cross one another (at the fit and closer)", Z.k < 1 || !cross, cross + " crossings");
       { const P = RENDERED_LABELS.filter(Boolean), below = P.filter(L => L.pos === "below").length;
         // a name is anywhere but under its circle only after every way of fitting it under was tried and blocked
+        { let off = 0; document.querySelectorAll("path.help").forEach(hp => { const g = hp.nextElementSibling; if (!g || !g.classList.contains("onwire")) { off++; return; }
+            const c = g.querySelector("circle").getBoundingClientRect(), cx = c.x + c.width / 2, cy = c.y + c.height / 2, L = hp.getTotalLength(), M = hp.getScreenCTM();
+            if (L * M.a < c.width) return;   // zoomed so far out the line is shorter than its mark: nothing to sit along
+            const at = k => { const q = hp.getPointAtLength(L * k), X = M.a * q.x + M.c * q.y + M.e, Y = M.b * q.x + M.d * q.y + M.f; return [X, Y]; };
+            let best = 1e9, bk = 0; for (let k = 0; k <= 200; k++) { const [X, Y] = at(k / 200), d = Math.hypot(X - cx, Y - cy); if (d < best) { best = d; bk = k / 200; } }
+            if (best > 1.5 || Math.abs(bk - .5) > .06) off++; });
+          ok("a mark on a wire sits on it, halfway along", !off, off + " off"); }
         ok("every name sits under its circle unless something is in the way there", P.every(L => L.pos === "below" || L.tried >= 3), below + " of " + P.length + " under"); }
       const centres = [...document.querySelectorAll(".node")].map(n => { const r = n.querySelector(".dot").getBoundingClientRect(); return [n.dataset.sel, r.x + r.width / 2, r.y + r.height / 2]; });
       const mr = document.getElementById("map").getBoundingClientRect();
