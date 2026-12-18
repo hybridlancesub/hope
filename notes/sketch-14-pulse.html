@@ -40,7 +40,7 @@
   select.ctl { color: var(--text); }
 
   .body { display: grid; grid-template-columns: 320px 1fr; min-height: 0; }
-  .body { position: relative; }
+  .body { position: relative; overflow: hidden; }
 
   /* side: what needs you, your attention, lately */
   .side { border-right: 1px solid var(--line); background: var(--side); overflow-y: auto; padding: 12px 14px; }
@@ -128,6 +128,7 @@
   .node .track.small { stroke: #7d8494; stroke-width: 1.5; stroke-dasharray: 2 4; }
   .node .arc { fill: none; stroke: var(--act); stroke-width: 4; stroke-linecap: round; }
   .node.sel .dot { stroke: var(--text); stroke-width: 2.5; }
+  .selframe { fill: none; stroke: var(--text); stroke-width: 2.5; stroke-linecap: round; }
   .node.hl .dot { stroke: var(--k); stroke-width: 3; }
   .node.dim { opacity: .55; }
   .node:focus-visible { outline: none; } .node:focus-visible .dot { stroke: var(--decide); stroke-width: 3; }
@@ -144,7 +145,13 @@
   .fold { border-style: dashed; color: var(--soft); display: grid; place-items: center; text-align: center; }
 
   /* a circle's panel, only when a circle is chosen */
-  .drawer { position: absolute; right: 0; top: 0; bottom: 0; width: 360px; z-index: 4; box-shadow: -10px 0 30px #0008; border-left: 1px solid var(--line); background: var(--side); overflow-y: auto; padding: 12px 16px; }
+  .drawer { position: absolute; right: 0; top: 0; bottom: 0; width: 360px; z-index: 4; box-shadow: -10px 0 30px #0008; border-left: 1px solid var(--line); background: var(--side); transition: transform .28s ease, box-shadow .28s; }
+  .drawer.tucked { transform: translateX(100%); box-shadow: none; }
+  .dbody { height: 100%; overflow-y: auto; padding: 12px 16px; }
+  .dtab { position: absolute; left: -34px; top: 12px; width: 34px; padding: 12px 0; border: 1px solid var(--edge); border-right: none; border-radius: 9px 0 0 9px; background: var(--side); color: var(--soft); cursor: pointer;
+          writing-mode: vertical-rl; display: flex; align-items: center; gap: 8px; font-size: 12.5px; box-shadow: -6px 4px 14px #0006; max-height: 220px; overflow: hidden; white-space: nowrap; }
+  .dtab:hover { color: var(--text); border-color: var(--text); }
+  .dtab .arr { writing-mode: horizontal-tb; font-size: 11px; }
   .drawer h3 { font-size: 18px; margin: 0; }
   .drawer .own { color: var(--soft); margin: 4px 0 8px; }
   .btns { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
@@ -163,7 +170,7 @@
   .mapctl { position: absolute; right: 14px; bottom: 14px; display: flex; gap: 6px; align-items: center; z-index: 3; }
   .mapctl .ctl, .mapctl .seg { background: var(--raise); box-shadow: 0 4px 14px #0007; }
   .mapctl .seg button { min-width: 30px; font-size: 14px; }
-  .body.open .mapctl { right: 374px; }
+  .body.open .mapctl { right: 374px; } .body.open.tucked .mapctl { right: 48px; }
   .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
   #selftest { position: absolute; width: 1px; height: 1px; overflow: hidden; white-space: pre-wrap; }
 
@@ -209,12 +216,12 @@
     </div>
     <div id="selftest"></div>
   </main>
-  <aside class="drawer" id="drawer" hidden aria-label="The chosen circle"></aside>
+  <aside class="drawer" id="drawer" hidden aria-label="The chosen circle"><button class="dtab" id="dtab"></button><div class="dbody" id="dbody"></div></aside>
 </div>
 <script>
 "use strict";
 // ---------- made-up fields ----------
-let FOCUS = false, LATELY_ALL = false, EVERYONE = false, RENDERED_LABELS = [], MAPARGS = [], VIEW = "map", FLOWMOVE = false, PEOPLE = {}, S = null, CLOCK = 0, TICKS = 0, PAUSED = false, WIN = "hour", SEL = null, HL = null, FOLD_OPEN = false;
+let TUCKED = false, FOCUS = false, LATELY_ALL = false, EVERYONE = false, RENDERED_LABELS = [], MAPARGS = [], VIEW = "map", FLOWMOVE = false, PEOPLE = {}, S = null, CLOCK = 0, TICKS = 0, PAUSED = false, WIN = "hour", SEL = null, HL = null, FOLD_OPEN = false;
 const P = id => PEOPLE[id] || { name: id, ini: id.slice(0, 2) };
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const TOK = 2600;            // tokens per unit of activity
@@ -458,14 +465,18 @@ function render() {
 }
 function drawer() {
   const d = document.getElementById("drawer"), body = document.getElementById("body"), c = S.circles.find(x => x.id === SEL);
-  if (!c) { d.hidden = true; body.classList.remove("open"); return; }
-  d.hidden = false; body.classList.add("open");
+  if (!c) { d.hidden = true; body.classList.remove("open", "tucked"); return; }
+  if (d.hidden) { d.classList.add("tucked"); d.hidden = false; void d.offsetWidth; }   // start tucked, then roll out
+  d.classList.toggle("tucked", TUCKED); body.classList.add("open"); body.classList.toggle("tucked", TUCKED);
+  const tab = document.getElementById("dtab");
+  tab.innerHTML = TUCKED ? `<span class="arr">◀</span>#${esc(c.name)}` : `<span class="arr">▶</span>Hide`; tab.setAttribute("aria-label", TUCKED ? "Pull out the panel for #" + c.name : "Tuck the panel away");
+  tab.setAttribute("aria-expanded", String(!TUCKED));
   const mk = marks(c), named = EVERYONE ? c.members : c.members.slice(0, 6);
   const inForce = (c.decisions || []).filter(k => S.decisions[k] && S.decisions[k].state !== "wants answers");
   const using = [...c.skills.map(s => ["🧩", s.name, s.lit ? "in use now" : "kept here"]), ...(c.pages || []).map(p => ["🗺️", p, "being read"]), ...c.tools.map(t => ["🌐", t.name, "reaches outside the field"])];
   const e = cost(c) * inWin(c.mins, c.days), rows = (items, cls = "") => `<div class="list${cls}">${items.join("")}</div>`;
   const row = (ic, what, line, act) => `<div class="li"><span class="li-ic">${ic}</span><div class="li-what">${esc(what)}${line ? `<span>${esc(line)}</span>` : ""}</div>${act ? `<span class="li-acts"><button class="btn">${act}</button></span>` : ""}</div>`;
-  d.innerHTML = `<button class="x" data-close aria-label="Close">×</button><h3># ${esc(c.name)}</h3><p class="own">“${esc(c.own)}”</p>
+  document.getElementById("dbody").innerHTML = `<button class="x" data-close aria-label="Close">×</button><h3># ${esc(c.name)}</h3><p class="own">“${esc(c.own)}”</p>
     <div class="btns"><button class="btn">Open</button><button class="btn">Show in the sky</button></div>
     ${c.from ? `<p class="note">Grew from #${esc((S.circles.find(x => x.id === c.from) || {}).name)}</p>` : ""}
     ${mk.length ? `<h2>Now</h2>` + rows(mk.map(m => row(m.ic, m.what, m.line, m.act)), " now") : ""}
@@ -511,7 +522,7 @@ function renderMap(shares, priv, up, total, hl) {
   const minX = Math.min(...xs, -140), maxX = Math.max(...xs, 140), minY = Math.min(...ys, -130), maxY = Math.max(...ys, 130);
   // margins in screen pixels, since names keep one size on screen whatever the zoom
   let s = Math.min(1.25, (W - 240) / (maxX - minX), (H - 150) / (maxY - minY)), u;
-  const seen = SEL && !document.getElementById("drawer").hidden ? W - 360 : W;   // the zoom never changes; with the panel open, the whole map slides left as one
+  const seen = SEL && !document.getElementById("drawer").hidden ? (TUCKED ? W - 40 : W - 360) : W;   // the zoom never changes; with the panel open, the whole map slides left as one
   const ty0 = H / 2 - s * (minY + maxY) / 2;
   // the reader's zoom and pan (Z) sit on top of the fitted view; words and marks stay one size on screen
   // with the panel open the map slides left, as one and never re-zoomed, far enough to clear the panel if it can, never past the map's own left edge
@@ -553,6 +564,7 @@ function renderMap(shares, priv, up, total, hl) {
   solid.push({ x0: PX - 44, x1: PX + 44, y0: PY - 44, y1: PY + 44 }, { x0: PX - 115, x1: PX + 115, y0: PY + 44, y1: PY + 64 },
              { x0: 0, x1: 64, y0: H - 64, y1: H }, { x0: seen - 330, x1: seen, y0: H - 58, y1: H });
   if (hl && hl.touches.length > 1) solid.push({ x0: 0, x1: 380, y0: 0, y1: 40 });
+  { const i = S.circles.findIndex(c => c.id === SEL); if (i >= 0) { const [X, Y] = scr(pts[i]); solid[i] = { x0: X - 46, x1: X + 46, y0: Y - 46, y1: Y + 46 }; } }
   const prio = i => { const c = S.circles[i]; return (SEL === c.id ? 0 : hl && hl.touches.includes(c.id) ? 1 : marks(c).length ? 2 : 3) * 1000 + i; };
   const LAB = [], taken = [];
   for (const i of S.circles.map((c, i) => i).sort((a, b) => prio(a) - prio(b))) {
@@ -563,8 +575,9 @@ function renderMap(shares, priv, up, total, hl) {
     for (const set of [full, full.slice(0, 2), full.slice(0, 1)]) {
       const w = Math.max(...set.map(([, t, k]) => t.length * k)) + 6, h = 16 * set.length + 2;
       // the eight places a map puts a name (Imhof): straight above, below, right, left, then the four corners
-      for (const [pos, x0, y0] of [["above", X - w / 2, Y - 33 - h], ["below", X - w / 2, Y + 33], ["right", X + 48, Y - h / 2], ["left", X - 36 - w, Y - h / 2],
-                                   ["right", X + 26, Y - 26 - h], ["right", X + 26, Y + 26], ["left", X - 26 - w, Y - 26 - h], ["left", X - 26 - w, Y + 26]]) {
+      const g = c.id === SEL ? 14 : 0;   // the chosen circle's name sits outside its frame
+      for (const [pos, x0, y0] of [["above", X - w / 2, Y - 33 - g - h], ["below", X - w / 2, Y + 33 + g], ["right", X + 48 + g, Y - h / 2], ["left", X - 36 - g - w, Y - h / 2],
+                                   ["right", X + 26 + g, Y - 26 - g - h], ["right", X + 26 + g, Y + 26 + g], ["left", X - 26 - g - w, Y - 26 - g - h], ["left", X - 26 - g - w, Y + 26 + g]]) {
         const b = { x0, x1: x0 + w, y0, y1: y0 + h };
         if (b.x0 < 4 || b.y0 < 4 || b.x1 > seen - 4 || b.y1 > H - 4) continue;
         if (solid.some((d, j) => j !== i && hit(b, d)) || own.some(bs => bs.some(d => hit(b, d))) || taken.some(t => hit(b, t))) continue;
@@ -601,6 +614,7 @@ function renderMap(shares, priv, up, total, hl) {
       <title>#${esc(c.name)} · “${esc(c.own)}” · ${c.members.length} in it${small ? " · activity not shown, fewer than three in it" : ""}</title>
       ${quiet ? "" : small ? `<circle r="27" class="track small"><title>activity not shown: fewer than three in it</title></circle>` : `<circle r="27" class="track"/>${frac ? `<circle r="27" class="arc" transform="rotate(-90)" stroke-dasharray="${(C * frac).toFixed(1)} ${C.toFixed(1)}"/>` : ""}`}
       <circle r="21" class="dot${quiet ? " quiet" : ""}"/>
+      ${SEL === c.id ? `<path class="selframe" d="M-44 -30 V-44 H-30 M30 -44 H44 V-30 M44 30 V44 H30 M-30 44 H-44 V30"/>` : ""}
       ${badges.map(([g, col, t], j) => { const a = (-25 + j * 32) * Math.PI / 180; return `<g transform="translate(${(33 * Math.cos(a)).toFixed(1)} ${(33 * Math.sin(a)).toFixed(1)})"><circle r="12" class="badge" stroke="${col}"/><text text-anchor="middle" y="4.5" font-size="12">${g}</text><title>${esc(t)}</title></g>`; }).join("")}
       ${labels(i, ...scr(pts[i]))}
     </g>`;
@@ -633,7 +647,7 @@ function keyHtml() {
       row(G(`<circle r="14" fill="none" stroke="#2c303b" stroke-width="3"/><circle r="14" fill="none" stroke="var(--act)" stroke-width="3" stroke-linecap="round" stroke-dasharray="52 99" transform="rotate(-90)"/>${dot}`), "A circle", "Every circle is drawn the same size. The grey arc is how much has been said there lately."),
       row(G(`<circle r="9" fill="none" stroke="var(--edge)" stroke-width="1.5" stroke-dasharray="3 3"/>`), "Quiet for now", "Nothing said in this time window."),
       row(G(`<circle r="14" fill="none" stroke="#7d8494" stroke-width="1.5" stroke-dasharray="2 4"/>${dot}`), "Fewer than three in it", "Activity is not shown, since it would measure a person."),
-      row(G(`<circle r="14" fill="none" stroke="var(--text)" stroke-width="2"/>${dot}`), "Chosen", "Its panel is open on the right."),
+      row(G(`<circle r="9" fill="var(--side)" stroke="var(--text)" stroke-width="2"/><path d="M-15 -9 V-15 H-9 M9 -15 H15 V-9 M15 9 V15 H9 M-9 15 H-15 V9" fill="none" stroke="var(--text)" stroke-width="2" stroke-linecap="round"/>`), "Chosen", "A frame at its corners. Its panel opens on the right; ▶ Hide tucks it away to a tab."),
       row(G(`<circle cx="-11" cy="6" r="6" fill="var(--side)" stroke="var(--edge)" stroke-width="1.5"/><circle cx="11" cy="-6" r="6" fill="var(--side)" stroke="var(--edge)" stroke-width="1.5"/><path d="M-6 3 L6 -3" stroke="var(--faint)" stroke-dasharray="1 3"/>`), "Where a circle sits", "Beside the place it grew from. Placed once, never moved."),
     ]) +
     group("Lines", [
@@ -686,8 +700,9 @@ document.addEventListener("click", e => {
   else if (t.dataset.win) { WIN = t.dataset.win; render(); }
   else if (t.dataset.view) { VIEW = t.dataset.view; render(); }
   else if (t.id === "flowbtn") { FLOWMOVE = !FLOWMOVE; t.setAttribute("aria-pressed", FLOWMOVE); t.textContent = FLOWMOVE ? "〰 Flow: moving" : "〰 Flow"; render(); }
-  else if (t.dataset.sel) { SEL = SEL === t.dataset.sel ? null : t.dataset.sel; EVERYONE = false; FOCUS = true; render(); }
-  else if (t.dataset.need != null) { const i = +t.dataset.need; HL = HL === i ? null : i; const n = S.needs[i]; SEL = HL != null && n.touches[0] ? n.touches[0] : SEL; FOCUS = true; render(); }
+  else if (t.dataset.sel) { SEL = SEL === t.dataset.sel ? null : t.dataset.sel; EVERYONE = false; FOCUS = true; TUCKED = false; render(); }
+  else if (t.id === "dtab") { TUCKED = !TUCKED; FOCUS = !TUCKED; render(); }
+  else if (t.dataset.need != null) { const i = +t.dataset.need; HL = HL === i ? null : i; const n = S.needs[i]; SEL = HL != null && n.touches[0] ? n.touches[0] : SEL; FOCUS = true; TUCKED = false; render(); }
   else if (t.dataset.fold) { FOLD_OPEN = t.dataset.fold === "1"; render(); }
   else if (t.hasAttribute("data-close")) { SEL = null; render(); }
   else if (t.id === "pause") { PAUSED = !PAUSED; t.setAttribute("aria-pressed", PAUSED); t.textContent = PAUSED ? "▶ Resume" : "⏸ Pause"; render(); }
@@ -747,6 +762,7 @@ function selftest() {
     ok("zooming in or out keeps words one size on screen", [...big, ...small].every(v => Math.abs(v - 13) < .6), Math.min(...big, ...small).toFixed(1) + "–" + Math.max(...big, ...small).toFixed(1));
     const st = document.getElementById("stage"), mp = document.getElementById("map");
     ok("the map fills its stage, with no scrollbar", Math.abs(mp.clientHeight - st.clientHeight) < 2 && document.querySelector(".desk").scrollHeight <= document.querySelector(".desk").clientHeight + 1);
+    ok("only the chosen circle has a frame", document.querySelectorAll(".selframe").length === (SEL ? 1 : 0) && (!SEL || !!document.querySelector(`.node[data-sel="${SEL}"] .selframe`)));
     ok("no headcount drawn inside circles", ![...document.querySelectorAll(".node")].some(n => /^\d+$/.test([...n.querySelectorAll(":scope > text")].map(t => t.textContent).join("").trim().split(/\s/)[0] || "")));
   }
   ok("no private circle is named anywhere on the page", !new RegExp("\\b(" + S.privateNames.join("|") + ")\\b", "i").test(document.body.innerText + " " + document.getElementById("map").innerHTML));
@@ -774,6 +790,7 @@ if (Q.get("view")) VIEW = Q.get("view");
 if (Q.get("ticks")) { for (let i = 0; i < +Q.get("ticks"); i++) tick(); }
 if (Q.get("sel")) SEL = Q.get("sel");
 if (Q.has("everyone")) EVERYONE = true;
+if (Q.has("tucked")) TUCKED = true;
 if (Q.has("key")) { document.getElementById("legend").classList.add("show"); document.getElementById("keybtn").setAttribute("aria-expanded", "true"); }
 if (Q.get("zoom")) { Z.k = +Q.get("zoom"); FOCUS = true; }
 if (Q.get("need")) { HL = +Q.get("need"); SEL = S.needs[HL].touches[0] || null; }
