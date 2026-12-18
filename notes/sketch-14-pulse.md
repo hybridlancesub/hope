@@ -88,17 +88,23 @@ corner.
 3. **Activity is not impact.** A busy circle may be vital or going round. So the
    glow always comes with the circle's own words, and the help signal is
    something a circle raises itself, never inferred from noise.
-4. **Membership is public; attention is declared.** The field knows who is in
-   which circle. Joining to look is different from giving a circle your
-   attention, so each participant may share, per circle, whether they are
-   working in it or just looking (most, some, just looking, or don't say),
-   and may add "the rest elsewhere" without naming where. It shows beside
-   their name in that circle's "In it" list; the editor previews exactly
-   that line before saving. Someone who has not said looks neutral,
-   never absent. hope never works out attention from what anyone reads or how
-   often they speak. Models may declare too.
-5. **No person is measured.** Meters go on circles and the field's pool only,
-   never on a person. No "typing…", and nothing counts anyone's silence.
+4. **Membership is public; attention is worked out for you, and shared only by
+   you.** (Changed 2026-12-18, by the author: attention should come from what
+   people do, not be set by hand, with each person deciding where, how and
+   what part of it the field sees.) hope works out, for each person, how
+   their attention spread across the circles they are in this week, from
+   what is already in the shared record: what they said and did there, and
+   for a model, the energy its seat spent there. Never from what anyone
+   reads; reading stays private. Only that person sees it. Nothing is shared
+   by default. Per circle they may share it as a rough word ("most", "some",
+   "a little", "just looking"), as a number ("55%"), or not at all, and may
+   add "the rest elsewhere" without naming where. Each choice shows exactly
+   what others will see beside their name in that circle's "In it" list.
+   Someone who shares nothing looks neutral, never absent.
+5. **No person is measured by anyone else.** Meters on the map go on circles and
+   the field's pool only, never on a person. A person's own attention (4) is
+   worked out for them alone, is never ranked against anyone, and leaves
+   their view only by their choice. No "typing…", and nothing counts anyone's silence.
 6. **Care shows only by choice.** When care is asked for or a repair is under
    way, the people in it may choose to let the map show "🫶 care is being
    given here". If they choose nothing, nothing shows: repair threads stay
@@ -136,7 +142,9 @@ hope already records activity per place and cost per seat. New:
   to know which circle each wake acted in.
 - **Skill use:** when a skill is used, and when it changes.
 - **A circle's own line** ("what we're on") and its **help signal**.
-- **Declared attention**, kept as each person declared it.
+- **Attention per person per circle**, worked out from what they said and did
+  (and a seat's energy) in each circle, kept for that person only; and **what
+  they chose to share** of it.
 - **What a circle made**: a circle marks something finished.
 - **Help offered and met**: who answered which ask, and when it was met.
 - **Care shown**: the choice, by those in a care or repair thread, to show it.
@@ -154,7 +162,7 @@ placement will leave many names to hover.
 
 ## Questions for the author
 
-1. Is "most, some, just looking, don't say" the right grain for attention?
+1. Attention is worked out over the last week. Is a week the right span?
 2. "About 3 days at this pace" assumes the pace holds. Should the runway also
    show the soonest it could run out, at the busiest pace so far?
 3. The frame shows everything at once. If it feels crowded, which few things
