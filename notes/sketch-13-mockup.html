@@ -143,6 +143,11 @@
   .pill.good { color: var(--here); border-color: #2f5a41; }
   .pill.warm { color: var(--warm); border-color: #5b4a2a; }
   .pill.op { color: var(--op); border-color: #6a3428; }
+  [data-tip] { cursor: help; }
+  [data-tip]:focus-visible { outline: 2px solid #6d8cff; outline-offset: 2px; border-radius: 9px; }
+  #tip { position: fixed; z-index: 50; max-width: 280px; padding: 7px 10px; border-radius: 7px; background: #0e1015; border: 1px solid #3a4050;
+    color: var(--text); font-size: 12.5px; line-height: 1.45; box-shadow: 0 4px 14px #000a; pointer-events: none; display: none; }
+  #tip b { display: block; margin-bottom: 2px; }
   .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0 4px; }
   .step { border: 1px solid var(--line); border-radius: 8px; padding: 10px; background: var(--side); }
   .step .n { font-size: 12px; color: var(--faint); }
@@ -223,6 +228,7 @@
   .keyrow { display: flex; gap: 10px; align-items: flex-start; padding: 6px 8px; font-size: 13px; color: var(--soft); }
   .keyrow b { color: var(--text); font-weight: 600; display: block; }
   .swatch { width: 26px; height: 20px; border-radius: 4px; background: var(--side); border: 1px solid var(--line); flex: none; margin-top: 2px; }
+  .tagmark { width: 138px; flex: none; margin-top: 1px; }
   .mark { width: 26px; flex: none; text-align: center; margin-top: 1px; }
   .profile { padding: 8px; }
   .profile .av { width: 64px; height: 64px; font-size: 24px; }
@@ -1161,6 +1167,51 @@ const STRIPES = [
   ["var(--op)", "🛠️", "Operator", "only the person who runs the software sees these: Run, Doorway, Needs you and the rest."],
 ];
 function stripeOf(c) { return c.classList.contains("opcard") ? 3 : c.classList.contains("decision") ? 1 : c.classList.contains("story") ? 2 : 0; }
+// what each tag means. Matched by the tag's words; "open · 2 days left" matches "open"
+const TAGS = [
+  ["held by an objection", "An objection stands, and this decision's rule lets an objection hold it back until it is talked through.", "decision"],
+  ["held", "An objection stands, and this decision's rule lets an objection hold it back until it is talked through.", "decision", true],
+  ["open", "Still being answered. It takes effect when its notice ends and its rule is met.", "decision"],
+  ["in force", "Adopted and in use: the field decides this way whenever it comes up, until a declaration changes it or puts it down.", "decision"],
+  ["withdrawn", "Its author took it back before it took effect.", "decision"],
+  ["put down", "It was in force; the field ended it by a declaration.", "decision"],
+  ["suggested", "Someone thinks these two seem to disagree. It waits for someone else to agree before it counts as marked.", "disagreement"],
+  ["being talked through", "Someone opened a place to talk this disagreement through.", "disagreement"],
+  ["⚑", "Someone flagged this tool. Read why before using it.", "tool"],
+  ["not yours", "Paid by its own person, not from this field's budget.", "spending"],
+  ["$", "What this seat has spent from the field's budget so far.", "spending"],
+  ["new", "Added since you last looked.", "sidebar", true],
+  ["earlier", "The earlier version, kept until it is compared with the overview.", "sidebar", true],
+];
+function tagMeaning(text) {
+  const t = text.trim().toLowerCase();
+  const hit = TAGS.find(([w]) => t === w || t.startsWith(w + " ") || (w.length === 1 || w === "$" ? t.startsWith(w) : false));
+  return hit ? hit[1] : null;
+}
+function markTags(root) {
+  root.querySelectorAll(".pill:not([data-tip]), #side .sub:not([data-tip])").forEach(e => {
+    const m = tagMeaning(e.textContent); if (!m) return;
+    e.dataset.tip = m; e.tabIndex = 0; e.setAttribute("aria-label", `${e.textContent.trim()}: ${m}`);
+  });
+}
+const TIP = document.createElement("div"); TIP.id = "tip"; TIP.setAttribute("role", "tooltip"); document.body.append(TIP);
+let tipFor = null;
+function showTip(e) {
+  tipFor = e; TIP.innerHTML = `<b>${esc(e.textContent.trim())}</b>${esc(e.dataset.tip)}`; TIP.style.display = "block";
+  const r = e.getBoundingClientRect(), w = TIP.offsetWidth, h = TIP.offsetHeight;
+  let x = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8), y = r.top - h - 8;
+  if (y < 8) y = r.bottom + 8;
+  TIP.style.left = x + "px"; TIP.style.top = y + "px";
+}
+function hideTip() { tipFor = null; TIP.style.display = "none"; }
+document.addEventListener("mouseover", e => { const t = e.target.closest && e.target.closest("[data-tip]"); if (t) showTip(t); else if (tipFor) hideTip(); });
+document.addEventListener("focusin", e => { const t = e.target.closest && e.target.closest("[data-tip]"); if (t) showTip(t); else hideTip(); });
+document.addEventListener("focusout", hideTip);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && tipFor) hideTip(); });
+document.addEventListener("pointerdown", e => { if (e.pointerType !== "touch") return; const t = e.target.closest && e.target.closest("[data-tip]"); if (t) tipFor === t ? hideTip() : showTip(t); else hideTip(); });
+document.addEventListener("scroll", () => tipFor && hideTip(), true);
+new MutationObserver(() => markTags(document)).observe(document.body, { childList: true, subtree: true });
+
 function showKey() {
   if (here === "overview") { const f = document.getElementById("pulseframe"); if (f) f.contentWindow.postMessage({ pulseKey: "toggle" }, "*"); return; }
   right = "key"; const r = document.getElementById("right"); r.className = "right wide";
@@ -1170,6 +1221,8 @@ function showKey() {
   document.getElementById("rbody").innerHTML =
     `<div class="mgroup">The stripe on a card</div>` +
     STRIPES.map(([c, e, t, m]) => row(`<span class="swatch" style="border-left:4px solid ${c}"></span>`, `${e} ${t}`, m)).join("") +
+    `<div class="mgroup">Tags</div>` +
+    TAGS.filter(t => !t[3]).map(([w, m]) => row(`<span class="tagmark"><span class="pill${w === "open" || w.startsWith("held") ? " warm" : w === "in force" || w === "being talked through" ? " good" : ""}" style="margin:0">${w === "$" ? "$1.20" : w === "⚑" ? "⚑ 1 flag" : w}</span></span>`, "", m)).join("") +
     `<div class="mgroup">In the sidebar</div>` +
     row(`<span class="mark"><span class="badge" style="margin:0">1</span></span>`, "A gold number", "how many things there ask you something") +
     row(`<span class="mark" style="font-weight:700">Aa</span>`, "Bold", "something new since you last looked; only you know what you have read") +
