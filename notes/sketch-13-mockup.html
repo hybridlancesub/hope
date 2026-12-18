@@ -897,7 +897,8 @@ function pulsePage() {
   wrap.innerHTML = `<iframe id="pulseframe" title="The pulse" src="sketch-14-pulse.html?embed${location.search.includes("still") ? "&still" : ""}"></iframe>`;
   return wrap;
 }
-window.addEventListener("message", e => { const k = (e.data || {}).pulseGo; if (k && (VIEWS[k] || PAGES[k])) go(k); });
+window.addEventListener("message", e => { const m = e.data || {}, k = m.pulseGo; if (k && (VIEWS[k] || PAGES[k])) go(k);
+  if ("pulseKeyOpen" in m && here === "pulse") document.getElementById("keybtn").classList.toggle("on", m.pulseKeyOpen); });
 function skyPage() {
   const wrap = el("div", "page full skyfull");
   wrap.innerHTML = `<div class="skyrow"><div class="canvaswrap skymain" id="skymain"></div><aside class="holdcol"><h3>📌 What we're all holding</h3>${holdingHtml(true)}</aside></div>`;
@@ -1066,6 +1067,7 @@ function render() {
   document.getElementById("title").textContent = title;
   document.getElementById("topic").textContent = topic;
   if (right === "people") showPeople();
+  document.getElementById("keybtn").classList.toggle("on", right === "key");
   document.querySelectorAll("#stream .card").forEach(c => { if (!c.title) { const [, e, t] = STRIPES[stripeOf(c)]; c.title = `${e} ${t} · the 🎨 Key explains the colours`; } });
 }
 
@@ -1113,6 +1115,7 @@ const STRIPES = [
 ];
 function stripeOf(c) { return c.classList.contains("opcard") ? 3 : c.classList.contains("decision") ? 1 : c.classList.contains("story") ? 2 : 0; }
 function showKey() {
+  if (here === "pulse") { const f = document.getElementById("pulseframe"); if (f) f.contentWindow.postMessage({ pulseKey: "toggle" }, "*"); return; }
   right = "key"; const r = document.getElementById("right"); r.className = "right wide";
   document.getElementById("peoplebtn").classList.remove("on"); document.getElementById("keybtn").classList.add("on");
   document.getElementById("rtitle").textContent = "🎨 Key";

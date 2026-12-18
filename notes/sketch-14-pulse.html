@@ -41,7 +41,7 @@
   select.ctl { color: var(--text); }
 
   .body { display: grid; grid-template-columns: 320px 1fr; min-height: 0; }
-  .embed .side, .embed .title, .embed .needsbtn, .embed .opbtn { display: none; }
+  .embed .side, .embed .title, .embed .needsbtn, .embed .opbtn, .embed .keybtn { display: none; }
   .embed .body, .embed.narrow .body { grid-template-columns: 1fr; }
   .body { position: relative; overflow: hidden; }
 
@@ -172,6 +172,7 @@
   .keybtn[aria-expanded="true"] { border-color: var(--text); }
   .keypop { display: none; position: absolute; left: 14px; bottom: 62px; width: 410px; max-height: calc(100% - 80px); overflow-y: auto; background: var(--side); border: 1px solid var(--edge); border-radius: 12px; padding: 4px 12px 12px; z-index: 5; box-shadow: 0 10px 30px #000a; }
   .keypop.show { display: block; }
+  .embed .keypop { bottom: 14px; }
   .keypop .li { cursor: default; } .keypop .li:hover { background: none; }
   .li-g { width: 48px; flex: none; display: grid; place-items: center; }
   .mapctl { position: absolute; right: 14px; bottom: 14px; display: flex; gap: 6px; align-items: center; z-index: 3; }
@@ -813,7 +814,7 @@ document.addEventListener("click", e => {
   else if (t.dataset.fold) { FOLD_OPEN = t.dataset.fold === "1"; render(); }
   else if (t.hasAttribute("data-close")) { SEL = null; render(); }
   else if (t.id === "pause") { PAUSED = !PAUSED; t.setAttribute("aria-pressed", PAUSED); t.textContent = PAUSED ? "▶ Resume" : "⏸ Pause"; render(); }
-  else if (t.id === "keybtn") { const l = document.getElementById("legend"); l.classList.toggle("show"); t.setAttribute("aria-expanded", l.classList.contains("show")); }
+  else if (t.id === "keybtn") { const l = document.getElementById("legend"); l.classList.toggle("show"); t.setAttribute("aria-expanded", l.classList.contains("show")); appKeyState(); }
   else if (!t.closest("#legend") && document.getElementById("legend").classList.contains("show") && !t.closest(".keybtn")) { /* leave the key open while working */ }
   else if (t.id === "needsbtn") { document.querySelector(".need")?.focus(); }
   else if (t.id === "opbtn") { document.getElementById("ops").scrollIntoView({ block: "center" }); }
@@ -924,7 +925,9 @@ function selftest() {
 
 const Q = new URLSearchParams(location.search);
 const EMBED = Q.has("embed"); if (EMBED) document.body.classList.add("embed");
-window.addEventListener("message", e => { const m = e.data || {}; if (m.pulseShow) { SEL = m.pulseShow; FOCUS = true; TUCKED = false; render(); } });
+window.addEventListener("message", e => { const m = e.data || {}; if (m.pulseShow) { SEL = m.pulseShow; FOCUS = true; TUCKED = false; render(); }
+  if (m.pulseKey) { const l = document.getElementById("legend"); l.classList.toggle("show"); document.getElementById("keybtn").setAttribute("aria-expanded", l.classList.contains("show")); appKeyState(); } });
+const appKeyState = () => { if (EMBED) try { parent.postMessage({ pulseKeyOpen: document.getElementById("legend").classList.contains("show") }, "*"); } catch (e) {} };
 const appGo = key => { try { parent.postMessage({ pulseGo: key }, "*"); } catch (e) {} };
 build(Q.get("field") || (EMBED ? "app" : "today"));
 if (Q.get("field")) document.getElementById("scen").value = Q.get("field");
