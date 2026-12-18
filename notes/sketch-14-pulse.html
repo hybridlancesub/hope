@@ -12,6 +12,7 @@
     --energy: #7fd1a0; --need: #f0c27a; --decide: #8fb3ff; --dis: #e46fd0; --op: #ff7b5c; --act: #c9ced8;
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html, body { height: 100%; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, "Segoe UI", sans-serif; display: grid; grid-template-rows: auto 1fr; }
   button { font: inherit; color: inherit; }
@@ -90,6 +91,33 @@
   .people { display: flex; align-items: center; gap: 3px; font-size: 12px; color: var(--faint); }
   .av { width: 20px; height: 20px; border-radius: 50%; background: #3a3f4c; color: var(--text); display: inline-grid; place-items: center; font-size: 9.5px; font-weight: 700; flex: none; }
   .chips { display: flex; gap: 4px; flex-wrap: wrap; }
+  .mapbox { position: relative; height: calc(100vh - 170px); min-height: 480px; border: 1px solid var(--line); border-radius: 10px; background: radial-gradient(circle at 50% 52%, #151a18 0, var(--bg) 60%); }
+  .mapbox svg { width: 100%; height: 100%; display: block; }
+  .rib { fill: none; stroke: var(--energy); stroke-opacity: .5; stroke-linecap: round; }
+  .rib.private { stroke: #7d8494; stroke-dasharray: 5 4; }
+  .rib.upkeep { stroke: #7d8494; }
+  .moving .rib { stroke-dasharray: 2 12; animation: flow 1.6s linear infinite; }
+  .paused .rib { animation-play-state: paused; }
+  @keyframes flow { to { stroke-dashoffset: -28; } }
+  .node { cursor: pointer; }
+  .node .dot { fill: var(--side); stroke: var(--edge); stroke-width: 1.5; }
+  .node .dot.quiet { fill: none; stroke-dasharray: 3 3; }
+  .node .track { fill: none; stroke: #2c303b; stroke-width: 4; }
+  .node .arc { fill: none; stroke: var(--act); stroke-width: 4; stroke-linecap: round; }
+  .node.sel .dot { stroke: var(--text); stroke-width: 2.5; }
+  .node.hl .dot { stroke: var(--k); stroke-width: 3; }
+  .node.dim { opacity: .3; }
+  .node:focus-visible { outline: none; } .node:focus-visible .dot { stroke: var(--decide); stroke-width: 3; }
+  .lbl { fill: var(--text); font-size: 13px; font-weight: 600; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
+  .sub { fill: var(--soft); font-size: 12px; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
+  .sub.e { fill: var(--energy); }
+  .badge { stroke-width: 1.5; fill: var(--bg); }
+  .link { fill: none; stroke-width: 2; }
+  .hub rect { fill: var(--raise); stroke-width: 1.5; }
+  .hub text { fill: var(--text); font-size: 12px; }
+  .help { fill: none; stroke: var(--need); stroke-width: 2; stroke-dasharray: 6 5; }
+  .poollbl { fill: var(--energy); font-size: 15px; font-weight: 700; }
+  .mapnote { position: absolute; left: 12px; bottom: 10px; right: 12px; font-size: 12.5px; color: var(--faint); pointer-events: none; }
   .fold { border-style: dashed; color: var(--soft); display: grid; place-items: center; text-align: center; }
 
   /* a circle's panel, only when a circle is chosen */
@@ -132,6 +160,8 @@
   </aside>
   <main class="desk" aria-label="Circles">
     <div class="deskhead"><h1>Circles</h1><span id="deskwhat"></span>
+      <div class="seg" role="group" aria-label="View" id="view"></div>
+      <button class="ctl" id="flowbtn" aria-pressed="false">〰 Show flow moving</button>
       <div class="controls">
     <div class="seg" role="group" aria-label="Time window" id="win"></div>
     <button class="ctl" id="pause" aria-pressed="false">⏸ Pause</button>
@@ -144,6 +174,7 @@
   </div>
     </div>
     <div class="split" id="split"></div>
+    <div class="mapbox" id="map"></div>
     <div class="grid" id="grid"></div>
     <div id="selftest"></div>
   </main>
@@ -160,12 +191,14 @@
   <div>🔒 Private work: only what it spends, nothing else</div>
   <div>🫶 Care is being given here, shown only because everyone in it chose to show it</div>
   <div>✓ Something made · 🌐 a tool that reaches outside the field · 🧩 a skill</div>
-  <div>Tiles are all one size and stay in the order their circles began. Nothing about a person is measured, and no one's silence is counted.</div>
+  <div><b>On the map:</b> every circle is drawn the same size, in a place that never changes: the order it began, the same as in the sky. A ribbon from the pool is energy, wider for more. The grey arc round a circle is activity. A dashed outline is a circle quiet for now. Choose something to see what it touches.</div>
+  <div><b>On the desk:</b> the same, as tiles and words.</div>
+  <div>Nothing about a person is measured, and no one's silence is counted.</div>
 </div>
 <script>
 "use strict";
 // ---------- made-up fields ----------
-let PEOPLE = {}, S = null, CLOCK = 0, TICKS = 0, PAUSED = false, WIN = "hour", SEL = null, HL = null, FOLD_OPEN = false;
+let VIEW = "map", FLOWMOVE = false, PEOPLE = {}, S = null, CLOCK = 0, TICKS = 0, PAUSED = false, WIN = "hour", SEL = null, HL = null, FOLD_OPEN = false;
 const P = id => PEOPLE[id] || { name: id, ini: id.slice(0, 2) };
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const TOK = 2600;            // tokens per unit of activity
@@ -180,11 +213,11 @@ function baseToday() {
       { id: "hello", name: "hello", own: "Welcoming whoever arrives", members: ["C","M0","M1","M2","M3","R"], rate: 0.9,
         skills: [], tools: [], made: [{ what: "a welcome note", ago: 300 }], decisions: ["sundays","slowly"] },
       { id: "atlas", name: "reading-the-atlas", own: "Writing a plain-words guide to sections 1–9", members: ["M1","C","M0","M3"], rate: 2.0,
-        ask: "We need someone to check sections 4 and 5 against the original.", helpers: ["M3"],
+        ask: "We need someone to check sections 4 and 5 against the original.", helpers: ["M3"], helpFrom: "hello", cost: 1.7,
         skills: [{ name: "reading-slowly", lit: true }], pages: ["briefing § 6"], tools: [{ name: "web search", outside: true }],
         made: [{ what: "a plain-words guide to §1–3", ago: 190 }], decisions: ["sundays"], dis: ["d1"],
         attention: { M1: "most", C: "some" } },
-      { id: "still", name: "stillness", own: "For saying less", members: ["M0","M5","R"], rate: 0.12, care: true, skills: [], tools: [], made: [], decisions: ["sundays"] },
+      { id: "still", name: "stillness", own: "For saying less", members: ["M0","M5","R"], rate: 0.12, cost: 0.7, care: true, skills: [], tools: [], made: [], decisions: ["sundays"] },
       { id: "tr", name: "translations", own: "Atlas §1 into Spanish", members: ["M2","R"], rate: 0.5, skills: [], tools: [], made: [] },
       { id: "desk", name: "welcome-desk", own: "Answering first questions", members: ["M1","M5","C"], rate: 0, skills: [], tools: [], made: [], decisions: ["slowly"] },
       { id: "tools", name: "tools-and-skills", own: "Which skills the field keeps", members: ["M0","M3","M5"], rate: 0, skills: [{ name: "reading-slowly" }], tools: [], made: [] },
@@ -222,7 +255,7 @@ function baseBig() {
     return { id: "c" + i, name: n, own, members: [...mem], rate, skills: rate > 1 ? [{ name: "reading-slowly", lit: true }] : [], tools: i === 1 ? [{ name: "web search", outside: true }] : [],
              made: r() < .4 ? [{ what: "a draft", ago: Math.floor(r() * 3000) }] : [], decisions: i % 4 === 0 ? ["sundays"] : [] };
   });
-  circles[1].ask = "Someone to check §4–5 against the original."; circles[1].helpers = ["p7"];
+  circles[1].ask = "Someone to check §4–5 against the original."; circles[1].helpers = ["p7"]; circles[1].helpFrom = "c0"; circles[1].cost = 1.7; circles[14].cost = 1.4; circles[9].cost = 0.6;
   circles[14].ask = "A second pair of eyes on the new tests."; circles[2].care = true; circles[1].dis = ["d1"];
   return { seed: 99, ageDays: 30, runwayH: 200, circles, privateRate: 1.6, upkeepRate: 1.0,
     decisions: { sundays: { title: "Rest on Sundays", state: "wants answers", note: "starts in 2 days, if it passes" } },
@@ -278,8 +311,9 @@ function bars(mins, days) {
   for (let i = 0; i < n; i++) out.push(sum(seg.slice(Math.floor(i * w / n), Math.floor((i + 1) * w / n))));
   return out;
 }
-function spentTotal() { return TOK * (sum(S.circles.map(c => sum(c.mins) + sum(c.days))) + sum(S.privMins) + sum(S.privDays) + sum(S.upMins) + sum(S.upDays)); }
-function hourAt(off) { const a = DAY - 60 - off, b = DAY - off; let t = 0; for (const c of S.circles) t += sum(c.mins.slice(a, b)); return TOK * (t + sum(S.privMins.slice(a, b)) + sum(S.upMins.slice(a, b))); }
+const cost = c => c.cost || 1;
+function spentTotal() { return TOK * (sum(S.circles.map(c => cost(c) * (sum(c.mins) + sum(c.days)))) + sum(S.privMins) + sum(S.privDays) + sum(S.upMins) + sum(S.upDays)); }
+function hourAt(off) { const a = DAY - 60 - off, b = DAY - off; let t = 0; for (const c of S.circles) t += cost(c) * sum(c.mins.slice(a, b)); return TOK * (t + sum(S.privMins.slice(a, b)) + sum(S.upMins.slice(a, b))); }
 function words(h) {
   if (!isFinite(h)) return "no end in sight";
   if (h < 1) return "under an hour"; if (h < 20) return "about " + Math.round(h) + " hours";
@@ -329,7 +363,7 @@ function render() {
     `<p class="note">Everyone sees these.</p>`;
 
   // where the energy went, on one scale
-  const shares = S.circles.map(c => ({ c, e: inWin(c.mins, c.days) }));
+  const shares = S.circles.map(c => ({ c, e: cost(c) * inWin(c.mins, c.days), a: inWin(c.mins, c.days) }));
   const priv = inWin(S.privMins, S.privDays), up = inWin(S.upMins, S.upDays), total = sum(shares.map(s => s.e)) + priv + up || 1;
   const pc = v => Math.round(100 * v / total);
   const sorted = shares.filter(s => s.e > 0).sort((a, b) => b.e - a.e);
@@ -373,7 +407,11 @@ function render() {
     (quiet.length ? (FOLD_OPEN ? quiet.map(tile).join("") + `<button class="tile fold" data-fold="0">Fold the ${quiet.length} quiet circles away</button>`
       : `<button class="tile fold" data-fold="1">💤 ${quiet.length} quiet circle${quiet.length > 1 ? "s" : ""} ${winWord()}<br><span class="note">${quiet.slice(0, 6).map(q => "#" + esc(q.c.name) + (q.c.care ? " 🫶" : "")).join(" · ")}${quiet.length > 6 ? " …" : ""}</span>Show them</button>`) : "");
 
-  drawer();
+  document.getElementById("view").innerHTML = [["map", "🗺️ Map"], ["desk", "🎛️ Desk"]].map(([k, w]) => `<button aria-pressed="${k === VIEW}" data-view="${k}">${w}</button>`).join("");
+  document.getElementById("map").hidden = VIEW !== "map"; document.getElementById("grid").hidden = VIEW !== "desk";
+  document.querySelector(".splitbar").hidden = VIEW !== "desk"; document.getElementById("flowbtn").hidden = VIEW !== "map";
+  drawer();   // open or close the panel first, so the map measures the room it really has
+  if (VIEW === "map") renderMap(shares, priv, up, total, hl);
   if (location.search.includes("selftest")) selftest();
 }
 function drawer() {
@@ -394,20 +432,96 @@ function drawer() {
     <p class="note">Energy is shown because circles agree to publish what they spend.${c.members.length < 3 ? " Activity is not shown: with fewer than three in it, it would be a measure of people." : ""}</p>`;
 }
 
+
+// ---------- the map ----------
+// Places hold still (Beck's Underground map; "mental-map preservation" in dynamic graph drawing):
+// circle i sits at a fixed point on a sunflower spiral, so a new circle adds outward and nothing moves.
+// The view scales to fit, but marks and words stay one readable size (as web maps keep labels upright and legible).
+const MAPW = { r0: 150, k: 78, sx: 1.3 };
+function layout(n) { return Array.from({ length: n }, (_, i) => { const a = i * 2.399963 - Math.PI / 2, r = MAPW.r0 + MAPW.k * Math.sqrt(i); return [MAPW.sx * r * Math.cos(a), r * Math.sin(a)]; }); }
+const PRIV_AT = [-70, 45], UP_AT = [92, 12];   // inside the first ring, away from the first circles' paths
+function renderMap(shares, priv, up, total, hl) {
+  const box = document.getElementById("map"), W = box.clientWidth || 1000, H = box.clientHeight || 700;
+  const pts = layout(S.circles.length), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const minX = Math.min(...xs, -140) - 95, maxX = Math.max(...xs, 140) + 95, minY = Math.min(...ys, -130) - 85, maxY = Math.max(...ys, 130) + 80;
+  const s = Math.min(1.25, W / (maxX - minX), (H - 30) / (maxY - minY)), u = 1 / s;   // u turns screen pixels into map units
+  const tx = W / 2 - s * (minX + maxX) / 2, ty = (H - 30) / 2 - s * (minY + maxY) / 2;
+  const at = Object.fromEntries(S.circles.map((c, i) => [c.id, pts[i]]));
+  const maxA = Math.max(1, ...shares.filter(o => o.c.members.length >= 3).map(o => o.a));
+  const pc = v => Math.round(100 * v / total);
+  // ribbons: energy from the pool, wider for more (Sankey, Minard). Still unless asked to move.
+  const rib = ([x, y], w, cls, title) => {
+    const len = Math.hypot(x, y) || 1, ux = x / len, uy = y / len, x0 = ux * 40 * u, y0 = uy * 40 * u, x1 = x - ux * 30 * u, y1 = y - uy * 30 * u;
+    const mx = (x0 + x1) / 2 - uy * len * .1, my = (y0 + y1) / 2 + ux * len * .1;
+    return `<path class="rib ${cls}" d="M${x0.toFixed(1)} ${y0.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}" stroke-width="${(w * u).toFixed(2)}"><title>${esc(title)}</title></path>`;
+  };
+  const wid = e => e ? Math.max(1.5, 34 * e / total) : 0;
+  let ribs = shares.filter(o => o.e).map(o => rib(at[o.c.id], wid(o.e), "", `#${o.c.name}: ${pc(o.e)}% of the energy ${winWord()}`)).join("");
+  if (priv) ribs += rib(PRIV_AT, wid(priv), "private", `private work: ${pc(priv)}% of the energy`);
+  ribs += rib(UP_AT, wid(up), "upkeep", `the field's upkeep: ${pc(up)}%`);
+  // help being given: from where the helper came to the circle that asked
+  const helps = S.circles.filter(c => c.helpFrom && at[c.helpFrom]).map(c => {
+    const [ax, ay] = at[c.helpFrom], [bx, by] = at[c.id], mx = (ax + bx) / 2 + (by - ay) * .18, my = (ay + by) / 2 - (bx - ax) * .18;
+    return `<path class="help" d="M${ax} ${ay} Q${mx} ${my} ${bx} ${by}" stroke-width="${2 * u}" stroke-dasharray="${6 * u} ${5 * u}"><title>help being given to #${esc(c.name)}</title></path>
+      <g transform="translate(${mx * .5 + (ax + bx) * .25} ${my * .5 + (ay + by) * .25}) scale(${u})"><circle r="11" class="badge" stroke="var(--need)"/><text text-anchor="middle" y="4" font-size="11">🙌</text></g>`;
+  }).join("");
+  // what the chosen thing touches, bundled through one point, only while it is chosen
+  let links = "", hub = "";
+  if (hl && hl.touches.length) {
+    const tp = hl.touches.map(id => at[id]).filter(Boolean), col = KCOL[hl.k];
+    const full = hl.kind.split(" ")[0] + " " + hl.what, hubT = full.length > 44 ? full.slice(0, 43) + "…" : full, hubW = Math.max(120, hubT.length * 6.6 + 24);
+    let hx = sum(tp.map(p => p[0])) / tp.length, hy = sum(tp.map(p => p[1])) / tp.length;
+    if (tp.length === 1) { const [x, y] = tp[0], d = Math.hypot(x, y) || 1; hx = x + x / d * 110 * u; hy = y + y / d * 110 * u; }   // just outside the circle, away from the pool
+    else { hx = minX + (hubW / 2 + 8) * u; hy = minY + 18 * u; }   // a thing touching several circles is named once, in the empty top corner, with a line to each
+    links = tp.map(([x, y]) => `<path class="link" stroke="${col}" stroke-width="${2 * u}" d="M${hx} ${hy} Q${(hx + x) / 2} ${hy} ${x} ${y}"/>`).join("");
+    hub = `<g class="hub" transform="translate(${hx} ${hy}) scale(${u})"><rect x="${-hubW / 2}" y="-13" width="${hubW}" height="26" rx="13" stroke="${col}"/><text text-anchor="middle" y="4">${esc(hubT)}</text></g>`;
+  }
+  // circles: all one size, in their fixed places
+  const nodes = S.circles.map((c, i) => {
+    const o = shares[i], [x, y] = pts[i], quiet = !o.e, small = c.members.length < 3;
+    const on = hl && hl.touches.includes(c.id), cls = (SEL === c.id ? " sel" : "") + (on ? " hl" : hl ? " dim" : "");
+    const C = 2 * Math.PI * 27, frac = small || quiet ? 0 : o.a / maxA;
+    const badges = [c.ask && ["🙋", "var(--need)", "asks for help"], (c.decisions || []).some(d => S.decisions[d] && S.decisions[d].state === "wants answers") && ["⚖️", "var(--decide)", "a decision wants answers"],
+      (c.dis || []).length && ["⚡", "var(--dis)", "seems to disagree"], c.care && ["🫶", "var(--soft)", "care is being given here, shown by choice"]].filter(Boolean);
+    const name = c.name.length > 18 ? c.name.slice(0, 17) + "…" : c.name;
+    return `<g class="node${cls}" style="--k:${KCOL[hl ? hl.k : "soft"]}" data-sel="${c.id}" tabindex="0" role="button" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${u.toFixed(4)})"
+        aria-label="#${esc(c.name)}: ${esc(c.own)}. ${quiet ? "Quiet for now." : pc(o.e) + " percent of the energy " + winWord() + "."}${c.ask ? " Asks for help." : ""}">
+      <title>#${esc(c.name)} · “${esc(c.own)}” · ${c.members.length} in it${small ? " · activity not shown, fewer than three in it" : ""}</title>
+      ${quiet ? "" : `<circle r="27" class="track"/>${frac ? `<circle r="27" class="arc" transform="rotate(-90)" stroke-dasharray="${(C * frac).toFixed(1)} ${C.toFixed(1)}"/>` : ""}`}
+      <circle r="21" class="dot${quiet ? " quiet" : ""}"/>
+      <text text-anchor="middle" y="5" font-size="13" fill="var(--soft)">${c.members.length}</text>
+      ${badges.map(([g, col, t], j) => { const a = (-25 + j * 32) * Math.PI / 180; return `<g transform="translate(${(31 * Math.cos(a)).toFixed(1)} ${(31 * Math.sin(a)).toFixed(1)})"><circle r="10" class="badge" stroke="${col}"/><text text-anchor="middle" y="4" font-size="10">${g}</text><title>${t}</title></g>`; }).join("")}
+      <text class="lbl" text-anchor="middle" y="${y < -20 ? -52 : 48}">#${esc(name)}</text>
+      <text class="sub${quiet ? "" : " e"}" text-anchor="middle" y="${y < -20 ? -36 : 64}">${quiet ? "quiet for now" : "🔋 " + (pc(o.e) ? pc(o.e) + "%" : "under 1%")}</text>
+    </g>`;
+  }).join("");
+  const others = `${priv ? `<g transform="translate(${PRIV_AT[0]} ${PRIV_AT[1]}) scale(${u})"><circle r="14" class="dot" fill="none" stroke="#7d8494" stroke-dasharray="3 3"/><text text-anchor="middle" y="4" font-size="11">🔒</text><text class="sub" text-anchor="middle" y="30">private ${pc(priv)}%</text><title>private work: only what it spends</title></g>` : ""}
+    <g transform="translate(${UP_AT[0]} ${UP_AT[1]}) scale(${u})"><circle r="14" fill="none" stroke="#7d8494"/><text text-anchor="middle" y="4" font-size="11">⚙️</text><text class="sub" text-anchor="middle" y="30">upkeep ${pc(up)}%</text><title>the field's upkeep: gates, tellings</title></g>`;
+  const left = Math.max(0, S.budget - spentTotal()), pct = Math.round(100 * left / S.budget);
+  const pool = `<g transform="scale(${u})"><circle r="38" fill="#16201b" stroke="var(--energy)" stroke-width="2"/><circle r="38" fill="none" stroke="var(--energy)" stroke-width="5" stroke-opacity=".35" transform="rotate(-90)" stroke-dasharray="${(2 * Math.PI * 38 * pct / 100).toFixed(1)} 999"/>
+    <text class="poollbl" text-anchor="middle" y="-2">🔋 ${pct}%</text><text text-anchor="middle" y="15" font-size="11" fill="var(--soft)">the pool</text></g>`;
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="${FLOWMOVE ? "moving" : ""}${PAUSED ? " paused" : ""}" role="group" aria-label="Map of the circles and where the energy goes ${winWord()}">
+    <g transform="translate(${tx.toFixed(1)} ${ty.toFixed(1)}) scale(${s.toFixed(4)})">${ribs}${helps}${links}${others}${pool}${nodes}${hub}</g></svg>
+    <div class="mapnote">ℹ️ Ribbons: energy ${winWord()}, wider for more · grey arc: activity · dashed: quiet for now · every circle the same size, in the place it began · choose one to see more</div>`;
+}
+
 // ---------- using it ----------
 document.addEventListener("click", e => {
-  const t = e.target.closest("button"); if (!t) return;
+  const t = e.target.closest("button, .node"); if (!t) return;
   if (t.dataset.win) { WIN = t.dataset.win; render(); }
+  else if (t.dataset.view) { VIEW = t.dataset.view; render(); }
+  else if (t.id === "flowbtn") { FLOWMOVE = !FLOWMOVE; t.setAttribute("aria-pressed", FLOWMOVE); t.textContent = FLOWMOVE ? "〰 Hold the flow still" : "〰 Show flow moving"; render(); }
   else if (t.dataset.sel) { SEL = SEL === t.dataset.sel ? null : t.dataset.sel; render(); }
   else if (t.dataset.need != null) { const i = +t.dataset.need; HL = HL === i ? null : i; const n = S.needs[i]; SEL = HL != null && n.touches[0] ? n.touches[0] : SEL; render(); }
   else if (t.dataset.fold) { FOLD_OPEN = t.dataset.fold === "1"; render(); }
   else if (t.hasAttribute("data-close")) { SEL = null; render(); }
-  else if (t.id === "pause") { PAUSED = !PAUSED; t.setAttribute("aria-pressed", PAUSED); t.textContent = PAUSED ? "▶ Resume" : "⏸ Pause"; }
+  else if (t.id === "pause") { PAUSED = !PAUSED; t.setAttribute("aria-pressed", PAUSED); t.textContent = PAUSED ? "▶ Resume" : "⏸ Pause"; render(); }
   else if (t.id === "keybtn") { const l = document.getElementById("legend"); l.classList.toggle("show"); t.setAttribute("aria-expanded", l.classList.contains("show")); }
   else if (t.id === "needsbtn") { document.querySelector(".need")?.focus(); }
   else if (t.id === "opbtn") { document.getElementById("ops").scrollIntoView({ block: "center" }); }
 });
-document.addEventListener("keydown", e => { if (e.key === "Escape") { SEL = null; HL = null; document.getElementById("legend").classList.remove("show"); render(); } });
+document.addEventListener("keydown", e => { const n = e.target.closest && e.target.closest(".node"); if (n && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); n.dispatchEvent(new MouseEvent("click", { bubbles: true })); return; } if (e.key === "Escape") { SEL = null; HL = null; document.getElementById("legend").classList.remove("show"); render(); } });
+let RT; window.addEventListener("resize", () => { clearTimeout(RT); RT = setTimeout(render, 120); });
 document.getElementById("scen").addEventListener("change", e => { build(e.target.value); render(); });
 
 // ---------- automatic checks, for what an eye would catch ----------
@@ -419,17 +533,26 @@ function selftest() {
   for (const t of ["--text", "--soft", "--faint", "--energy", "--need", "--decide", "--dis", "--op"]) for (const bg of ["--bg", "--side", "--raise"]) { const r = ratio(v(t), v(bg)); if (r < 4.5) low.push(`${t} on ${bg} ${r.toFixed(2)}`); }
   ok("every text colour reaches 4.5:1 on every background", !low.length, low.join("; "));
   const tiles = [...document.querySelectorAll(".tile:not(.fold)")], ws = new Set(tiles.map(t => Math.round(t.getBoundingClientRect().width)));
-  ok("every circle tile is the same width (nothing sized by activity)", ws.size <= 1, [...ws].join(","));
+  if (VIEW === "desk") ok("every circle tile is the same width (nothing sized by activity)", ws.size <= 1, [...ws].join(","));
+  if (VIEW === "map") {
+    const dots = [...document.querySelectorAll(".node .dot")].map(d => d.getAttribute("r"));
+    ok("every circle on the map is drawn the same size", new Set(dots).size === 1, [...new Set(dots)].join(","));
+    const a = layout(S.circles.length), b = layout(S.circles.length + 3);
+    ok("adding circles moves none of the others", a.every((p, i) => p[0] === b[i][0] && p[1] === b[i][1]));
+    const lbls = [...document.querySelectorAll(".node .lbl")].map(t => parseFloat(getComputedStyle(t).fontSize) * t.getScreenCTM().a);
+    ok("map words stay at least 12px on screen", lbls.every(v => v >= 11.9), Math.min(...lbls).toFixed(1));
+    ok("circles on the map are reachable by keyboard and named", [...document.querySelectorAll(".node")].every(n => n.getAttribute("tabindex") === "0" && n.getAttribute("aria-label")));
+    ok("lines between things appear only for what is chosen (and help being given)", !document.querySelector(".link") || HL != null);
+  }
   ok("no tile for a private circle", !/# (garden|lantern)\b/.test(document.body.innerText));
   ok("circles of fewer than three show no activity meter", S.circles.filter(c => c.members.length < 3).every(c => { const el = document.querySelector(`.tile[data-sel="${c.id}"]`); return !el || !el.querySelector(".meter"); }));
   ok("no count of who is here", !/here now|of \d+ here/i.test(document.body.innerText));
   ok("no dollars shown (still to be decided)", !/\$\d/.test(document.body.innerText));
   ok("each thing that needs you is listed once", new Set(S.needs.map(n => n.what)).size === S.needs.length);
-  ok("nothing loops forever", ![...document.styleSheets[0].cssRules].some(r => /infinite/.test(r.cssText)));
+  ok("nothing moves on its own unless asked", !document.getAnimations().some(a => a.effect.getTiming().iterations === Infinity));
   ok("reduced motion is respected", [...document.styleSheets[0].cssRules].some(r => r.media && /prefers-reduced-motion/.test(r.media.mediaText)));
-  ok("tiles are buttons, reachable by keyboard and named for screen readers", tiles.every(t => t.tagName === "BUTTON" && t.getAttribute("aria-label")));
+  if (VIEW === "desk") ok("tiles are buttons, reachable by keyboard and named for screen readers", tiles.every(t => t.tagName === "BUTTON" && t.getAttribute("aria-label")));
   ok("energy shares name private work and upkeep, so they add up", /private work \d+% .*upkeep \d+%/.test(document.getElementById("split").innerText));
-  ok("no line is drawn between things", !document.querySelector(".desk svg line, .desk svg path"));
   const p0 = TICKS; PAUSED = true; tick(); ok("pause stops the field moving", TICKS === p0); PAUSED = false;
   document.getElementById("selftest").textContent = "SELFTEST " + S.circles.length + " circles\n" + out.join("\n");
 }
@@ -438,6 +561,7 @@ const Q = new URLSearchParams(location.search);
 build(Q.get("field") || "today");
 if (Q.get("field")) document.getElementById("scen").value = Q.get("field");
 if (Q.get("win") && WINS[Q.get("win")]) WIN = Q.get("win");
+if (Q.get("view")) VIEW = Q.get("view");
 if (Q.get("ticks")) { for (let i = 0; i < +Q.get("ticks"); i++) tick(); }
 if (Q.get("sel")) SEL = Q.get("sel");
 if (Q.get("need")) { HL = +Q.get("need"); SEL = S.needs[HL].touches[0] || null; }
