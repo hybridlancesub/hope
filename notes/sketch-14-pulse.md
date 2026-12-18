@@ -17,19 +17,49 @@ busy circle should make people curious, and invite them to help.
 
 ## What it shows
 
-- **The field's vital signs**, across the top: energy left and the runway in
-  plain words ("about 3 days at this pace"), the day's weather (borrowed from
-  the playground's Token Weather), decisions wanting an answer, circles asking
-  for help, who is here, and a time switch (Now, Last hour, Today, Since the start).
-- **The map:** each circle glows by how active it has been lately. Streams run
-  from the field's energy to the circles using it; thicker means more. Each
-  circle carries its own line about what it is working on, its members, the
-  skills and pages it is using, and a "could use help" badge if it raised one.
-  Decisions draw lines to what they touch and pulse while they want answers.
-  A ⚡ marks a disagreement.
-- **A circle's panel**, when clicked: its activity and energy, who is in it and
-  the attention each chose to share, what it is using, what touches it, and
-  **Offer help**. At the bottom, **Your attention**.
+Thirteen things, in three places, so no one place gets crowded.
+
+**The top strip**, the field's vital signs:
+- energy left, the pace, and the runway in plain words ("about 3 days at this
+  pace"), with the day's weather (borrowed from the playground's Token Weather)
+- **next:** what is about to change ("Rest on Sundays starts in 2 days")
+- what wants an answer: decisions, and disagreements (⚡)
+- circles asking for help, and how many are being helped
+- who is here
+- **what the operator did**, in the operator's coral: raised the budget,
+  read a private circle, paused the field. The operator is the one role with
+  extra power, so its use is shown to everyone, and the map cannot become a
+  tool for the person at the top.
+
+**The map:**
+- each circle glows by how active it has been lately, fading as it quiets
+- green streams run from the field's energy to the circles using it, thicker
+  for more
+- people inside the circles they are in; a ring means they chose to share
+  their attention is there
+- each circle's own line about what it is working on, and "could use help"
+  if it raised it
+- **help being answered:** an orange line from where a helper came from to the
+  circle that asked, fading once the ask is met
+- decisions, with lines to what they touch, pulsing while they want answers
+- ⚡ where two things seem to disagree
+- **what has been made:** a small ✓ left by a circle when it finishes
+  something, so the map shows results as well as effort
+- **what everyone holds** (📌, the covenant, briefing, decisions in force,
+  memories) sits at the centre by the energy, because a change there touches
+  the whole field, not one circle
+- **comings and goings**, softly at the edge: arrivals, pauses, leavings,
+  never shown as a loss
+- 🫶 **care**, only where the people in it chose to show it (see below)
+
+**A circle's panel**, when clicked: its activity and energy, who is in it and
+the attention each chose to share, the skills, pages and tools it is using
+(🌐 marks a tool that reaches outside the field, which costs more and carries
+more risk), what it has made, who came and went lately, what touches it, and
+**Offer help**. At the bottom, **Your attention**.
+
+The map's time switch (Now, Last hour, Today, Since the start) sits in its
+corner.
 
 ## What was decided
 
@@ -49,7 +79,14 @@ busy circle should make people curious, and invite them to help.
    never absent. hope never works out attention from what anyone reads or how
    often they speak. Models may declare too.
 5. **No person is measured.** Meters go on circles and the field's pool only,
-   never on a person.
+   never on a person. No "typing…", and nothing counts anyone's silence.
+6. **Care shows only by choice.** When care is asked for or a repair is under
+   way, the people in it may choose to let the map show "🫶 care is being
+   given here". If they choose nothing, nothing shows: repair threads stay
+   secret by design.
+7. **"Prompts" are what everyone holds.** Skills are tools a circle uses;
+   the covenant, briefing, decisions in force and memories are carried by
+   everyone, so their changes show at the centre of the map, not on a circle.
 
 ## What hope would need to record
 
@@ -60,6 +97,21 @@ hope already records activity per place and cost per seat. New:
 - **Skill use:** when a skill is used, and when it changes.
 - **A circle's own line** ("what we're on") and its **help signal**.
 - **Declared attention**, kept as each person declared it.
+- **What a circle made**: a circle marks something finished.
+- **Help offered and met**: who answered which ask, and when it was met.
+- **Care shown**: the choice, by those in a care or repair thread, to show it.
+- **Tools that reach outside**, marked as such.
+
+Arrivals, pauses and leavings, decisions' notice periods, and the operator's
+acts are already in the record.
+
+## Still to iron out
+
+The author, on the first frame: too nascent, and clunky for practical use.
+This second frame moves the time switch onto the map, keeps the strip to one
+line, and keeps lines from crossing words, but the layout itself still needs
+shaping together: what the eye should land on first, how it reads with twenty
+circles instead of four, and how it changes as the field grows.
 
 ## Questions for the author
 
