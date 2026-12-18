@@ -702,9 +702,9 @@ document.getElementById("legend").innerHTML = keyHtml();
 // ---------- zoom and pan ----------
 const Z = { k: 1, x: 0, y: 0 }; let DRAG = null, DRAGGED = false, ZRAF = 0;
 function mapRedraw() { if (ZRAF) return; ZRAF = requestAnimationFrame(() => { ZRAF = 0; if (VIEW === "map" && MAPARGS.length) renderMap(...MAPARGS); }); }
-// where a circle's marks sit: spaced around its upper right so each shows whole;
-// only when zoomed all the way out do they draw in close and overlap, as a stack
-const badgeAt = j => { const tight = Z.k <= .36, R = tight ? 33 : 39, a = (tight ? -25 + j * 22 : -40 + j * 40) * Math.PI / 180; return [R * Math.cos(a), R * Math.sin(a)]; };
+// where a circle's marks sit: spaced around its upper right so each shows whole, at every zoom
+// (marks keep their size on screen as the map zooms, so they never crowd one another)
+const badgeAt = j => { const a = (-40 + j * 40) * Math.PI / 180; return [39 * Math.cos(a), 39 * Math.sin(a)]; };
 function zoomAt(f, mx, my) { const k2 = Math.max(.35, Math.min(5, Z.k * f)); Z.x = mx - k2 * (mx - Z.x) / Z.k; Z.y = my - k2 * (my - Z.y) / Z.k; Z.k = k2; mapRedraw(); }
 const MAPEL = document.getElementById("map");
 MAPEL.addEventListener("wheel", e => { e.preventDefault(); const r = MAPEL.getBoundingClientRect(); zoomAt(Math.exp(-e.deltaY * .0015), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
@@ -795,7 +795,7 @@ function selftest() {
     ok("no NaN or undefined anywhere on the page", !/NaN|undefined/.test(document.body.innerText.replace(document.getElementById("selftest").innerText, "")) && !/NaN|undefined/.test(document.getElementById("energy").innerHTML));
     { let clash = 0; document.querySelectorAll(".node").forEach(n => { const bs = [...n.querySelectorAll(":scope > g > circle.badge")].map(b => b.getBoundingClientRect());
         bs.forEach((a, i) => bs.slice(i + 1).forEach(b => { if (Math.hypot(a.x - b.x, a.y - b.y) < a.width - 1) clash++; })); });
-      ok("a circle's marks show whole, never overlapping, unless zoomed all the way out", Z.k <= .36 || !clash, clash + " overlaps"); }
+      ok("a circle's marks show whole, never overlapping, at every zoom", !clash, clash + " overlaps"); }
     ok("only the chosen circle has a frame", document.querySelectorAll(".selframe").length === (SEL ? 1 : 0) && (!SEL || !!document.querySelector(`.node[data-sel="${SEL}"] .selframe`)));
     ok("no headcount drawn inside circles", ![...document.querySelectorAll(".node")].some(n => /^\d+$/.test([...n.querySelectorAll(":scope > text")].map(t => t.textContent).join("").trim().split(/\s/)[0] || "")));
   }
