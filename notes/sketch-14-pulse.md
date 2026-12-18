@@ -1,7 +1,19 @@
 # Sketch 14: the pulse
 
-*Status: a still frame, shaped with the author on 2026-12-17. Nothing built.
-The picture is [sketch-14-pulse.html](sketch-14-pulse.html); the numbers in it are made up.*
+*Status: round 2, a moving prototype with a made-up field, 2026-12-17. Nothing
+built into hope. The prototype is [sketch-14-pulse.html](sketch-14-pulse.html).
+How it is being checked, and every finding with its answer, is in
+[evaluating-the-pulse.md](evaluating-the-pulse.md).*
+
+**Round 2 changed the arrangement, not the content.** The map of glowing
+circles and flowing streams became a desk: one tile per circle, all the same
+size, in the order the circles began, quiet circles folded together, and one
+bar showing where the energy went. "Needs you" became one list down the side.
+Lines between things are gone; choosing something lights up what it touches.
+The content below still holds, with these changes: no "here now" count; no
+activity shown for circles of fewer than three; private circles appear only as
+"🔒 private work" in the energy, with no tile; nothing moves except what newly
+needs someone, once; and dollars are not shown until we decide.
 
 ## What it is for
 

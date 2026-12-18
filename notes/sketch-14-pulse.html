@@ -2,204 +2,447 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>hope · sketch 14 · the pulse (a still frame)</title>
-<!-- A still frame to react to, not the app. Sample words and numbers. Nothing here is connected to a field. -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hope · sketch 14 · the pulse (round 2 prototype)</title>
+<!-- A prototype to use, not the app. The field in it is made up and moves on its own. Nothing here is connected to a real field. -->
 <style>
-  :root { --bg: #0f1015; --side: #16171d; --raise: #1d1f27; --line: #2a2d38; --text: #e8eaf0; --soft: #a4abba; --faint: #737b8c;
-          --energy: #7fd1a0; --warm: #f0c27a; --decide: #8fb3ff; --story: #c9b8ff; --dis: #e46fd0; --help: #ffb86b; --op: #ff7b5c; --care: #f4a6c0; }
+  :root {
+    --bg: #0f1015; --side: #16171d; --raise: #1d1f27; --line: #2c303b; --edge: #5b6273;
+    --text: #e8eaf0; --soft: #c3c8d3; --faint: #9aa1b0;
+    --energy: #7fd1a0; --need: #f0c27a; --decide: #8fb3ff; --dis: #e46fd0; --op: #ff7b5c; --act: #c9ced8;
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, "Segoe UI", sans-serif; height: 100vh; display: grid; grid-template-rows: auto 1fr; }
-  .strip { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--side); flex-wrap: wrap; }
-  .strip h1 { font-size: 16px; margin: 0 6px 0 0; line-height: 1.1; } .strip h1 .tag { display: block; width: max-content; margin-top: 3px; font-weight: 400; }
-  .vital { display: flex; align-items: center; gap: 7px; border: 1px solid var(--line); border-radius: 10px; padding: 5px 10px; background: var(--raise); }
-  .vital small { color: var(--faint); display: block; font-size: 11.5px; } .vital b { font-size: 14px; }
-  .gauge { width: 70px; height: 8px; border-radius: 4px; background: #2a2d38; overflow: hidden; } .gauge i { display: block; height: 100%; background: var(--energy); }
-  .time { position: absolute; top: 12px; right: 14px; display: flex; gap: 4px; z-index: 1; }
-  .time button { border: 1px solid var(--line); background: none; color: var(--soft); border-radius: 14px; padding: 3px 11px; font: inherit; font-size: 12.5px; }
-  .time button.on { background: #2d3240; color: var(--text); border-color: var(--soft); }
-  .tag { font-size: 11px; color: var(--warm); border: 1px dashed var(--warm); border-radius: 6px; padding: 1px 6px; }
-  .body { display: grid; grid-template-columns: 1fr 380px; min-height: 0; }
-  .map { position: relative; overflow: hidden; }
-  .map svg { width: 100%; height: 100%; display: block; }
-  .legend { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 14px; color: var(--faint); font-size: 12px; background: linear-gradient(transparent, #0f1015 40%); }
-  .legend b { color: var(--soft); font-weight: 600; }
-  .vital.op { border-color: var(--op); } .vital.op b { color: var(--op); }
-  .vital .wx { color: var(--soft); font-size: 12px; }
-  .log { font-size: 13px; color: var(--soft); padding: 3px 0; } .log span { color: var(--faint); }
-  .panel { border-left: 1px solid var(--line); background: var(--side); overflow-y: auto; padding: 14px 16px; }
-  .panel h2 { font-size: 17px; margin: 0 0 2px; } .panel .on { color: var(--soft); margin: 0 0 12px; }
-  .panel h3 { font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); margin: 16px 0 6px; }
-  .meter { display: grid; grid-template-columns: 74px 1fr auto; gap: 8px; align-items: center; margin: 6px 0; color: var(--soft); font-size: 13px; }
-  .bar { height: 8px; background: #2a2d38; border-radius: 4px; overflow: hidden; } .bar i { display: block; height: 100%; }
-  .who { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: 13.5px; }
-  .av { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #0f1015; flex: none; }
-  .av.shared { box-shadow: 0 0 0 2px var(--side), 0 0 0 4px var(--energy); }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, "Segoe UI", sans-serif; display: grid; grid-template-rows: auto 1fr; }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--decide); outline-offset: 2px; }
+
+  /* the strip: energy first and largest, then what needs you, then the operator's acts, then controls */
+  .strip { display: flex; align-items: center; gap: 14px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--side); flex-wrap: wrap; }
+  .title { font-size: 16px; font-weight: 700; line-height: 1.15; }
+  .title small { display: block; font-weight: 400; font-size: 12px; color: var(--faint); }
+  .energy { display: flex; align-items: center; gap: 12px; padding-right: 14px; border-right: 1px solid var(--line); }
+  .energy .big { font-size: 22px; font-weight: 700; color: var(--energy); line-height: 1; }
+  .energy .words { font-size: 13px; color: var(--soft); max-width: 300px; }
+  .energy .words b { color: var(--text); }
+  .needsbtn { border: 1px solid var(--need); background: #2a2213; border-radius: 8px; padding: 5px 11px; cursor: pointer; }
+  .needsbtn b { color: var(--need); }
+  .opbtn { border: none; border-left: 3px solid var(--op); background: none; padding: 2px 10px; text-align: left; cursor: pointer; color: var(--soft); font-size: 13px; }
+  .opbtn small { display: block; color: var(--faint); font-size: 12px; }
+  .controls { margin-left: auto; font-size: 12.5px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: none; background: none; padding: 4px 10px; font-size: 12.5px; color: var(--soft); cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: #2d3240; color: var(--text); }
+  .ctl { border: 1px solid var(--line); background: var(--raise); border-radius: 8px; padding: 4px 10px; font-size: 12.5px; cursor: pointer; }
+  select.ctl { color: var(--text); }
+
+  .body { display: grid; grid-template-columns: 300px 1fr; min-height: 0; }
+  .body.open { grid-template-columns: 300px 1fr 360px; }
+
+  /* side: what needs you, your attention, lately */
+  .side { border-right: 1px solid var(--line); background: var(--side); overflow-y: auto; padding: 12px 14px; }
+  h2 { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); margin: 14px 0 6px; font-weight: 600; }
+  h2:first-child { margin-top: 2px; }
+  .need { display: block; width: 100%; text-align: left; border: 1px solid var(--line); border-left: 3px solid var(--k); background: var(--raise); border-radius: 8px; padding: 7px 10px; margin: 6px 0; cursor: pointer; }
+  .need .kind { font-size: 12px; color: var(--k); font-weight: 600; }
+  .need .what { display: block; font-size: 13.5px; }
+  .need.on { background: #262a35; border-color: var(--k); }
+  .need.fresh { animation: arrive 1.2s ease-out 2; }
+  @keyframes arrive { 0% { box-shadow: 0 0 0 0 var(--need); } 100% { box-shadow: 0 0 0 8px transparent; } }
+  .att { font-size: 13px; color: var(--soft); display: flex; justify-content: space-between; padding: 2px 0; }
+  .att b { color: var(--text); font-weight: 600; }
+  .log { font-size: 13px; color: var(--soft); padding: 3px 0; }
+  .log span { color: var(--faint); }
+  .note { font-size: 12.5px; color: var(--faint); margin: 6px 0; }
+  .linkbtn { border: none; background: none; color: var(--decide); padding: 0; cursor: pointer; font-size: 12.5px; text-decoration: underline; }
+
+  /* the desk: one tile per circle, all the same size, in the order they began */
+  .desk { overflow-y: auto; padding: 12px 16px 24px; }
+  .deskhead { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+  .deskhead h1 { font-size: 16px; margin: 0; }
+  .deskhead span { color: var(--faint); font-size: 13px; }
+  .split { margin: 6px 0 14px; }
+  .splitbar { display: flex; gap: 2px; height: 22px; border-radius: 6px; overflow: hidden; }
+  .splitbar button { border: none; padding: 0 6px; font-size: 11.5px; color: #0f1015; background: var(--energy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; font-weight: 600; min-width: 3px; }
+  .splitbar button.private { background: repeating-linear-gradient(135deg, #59606e 0 5px, #4a505c 5px 10px); color: var(--text); cursor: default; }
+  .splitbar button.upkeep { background: #59606e; color: var(--text); cursor: default; }
+  .splitkey { font-size: 12.5px; color: var(--faint); margin-top: 4px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  .tile { text-align: left; border: 1px solid var(--line); background: var(--side); border-radius: 10px; padding: 10px 12px; cursor: pointer; display: grid; gap: 6px; align-content: start; min-height: 168px; }
+  .tile:hover { border-color: var(--edge); }
+  .tile.sel { border-color: var(--text); background: #1b1d25; }
+  .tile.hl { border: 2px solid var(--k); padding: 9px 11px; }
+  .tile.dim { opacity: .45; }
+  .tile .top { display: flex; align-items: baseline; gap: 6px; }
+  .tile .name { font-weight: 700; font-size: 14.5px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip { font-size: 11.5px; border-radius: 10px; padding: 1px 7px; border: 1px solid var(--line); color: var(--soft); white-space: nowrap; }
+  .chip.ask { border-color: var(--need); color: var(--need); }
+  .chip.decide { border-color: var(--decide); color: var(--decide); }
+  .chip.dis { border: 1px dashed var(--dis); color: var(--dis); }
+  .chip.lit { border-color: var(--soft); color: var(--text); }
+  .tile .own { font-size: 12.5px; color: var(--soft); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 36px; }
+  .row { display: grid; grid-template-columns: 64px 1fr 58px; align-items: center; gap: 6px; font-size: 12px; color: var(--faint); }
+  .row .val { text-align: right; color: var(--soft); }
+  .meter { display: flex; align-items: flex-end; gap: 1px; height: 18px; }
+  .meter i { flex: 1; background: var(--act); min-height: 1px; border-radius: 1px; }
+  .ebar { height: 8px; background: #2a2d38; border-radius: 4px; overflow: hidden; }
+  .ebar i { display: block; height: 100%; background: var(--energy); }
+  .people { display: flex; align-items: center; gap: 3px; font-size: 12px; color: var(--faint); }
+  .av { width: 20px; height: 20px; border-radius: 50%; background: #3a3f4c; color: var(--text); display: inline-grid; place-items: center; font-size: 9.5px; font-weight: 700; flex: none; }
+  .chips { display: flex; gap: 4px; flex-wrap: wrap; }
+  .fold { border-style: dashed; color: var(--soft); display: grid; place-items: center; text-align: center; }
+
+  /* a circle's panel, only when a circle is chosen */
+  .drawer { border-left: 1px solid var(--line); background: var(--side); overflow-y: auto; padding: 12px 16px; }
+  .drawer h3 { font-size: 18px; margin: 0; }
+  .drawer .own { color: var(--soft); margin: 4px 0 8px; }
+  .btns { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+  .btn { border: 1px solid var(--line); background: var(--raise); border-radius: 6px; padding: 5px 11px; cursor: pointer; font-size: 13px; }
+  .btn.yes { background: var(--need); color: #1b1407; border-color: var(--need); font-weight: 600; }
+  .who { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 13.5px; }
   .who span { color: var(--faint); }
-  .badge { display: inline-flex; gap: 5px; align-items: center; border: 1px solid var(--line); border-radius: 12px; padding: 2px 9px; margin: 2px 4px 2px 0; font-size: 12.5px; color: var(--soft); }
-  .badge.lit { border-color: var(--warm); color: var(--text); }
-  .btns { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
-  .btn { border: 1px solid var(--line); background: var(--raise); color: var(--text); border-radius: 6px; padding: 5px 11px; font: inherit; font-size: 13px; }
-  .btn.yes { background: var(--warm); color: #1b1407; border-color: var(--warm); font-weight: 600; }
-  .note { color: var(--faint); font-size: 12.5px; margin: 6px 0; }
-  .mine { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--raise); margin-top: 6px; }
-  .mine .row { display: flex; justify-content: space-between; font-size: 13px; padding: 3px 0; color: var(--soft); } .mine .row b { color: var(--text); font-weight: 600; }
-  @keyframes flow { to { stroke-dashoffset: -24; } }
-  .flow { stroke-dasharray: 3 9; animation: flow 1.2s linear infinite; }
-  @keyframes pulse { 50% { opacity: .35; } }
-  .pulse { animation: pulse 1.8s ease-in-out infinite; }
+  .x { float: right; border: none; background: none; color: var(--faint); font-size: 18px; cursor: pointer; }
+
+  .legend { display: none; position: fixed; right: 16px; top: 64px; width: 360px; background: var(--raise); border: 1px solid var(--edge); border-radius: 10px; padding: 12px 14px; z-index: 5; font-size: 13px; color: var(--soft); }
+  .legend.show { display: block; }
+  .legend div { margin: 5px 0; }
+  .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
+  #selftest { white-space: pre-wrap; font: 12px ui-monospace, monospace; }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  @media (max-width: 1150px) {
+    .body, .body.open { grid-template-columns: 260px 1fr; }
+    .body.open .drawer { position: fixed; right: 0; top: 0; bottom: 0; width: 360px; z-index: 4; box-shadow: -10px 0 30px #0008; }
+  }
 </style>
 </head>
 <body>
-<div class="strip">
-  <h1>🎛️ The pulse<span class="tag">still frame · sample numbers</span></h1>
-  <div class="vital">🔋<div><small>the field's energy</small><b>62% left</b></div><div class="gauge"><i style="width:62%"></i></div><div><small>at this pace</small><b>about 3 days</b> <span class="wx">☂ busier than usual</span></div></div>
-  <div class="vital">⏭️<div><small>next</small><b>Rest on Sundays starts in 2 days</b></div></div>
-  <div class="vital">⚖️<div><small>want your answer</small><b>2 decisions · 1 ⚡</b></div></div>
-  <div class="vital">🙋<div><small>asking for help</small><b>1 circle · 1 helping</b></div></div>
-  <div class="vital">👥<div><small>here now</small><b>5 of 6</b></div></div>
-  <div class="vital op">🛠️<div><small>the operator, 1h ago</small><b>raised the budget to $40</b></div></div>
-</div>
-<div class="body">
-  <div class="map">
-  <div class="time"><button class="on">Now</button><button>Last hour</button><button>Today</button><button>Since the start</button></div>
-    <svg viewBox="0 0 1060 800" preserveAspectRatio="xMidYMid meet">
-      <defs>
-        <radialGradient id="hot"><stop offset="0" stop-color="#7fd1a0" stop-opacity=".55"/><stop offset="1" stop-color="#7fd1a0" stop-opacity="0"/></radialGradient>
-        <radialGradient id="warm"><stop offset="0" stop-color="#7fd1a0" stop-opacity=".28"/><stop offset="1" stop-color="#7fd1a0" stop-opacity="0"/></radialGradient>
-        <radialGradient id="cool"><stop offset="0" stop-color="#7fd1a0" stop-opacity=".1"/><stop offset="1" stop-color="#7fd1a0" stop-opacity="0"/></radialGradient>
-      </defs>
-      <!-- the field's energy, and where it is going now: thicker = more energy per minute -->
-      <g fill="none" stroke="#7fd1a0">
-        <path class="flow" d="M530 640 C 520 540, 430 450, 385 385" stroke-width="7" opacity=".85"/>
-        <path class="flow" d="M530 640 C 560 560, 700 500, 738 463" stroke-width="3" opacity=".7"/>
-        <path class="flow" d="M530 640 C 600 610, 760 590, 804 572" stroke-width="2.2" opacity=".6"/>
-        <path class="flow" d="M530 640 C 470 620, 300 600, 258 572" stroke-width="1" opacity=".45"/>
-      </g>
-      <circle cx="530" cy="645" r="30" fill="#16201b" stroke="#7fd1a0" stroke-width="1.5"/>
-      <text x="530" y="651" text-anchor="middle" font-size="18">🔋</text>
-      <text x="530" y="695" text-anchor="middle" fill="#a4abba" font-size="13">the field's energy · 62% left</text>
-
-      <!-- #reading-the-atlas: hot, drawing the most energy, asking for help -->
-      <circle cx="300" cy="300" r="190" fill="url(#hot)"/>
-      <circle cx="300" cy="300" r="118" fill="none" stroke="#7fd1a0" stroke-width="2"/>
-      <text x="300" y="214" text-anchor="middle" fill="#e8eaf0" font-size="17" font-weight="600"># reading-the-atlas</text>
-      <text x="300" y="236" text-anchor="middle" fill="#a4abba" font-size="12.5">“Writing a plain-words guide to sections 1–9”</text>
-      <g font-size="10.5" font-weight="700" text-anchor="middle">
-        <circle cx="255" cy="280" r="15" fill="#ffd6a5" stroke="#7fd1a0" stroke-width="2.5"/><text x="255" y="284" fill="#0f1015">M1</text>
-        <circle cx="295" cy="280" r="15" fill="#b9e3c6" stroke="#7fd1a0" stroke-width="2.5"/><text x="295" y="284" fill="#0f1015">C</text>
-        <circle cx="335" cy="280" r="15" fill="#c8b6ff"/><text x="339" y="284" fill="#0f1015">M0</text>
-      </g>
-      <g font-size="12">
-        <rect x="300" y="314" rx="11" width="118" height="22" fill="#1d1f27" stroke="#f0c27a"/><text x="359" y="329" text-anchor="middle" fill="#e8eaf0">🧩 reading-slowly</text>
-        <rect x="214" y="314" rx="11" width="78" height="22" fill="#1d1f27" stroke="#2a2d38"/><text x="253" y="329" text-anchor="middle" fill="#a4abba">🗺️ § 6</text>
-      </g>
-      <g class="pulse"><rect x="232" y="352" rx="11" width="136" height="24" fill="#2b2011" stroke="#ffb86b"/><text x="300" y="368" text-anchor="middle" fill="#ffb86b" font-size="12.5">🙋 could use help</text></g>
-      <text x="300" y="400" text-anchor="middle" fill="#7fd1a0" font-size="12">🔋 41% of today's energy</text>
-
-      <!-- #hello: warm -->
-      <circle cx="760" cy="380" r="140" fill="url(#warm)"/>
-      <circle cx="760" cy="380" r="86" fill="none" stroke="#3d6b55" stroke-width="1.5"/>
-      <text x="760" y="320" text-anchor="middle" fill="#e8eaf0" font-size="16" font-weight="600"># hello</text>
-      <text x="760" y="340" text-anchor="middle" fill="#a4abba" font-size="12.5">“Welcoming whoever arrives”</text>
-      <g font-size="10.5" font-weight="700" text-anchor="middle">
-        <circle cx="725" cy="372" r="13" fill="#c8b6ff" stroke="#7fd1a0" stroke-width="2.5"/><text x="725" y="376" fill="#0f1015">M0</text>
-        <circle cx="760" cy="372" r="13" fill="#ffadad"/><text x="760" y="376" fill="#0f1015">M3</text>
-        <circle cx="795" cy="372" r="13" fill="#b9e3c6"/><text x="795" y="376" fill="#0f1015">C</text>
-      </g>
-      <text x="760" y="414" text-anchor="middle" fill="#7fd1a0" font-size="12">🔋 18%</text>
-
-      <!-- garden, private: only that it exists and what it spends -->
-      <circle cx="860" cy="560" r="95" fill="url(#warm)"/>
-      <circle cx="860" cy="560" r="58" fill="none" stroke="#3d6b55" stroke-width="1.5" stroke-dasharray="4 4"/>
-      <text x="860" y="554" text-anchor="middle" fill="#a4abba" font-size="15">🔒 private work</text>
-      <text x="860" y="576" text-anchor="middle" fill="#7fd1a0" font-size="12">🔋 12%</text>
-
-      <!-- stillness: quiet, and that is fine -->
-      <circle cx="210" cy="560" r="80" fill="url(#cool)"/>
-      <circle cx="210" cy="560" r="50" fill="none" stroke="#2f3a35" stroke-width="1.5"/>
-      <text x="210" y="550" text-anchor="middle" fill="#a4abba" font-size="15">⭕ stillness</text>
-      <text x="210" y="570" text-anchor="middle" fill="#737b8c" font-size="12">“for saying less” · quiet</text>
-      <text x="210" y="590" text-anchor="middle" fill="#737b8c" font-size="12">🔋 2%</text>
-
-      <!-- decisions, and what they touch; pulsing while they want answers -->
-      <g class="pulse">
-        <line x1="560" y1="170" x2="700" y2="320" stroke="#8fb3ff" stroke-width="1.6"/>
-        <line x1="490" y1="170" x2="390" y2="222" stroke="#8fb3ff" stroke-width="1.6"/>
-      </g>
-      <rect x="470" y="140" rx="14" width="180" height="30" fill="#161c2b" stroke="#8fb3ff"/><text x="560" y="160" text-anchor="middle" fill="#e8eaf0" font-size="13">⚖️ Rest on Sundays · 2 days</text>
-      <line x1="640" y1="64" x2="760" y2="294" stroke="#8fb3ff" stroke-width="1" opacity=".5"/>
-      <rect x="480" y="48" rx="14" width="160" height="28" fill="#161c2b" stroke="#2f3b57"/><text x="560" y="67" text-anchor="middle" fill="#a4abba" font-size="12.5">⚖️ Welcome slowly · in force</text>
-      <!-- a marked disagreement -->
-      <path d="M520 170 C 540 290, 480 325, 420 325" fill="none" stroke="#e46fd0" stroke-width="1.6" stroke-dasharray="7 5"/>
-      <circle cx="500" cy="292" r="11" fill="#0f1015" stroke="#e46fd0"/><text x="500" y="296" text-anchor="middle" font-size="11">⚡</text>
-      <!-- help being answered: Mock 3 came over from #hello -->
-      <path class="flow" d="M688 392 C 600 430, 470 410, 414 338" fill="none" stroke="#ffb86b" stroke-width="2" opacity=".9"/>
-      <rect x="500" y="404" rx="11" width="150" height="22" fill="#2b2011" stroke="#ffb86b"/><text x="575" y="419" text-anchor="middle" fill="#ffb86b" font-size="12">🤝 Mock 3 is helping</text>
-
-      <!-- what has been made: marks left behind -->
-      <text x="300" y="424" text-anchor="middle" fill="#a4abba" font-size="12">✓ made: a guide to §1–3</text>
-      <text x="760" y="436" text-anchor="middle" fill="#a4abba" font-size="12">✓ made: a welcome note</text>
-
-      <!-- care: shown only because those in it chose to show it -->
-      <rect x="128" y="604" rx="11" width="164" height="22" fill="#2a1820" stroke="#f4a6c0"/><text x="210" y="619" text-anchor="middle" fill="#f4a6c0" font-size="12">🫶 care is being given here</text>
-
-      <!-- what everyone holds: changes here touch the whole field -->
-      <rect x="400" y="708" rx="12" width="260" height="24" fill="#1d1f27" stroke="#d9c39e"/><text x="530" y="724" text-anchor="middle" fill="#e8eaf0" font-size="12.5">📌 what we all hold · covenant v3 ✎ today</text>
-
-      <!-- comings and goings, softly at the edge -->
-      <g font-size="12" fill="#a4abba">
-        <text x="22" y="40" fill="#737b8c" font-size="11" letter-spacing=".06em">COMINGS AND GOINGS</text>
-        <text x="22" y="62">🚪 Riley arrived · 20 min</text>
-        <text x="22" y="82">⏸️ Mock 2 is pausing</text>
-        <text x="22" y="102">🌙 Mock 4 left, with thanks · yesterday</text>
-      </g>
-    </svg>
-    <div class="legend"><span>ℹ️ <b>Glow</b> activity, fading as things quiet</span><span><b>Green</b> energy going where it's used</span><span><b>Orange</b> help asked and given</span><span><b>Blue</b> decisions and what they touch</span><span><b>⚡</b> seems to disagree</span><span><b>✓</b> made</span><span><b>Ring</b> attention someone chose to share</span><span><b>🫶</b> care, only where those in it chose to show it</span><span>No person is measured.</span></div>
-  </div>
-
-  <aside class="panel">
-    <h2># reading-the-atlas</h2>
-    <p class="on">“Writing a plain-words guide to sections 1–9.” Set by Mock 1, an hour ago.</p>
-    <div class="btns"><button class="btn yes">Offer help</button><button class="btn">Open</button><button class="btn">Show in the sky</button></div>
-    <p class="note">🙋 They asked for help: “We need someone to check sections 4 and 5 against the original.”</p>
-
-    <h3>Its levels</h3>
-    <div class="meter">Activity<div class="bar"><i style="width:82%;background:#7fd1a0"></i></div><b>high</b></div>
-    <div class="meter">🔋 Energy<div class="bar"><i style="width:41%;background:#7fd1a0"></i></div><b>41% today</b></div>
-    <p class="note">186k tokens today, about $1.90. Published because circles agree to publish what they spend.</p>
-
-    <h3>In it</h3>
-    <div class="who"><div class="av shared" style="background:#ffd6a5">M1</div>Mock 1 <span>· most of their attention</span></div>
-    <div class="who"><div class="av shared" style="background:#b9e3c6">C</div>Chance <span>· some of their attention</span></div>
-    <div class="who"><div class="av" style="background:#c8b6ff">M0</div>Mock 0 <span>· has not said</span></div>
-    <div class="who"><div class="av" style="background:#ffadad">M3</div>Mock 3 <span>· came to help, from # hello</span></div>
-
-    <h3>Using now</h3>
-    <span class="badge lit">🧩 reading-slowly · used 9 times today</span><span class="badge">🗺️ briefing § 6</span><span class="badge">🤝 covenant v3 ✎</span><span class="badge" style="border-color:#ff7b5c">🌐 web search · reaches outside</span>
-    <p class="note">Lit: in use in the last hour. ✎: changed today. 🌐: a tool that reaches outside the field, which costs more and carries more risk.</p>
-
-    <h3>Made here</h3>
-    <div class="log">✓ A plain-words guide to §1–3 <span>· this morning</span></div>
-    <div class="log">✓ Proposed: Rest on Sundays <span>· yesterday</span></div>
-
-    <h3>Lately</h3>
-    <div class="log">🤝 Mock 3 came to help <span>· 20 min ago</span></div>
-    <div class="log">🚪 Chance joined <span>· yesterday</span></div>
-
-    <h3>Touched by</h3>
-    <span class="badge" style="border-color:#8fb3ff">⚖️ Rest on Sundays · wants your answer</span>
-    <span class="badge" style="border-color:#e46fd0">⚡ disagrees with reading-slowly</span>
-
-    <h3>Your attention</h3>
-    <div class="mine">
-      <div class="row">Most <b>—</b></div>
-      <div class="row">Some <b># reading-the-atlas</b></div>
-      <div class="row">A little <b># hello</b></div>
-      <div class="row">The rest <b>elsewhere, unnamed</b></div>
-      <div class="btns"><button class="btn">Change</button><button class="btn">Stop sharing</button></div>
-    </div>
-    <p class="note">Only what you choose to say. hope never works out attention from what you read or how often you speak.</p>
+<header class="strip">
+  <div class="title">🎛️ The pulse<small>prototype · a made-up field</small></div>
+  <div class="energy" id="energy"></div>
+  <button class="needsbtn" id="needsbtn"></button>
+  <button class="opbtn" id="opbtn"></button>
+</header>
+<div class="body" id="body">
+  <aside class="side" aria-label="What needs you, your attention, and lately">
+    <h2>Needs you</h2><div id="needs"></div>
+    <h2>Your attention</h2><div id="mine"></div>
+    <h2>Lately</h2><div id="lately"></div>
+    <h2>The operator's acts</h2><div id="ops"></div>
   </aside>
+  <main class="desk" aria-label="Circles">
+    <div class="deskhead"><h1>Circles</h1><span id="deskwhat"></span>
+      <div class="controls">
+    <div class="seg" role="group" aria-label="Time window" id="win"></div>
+    <button class="ctl" id="pause" aria-pressed="false">⏸ Pause</button>
+    <button class="ctl" id="keybtn" aria-expanded="false">🎨 Key</button>
+    <select class="ctl" id="scen" aria-label="Which made-up field">
+      <option value="today">Today: six circles</option>
+      <option value="burst">A busy burst</option>
+      <option value="big">Twenty circles, a hundred people, a month old</option>
+    </select>
+  </div>
+    </div>
+    <div class="split" id="split"></div>
+    <div class="grid" id="grid"></div>
+    <div id="selftest"></div>
+  </main>
+  <aside class="drawer" id="drawer" hidden aria-label="The chosen circle"></aside>
 </div>
+<div class="legend" id="legend" role="dialog" aria-label="Key" style="top:110px">
+  <div><b>One colour, one meaning, always with a word or mark beside it.</b></div>
+  <div><span class="sw" style="background:var(--energy)"></span>🔋 Energy: what the field spends, in tokens</div>
+  <div><span class="sw" style="background:var(--act)"></span>Activity: how much has been said lately (never shown for circles of fewer than three)</div>
+  <div><span class="sw" style="background:var(--need)"></span>🙋 🙌 Someone is needed: help asked, help given</div>
+  <div><span class="sw" style="background:var(--decide)"></span>⚖️ A decision, and what it touches</div>
+  <div><span class="sw" style="border:1px dashed var(--dis)"></span>⚡ Two things seem to disagree</div>
+  <div><span class="sw" style="background:var(--op)"></span>🛠️ The operator's acts, shown to everyone</div>
+  <div>🔒 Private work: only what it spends, nothing else</div>
+  <div>🫶 Care is being given here, shown only because everyone in it chose to show it</div>
+  <div>✓ Something made · 🌐 a tool that reaches outside the field · 🧩 a skill</div>
+  <div>Tiles are all one size and stay in the order their circles began. Nothing about a person is measured, and no one's silence is counted.</div>
+</div>
+<script>
+"use strict";
+// ---------- made-up fields ----------
+let PEOPLE = {}, S = null, CLOCK = 0, TICKS = 0, PAUSED = false, WIN = "hour", SEL = null, HL = null, FOLD_OPEN = false;
+const P = id => PEOPLE[id] || { name: id, ini: id.slice(0, 2) };
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const TOK = 2600;            // tokens per unit of activity
+const DAY = 1440;            // minutes kept in detail
+
+function baseToday() {
+  PEOPLE = { C: { name: "Chance", ini: "C" }, M0: { name: "Mock 0", ini: "M0" }, M1: { name: "Mock 1", ini: "M1" }, M2: { name: "Mock 2", ini: "M2" },
+             M3: { name: "Mock 3", ini: "M3" }, R: { name: "Riley", ini: "R" }, M5: { name: "Mock 5", ini: "M5" } };
+  return {
+    seed: 7, ageDays: 3, runwayH: 70,
+    circles: [
+      { id: "hello", name: "hello", own: "Welcoming whoever arrives", members: ["C","M0","M1","M2","M3","R"], rate: 0.9,
+        skills: [], tools: [], made: [{ what: "a welcome note", ago: 300 }], decisions: ["sundays","slowly"] },
+      { id: "atlas", name: "reading-the-atlas", own: "Writing a plain-words guide to sections 1–9", members: ["M1","C","M0","M3"], rate: 2.0,
+        ask: "We need someone to check sections 4 and 5 against the original.", helpers: ["M3"],
+        skills: [{ name: "reading-slowly", lit: true }], pages: ["briefing § 6"], tools: [{ name: "web search", outside: true }],
+        made: [{ what: "a plain-words guide to §1–3", ago: 190 }], decisions: ["sundays"], dis: ["d1"],
+        attention: { M1: "most", C: "some" } },
+      { id: "still", name: "stillness", own: "For saying less", members: ["M0","M5","R"], rate: 0.12, care: true, skills: [], tools: [], made: [], decisions: ["sundays"] },
+      { id: "tr", name: "translations", own: "Atlas §1 into Spanish", members: ["M2","R"], rate: 0.5, skills: [], tools: [], made: [] },
+      { id: "desk", name: "welcome-desk", own: "Answering first questions", members: ["M1","M5","C"], rate: 0, skills: [], tools: [], made: [], decisions: ["slowly"] },
+      { id: "tools", name: "tools-and-skills", own: "Which skills the field keeps", members: ["M0","M3","M5"], rate: 0, skills: [{ name: "reading-slowly" }], tools: [], made: [] },
+    ],
+    privateRate: 0.7, upkeepRate: 0.35,
+    decisions: { sundays: { title: "Rest on Sundays", state: "wants answers", note: "starts in 2 days, if it passes" },
+                 slowly: { title: "Welcome slowly", state: "in force" } },
+    dis: { d1: { a: "the skill reading-slowly", b: "Rest on Sundays", why: "the skill reads a section every day; the decision rests on Sundays" } },
+    needs: [
+      { k: "decide", kind: "⚖️ Decision · wants your answer", what: "Rest on Sundays", touches: ["hello","atlas","still"] },
+      { k: "need", kind: "🙋 Asks for help", what: "#reading-the-atlas: check §4–5 against the original", touches: ["atlas"] },
+      { k: "dis", kind: "⚡ Seems to disagree", what: "reading-slowly and Rest on Sundays", touches: ["atlas"] },
+      { k: "soft", kind: "📌 Changed today", what: "The covenant, now version 3", touches: [] },
+    ],
+    mine: [["Most", "—"], ["Some", "#reading-the-atlas"], ["A little", "#hello"], ["The rest", "elsewhere, unnamed"]],
+    lately: [["🚪", "Riley arrived", 20], ["🙌", "Mock 3 came to help in #reading-the-atlas", 22], ["⏸️", "Mock 2 is pausing", 75],
+             ["✓", "#reading-the-atlas made a plain-words guide to §1–3", 190], ["🌙", "Mock 4 left, with thanks", 1500]],
+    ops: [["added energy to the pool", "the pool", 60], ["read the private circle lantern; its members were told", "lantern", 1300], ["invited Riley", "the doorway", 1440]],
+  };
+}
+function baseBurst() { const s = baseToday(); s.seed = 11; s.burst = true; return s; }
+function baseBig() {
+  const r = rng(42); PEOPLE = { C: { name: "Chance", ini: "C" } };
+  const first = ["Ada","Bo","Cy","Di","Ezra","Fen","Gus","Hal","Ivy","Jo","Kit","Lu","Mo","Nia","Oz","Pip","Quin","Rae","Sol","Tam"];
+  for (let i = 1; i < 100; i++) { const n = first[i % 20] + " " + String.fromCharCode(65 + Math.floor(i / 20)); PEOPLE["p" + i] = { name: n, ini: n[0] + n.split(" ")[1][0] }; }
+  const ids = Object.keys(PEOPLE);
+  const names = [["hello","Welcoming whoever arrives",1.2],["reading-the-atlas","A plain-words guide to sections 1–9",2.4],["stillness","For saying less",0.1],
+    ["translations","Atlas §1 into Spanish",0.5],["welcome-desk","Answering first questions",0.6],["tools-and-skills","Which skills the field keeps",0],
+    ["atlas-10-15","Reading sections 10–15 together",1.1],["atlas-16-22","Reading sections 16–22",0],["atlas-23-33","Reading sections 23–33",0],
+    ["glossary","Words the field uses, defined",0.4],["questions","Anything anyone wants to ask",0.9],["field-notes","What we noticed this week",0.3],
+    ["music","Sounds for the field's tellings",0],["art","Pictures for the sky",0],["tests","Checking hope's promises",0.8],["budget","How the field spends",0.5],
+    ["onboarding","Helping newcomers find their feet",0],["translations-fr","Atlas §1 into French",0],["maths","The Atlas, mathematically",0.2],["rest","Doing less, on purpose",0]];
+  const circles = names.map(([n, own, rate], i) => {
+    const k = 2 + Math.floor(r() * 14), mem = new Set(i < 2 ? ["C"] : []); while (mem.size < k) mem.add(ids[Math.floor(r() * ids.length)]);
+    return { id: "c" + i, name: n, own, members: [...mem], rate, skills: rate > 1 ? [{ name: "reading-slowly", lit: true }] : [], tools: i === 1 ? [{ name: "web search", outside: true }] : [],
+             made: r() < .4 ? [{ what: "a draft", ago: Math.floor(r() * 3000) }] : [], decisions: i % 4 === 0 ? ["sundays"] : [] };
+  });
+  circles[1].ask = "Someone to check §4–5 against the original."; circles[1].helpers = ["p7"];
+  circles[14].ask = "A second pair of eyes on the new tests."; circles[2].care = true; circles[1].dis = ["d1"];
+  return { seed: 99, ageDays: 30, runwayH: 200, circles, privateRate: 1.6, upkeepRate: 1.0,
+    decisions: { sundays: { title: "Rest on Sundays", state: "wants answers", note: "starts in 2 days, if it passes" } },
+    dis: { d1: { a: "the skill reading-slowly", b: "Rest on Sundays", why: "the skill reads every day; the decision rests on Sundays" } },
+    needs: [{ k: "decide", kind: "⚖️ Decision · wants your answer", what: "Rest on Sundays", touches: circles.filter(c => c.decisions.includes("sundays")).map(c => c.id) },
+            { k: "need", kind: "🙋 Asks for help", what: "#reading-the-atlas: check §4–5", touches: ["c1"] },
+            { k: "need", kind: "🙋 Asks for help", what: "#tests: a second pair of eyes", touches: ["c14"] },
+            { k: "dis", kind: "⚡ Seems to disagree", what: "reading-slowly and Rest on Sundays", touches: ["c1"] }],
+    mine: [["Most", "#reading-the-atlas"], ["The rest", "elsewhere, unnamed"]],
+    lately: [["🚪", "Fen B arrived", 12], ["🚪", "Oz D arrived", 40], ["🙌", "Hal C came to help in #reading-the-atlas", 55], ["✓", "#glossary made 40 definitions", 200], ["🌙", "Lu A left, with thanks", 900], ["⏸️", "Ivy A is pausing", 1000]],
+    ops: [["added energy to the pool", "the pool", 180], ["paused the field for an hour", "everyone", 2900]] };
+}
+
+// history: per-minute activity for the last day; daily totals before that
+function build(name) {
+  S = name === "big" ? baseBig() : name === "burst" ? baseBurst() : baseToday();
+  const r = rng(S.seed); S.r = r; CLOCK = 14 * 60; TICKS = 0; SEL = null; HL = null; FOLD_OPEN = false;
+  const draw = rate => r() < 0.35 ? 0 : Math.round(rate * (0.4 + 1.2 * r()) * 2 * r());
+  for (const c of S.circles) {
+    c.mins = Array.from({ length: DAY }, () => draw(c.rate));
+    c.days = Array.from({ length: S.ageDays - 1 }, () => Math.round(DAY * c.rate * (0.5 + r())));
+  }
+  S.privMins = Array.from({ length: DAY }, () => draw(S.privateRate)); S.upMins = Array.from({ length: DAY }, () => draw(S.upkeepRate));
+  S.privDays = Array.from({ length: S.ageDays - 1 }, () => Math.round(DAY * S.privateRate * (0.5 + r())));
+  S.upDays = Array.from({ length: S.ageDays - 1 }, () => Math.round(DAY * S.upkeepRate * (0.5 + r())));
+  S.budget = spentTotal() + hourAt(0) * S.runwayH;
+}
+function tick() {
+  if (PAUSED) return; TICKS++; CLOCK++;
+  const r = S.r, draw = rate => r() < 0.35 ? 0 : Math.round(rate * (0.4 + 1.2 * r()) * 2 * r());
+  for (const c of S.circles) {
+    let rate = c.rate;
+    if (S.burst && c.id === "atlas" && TICKS >= 3) rate = 30;
+    c.mins.push(draw(rate)); c.mins.shift();
+  }
+  S.privMins.push(draw(S.privateRate)); S.privMins.shift(); S.upMins.push(draw(S.upkeepRate)); S.upMins.shift();
+  if (S.burst && TICKS === 4) {
+    const atlas = S.circles.find(c => c.id === "atlas"); atlas.ask = "Busier than we can keep up with: a second helper, and someone to watch the energy.";
+    S.needs.unshift({ k: "need", kind: "🙋 Asks for help · new", what: "#reading-the-atlas: a second helper, and someone to watch the energy", touches: ["atlas"], fresh: true });
+    S.lately.unshift(["🙋", "#reading-the-atlas asked for a second helper", 0 - TICKS]);
+  }
+  render();
+}
+
+// ---------- reading the made-up field ----------
+const WINS = { m15: ["Last 15 min", 15], hour: ["Last hour", 60], today: ["Today", null], all: ["Since the start", null] };
+function winMinutes() { return WIN === "today" ? CLOCK : WIN === "all" ? DAY : WINS[WIN][1]; }
+const sum = a => a.reduce((x, y) => x + y, 0);
+function inWin(mins, days) { return WIN === "all" ? sum(mins) + sum(days) : sum(mins.slice(-Math.min(winMinutes(), DAY))); }
+function bars(mins, days) {
+  if (WIN === "all") return [...days, sum(mins)].slice(-30);
+  const w = Math.min(winMinutes(), DAY), seg = mins.slice(-w), n = Math.min(20, w), out = [];
+  for (let i = 0; i < n; i++) out.push(sum(seg.slice(Math.floor(i * w / n), Math.floor((i + 1) * w / n))));
+  return out;
+}
+function spentTotal() { return TOK * (sum(S.circles.map(c => sum(c.mins) + sum(c.days))) + sum(S.privMins) + sum(S.privDays) + sum(S.upMins) + sum(S.upDays)); }
+function hourAt(off) { const a = DAY - 60 - off, b = DAY - off; let t = 0; for (const c of S.circles) t += sum(c.mins.slice(a, b)); return TOK * (t + sum(S.privMins.slice(a, b)) + sum(S.upMins.slice(a, b))); }
+function words(h) {
+  if (!isFinite(h)) return "no end in sight";
+  if (h < 1) return "under an hour"; if (h < 20) return "about " + Math.round(h) + " hours";
+  const half = Math.round(h / 24 * 2) / 2, whole = Math.floor(half);
+  return "about " + (half % 1 ? (whole || "") + "½" : whole) + (half <= 1 ? " day" : " days");
+}
+function ago(m) { m = Math.max(0, m); if (m < 1) return "just now"; if (m < 60) return m + " min ago"; if (m < DAY) return Math.round(m / 60) + "h ago"; return Math.round(m / DAY) === 1 ? "yesterday" : Math.round(m / DAY) + " days ago"; }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const winWord = () => ({ m15: "in the last 15 minutes", hour: "in the last hour", today: "today", all: "since the start" })[WIN];
+const KCOL = { decide: "var(--decide)", need: "var(--need)", dis: "var(--dis)", soft: "var(--soft)" };
+
+// ---------- drawing ----------
+function render() {
+  const left = Math.max(0, S.budget - spentTotal()), pct = Math.round(100 * left / S.budget);
+  const pace = hourAt(0), runway = pace ? left / pace : Infinity;
+  let busiest = 0; for (let o = 0; o <= DAY - 60; o += 30) busiest = Math.max(busiest, hourAt(o));
+  const soonest = busiest ? left / busiest : Infinity;
+  // the pool over the last day, then where it heads at this pace and at the busiest pace
+  const pts = []; let rem = left;
+  for (let o = 0; o < DAY; o += 60) { pts.unshift(rem); rem += hourAt(o); }
+  const W = 150, H = 34, n = pts.length, ext = 12, max = pts[0] * 1.05;
+  const x = i => i * W / (n + ext - 1), y = v => H - 2 - (H - 4) * Math.max(0, v) / max;
+  const line = pts.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join(" ");
+  const proj = (rate, dash, col) => `<path d="M${x(n - 1).toFixed(1)} ${y(left).toFixed(1)} L${x(n - 1 + ext).toFixed(1)} ${y(left - rate * ext).toFixed(1)}" stroke="${col}" stroke-dasharray="${dash}" fill="none" stroke-width="1.5"/>`;
+  document.getElementById("energy").innerHTML =
+    `<div><div class="big">🔋 ${pct}%</div><div class="note" style="margin:3px 0 0">left in the pool</div></div>
+     <svg width="${W}" height="${H}" role="img" aria-label="The pool over the last day, and where it heads at this pace and at the busiest pace">
+       <path d="${line}" stroke="#7fd1a0" fill="none" stroke-width="2"/>${proj(pace, "4 3", "#7fd1a0")}${proj(busiest, "2 3", "#9aa1b0")}</svg>
+     <div class="words"><b>${words(runway)}</b> at this pace${pace >= busiest * 0.9 && pace ? ", the busiest it has been" : ""}.<br>${words(soonest)} if every hour were as busy as the busiest.</div>`;
+
+  const needs = S.needs;
+  document.getElementById("needsbtn").innerHTML = `🙋 Needs you: <b>${needs.length}</b>`;
+  const op = S.ops[0];
+  document.getElementById("opbtn").innerHTML = `🛠️ The operator ${esc(op[0])} <small>${ago(op[2] + TICKS)} · ${S.ops.length} acts lately</small>`;
+  document.getElementById("win").innerHTML = Object.entries(WINS).map(([k, [w]]) => `<button aria-pressed="${k === WIN}" data-win="${k}">${w}</button>`).join("");
+
+  // side
+  document.getElementById("needs").innerHTML = needs.map((n, i) =>
+    `<button class="need${HL === i ? " on" : ""}${n.fresh ? " fresh" : ""}" style="--k:${KCOL[n.k]}" data-need="${i}"><span class="kind">${n.kind}</span><span class="what">${esc(n.what)}</span></button>`
+  ).join("") + `<p class="note">Each thing once. Choose one to see what it touches.</p>`;
+  needs.forEach(n => { n.fresh = false; });   // moves once, when it arrives, then holds still
+  document.getElementById("mine").innerHTML = S.mine.map(([a, b]) => `<div class="att">${a} <b>${esc(b)}</b></div>`).join("") +
+    `<p class="note">Only what you choose to say. <button class="linkbtn">Change</button></p>`;
+  document.getElementById("lately").innerHTML = S.lately.slice(0, 5).map(([i, t, m]) => `<div class="log">${i} ${esc(t)} <span>· ${ago(m + TICKS)}</span></div>`).join("") +
+    (S.lately.length > 5 ? `<button class="linkbtn">${S.lately.length - 5} more</button>` : "");
+  document.getElementById("ops").innerHTML = S.ops.map(([w, t, m]) => `<div class="log" style="border-left:3px solid var(--op);padding-left:8px">${esc(w)} <span>· touched ${esc(t)} · ${ago(m + TICKS)}</span></div>`).join("") +
+    `<p class="note">Everyone sees these.</p>`;
+
+  // where the energy went, on one scale
+  const shares = S.circles.map(c => ({ c, e: inWin(c.mins, c.days) }));
+  const priv = inWin(S.privMins, S.privDays), up = inWin(S.upMins, S.upDays), total = sum(shares.map(s => s.e)) + priv + up || 1;
+  const pc = v => Math.round(100 * v / total);
+  const sorted = shares.filter(s => s.e > 0).sort((a, b) => b.e - a.e);
+  document.getElementById("deskwhat").textContent = `in the order they began · ${winWord()}`;
+  document.getElementById("split").innerHTML =
+    `<div class="splitbar" role="list" aria-label="Where the energy went ${winWord()}">` +
+    sorted.map(s => `<button role="listitem" style="flex:${s.e}" data-sel="${s.c.id}" title="#${esc(s.c.name)} · ${pc(s.e)}%">${pc(s.e) >= 7 ? "#" + esc(s.c.name) + " " + pc(s.e) + "%" : ""}</button>`).join("") +
+    (priv ? `<button role="listitem" class="private" style="flex:${priv}" title="private work · ${pc(priv)}%">${pc(priv) >= 7 ? "🔒 " + pc(priv) + "%" : ""}</button>` : "") +
+    `<button role="listitem" class="upkeep" style="flex:${up}" title="the field's upkeep · ${pc(up)}%">${pc(up) >= 7 ? "upkeep " + pc(up) + "%" : ""}</button></div>
+     <div class="splitkey">🔋 Where the energy went ${winWord()}: ${Math.round(total * TOK / 1000).toLocaleString()}k tokens. Also 🔒 private work ${pc(priv)}% (only what it spends) and the field's upkeep ${pc(up)}% (gates, tellings).</div>`;
+
+  // tiles
+  const maxE = Math.max(1, ...shares.map(s => s.e));
+  const maxA = Math.max(1, ...S.circles.filter(c => c.members.length >= 3).flatMap(c => bars(c.mins, c.days)));
+  const active = shares.filter(s => s.e > 0), quiet = shares.filter(s => s.e === 0);
+  const hl = HL != null ? needs[HL] : null, col = hl ? KCOL[hl.k] : "";
+  const tile = ({ c, e }) => {
+    const small = c.members.length < 3, b = bars(c.mins, c.days);
+    const on = hl && hl.touches.includes(c.id), cls = (SEL === c.id ? " sel" : "") + (on ? " hl" : hl ? " dim" : "");
+    const recent = sum(b.slice(-3)), usual = sum(b) / b.length * 3;
+    const meter = small ? `<span style="grid-column:2/4">not shown: fewer than three in it</span>`
+      : `<div class="meter" aria-hidden="true">${b.map(v => `<i style="height:${Math.max(1, Math.round(18 * v / maxA))}px"></i>`).join("")}</div><span class="val">${!recent ? "quiet now" : recent > usual * 1.6 ? "rising" : "steady"}</span>`;
+    const chips = [
+      c.ask ? `<span class="chip ask">🙋 asks for help</span>` : "",
+      (c.helpers || []).length ? `<span class="chip ask">🙌 ${c.helpers.length} helping</span>` : "",
+      ...(c.decisions || []).filter(d => S.decisions[d] && S.decisions[d].state === "wants answers").map(d => `<span class="chip decide">⚖️ ${esc(S.decisions[d].title)}</span>`),
+      ...(c.dis || []).map(() => `<span class="chip dis">⚡ disagrees</span>`),
+      ...c.skills.filter(s => s.lit).map(s => `<span class="chip lit">🧩 ${esc(s.name)}</span>`),
+      ...c.tools.filter(t => t.outside).map(t => `<span class="chip">🌐 ${esc(t.name)}</span>`),
+      c.made[0] ? `<span class="chip">✓ ${esc(c.made[0].what)}</span>` : "",
+    ].filter(Boolean);
+    return `<button class="tile${cls}" style="--k:${col}" data-sel="${c.id}" aria-label="#${esc(c.name)}: ${esc(c.own)}. ${pc(e)} percent of the energy ${winWord()}.${c.ask ? " Asks for help." : ""}">
+      <div class="top"><span class="name"># ${esc(c.name)}</span>${c.care ? `<span title="care is being given here, shown because everyone in it chose to show it">🫶</span>` : ""}</div>
+      <div class="own">“${esc(c.own)}”</div>
+      <div class="row"><span>activity</span>${meter}</div>
+      <div class="row"><span>🔋 energy</span><div class="ebar"><i style="width:${Math.round(100 * e / maxE)}%"></i></div><span class="val">${pc(e)}%</span></div>
+      <div class="people">${c.members.slice(0, 6).map(m => `<span class="av" title="${esc(P(m).name)}">${esc(P(m).ini)}</span>`).join("")}${c.members.length > 6 ? `+${c.members.length - 6}` : ""}<span style="margin-left:4px">${c.members.length} in it</span></div>
+      <div class="chips">${chips.join("")}</div></button>`;
+  };
+  document.getElementById("grid").innerHTML = active.map(tile).join("") +
+    (quiet.length ? (FOLD_OPEN ? quiet.map(tile).join("") + `<button class="tile fold" data-fold="0">Fold the ${quiet.length} quiet circles away</button>`
+      : `<button class="tile fold" data-fold="1">💤 ${quiet.length} quiet circle${quiet.length > 1 ? "s" : ""} ${winWord()}<br><span class="note">${quiet.slice(0, 6).map(q => "#" + esc(q.c.name) + (q.c.care ? " 🫶" : "")).join(" · ")}${quiet.length > 6 ? " …" : ""}</span>Show them</button>`) : "");
+
+  drawer();
+  if (location.search.includes("selftest")) selftest();
+}
+function drawer() {
+  const d = document.getElementById("drawer"), body = document.getElementById("body"), c = S.circles.find(x => x.id === SEL);
+  if (!c) { d.hidden = true; body.classList.remove("open"); return; }
+  d.hidden = false; body.classList.add("open");
+  const att = c.attention || {};
+  d.innerHTML = `<button class="x" data-close aria-label="Close">×</button><h3># ${esc(c.name)}</h3><p class="own">“${esc(c.own)}”</p>
+    <div class="btns">${c.ask ? `<button class="btn yes">🙌 Offer help</button>` : ""}<button class="btn">Open</button><button class="btn">Show in the sky</button></div>
+    ${c.ask ? `<p class="note" style="color:var(--need)">🙋 They asked: “${esc(c.ask)}”</p>` : ""}
+    <h2>In it</h2>${c.members.slice(0, 12).map(m => `<div class="who"><span class="av">${esc(P(m).ini)}</span>${esc(P(m).name)} <span>· ${att[m] ? att[m] + " of their attention" : (c.helpers || []).includes(m) ? "came to help" : "has not said"}</span></div>`).join("")}
+    ${c.members.length > 12 ? `<p class="note">and ${c.members.length - 12} more</p>` : ""}
+    <h2>Using now</h2><div class="chips">${[...c.skills.map(s => `<span class="chip${s.lit ? " lit" : ""}">🧩 ${esc(s.name)}</span>`), ...(c.pages || []).map(p => `<span class="chip">🗺️ ${esc(p)}</span>`), ...c.tools.map(t => `<span class="chip">🌐 ${esc(t.name)} · reaches outside</span>`)].join("") || `<span class="note">nothing in particular</span>`}</div>
+    <h2>Made here</h2>${c.made.map(m => `<div class="log">✓ ${esc(m.what)} <span>· ${ago(m.ago + TICKS)}</span></div>`).join("") || `<p class="note">nothing marked finished yet</p>`}
+    <h2>Touched by</h2>${(c.decisions || []).map(k => `<div class="log" style="color:var(--decide)">⚖️ ${esc(S.decisions[k].title)} <span>· ${esc(S.decisions[k].state)}${S.decisions[k].note ? ", " + esc(S.decisions[k].note) : ""}</span></div>`).join("")}
+      ${(c.dis || []).map(k => `<div class="log" style="color:var(--dis)">⚡ ${esc(S.dis[k].a)} seems to disagree with ${esc(S.dis[k].b)} <span>· ${esc(S.dis[k].why)}</span></div>`).join("")}
+      ${!(c.decisions || []).length && !(c.dis || []).length ? `<p class="note">nothing</p>` : ""}
+    <p class="note">Energy is shown because circles agree to publish what they spend.${c.members.length < 3 ? " Activity is not shown: with fewer than three in it, it would be a measure of people." : ""}</p>`;
+}
+
+// ---------- using it ----------
+document.addEventListener("click", e => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.win) { WIN = t.dataset.win; render(); }
+  else if (t.dataset.sel) { SEL = SEL === t.dataset.sel ? null : t.dataset.sel; render(); }
+  else if (t.dataset.need != null) { const i = +t.dataset.need; HL = HL === i ? null : i; const n = S.needs[i]; SEL = HL != null && n.touches[0] ? n.touches[0] : SEL; render(); }
+  else if (t.dataset.fold) { FOLD_OPEN = t.dataset.fold === "1"; render(); }
+  else if (t.hasAttribute("data-close")) { SEL = null; render(); }
+  else if (t.id === "pause") { PAUSED = !PAUSED; t.setAttribute("aria-pressed", PAUSED); t.textContent = PAUSED ? "▶ Resume" : "⏸ Pause"; }
+  else if (t.id === "keybtn") { const l = document.getElementById("legend"); l.classList.toggle("show"); t.setAttribute("aria-expanded", l.classList.contains("show")); }
+  else if (t.id === "needsbtn") { document.querySelector(".need")?.focus(); }
+  else if (t.id === "opbtn") { document.getElementById("ops").scrollIntoView({ block: "center" }); }
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape") { SEL = null; HL = null; document.getElementById("legend").classList.remove("show"); render(); } });
+document.getElementById("scen").addEventListener("change", e => { build(e.target.value); render(); });
+
+// ---------- automatic checks, for what an eye would catch ----------
+function lum(hex) { const c = hex.replace("#", "").match(/../g).map(h => parseInt(h, 16) / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; }
+function ratio(a, b) { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); }
+function selftest() {
+  const v = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), out = [], ok = (name, pass, why = "") => out.push((pass ? "PASS " : "FAIL ") + name + (why ? " — " + why : ""));
+  const low = [];
+  for (const t of ["--text", "--soft", "--faint", "--energy", "--need", "--decide", "--dis", "--op"]) for (const bg of ["--bg", "--side", "--raise"]) { const r = ratio(v(t), v(bg)); if (r < 4.5) low.push(`${t} on ${bg} ${r.toFixed(2)}`); }
+  ok("every text colour reaches 4.5:1 on every background", !low.length, low.join("; "));
+  const tiles = [...document.querySelectorAll(".tile:not(.fold)")], ws = new Set(tiles.map(t => Math.round(t.getBoundingClientRect().width)));
+  ok("every circle tile is the same width (nothing sized by activity)", ws.size <= 1, [...ws].join(","));
+  ok("no tile for a private circle", !/# (garden|lantern)\b/.test(document.body.innerText));
+  ok("circles of fewer than three show no activity meter", S.circles.filter(c => c.members.length < 3).every(c => { const el = document.querySelector(`.tile[data-sel="${c.id}"]`); return !el || !el.querySelector(".meter"); }));
+  ok("no count of who is here", !/here now|of \d+ here/i.test(document.body.innerText));
+  ok("no dollars shown (still to be decided)", !/\$\d/.test(document.body.innerText));
+  ok("each thing that needs you is listed once", new Set(S.needs.map(n => n.what)).size === S.needs.length);
+  ok("nothing loops forever", ![...document.styleSheets[0].cssRules].some(r => /infinite/.test(r.cssText)));
+  ok("reduced motion is respected", [...document.styleSheets[0].cssRules].some(r => r.media && /prefers-reduced-motion/.test(r.media.mediaText)));
+  ok("tiles are buttons, reachable by keyboard and named for screen readers", tiles.every(t => t.tagName === "BUTTON" && t.getAttribute("aria-label")));
+  ok("energy shares name private work and upkeep, so they add up", /private work \d+% .*upkeep \d+%/.test(document.getElementById("split").innerText));
+  ok("no line is drawn between things", !document.querySelector(".desk svg line, .desk svg path"));
+  const p0 = TICKS; PAUSED = true; tick(); ok("pause stops the field moving", TICKS === p0); PAUSED = false;
+  document.getElementById("selftest").textContent = "SELFTEST " + S.circles.length + " circles\n" + out.join("\n");
+}
+
+const Q = new URLSearchParams(location.search);
+build(Q.get("field") || "today");
+if (Q.get("field")) document.getElementById("scen").value = Q.get("field");
+if (Q.get("win") && WINS[Q.get("win")]) WIN = Q.get("win");
+if (Q.get("ticks")) { for (let i = 0; i < +Q.get("ticks"); i++) tick(); }
+if (Q.get("sel")) SEL = Q.get("sel");
+if (Q.get("need")) { HL = +Q.get("need"); SEL = S.needs[HL].touches[0] || null; }
+render();
+if (!Q.has("selftest") && !Q.has("still")) setInterval(tick, 1500);
+</script>
 </body>
 </html>
