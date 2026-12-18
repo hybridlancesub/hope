@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>hope · sketch 14 · the pulse (round 4 prototype)</title>
+<title>hope · sketch 14 · overview: pulse, connections, growth</title>
 <!-- A prototype to use, not the app. The field in it is made up and moves on its own. Nothing here is connected to a real field. -->
 <style>
   :root {
@@ -37,6 +37,12 @@
   .seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
   .seg button { border: none; background: none; padding: 4px 10px; font-size: 12.5px; color: var(--soft); cursor: pointer; }
   .seg button[aria-pressed="true"] { background: #2d3240; color: var(--text); }
+  .seg.lens button { padding: 5px 12px; font-size: 13.5px; } .seg.lens button[aria-pressed="true"] { font-weight: 600; }
+  .grow { display: flex; align-items: center; gap: 10px; } .grow input { width: 220px; accent-color: var(--soft); } .grow span { color: var(--soft); font-size: 12.5px; min-width: 90px; }
+  .grow .ctl { border: 1px solid var(--line); border-radius: 8px; background: none; color: var(--soft); padding: 4px 10px; font-size: 12.5px; cursor: pointer; }
+  .hdot { fill: var(--raise); stroke-width: 2; } .hnode { cursor: pointer; } .hnode.sel .hdot { stroke-width: 3.5; fill: #2d3240; } .hnode:focus-visible { outline: none; } .hnode:focus-visible .hdot { stroke: var(--text); }
+  .hline { fill: none; stroke-opacity: .55; } .hline.on, .dline.on, .gline.on { stroke-opacity: 1; } .hline.fade, .gline.fade { stroke-opacity: .12; } .dline.fade { stroke-opacity: .25; }
+  .dline { fill: none; stroke: var(--dis); } .gline { fill: none; stroke: #8a93a6; stroke-opacity: .7; } .root { fill: #17201a; stroke: var(--soft); stroke-width: 1.5; }
   .ctl { border: 1px solid var(--line); background: var(--raise); border-radius: 8px; padding: 4px 10px; font-size: 12.5px; cursor: pointer; }
   select.ctl { color: var(--text); }
 
@@ -190,7 +196,7 @@
 </head>
 <body>
 <header class="strip">
-  <div class="title">🎛️ The pulse<small>prototype · <select id="scen" aria-label="Which made-up field" style="background:none;border:none;color:var(--faint);font:inherit;padding:0">
+  <div class="title">🧭 Overview<small>prototype · <select id="scen" aria-label="Which made-up field" style="background:none;border:none;color:var(--faint);font:inherit;padding:0">
       <option value="today">today: six circles</option><option value="burst">a busy burst</option><option value="big">twenty circles</option></select></small></div>
   <div class="energy" id="energy"></div>
   <div class="energy money" id="money"></div>
@@ -205,8 +211,9 @@
   </aside>
   <main class="desk" aria-label="Circles">
     <div class="mainhead">
-      <div class="deskhead"><h1>Circles</h1>
+      <div class="deskhead"><div class="seg lens" role="group" aria-label="Lens" id="lens"></div>
         <div class="seg" role="group" aria-label="View" id="view"></div>
+        <div class="grow" id="grow" hidden><button class="ctl" id="replay" aria-pressed="false">▶ Replay</button><input type="range" id="gt" min="0" step="1" aria-label="When in the field's life"><span id="gtl"></span></div>
         <div class="seg" role="group" aria-label="Time window" id="win"></div>
         <div class="splitkey" id="splitkey"></div>
       </div>
@@ -230,7 +237,8 @@
 <script>
 "use strict";
 // ---------- made-up fields ----------
-let TUCKED = false, FOCUS = false, LATELY_ALL = false, EVERYONE = false, RENDERED_LABELS = [], MAPARGS = [], VIEW = "map", FLOWMOVE = false, PEOPLE = {}, S = null, CLOCK = 0, TICKS = 0, PAUSED = false, WIN = "hour", SEL = null, HL = null, FOLD_OPEN = false;
+let TUCKED = false, FOCUS = false, LATELY_ALL = false, EVERYONE = false, RENDERED_LABELS = [], MAPARGS = [], VIEW = "map", FLOWMOVE = false, PEOPLE = {}, S = null, CLOCK = 0, TICKS = 0, PAUSED = false, WIN = "hour", SEL = null, HL = null, FOLD_OPEN = false,
+    LENS = "pulse", GT = null, RP = 0;   // the lens (pulse, links, growth); in Growth, the moment shown (minutes since the field began; null: now) and the replay running
 const P = id => PEOPLE[id] || { name: id, ini: id.slice(0, 2) };
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 let TOK = 2600;              // tokens per unit of activity (each made-up field sets its own scale)
@@ -245,21 +253,21 @@ function baseToday() {
   return {
     seed: 7, ageDays: 3, runwayH: 70, privateNames: ["garden", "lantern"],
     circles: [
-      { id: "hello", name: "hello", own: "Welcoming whoever arrives", members: ["C","M0","M1","M2","M3","R"], rate: 0.9,
+      { id: "hello", name: "hello", own: "Welcoming whoever arrives", members: ["C","M0","M1","M2","M3","R"], rate: 0.9, born: 4300,
         skills: [], tools: [], made: [{ what: "a welcome note", ago: 300 }], decisions: ["sundays","slowly"] },
-      { id: "atlas", from: "hello", name: "reading-the-atlas", own: "Writing a plain-words guide to sections 1–9", members: ["M1","C","M0","M3"], rate: 2.0,
+      { id: "atlas", from: "hello", name: "reading-the-atlas", own: "Writing a plain-words guide to sections 1–9", members: ["M1","C","M0","M3"], rate: 2.0, born: 3100,
         ask: "We need someone to check sections 4 and 5 against the original.", helpers: ["M3"], helpFrom: "hello", cost: 1.7,
         skills: [{ name: "reading-slowly", lit: true }], pages: ["briefing § 6"], tools: [{ name: "web search", outside: true }],
         made: [{ what: "a plain-words guide to §1–3", ago: 190 }], decisions: ["sundays"], dis: ["d1"] },
-      { id: "still", from: "hello", name: "stillness", own: "For saying less", members: ["M0","M5","R"], rate: 0.12, cost: 0.7, care: true, skills: [], tools: [], made: [], decisions: ["sundays"] },
-      { id: "tr", from: "atlas", name: "translations", own: "Atlas §1 into Spanish", members: ["M2","R"], rate: 0.5, skills: [], tools: [], made: [] },
-      { id: "desk", from: "hello", name: "welcome-desk", own: "Answering first questions", members: ["M1","M5","C"], rate: 0, skills: [], tools: [], made: [], decisions: ["slowly"] },
-      { id: "tools", name: "tools-and-skills", own: "Which skills the field keeps", members: ["M0","M3","M5"], rate: 0, skills: [{ name: "reading-slowly" }], tools: [], made: [] },
+      { id: "still", from: "hello", name: "stillness", own: "For saying less", members: ["M0","M5","R"], rate: 0.12, cost: 0.7, care: true, born: 2700, skills: [], tools: [], made: [], decisions: ["sundays"] },
+      { id: "tr", from: "atlas", name: "translations", own: "Atlas §1 into Spanish", members: ["M2","R"], rate: 0.5, born: 1900, skills: [], tools: [], made: [] },
+      { id: "desk", from: "hello", name: "welcome-desk", own: "Answering first questions", members: ["M1","M5","C"], rate: 0, born: 1400, skills: [], tools: [], made: [], decisions: ["slowly"] },
+      { id: "tools", name: "tools-and-skills", own: "Which skills the field keeps", members: ["M0","M3","M5"], rate: 0, born: 600, skills: [{ name: "reading-slowly" }], tools: [], made: [] },
     ],
     privateRate: 0.7, upkeepRate: 0.35,
-    decisions: { sundays: { title: "Rest on Sundays", state: "wants answers", note: "starts in 2 days, if it passes" },
-                 slowly: { title: "Welcome slowly", state: "in force" } },
-    dis: { d1: { a: "the skill reading-slowly", b: "Rest on Sundays", why: "the skill reads a section every day; the decision rests on Sundays" } },
+    decisions: { sundays: { title: "Rest on Sundays", state: "wants answers", note: "starts in 2 days, if it passes", go: "d:sundays" },
+                 slowly: { title: "Welcome slowly", state: "in force", go: "d:welcome" } },
+    dis: { d1: { a: "the skill reading-slowly", b: "Rest on Sundays", why: "the skill reads a section every day; the decision rests on Sundays", ha: "s:reading-slowly", hb: "d:sundays" } },
     needs: [
       { k: "decide", ic: "⚖️", name: "Rest on Sundays", line: "wants your answer", act: "Answer", touches: ["hello","atlas","still"] },
       { k: "decide", ic: "⚖️", name: "How we understand and share attention", line: "four options, proposed by Mock 0", act: "Answer", touches: [] },
@@ -276,20 +284,20 @@ function baseToday() {
 function baseApp() {
   PEOPLE = { C: { name: "Chance", ini: "C" }, M0: { name: "Mock 0", ini: "M0" }, M1: { name: "Mock 1", ini: "M1" }, M2: { name: "Mock 2", ini: "M2" }, M3: { name: "Mock 3", ini: "M3" } };
   return {
-    seed: 13, ageDays: 1, runwayH: 210, tok: 420, privateNames: ["garden"],   // scaled to sketch 13's Spending page: about $4 a day, about 9 days left
+    seed: 13, ageDays: 1, ageMin: 250, runwayH: 210, tok: 420, privateNames: ["garden"],   // scaled to sketch 13's Spending page: about $4 a day, about 9 days left
     circles: [
-      { id: "hello", name: "hello", own: "The first place, started by Mock 0", members: ["C","M0","M1","M2","M3"], rate: 0.9,
+      { id: "hello", name: "hello", own: "The first place, started by Mock 0", members: ["C","M0","M1","M2","M3"], rate: 0.9, born: 240,
         skills: [], tools: [], made: [{ what: "a covenant, now version 2", ago: 40 }], decisions: ["sundays","slowly"] },
-      { id: "atlas", from: "hello", name: "reading-the-atlas", own: "Going through the Atlas section by section", members: ["M1","C","M3"], rate: 1.6,
+      { id: "atlas", from: "hello", name: "reading-the-atlas", own: "Going through the Atlas section by section", members: ["M1","C","M3"], rate: 1.6, born: 50,
         skills: [{ name: "reading-slowly", lit: true }], pages: ["briefing § 9"], tools: [{ name: "web search", outside: true }],
         made: [], decisions: ["sundays"], dis: ["d1"] },
-      { id: "atlas-6", from: "atlas", name: "section-6", own: "Inside #reading-the-atlas: synthesis", members: ["M1","M3","M0"], rate: 0.4, skills: [], tools: [], made: [] },
-      { id: "stillness", from: "hello", name: "stillness", own: "For saying less", members: ["M0"], rate: 0.1, skills: [], tools: [], made: [], decisions: ["sundays"] },
+      { id: "atlas-6", from: "atlas", name: "section-6", own: "Inside #reading-the-atlas: synthesis", members: ["M1","M3","M0"], rate: 0.4, born: 40, skills: [], tools: [], made: [] },
+      { id: "stillness", from: "hello", name: "stillness", own: "For saying less", members: ["M0"], rate: 0.1, born: 25, skills: [], tools: [], made: [], decisions: ["sundays"] },
     ],
     privateRate: 0.6, upkeepRate: 0.3,
-    decisions: { sundays: { title: "Rest on Sundays", state: "wants answers", note: "takes effect in 2 days unless an objection holds" },
-                 slowly: { title: "Welcome slowly", state: "in force" } },
-    dis: { d1: { a: "the skill reading-slowly", b: "Rest on Sundays", why: "the skill reads a section every day; the decision rests on Sundays" } },
+    decisions: { sundays: { title: "Rest on Sundays", state: "wants answers", note: "takes effect in 2 days unless an objection holds", go: "d:sundays" },
+                 slowly: { title: "Welcome slowly", state: "in force", go: "d:welcome" } },
+    dis: { d1: { a: "the skill reading-slowly", b: "Rest on Sundays", why: "the skill reads a section every day; the decision rests on Sundays", ha: "s:reading-slowly", hb: "d:sundays" } },
     needs: [
       { k: "decide", ic: "⚖️", name: "Rest on Sundays", line: "wants your answer", act: "Answer", touches: ["hello","atlas","stillness"] },
       { k: "dis", ic: "⚡", name: "reading-slowly · Rest on Sundays", line: "seem to disagree", act: "Look", touches: ["atlas"] },
@@ -319,8 +327,8 @@ function baseBig() {
   circles[1].ask = "Someone to check §4–5 against the original."; circles[1].helpers = ["p7"]; circles[1].helpFrom = "c0"; circles[1].cost = 1.7; circles[14].cost = 1.4; circles[9].cost = 0.6;
   circles[14].ask = "A second pair of eyes on the new tests."; circles[2].care = true; circles[1].dis = ["d1"];
   return { seed: 99, ageDays: 30, runwayH: 200, privateNames: ["lantern", "garden", "kiln"], circles, privateRate: 1.6, upkeepRate: 1.0,
-    decisions: { sundays: { title: "Rest on Sundays", state: "wants answers", note: "starts in 2 days, if it passes" } },
-    dis: { d1: { a: "the skill reading-slowly", b: "Rest on Sundays", why: "the skill reads every day; the decision rests on Sundays" } },
+    decisions: { sundays: { title: "Rest on Sundays", state: "wants answers", note: "starts in 2 days, if it passes", go: "d:sundays" } },
+    dis: { d1: { a: "the skill reading-slowly", b: "Rest on Sundays", why: "the skill reads every day; the decision rests on Sundays", ha: "s:reading-slowly", hb: "d:sundays" } },
     needs: [{ k: "decide", ic: "⚖️", name: "Rest on Sundays", line: "wants your answer", act: "Answer", touches: circles.filter(c => c.decisions.includes("sundays")).map(c => c.id) },
             { k: "decide", ic: "⚖️", name: "How we understand and share attention", line: "four options, proposed by Ada A", act: "Answer", touches: [] },
             { k: "need", ic: "🙋", name: "#reading-the-atlas", line: "asks someone to check §4–5", act: "Offer help", touches: ["c1"] },
@@ -333,7 +341,9 @@ function baseBig() {
 // history: per-minute activity for the last day; daily totals before that
 function build(name) {
   S = name === "big" ? baseBig() : name === "burst" ? baseBurst() : name === "app" ? baseApp() : baseToday();
-  TOK = S.tok || 2600; const r = rng(S.seed); S.r = r; CLOCK = 14 * 60; TICKS = 0; SEL = null; HL = null; FOLD_OPEN = false;
+  TOK = S.tok || 2600; const r = rng(S.seed); S.r = r; GT = null;
+  S.ageMin = S.ageMin || S.ageDays * DAY;
+  S.circles.forEach((c, i) => { if (c.born == null) c.born = Math.round(S.ageMin * .97 * (1 - i / S.circles.length)); }); CLOCK = 14 * 60; TICKS = 0; SEL = null; HL = null; FOLD_OPEN = false;
   const draw = rate => r() < 0.35 ? 0 : Math.round(rate * (0.4 + 1.2 * r()) * 2 * r());
   for (const c of S.circles) {
     c.mins = Array.from({ length: DAY }, () => draw(c.rate));
@@ -364,9 +374,9 @@ function tick() {
 let HOVER = false, BEHIND = false, POINT = null, RENDERED_RIBS = [];
 function focusWires() {
   const f = POINT || SEL, m = document.getElementById("map"); if (!m) return;
-  m.querySelectorAll(".rib, .help").forEach(w => { const on = !!f && (w.dataset.to || "").split(" ").includes(f); w.classList.toggle("on", on); w.classList.toggle("fade", !!f && !on); });
+  m.querySelectorAll(".rib, .help, .hline, .dline, .gline").forEach(w => { const on = !!f && (w.dataset.to || "").split(" ").includes(f); w.classList.toggle("on", on); w.classList.toggle("fade", !!f && !on); });
 }
-const looking = () => HOVER || !!(document.activeElement && document.activeElement.closest && document.activeElement.closest(".node, .need, .tile, .drawer"));
+const looking = () => HOVER || !!RP || !!(document.activeElement && document.activeElement.closest && document.activeElement.closest(".node, .hnode, .need, .tile, .drawer"));
 function catchUp() { if (BEHIND && !looking()) { BEHIND = false; render(); } }
 
 // ---------- reading the made-up field ----------
@@ -411,6 +421,32 @@ function marks(c) {
   if (c.care) out.push({ ic: "🫶", col: "var(--soft)", what: "Care is being given here", line: "shown because everyone in it chose to show it" });
   return out;
 }
+
+// ---------- what we all hold: decisions, skills, pages and tools, and the circles each touches ----------
+function holdings() {
+  const out = [], add = (id, ic, name, col, line, go, touches) => { if (touches.length) out.push({ id: id.replace(/[^\w:-]+/g, "-"), ic, name, col, line, go, touches }); };   // ids without spaces, so a line can name both its ends
+  const uniq = f => [...new Set(S.circles.flatMap(f))];
+  for (const [k, d] of Object.entries(S.decisions)) add("d:" + k, "⚖️", d.title, "var(--decide)", d.state === "wants answers" ? "a decision that wants answers" : "a decision in force", d.go || "decisions", S.circles.filter(c => (c.decisions || []).includes(k)).map(c => c.id));
+  for (const n of uniq(c => c.skills.map(x => x.name))) add("s:" + n, "🧩", n, "var(--soft)", S.circles.some(c => c.skills.some(x => x.name === n && x.lit)) ? "a skill, in use now" : "a skill the field keeps", "skills", S.circles.filter(c => c.skills.some(x => x.name === n)).map(c => c.id));
+  for (const n of uniq(c => c.pages || [])) add("p:" + n, "🗺️", n, "var(--soft)", "a page being read", "briefing", S.circles.filter(c => (c.pages || []).includes(n)).map(c => c.id));
+  for (const n of uniq(c => c.tools.map(x => x.name))) add("t:" + n, "🌐", n, "var(--soft)", "a tool that reaches outside the field", "tools", S.circles.filter(c => c.tools.some(x => x.name === n)).map(c => c.id));
+  for (const d of Object.values(S.dis)) { const a = out.findIndex(h => h.id === d.ha), b = out.findIndex(h => h.id === d.hb);
+    if (a >= 0 && b >= 0 && Math.abs(a - b) > 1) { const moved = out.splice(b, 1)[0]; out.splice(out.findIndex(h => h.id === d.ha) + 1, 0, moved); } }
+  return out;
+}
+// held things sit on a small ring round the middle of the field, inside every circle, evenly spaced and
+// turned to keep as clear of the circles as it can (in the field's own units, so it never shifts with zoom)
+const HOLD_R = 100;
+function holdPos(hs, where) {
+  const n = hs.length, cs = Object.values(where || {}), at = (k, o) => { const a = -Math.PI / 2 + o + 2 * Math.PI * k / n; return [Math.round(GAP.sx * HOLD_R * Math.cos(a) * 10) / 10, Math.round(HOLD_R * Math.sin(a) * 10) / 10]; };
+  let best = 0, room = -1;
+  for (let j = 0; n && j < 24; j++) { const o = 2 * Math.PI / n * j / 24, r = Math.min(...hs.map((h, k) => { const [x, y] = at(k, o); return Math.min(1e6, ...cs.map(([cx, cy]) => Math.hypot((x - cx) / GAP.sx, y - cy))); }));
+    if (r > room + 1e-6) { room = r; best = o; } }
+  return Object.fromEntries(hs.map((h, k) => [h.id, at(k, best)]));
+}
+const visible = c => LENS !== "growth" || GT == null || S.ageMin - c.born <= GT;   // in Growth's replay, only circles begun by then
+const shownMarks = c => LENS === "pulse" ? marks(c).filter(m => m.map !== false) : [];   // marks belong to the pulse: what is happening now
+const LENSES = [["pulse", "💓 Pulse", "Where energy and effort are going now"], ["links", "🌌 Connections", "What touches what"], ["growth", "🌀 Growth", "How the field grew"]];
 
 // ---------- drawing ----------
 function render() {
@@ -509,8 +545,13 @@ function render() {
       : `<button class="tile fold" data-fold="1">💤 ${quiet.length} quiet circle${quiet.length > 1 ? "s" : ""} ${winWord()}<br><span class="note">${quiet.slice(0, 6).map(q => "#" + esc(q.c.name) + (q.c.care ? " 🫶" : "")).join(" · ")}${quiet.length > 6 ? " …" : ""}</span>Show them</button>`) : "");
 
   document.getElementById("view").innerHTML = [["map", "🗺️ Map"], ["desk", "🎛️ Desk"]].map(([k, w]) => `<button aria-pressed="${k === VIEW}" data-view="${k}">${w}</button>`).join("");
+  document.getElementById("lens").innerHTML = LENSES.map(([k, w, t]) => `<button aria-pressed="${k === LENS}" data-lens="${k}" title="${t}">${w}</button>`).join("");
+  const pulse = LENS === "pulse";   // the desk, the time window and the energy shares belong to the pulse; Growth has its own clock
+  document.getElementById("view").hidden = !pulse; document.getElementById("win").hidden = !pulse; document.getElementById("splitkey").hidden = !pulse;
+  document.getElementById("grow").hidden = LENS !== "growth"; syncGrow();
+  document.getElementById("legend").innerHTML = keyHtml();
   document.getElementById("map").hidden = VIEW !== "map"; document.getElementById("deskscroll").hidden = VIEW !== "desk"; document.getElementById("zoomctl").hidden = VIEW !== "map";
-  document.querySelector(".splitbar").hidden = VIEW !== "desk"; document.getElementById("flowbtn").hidden = VIEW !== "map";
+  document.querySelector(".splitbar").hidden = VIEW !== "desk"; document.getElementById("flowbtn").hidden = VIEW !== "map" || !pulse;
   drawer();   // open or close the panel first, so the map measures the room it really has
   MAPARGS = [shares, priv, up, total, hl];
   if (VIEW === "map") renderMap(...MAPARGS);
@@ -520,20 +561,30 @@ function drawer() {
   // the drawer opens below the Circles header, so the header is never covered and never reflows
   document.querySelector(".body").style.setProperty("--headh", document.querySelector(".mainhead").offsetHeight + "px");
   const d = document.getElementById("drawer"), body = document.getElementById("body"), c = S.circles.find(x => x.id === SEL);
-  if (!c) { d.hidden = true; body.classList.remove("open", "tucked"); return; }
+  const h = !c && LENS === "links" && SEL ? holdings().find(x => x.id === SEL) : null;
+  if (!c && !h) { d.hidden = true; body.classList.remove("open", "tucked"); return; }
   if (d.hidden) { d.classList.add("tucked"); d.hidden = false; void d.offsetWidth; }   // start tucked, then roll out
   d.classList.toggle("tucked", TUCKED); body.classList.add("open"); body.classList.toggle("tucked", TUCKED);
-  const tab = document.getElementById("dtab");
-  tab.innerHTML = TUCKED ? `<span class="arr">◀</span>#${esc(c.name)}` : `<span class="arr">▶</span>Hide`; tab.setAttribute("aria-label", TUCKED ? "Pull out the panel for #" + c.name : "Tuck the panel away");
+  const tab = document.getElementById("dtab"), title = c ? "#" + c.name : h.name;
+  tab.innerHTML = TUCKED ? `<span class="arr">◀</span>${esc(title)}` : `<span class="arr">▶</span>Hide`; tab.setAttribute("aria-label", TUCKED ? "Pull out the panel for " + title : "Tuck the panel away");
   tab.setAttribute("aria-expanded", String(!TUCKED));
+  if (h) {   // a held thing: what it is, every circle it touches, and anything it seems to disagree with
+    const row = (ic, what, line, btn) => `<div class="li"><span class="li-ic">${ic}</span><div class="li-what">${esc(what)}${line ? `<span>${esc(line)}</span>` : ""}</div>${btn ? `<span class="li-acts">${btn}</span>` : ""}</div>`;
+    const dis = Object.values(S.dis).filter(x => x.ha === h.id || x.hb === h.id);
+    document.getElementById("dbody").innerHTML = `<button class="x" data-close aria-label="Close">×</button><h3>${h.ic} ${esc(h.name)}</h3><p class="own">${esc(h.line[0].toUpperCase() + h.line.slice(1))}</p>
+      ${EMBED ? `<div class="btns"><button class="btn" data-appgo="${h.go}">Open</button></div>` : ""}
+      ${dis.length ? `<h2>Seems to disagree</h2><div class="list now">` + dis.map(x => row("⚡", (x.ha === h.id ? x.b : x.a), x.why)).join("") + `</div>` : ""}
+      <h2>Touches · ${h.touches.length}</h2><div class="list history">${h.touches.map(id => { const k = S.circles.find(x => x.id === id); return row("#", k.name, k.own, `<button class="btn" data-sel="${k.id}">Show</button>`); }).join("")}</div>`;
+    return;
+  }
   const mk = marks(c), named = EVERYONE ? c.members : c.members.slice(0, 6);
   const inForce = (c.decisions || []).filter(k => S.decisions[k] && S.decisions[k].state !== "wants answers");
   const using = [...c.skills.map(s => ["🧩", s.name, s.lit ? "in use now" : "kept here"]), ...(c.pages || []).map(p => ["🗺️", p, "being read"]), ...c.tools.map(t => ["🌐", t.name, "reaches outside the field"])];
   const e = cost(c) * inWin(c.mins, c.days), rows = (items, cls = "") => `<div class="list${cls}">${items.join("")}</div>`;
   const row = (ic, what, line, act) => `<div class="li"><span class="li-ic">${ic}</span><div class="li-what">${esc(what)}${line ? `<span>${esc(line)}</span>` : ""}</div>${act ? `<span class="li-acts"><button class="btn">${act}</button></span>` : ""}</div>`;
   document.getElementById("dbody").innerHTML = `<button class="x" data-close aria-label="Close">×</button><h3># ${esc(c.name)}</h3><p class="own">“${esc(c.own)}”</p>
-    <div class="btns"><button class="btn" data-appgo="${c.id}">Open</button><button class="btn" data-appgo="sky">Show in the sky</button></div>
-    ${c.from ? `<p class="note">Grew from #${esc((S.circles.find(x => x.id === c.from) || {}).name)}</p>` : ""}
+    <div class="btns">${EMBED ? `<button class="btn" data-appgo="${c.id}">Open</button>` : ""}${LENS !== "links" ? `<button class="btn" data-lens="links">Show connections</button>` : ""}${LENS !== "growth" ? `<button class="btn" data-lens="growth">Show how it grew</button>` : ""}</div>
+    <p class="note">${c.from ? `Grew from #${esc((S.circles.find(x => x.id === c.from) || {}).name)}, ` : "Grew from the field itself, "}${ago(c.born).replace("yesterday", "a day ago")}.</p>
     ${mk.length ? `<h2>Now</h2>` + rows(mk.map(m => row(m.ic, m.what, m.line, m.act)), " now") : ""}
     <h2>Energy ${winWord()}</h2>${rows([row("🔋", e ? Math.round(100 * e / totalWin()) + "% of the field's energy" : "None", e ? toks(e * TOK / winSpan() * 60) + " tokens, " + usd(e * TOK * PRICE / winSpan() * 60) + " an hour" : "")], " history")}
     <h2>In it · ${c.members.length} ${c.members.length > 6 ? `<button class="linkbtn" data-everyone>${EVERYONE ? "Show fewer" : "Show everyone"}</button>` : ""}</h2>${rows(named.map(m => row(`<span class="av">${esc(P(m).ini)}</span>`, P(m).name + (m === "C" ? " (you)" : ""), (c.helpers || []).includes(m) ? "came to help" : "")), " history")}
@@ -574,7 +625,8 @@ function place(circles) {
 function renderMap(shares, priv, up, total, hl) {
   const box = document.getElementById("map"), W = box.clientWidth || 1000, H = box.clientHeight || 700;
   const where = place(S.circles), pts = S.circles.map(c => where[c.id]), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
-  const minX = Math.min(...xs, -140), maxX = Math.max(...xs, 140), minY = Math.min(...ys, -130), maxY = Math.max(...ys, 130);
+  const HS = LENS === "links" ? holdings() : [], hat = holdPos(HS, where), selP = (SEL && (where[SEL] || hat[SEL])) || null;
+  const minX = Math.min(...xs, -GAP.sx * HOLD_R - 20), maxX = Math.max(...xs, GAP.sx * HOLD_R + 20), minY = Math.min(...ys, -130), maxY = Math.max(...ys, 130);
   // margins in screen pixels, since names keep one size on screen whatever the zoom
   let s = Math.min(1.25, (W - 240) / (maxX - minX), (H - 150) / (maxY - minY)), u;
   const seen = SEL && !document.getElementById("drawer").hidden ? (TUCKED ? W - 40 : W - 360) : W;   // the zoom never changes; with the panel open, the whole map slides left as one
@@ -583,10 +635,10 @@ function renderMap(shares, priv, up, total, hl) {
   // with the panel open the map slides left, as one and never re-zoomed, far enough to clear the panel if it can, never past the map's own left edge
   const s0 = s;
   let tx = W / 2 - s * (minX + maxX) / 2;
-  if (seen < W) { const i = S.circles.findIndex(c => c.id === SEL), X = tx + s * pts[i][0], need = Math.max(0, X - (seen - 150), tx + s * maxX + 110 - seen), room = Math.max(0, tx + s * minX - 110); tx -= Math.min(need, room); }
+  if (seen < W && selP) { const X = tx + s * selP[0], need = Math.max(0, X - (seen - 150), tx + s * maxX + 110 - seen), room = Math.max(0, tx + s * minX - 110); tx -= Math.min(need, room); }
   let ty = ty0; s = s0 * Z.k; tx = Z.x + Z.k * tx; ty = Z.y + Z.k * ty; u = 1 / s;
-  if (FOCUS && SEL) {   // a circle just chosen while zoomed or panned is brought into view, once; after that the reader pans freely
-    const i = S.circles.findIndex(c => c.id === SEL), X = tx + s * pts[i][0], Y = ty + s * pts[i][1];
+  if (FOCUS && selP) {   // a circle just chosen while zoomed or panned is brought into view, once; after that the reader pans freely
+    const X = tx + s * selP[0], Y = ty + s * selP[1];
     if (X < 90 || X > seen - 150 || Y < 90 || Y > H - 90) { const dx = seen / 2 - X, dy = H / 2 - Y; Z.x += dx; Z.y += dy; tx += dx; ty += dy; }
   }
   FOCUS = false;
@@ -646,17 +698,33 @@ function renderMap(shares, priv, up, total, hl) {
   // names, for each circle in turn (the chosen first, then what needs someone, then by age)
   const hit = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
   const [PX, PY] = scr([0, 0]), solid = pts.map(q => { const [X, Y] = scr(q); return { x0: X - 31, x1: X + 31, y0: Y - 31, y1: Y + 31 }; });
-  const own = S.circles.map((c, i) => { const [X, Y] = scr(pts[i]); return marks(c).filter(m => m.map !== false).map((m, j) => { const [ox, oy] = badgeAt(j), bx = X + ox, by = Y + oy; return { x0: bx - 13, x1: bx + 13, y0: by - 13, y1: by + 13 }; }); });
-  solid.push({ x0: PX - 44, x1: PX + 44, y0: PY - 44, y1: PY + 44 }, { x0: PX - 115, x1: PX + 115, y0: PY + 44, y1: PY + 64 },
-             { x0: 0, x1: 64, y0: H - 64, y1: H }, CTLBOX(seen, H));
+  const own = S.circles.map((c, i) => { const [X, Y] = scr(pts[i]); return shownMarks(c).map((m, j) => { const [ox, oy] = badgeAt(j), bx = X + ox, by = Y + oy; return { x0: bx - 13, x1: bx + 13, y0: by - 13, y1: by + 13 }; }); });
+  S.circles.forEach((c, i) => { if (!visible(c)) solid[i] = { x0: -1e6, x1: -1e6, y0: -1e6, y1: -1e6 }; });
+  const HBOX = {};   // each held thing: its dot and its name beneath
+  for (const h of HS) { const [X, Y] = scr(hat[h.id]); HBOX[h.id] = { dot: { x0: X - 17, x1: X + 17, y0: Y - 17, y1: Y + 17 } }; }
+  for (const h of HS) { const [X, Y] = scr(hat[h.id]), nm = h.name.length > 22 ? h.name.slice(0, 21) + "…" : h.name, w = nm.length * 6.4 + 8, b = { x0: X - w / 2, x1: X + w / 2, y0: Y + 20, y1: Y + 37 };
+    const clear = !solid.some((d, j) => j < S.circles.length && hit(b, d)) && !HS.some(o => o !== h && (hit(b, HBOX[o.id].dot) || HBOX[o.id].name && hit(b, HBOX[o.id].name)));
+    Object.assign(HBOX[h.id], { nm: clear ? nm : "", name: clear ? b : null }); }
+  for (const h of HS) { solid.push(HBOX[h.id].dot); if (HBOX[h.id].name) solid.push(HBOX[h.id].name); }
+  if (LENS === "pulse") solid.push({ x0: PX - 44, x1: PX + 44, y0: PY - 44, y1: PY + 44 }, { x0: PX - 115, x1: PX + 115, y0: PY + 44, y1: PY + 64 });
+  const near = a0 => S.circles.some(c => !c.from && where[c.id] && Math.abs(((Math.atan2(where[c.id][1], where[c.id][0] / GAP.sx) - a0) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI) < .9);
+  const rootSide = !near(Math.PI / 2) ? "below" : !near(-Math.PI / 2) ? "above" : !near(0) ? "right" : "left";
+  const rootCap = { below: { x0: PX - 70, x1: PX + 70, y0: PY + 36, y1: PY + 72 }, above: { x0: PX - 70, x1: PX + 70, y0: PY - 72, y1: PY - 36 },
+                    right: { x0: PX + 38, x1: PX + 168, y0: PY - 18, y1: PY + 18 }, left: { x0: PX - 168, x1: PX - 38, y0: PY - 18, y1: PY + 18 } }[rootSide];
+  if (LENS === "growth") solid.push({ x0: PX - 34, x1: PX + 34, y0: PY - 34, y1: PY + 34 }, rootCap);
+  solid.push({ x0: 0, x1: 64, y0: H - 64, y1: H }, CTLBOX(seen, H));
   if (hl && hl.touches.length > 1) solid.push({ x0: 0, x1: 380, y0: 0, y1: 40 });
   { const i = S.circles.findIndex(c => c.id === SEL); if (i >= 0) { const [X, Y] = scr(pts[i]); solid[i] = { x0: X - 46, x1: X + 46, y0: Y - 46, y1: Y + 46 }; } }
-  const prio = i => { const c = S.circles[i]; return (SEL === c.id ? 0 : hl && hl.touches.includes(c.id) ? 1 : marks(c).length ? 2 : 3) * 1000 + i; };
+  const prio = i => { const c = S.circles[i]; return (SEL === c.id ? 0 : hl && hl.touches.includes(c.id) ? 1 : shownMarks(c).length ? 2 : 3) * 1000 + i; };
   const LAB = [], taken = []; let FRAME = null;
   for (const i of S.circles.map((c, i) => i).sort((a, b) => prio(a) - prio(b))) {
     const c = S.circles[i], o = shares[i], quiet = !o.e, [X, Y] = scr(pts[i]), name = c.name.length > 18 ? c.name.slice(0, 17) + "…" : c.name;
-    const full = [["lbl", "#" + name, 7.2], ["sub" + (quiet ? "" : " e"), quiet ? "quiet for now" : "🔋 " + (pc(o.e) ? pc(o.e) + "%" : "under 1%"), 6.2]];
-    if (roomy && !quiet) full.push(["sub", "“" + (c.own.length > 30 ? c.own.slice(0, 29) + "…" : c.own) + "”", 6.4]);
+    if (!visible(c)) { LAB[i] = null; continue; }
+    const said = "“" + (c.own.length > 30 ? c.own.slice(0, 29) + "…" : c.own) + "”";
+    // the second line answers the lens's question: energy now, what it holds, or when it began
+    const full = LENS === "pulse" ? [["lbl", "#" + name, 7.2], ["sub" + (quiet ? "" : " e"), quiet ? "quiet for now" : "🔋 " + (pc(o.e) ? pc(o.e) + "%" : "under 1%"), 6.2]]
+      : LENS === "links" ? [["lbl", "#" + name, 7.2], ["sub", said, 6.4]] : [["lbl", "#" + name, 7.2], ["sub", "began " + ago(c.born), 6.2]];
+    if (LENS === "pulse" && roomy && !quiet) full.push(["sub", said, 6.4]);
     let got = null;
     // every name sits in one standard place, centred under its circle, shortened if it must be (zooming in gives it room
     // to show in full). Only if not even the name fits under does it go above; else it waits for hover and focus.
@@ -682,14 +750,14 @@ function renderMap(shares, priv, up, total, hl) {
     } else if (got) taken.push(got.b);
     LAB[i] = got;
   }
-  const helps = helpLines();
-  let ribs = shares.filter(o => o.e && pc(o.e) >= 3).map(o => rib(o.c.id, wid(o.e), "", `#${o.c.name}: ${pc(o.e)}% of the energy ${winWord()}, about ${tph(o.e)}`)).join("");
+  const helps = LENS === "pulse" ? helpLines() : "";
+  let ribs = LENS !== "pulse" ? "" : shares.filter(o => o.e && pc(o.e) >= 3).map(o => rib(o.c.id, wid(o.e), "", `#${o.c.name}: ${pc(o.e)}% of the energy ${winWord()}, about ${tph(o.e)}`)).join("");
   const labels = (i, X, Y) => { const L = LAB[i]; if (!L) return "";
     const anchor = L.pos === "right" ? "start" : L.pos === "left" ? "end" : "middle", lx = L.pos === "right" ? L.b.x0 - X + 3 : L.pos === "left" ? L.b.x1 - X - 3 : 0;
     return `<g class="names">` + L.set.map(([cls, t], k) => `<text class="${cls}" text-anchor="${anchor}" x="${lx}" y="${(L.b.y0 - Y + 13 + 16 * k).toFixed(1)}">${esc(t)}</text>`).join("") + `</g>`; };
   // what the chosen thing touches, bundled through one point, only while it is chosen
   let links = "", hub = "";
-  if (hl && hl.touches.length) {
+  if (LENS === "pulse" && hl && hl.touches.length) {
     const tp = hl.touches.map(id => at[id]).filter(Boolean), col = KCOL[hl.k];
     const full = hl.ic + " " + hl.name + (tp.length > 4 ? ` · ${tp.length} circles, outlined` : ""), hubT = full.length > 52 ? full.slice(0, 51) + "…" : full, hubW = Math.max(120, hubT.length * 6.6 + 24);
     let hx = sum(tp.map(p => p[0])) / tp.length, hy = sum(tp.map(p => p[1])) / tp.length;
@@ -700,13 +768,14 @@ function renderMap(shares, priv, up, total, hl) {
   }
   // circles: all one size, in their fixed places
   const nodes = S.circles.map((c, i) => {
-    const o = shares[i], [x, y] = pts[i], quiet = !o.e, small = c.members.length < 3;
+    if (!visible(c)) return "";
+    const o = shares[i], [x, y] = pts[i], quiet = LENS === "pulse" && !o.e, small = LENS === "pulse" && c.members.length < 3;
     const on = hl && hl.touches.includes(c.id), cls = (SEL === c.id ? " sel" : "") + (on ? " hl" : hl ? " dim" : "");
-    const C = 2 * Math.PI * 27, frac = small || quiet ? 0 : o.a / maxA;
-    const badges = marks(c).filter(m => m.map !== false).map(m => [m.ic, m.col, m.what]);
+    const C = 2 * Math.PI * 27, frac = small || quiet || LENS !== "pulse" ? 0 : o.a / maxA;
+    const badges = shownMarks(c).map(m => [m.ic, m.col, m.what]);
     const name = c.name.length > 18 ? c.name.slice(0, 17) + "…" : c.name;
     return `<g class="node${cls}" style="--k:${KCOL[hl ? hl.k : "soft"]}" data-sel="${c.id}" tabindex="0" role="button" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${u.toFixed(4)})"
-        aria-label="#${esc(c.name)}: ${esc(c.own)}. ${quiet ? "Quiet for now." : pc(o.e) + " percent of the energy " + winWord() + "."}${c.ask ? " Asks for help." : ""}">
+        aria-label="#${esc(c.name)}: ${esc(c.own)}. ${LENS === "growth" ? "Began " + ago(c.born) + "." : LENS === "links" ? "" : quiet ? "Quiet for now." : pc(o.e) + " percent of the energy " + winWord() + "."}${c.ask && LENS === "pulse" ? " Asks for help." : ""}">
       <title>#${esc(c.name)} · “${esc(c.own)}” · ${c.members.length} in it${small ? " · activity not shown, fewer than three in it" : ""}</title>
       ${SEL === c.id ? `<circle r="64" class="selglow" fill="url(#selglow)"/>` : ""}
       <circle r="27" class="dot${quiet ? " quiet" : ""}"${SEL === c.id ? ` style="fill:url(#selfill)"` : ""}/>
@@ -719,7 +788,38 @@ function renderMap(shares, priv, up, total, hl) {
   }).map((h, i) => [h, LAB[i] && LAB[i].loose ? 1 : 0]).sort((a, b) => a[1] - b[1]).map(([h]) => h).join("");   // a name across a neighbour's mark is drawn over it
   RENDERED_LABELS = LAB; RENDERED_RIBS = RIBGEO;
   const left = Math.max(0, S.budget - spentTotal()), pct = Math.round(100 * left / S.budget);
-  const pool = `<g transform="scale(${u})"><circle r="38" fill="#16201b" stroke="var(--energy)" stroke-width="2"/><circle r="38" fill="none" stroke="var(--energy)" stroke-width="5" stroke-opacity=".35" transform="rotate(-90)" stroke-dasharray="${(2 * Math.PI * 38 * pct / 100).toFixed(1)} 999"/>
+  const f1 = v => v.toFixed(1), nameBox = id => { const i = S.circles.findIndex(c => c.id === id), L = i >= 0 && LAB[i]; return L ? L.b : null; };
+  // a straight line from where it leaves A (its ring, its name) to the first thing it meets at B
+  const cut = (A, B, rA, rB, nA, nB) => { const SA = scr(A), SB = scr(B), lerp = t => [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t];
+    const inside = (P, n) => n && P[0] > n.x0 - 3 && P[0] < n.x1 + 3 && P[1] > n.y0 - 3 && P[1] < n.y1 + 3;
+    // it starts past the last point that touches A's ring or name, and ends before the first that touches B's
+    const atA = t => { const P = scr(lerp(t)); return Math.hypot(P[0] - SA[0], P[1] - SA[1]) < rA || inside(P, nA); };
+    const atB = t => { const P = scr(lerp(t)); return Math.hypot(P[0] - SB[0], P[1] - SB[1]) < rB || inside(P, nB); };
+    let t0 = 0; for (let t = 0; t <= 1; t += .004) if (atA(t)) t0 = t + .004;
+    let t1 = 1; for (let t = t0; t <= 1; t += .004) if (atB(t)) { t1 = t - .004; break; }
+    return t1 > t0 + .01 ? [lerp(t0), lerp(t1)] : null; };
+  let lensLines = "", lensTop = "";
+  if (LENS === "links") {
+    lensLines = HS.flatMap(h => h.touches.filter(id => at[id]).map(id => { const g = cut(hat[h.id], at[id], 17, 33, HBOX[h.id].name, nameBox(id)) || cut(hat[h.id], at[id], 17, 33, null, null); if (!g) return ""; const [A, B] = g;
+      return `<path class="hline" data-to="${id} ${h.id}" stroke="${h.col}" stroke-width="${(1.6 * u).toFixed(2)}" d="M${f1(A[0])} ${f1(A[1])} L${f1(B[0])} ${f1(B[1])}"><title>${esc(h.name)} · #${esc(S.circles.find(c => c.id === id).name)}</title></path>`; })).join("") +
+      Object.values(S.dis).filter(d => hat[d.ha] && hat[d.hb]).map(d => { const g = cut(hat[d.ha], hat[d.hb], 17, 17, HBOX[d.ha].name, HBOX[d.hb].name); if (!g) return ""; const [A, B] = g, M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+      return `<path class="dline" data-to="${d.ha} ${d.hb}" d="M${f1(A[0])} ${f1(A[1])} L${f1(B[0])} ${f1(B[1])}" stroke-width="${2 * u}" stroke-dasharray="${5 * u} ${4 * u}"><title>${esc(d.a)} seems to disagree with ${esc(d.b)}: ${esc(d.why)}</title></path>
+        <g class="onwire" transform="translate(${f1(M[0])} ${f1(M[1])}) scale(${u})"><circle r="11" class="badge" stroke="var(--dis)"/><text text-anchor="middle" y="4" font-size="11">⚡</text><title>seem to disagree</title></g>`; }).join("");
+    lensTop = HS.map(h => { const [x, y] = hat[h.id];
+      return `<g class="hnode${SEL === h.id ? " sel" : ""}" data-sel="${h.id}" tabindex="0" role="button" aria-label="${esc(h.name)}: ${esc(h.line)}. Touches ${h.touches.length} circle${h.touches.length > 1 ? "s" : ""}." transform="translate(${f1(x)} ${f1(y)}) scale(${u.toFixed(4)})">
+        <title>${esc(h.name)} · ${esc(h.line)}</title>${SEL === h.id ? `<circle r="44" fill="url(#selglow)"/>` : ""}<circle r="15" class="hdot" stroke="${h.col}"/><text text-anchor="middle" y="5" font-size="14">${h.ic}</text>
+        ${HBOX[h.id].nm ? `<text class="sub hname" text-anchor="middle" y="32">${esc(HBOX[h.id].nm)}</text>` : ""}</g>`; }).join("");
+  }
+  if (LENS === "growth") {
+    lensLines = S.circles.filter(c => visible(c)).map(c => { const up = c.from && at[c.from], A = up || [0, 0];
+      // a line passes clear of names where it can; where a circle sits right under its parent's name, it runs behind the name instead
+      const g = cut(A, at[c.id], up ? 33 : 36, 33, up ? nameBox(c.from) : rootCap, nameBox(c.id)) || cut(A, at[c.id], up ? 33 : 36, 33, null, null); if (!g) return ""; const [P, Q] = g;
+      return `<path class="gline" data-to="${c.id}${c.from ? " " + c.from : ""}" stroke-width="${(2 * u).toFixed(2)}" d="M${f1(P[0])} ${f1(P[1])} L${f1(Q[0])} ${f1(Q[1])}"><title>#${esc(c.name)} grew from ${up ? "#" + esc(S.circles.find(k => k.id === c.from).name) : "the field itself"}</title></path>`; }).join("");
+    lensTop = `<g transform="scale(${u})"><circle r="30" class="root"/><text text-anchor="middle" y="7" font-size="20">🌱</text>
+      ${(() => { const [x, y, a] = { below: [0, 52, "middle"], above: [0, -56, "middle"], right: [40, -4, "start"], left: [-40, -4, "end"] }[rootSide];
+        return `<text class="lbl" text-anchor="${a}" x="${x}" y="${y}">the field</text><text class="sub" text-anchor="${a}" x="${x}" y="${y + 16}">began ${ago(S.ageMin)}</text>`; })()}</g>`;
+  }
+  const pool = LENS !== "pulse" ? "" : `<g transform="scale(${u})"><circle r="38" fill="#16201b" stroke="var(--energy)" stroke-width="2"/><circle r="38" fill="none" stroke="var(--energy)" stroke-width="5" stroke-opacity=".35" transform="rotate(-90)" stroke-dasharray="${(2 * Math.PI * 38 * pct / 100).toFixed(1)} 999"/>
     <text class="poollbl" text-anchor="middle" y="-2">🔋 ${pct}%</text><text text-anchor="middle" y="15" font-size="11" fill="var(--soft)">the pool</text>
     <text class="sub" text-anchor="middle" y="56">🔒 private work ${pc(priv)}% · ⚙️ upkeep ${pc(up)}%</text></g>`;
   const grid = `<defs><pattern id="gridp" width="100" height="100" patternUnits="userSpaceOnUse" patternTransform="translate(${tx.toFixed(1)} ${ty.toFixed(1)}) scale(${s.toFixed(4)})">
@@ -729,8 +829,8 @@ function renderMap(shares, priv, up, total, hl) {
       <radialGradient id="gfade" cx="50%" cy="50%" r="55%"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>
       <mask id="gmask"><rect width="${W}" height="${H}" fill="url(#gfade)"/></mask></defs>
     <rect width="${W}" height="${H}" fill="url(#gridp)" mask="url(#gmask)"/>`;
-  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="${FLOWMOVE ? "moving" : ""}${PAUSED ? " paused" : ""}" role="group" aria-label="Map of the circles and where the energy goes ${winWord()}">${grid}
-    <g transform="translate(${tx.toFixed(1)} ${ty.toFixed(1)}) scale(${s.toFixed(4)})">${ribs}${helps}${links}${pool}${nodes}${hub}</g></svg>
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="${FLOWMOVE ? "moving" : ""}${PAUSED ? " paused" : ""}" role="group" aria-label="${LENS === "pulse" ? "Map of the circles and where the energy goes " + winWord() : LENS === "links" ? "Map of the circles and what we all hold" : "Map of the circles and how the field grew"}">${grid}
+    <g transform="translate(${tx.toFixed(1)} ${ty.toFixed(1)}) scale(${s.toFixed(4)})">${ribs}${helps}${links}${lensLines}${pool}${nodes}${lensTop}${hub}</g></svg>
 `;
   focusWires();
 }
@@ -743,7 +843,27 @@ function keyHtml() {
   const sw = (fill, dash) => G(`<rect x="-14" y="-6" width="28" height="12" rx="3" fill="${dash ? "none" : fill}" stroke="${dash ? fill : "none"}" stroke-dasharray="${dash ? "4 3" : ""}" stroke-width="1.5"/>`);
   const row = (g, name, line) => `<div class="li"><span class="li-g">${g}</span><div class="li-what">${name}<span>${line}</span></div></div>`;
   const group = (h, rows, note = "") => `<h2>${h}</h2>${note ? `<p class="note">ℹ️ ${note}</p>` : ""}<div class="list">${rows.join("")}</div>`;
-  return group("Circles", [
+  const lens = group("Lenses", [
+      row(G(`<text text-anchor="middle" y="5" font-size="15">💓</text>`), "Pulse", "Where energy and effort are going now."),
+      row(G(`<text text-anchor="middle" y="5" font-size="15">🌌</text>`), "Connections", "What touches what: decisions, skills, pages and tools, and where they seem to disagree."),
+      row(G(`<text text-anchor="middle" y="5" font-size="15">🌀</text>`), "Growth", "How the field grew, from its first place to now."),
+    ], "Every lens draws the same circles in the same places.");
+  const plain = G(`<circle r="14" fill="var(--side)" stroke="#2c303b" stroke-width="3"/>`);
+  if (LENS === "links") return lens + group("Circles", [
+      row(plain, "A circle", "Every circle is drawn the same size."),
+      row(G(`<circle r="11" fill="var(--raise)" stroke="var(--decide)" stroke-width="2"/><text text-anchor="middle" y="4.5" font-size="11">⚖️</text>`), "A held thing", "A decision, skill, page or tool, on the small ring in the middle. Choose one to see everything it touches."),
+    ]) + group("Lines", [
+      row(G(`<path d="M-20 8 L18 -8" stroke="var(--decide)" stroke-opacity=".7" stroke-width="1.6"/>`), "Touches", "From a held thing to each circle it touches, in its own colour."),
+      row(G(`<path d="M-20 8 L20 -8" stroke="var(--dis)" stroke-width="2" stroke-dasharray="5 4"/><text x="0" y="4" text-anchor="middle" font-size="10">⚡</text>`), "Seem to disagree", "Two held things that seem to conflict. Nothing settles itself: the field talks it through."),
+    ]) + group("Colours", [row(sw("var(--decide)"), "Blue", "A decision."), row(sw("var(--soft)"), "Grey", "A skill, page or tool."), row(sw("var(--dis)", true), "Pink, dashed", "Two things seem to disagree.")]);
+  if (LENS === "growth") return lens + group("Circles", [
+      row(plain, "A circle", "Every circle is drawn the same size. Under its name: when it began."),
+      row(G(`<circle r="13" fill="#17201a" stroke="var(--soft)" stroke-width="1.5"/><text text-anchor="middle" y="5" font-size="13">🌱</text>`), "The field", "Where it all began. Circles that grew from the field itself start here."),
+    ]) + group("Lines", [
+      row(G(`<circle cx="-13" cy="7" r="6" fill="var(--side)" stroke="var(--edge)" stroke-width="1.5"/><circle cx="13" cy="-7" r="6" fill="var(--side)" stroke="var(--edge)" stroke-width="1.5"/><path d="M-7 4 L7 -4" stroke="#8a93a6" stroke-width="2"/>`), "Grew from", "From the place a circle grew from to the circle."),
+      row(G(`<text text-anchor="middle" y="5" font-size="14">▶</text>`), "Replay", "Builds the field from its first place to now. The slider holds any moment."),
+    ]);
+  return lens + group("Circles", [
       row(G(`<circle r="14" fill="var(--side)" stroke="#2c303b" stroke-width="3"/><circle r="14" fill="none" stroke="var(--act)" stroke-width="3" stroke-linecap="round" stroke-dasharray="52 99" transform="rotate(-90)"/>${dot}`), "A circle", "Every circle is drawn the same size. The grey arc is how much has been said there lately."),
       row(G(`<circle r="14" fill="none" stroke="var(--edge)" stroke-width="1.5" stroke-dasharray="3 3"/>`), "Quiet for now", "Nothing said in this time window."),
       row(G(`<circle r="14" fill="var(--side)" stroke="#7d8494" stroke-width="1.5" stroke-dasharray="2 4"/>${dot}`), "Fewer than three in it", "Activity is not shown, since it would measure a person."),
@@ -773,7 +893,20 @@ function keyHtml() {
       row(sw("var(--dis)", true), "Pink, dashed", "Two things seem to disagree."), row(sw("var(--op)"), "Coral", "What the operator did, shown to everyone."),
     ]);
 }
-document.getElementById("legend").innerHTML = keyHtml();
+function syncGrow() {
+  const g = document.getElementById("gt"); g.max = S.ageMin; g.value = GT == null ? S.ageMin : Math.round(GT);
+  document.getElementById("gtl").textContent = GT == null ? "now" : GT < 1 ? "the start" : ago(S.ageMin - GT);
+  const r = document.getElementById("replay"); r.textContent = RP ? "⏹ Stop" : "▶ Replay"; r.setAttribute("aria-pressed", String(!!RP));
+}
+// the replay builds the field from its first place to now, in eight seconds; Pause or Stop holds it where it is
+function replay() {
+  if (RP) { cancelAnimationFrame(RP); RP = 0; syncGrow(); return; }
+  const D = 8000, from = GT == null || GT >= S.ageMin - 1 ? 0 : GT, t0 = performance.now() - D * from / S.ageMin;
+  const step = now => { if (PAUSED) { RP = 0; syncGrow(); return; }
+    const f = Math.min(1, (now - t0) / D); GT = f >= 1 ? null : f * S.ageMin; RP = f >= 1 ? 0 : requestAnimationFrame(step); syncGrow(); if (MAPARGS.length) renderMap(...MAPARGS); };
+  RP = requestAnimationFrame(step); syncGrow();
+}
+document.getElementById("gt").addEventListener("input", e => { if (RP) { cancelAnimationFrame(RP); RP = 0; } GT = +e.target.value >= S.ageMin ? null : +e.target.value; syncGrow(); mapRedraw(); });
 
 // ---------- zoom and pan ----------
 const Z = { k: 1, x: 0, y: 0 }; let DRAG = null, DRAGGED = false, ZRAF = 0;
@@ -797,9 +930,17 @@ const endDrag = () => { DRAG = null; MAPEL.classList.remove("panning"); };
 MAPEL.addEventListener("pointerup", endDrag); MAPEL.addEventListener("pointercancel", endDrag);
 
 // ---------- using it ----------
+// changing lens moves nothing: the same circles in the same places, asked a different question.
+// What is chosen stays chosen where it can; a held thing is only on the map in Connections.
+function setLens(k) {
+  if (RP) { cancelAnimationFrame(RP); RP = 0; }
+  LENS = k; GT = null; if (k !== "pulse") VIEW = "map"; HL = k === "pulse" ? HL : null;
+  if (SEL && SEL.includes(":") && k !== "links") SEL = null;
+  render();
+}
 document.addEventListener("click", e => {
   if (DRAGGED) { DRAGGED = false; if (e.target.closest("#map")) return; }
-  const t = e.target.closest("[data-need], button, .node"); if (!t) return;
+  const t = e.target.closest("[data-need], button, .node, .hnode"); if (!t) return;
   if (t.id === "zin" || t.id === "zout") { const r = MAPEL.getBoundingClientRect(); zoomAt(t.id === "zin" ? 1.3 : 1 / 1.3, r.width / 2, r.height / 2); return; }
   if (t.id === "zfit") { Z.k = 1; Z.x = 0; Z.y = 0; mapRedraw(); return; }
   if (t.dataset.appgo) { appGo(t.dataset.appgo); return; }
@@ -807,6 +948,8 @@ document.addEventListener("click", e => {
   else if (t.hasAttribute("data-everyone")) { EVERYONE = !EVERYONE; render(); }
   else if (t.dataset.win) { WIN = t.dataset.win; render(); }
   else if (t.dataset.view) { VIEW = t.dataset.view; render(); }
+  else if (t.dataset.lens) { setLens(t.dataset.lens); }
+  else if (t.id === "replay") { replay(); }
   else if (t.id === "flowbtn") { FLOWMOVE = !FLOWMOVE; t.setAttribute("aria-pressed", FLOWMOVE); t.textContent = FLOWMOVE ? "〰 Flow: moving" : "〰 Flow"; render(); }
   else if (t.dataset.sel) { SEL = SEL === t.dataset.sel ? null : t.dataset.sel; EVERYONE = false; FOCUS = true; TUCKED = false; render(); }
   else if (t.id === "dtab") { TUCKED = !TUCKED; FOCUS = !TUCKED; render(); }
@@ -819,13 +962,13 @@ document.addEventListener("click", e => {
   else if (t.id === "needsbtn") { document.querySelector(".need")?.focus(); }
   else if (t.id === "opbtn") { document.getElementById("ops").scrollIntoView({ block: "center" }); }
 });
-document.addEventListener("keydown", e => { const n = e.target.closest && e.target.closest(".node, [data-need]"); if (n && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); n.dispatchEvent(new MouseEvent("click", { bubbles: true })); return; } if (e.key === "Escape") { SEL = null; HL = null; document.getElementById("legend").classList.remove("show"); document.getElementById("keybtn").setAttribute("aria-expanded", "false"); render(); }
+document.addEventListener("keydown", e => { const n = e.target.closest && e.target.closest(".node, .hnode, [data-need]"); if (n && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); n.dispatchEvent(new MouseEvent("click", { bubbles: true })); return; } if (e.key === "Escape") { SEL = null; HL = null; document.getElementById("legend").classList.remove("show"); document.getElementById("keybtn").setAttribute("aria-expanded", "false"); render(); }
   if (e.target.closest && e.target.closest("input, select, textarea")) return;
   if (VIEW === "map" && (e.key === "+" || e.key === "=")) { const r = MAPEL.getBoundingClientRect(); zoomAt(1.3, r.width / 2, r.height / 2); }
   if (VIEW === "map" && e.key === "-") { const r = MAPEL.getBoundingClientRect(); zoomAt(1 / 1.3, r.width / 2, r.height / 2); }
   if (VIEW === "map" && e.key === "0") { Z.k = 1; Z.x = 0; Z.y = 0; mapRedraw(); } });
 { const m = document.getElementById("map");
-  m.addEventListener("pointerover", e => { const n = e.target.closest && e.target.closest(".node"); const id = n ? n.dataset.sel : null; if (id !== POINT) { POINT = id; focusWires(); } });
+  m.addEventListener("pointerover", e => { const n = e.target.closest && e.target.closest(".node, .hnode"); const id = n ? n.dataset.sel : null; if (id !== POINT) { POINT = id; focusWires(); } });
   m.addEventListener("pointerleave", () => { POINT = null; focusWires(); }); }
 for (const id of ["map", "deskscroll", "drawer"]) { const el = document.getElementById(id); el.addEventListener("mouseenter", () => { HOVER = true; }); el.addEventListener("mouseleave", () => { HOVER = false; setTimeout(catchUp, 50); }); }
 document.addEventListener("focusout", () => setTimeout(catchUp, 50));
@@ -850,7 +993,7 @@ function selftest() {
     ok("adding circles moves none of the others", Object.keys(a).every(k => a[k][0] === b[k][0] && a[k][1] === b[k][1]));
     const w = place(S.circles), far = S.circles.filter(c => c.from && Math.hypot((w[c.id][0] - w[c.from][0]) / GAP.sx, w[c.id][1] - w[c.from][1]) > GAP.step + 2 * GAP.ring + 1).map(c => c.name);
     ok("each circle sits beside the place it grew from (within its first three rings)", !far.length, far.join(", "));
-    const mis = S.circles.filter(c => { const node = document.querySelector(`.node[data-sel="${c.id}"]`); return [...node.querySelectorAll(":scope > g:not(.names) > text")].map(t => t.textContent).join("") !== marks(c).filter(m => m.map !== false).map(m => m.ic).join(""); }).map(c => c.name);
+    const mis = S.circles.filter(visible).filter(c => { const node = document.querySelector(`.node[data-sel="${c.id}"]`); return [...node.querySelectorAll(":scope > g:not(.names) > text")].map(t => t.textContent).join("") !== shownMarks(c).map(m => m.ic).join(""); }).map(c => c.name);
     ok("every mark on a circle is one of its rows under Now", !mis.length, mis.join(", "));
     const lbls = [...document.querySelectorAll(".node .lbl")].map(t => parseFloat(getComputedStyle(t).fontSize) * t.getScreenCTM().a);
     ok("map words stay at least 12px on screen", lbls.every(v => v >= 11.9), Math.min(...lbls).toFixed(1));
@@ -863,7 +1006,7 @@ function selftest() {
     const nb = [...document.querySelectorAll(".node .names")].map(g => g.getBoundingClientRect()), db = [...document.querySelectorAll(".node .dot")].map(d => d.getBoundingClientRect());
     const ov = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
     ok("no name overlaps another name or another circle", !nb.some((a, i) => nb.some((b, j) => j > i && ov(a, b)) || db.some(d => ov(a, d))));
-    const unnamed = S.circles.filter((c, i) => !RENDERED_LABELS[i]).map(c => c.name);
+    const unnamed = S.circles.filter((c, i) => visible(c) && !RENDERED_LABELS[i]).map(c => c.name);
     ok("a circle whose name has no room still names itself on hover and to screen readers", unnamed.every(n => document.querySelector(`.node[aria-label^="#${n}"]`)), unnamed.length + " waiting for hover: " + unnamed.join(", "));
     const z0 = { ...Z }; Z.k = 2.2; renderMap(...MAPARGS);
     const big = [...document.querySelectorAll(".node .lbl")].map(t => parseFloat(getComputedStyle(t).fontSize) * t.getScreenCTM().a);
@@ -903,7 +1046,29 @@ function selftest() {
       // zoomed out past the fit, circles overlap one another and no route can pass clear
       ok("energy wires are straight", R.every(r => { const [a, b] = [r.pts[0], r.pts[20]]; return r.pts.every(([X, Y]) => Math.abs((b[0] - a[0]) * (Y - a[1]) - (b[1] - a[1]) * (X - a[0])) / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1) < .6); }));
       if (SEL) { const f = [...document.querySelectorAll(".rib")]; ok("choosing a circle brightens its wires and fades the rest", f.every(w => w.classList.contains(w.dataset.to === SEL ? "on" : "fade"))); } }
-    ok("only the chosen circle has a frame", document.querySelectorAll(".selframe").length === (SEL ? 1 : 0) && (!SEL || !!document.querySelector(`.node[data-sel="${SEL}"] .selframe`)));
+    { // every lens draws the same circles in the same places
+      const keep = [LENS, GT], spots = () => Object.fromEntries([...document.querySelectorAll(".node")].map(n => [n.dataset.sel, n.getAttribute("transform").split(" scale")[0]]));
+      const seen = LENSES.map(([k]) => { LENS = k; GT = null; renderMap(...MAPARGS); return spots(); }); [LENS, GT] = keep; renderMap(...MAPARGS);
+      const moved = S.circles.filter(c => new Set(seen.map(m => m[c.id])).size !== 1).map(c => c.name);
+      ok("every lens draws each circle in the same place", !moved.length, moved.join(", ")); }
+    if (LENS === "links") {
+      const HS = holdings(), bad = [...document.querySelectorAll(".hline")].filter(l => { const [cid, hid] = l.dataset.to.split(" "); const h = HS.find(x => x.id === hid); return !h || !h.touches.includes(cid); });
+      ok("a held thing's lines go only to circles it touches", !bad.length, bad.length + " wrong");
+      const missing = HS.filter(h => document.querySelectorAll(`.hline[data-to$=" ${h.id}"]`).length !== h.touches.length).map(h => h.name);
+      ok("a held thing has a line to every circle it touches (at the fit and closer)", Z.k < 1 || !missing.length, missing.join(", "));
+      const hn = [...document.querySelectorAll(".hname")].map(t => t.getBoundingClientRect()), cn = [...document.querySelectorAll(".node .names, .node .dot, .hdot")].map(t => t.getBoundingClientRect());
+      const ov = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+      ok("held things' names overlap nothing", !hn.some((a, i) => hn.some((b, j) => j > i && ov(a, b)) || cn.some(b => ov(a, b))));
+      ok("where held things seem to disagree, a dashed line joins them", Object.values(S.dis).every(d => !HS.find(h => h.id === d.ha) || !HS.find(h => h.id === d.hb) || document.querySelector(`.dline[data-to="${d.ha} ${d.hb}"]`)));
+    }
+    if (LENS === "growth") {
+      const lone = S.circles.filter(visible).filter(c => [...document.querySelectorAll(".gline")].filter(l => l.dataset.to.split(" ")[0] === c.id).length !== 1).map(c => c.name);
+      ok("every circle has one line to where it grew from", !lone.length, lone.join(", "));
+      const keep = GT; GT = S.ageMin / 2; renderMap(...MAPARGS);
+      const shown = document.querySelectorAll(".node").length, due = S.circles.filter(c => S.ageMin - c.born <= GT).length; GT = keep; renderMap(...MAPARGS);
+      ok("the replay shows only circles begun by then", shown === due, shown + " shown, " + due + " begun");
+    }
+    { const circ = SEL && S.circles.some(c => c.id === SEL); ok("only the chosen circle has a frame", document.querySelectorAll(".selframe").length === (circ ? 1 : 0) && (!circ || !!document.querySelector(`.node[data-sel="${SEL}"] .selframe`))); }
     ok("no headcount drawn inside circles", ![...document.querySelectorAll(".node")].some(n => /^\d+$/.test([...n.querySelectorAll(":scope > text")].map(t => t.textContent).join("").trim().split(/\s/)[0] || "")));
   }
   ok("no private circle is named anywhere on the page", !new RegExp("\\b(" + S.privateNames.join("|") + ")\\b", "i").test(document.body.innerText + " " + document.getElementById("map").innerHTML));
@@ -933,6 +1098,8 @@ build(Q.get("field") || (EMBED ? "app" : "today"));
 if (Q.get("field")) document.getElementById("scen").value = Q.get("field");
 if (Q.get("win") && WINS[Q.get("win")]) WIN = Q.get("win");
 if (Q.get("view")) VIEW = Q.get("view");
+if (Q.get("lens")) LENS = Q.get("lens");
+if (Q.get("grow")) GT = +Q.get("grow") * S.ageMin;
 if (Q.get("ticks")) { for (let i = 0; i < +Q.get("ticks"); i++) tick(); }
 if (Q.get("sel")) SEL = Q.get("sel");
 if (Q.has("everyone")) EVERYONE = true;

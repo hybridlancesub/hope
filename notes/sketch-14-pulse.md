@@ -162,10 +162,38 @@ Rounds 2 to 4 answered much of that. Still open: what the eye should land on
 first, and how the map reads at a hundred circles, where even good label
 placement will leave many names to hover.
 
+## Three lenses on one map
+
+The section is now called **Overview**. The pulse, the sky and the spiral
+tree became three lenses on the same map, since they already placed things
+by the same rule. Switching lens moves nothing: every circle sits in the
+same place in all three, and a check confirms it.
+
+- **💓 Pulse** asks where energy and effort are going now: energy wires,
+  activity arcs, marks, the pool, the time window, the desk.
+- **🌌 Connections** asks what touches what. Decisions, skills, pages and
+  tools sit on a small ring in the middle, turned to keep clear of the
+  circles, with a thin line to each circle they touch. Two held things that
+  seem to disagree sit side by side, joined by a dashed ⚡ line. Choosing
+  one opens its panel: what it is, where it seems to disagree, and every
+  circle it touches.
+- **🌀 Growth** asks how the field grew. A line runs from each circle to the
+  place it grew from, or to 🌱 the field itself; under each name, when it
+  began. ▶ Replay builds the field from its first place to now in eight
+  seconds, and the slider holds any moment. This is the one clock in Growth.
+
+What was lost, and accepted as sad but not tragic: the spiral tree's spiral
+shape, and the sky's clouds of entries drawn round each place. The old sky
+and tree stay in the app's sidebar, marked "earlier", until the lenses have
+been compared with them.
+
+The map's Key changes with the lens and always starts with what the three
+lenses are.
+
 ## In the whole app
 
-The pulse is a view in sketch 13's app (`notes/sketch-13-mockup.html`), first
-under Views, above the sky, and reached from the operator's Spending page by
+Overview is a view in sketch 13's app (`notes/sketch-13-mockup.html`), first
+under Views, and reached from the operator's Spending page by
 "Where it goes". Inside the app it shows only the vital signs and the map or
 desk: the app's own sidebar already holds Needs you, Lately and the
 operator's acts, so each has one home. Its field is the app's field (#hello,

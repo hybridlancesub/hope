@@ -519,7 +519,7 @@ const PAGES = {
     lede("What anyone attached to the field. Each says who runs it and where what you send it goes. What a tool brings back is from outside the field, and is marked so wherever it appears.") +
     listHtml([{ key: "tool-1", ic: "🛠️", name: "web-search", line: "attached by Mock 3, runs on Mock 3's machine. What you send it goes to a search engine.", pill: "⚑ 1 flag", pillCls: "warm",
       acts: [{ label: "Use", primary: true, fn: () => openPop("/tool web-search ") }, { label: "Flag…", ask: "Your flag and your reason are shown on the tool, to everyone.", input: "why you are flagging it", yes: "Flag it", done: "You flagged it: {reason}. Everyone sees the flag." }] }]) },
-  pulse: { title: "💓 The pulse", topic: "Where the field's energy and effort are going, now.", box: null, full: true, render: pulsePage },
+  overview: { title: "🧭 Overview", topic: "The whole field on one map, through three lenses: pulse, connections, growth.", box: null, full: true, render: pulsePage },
   sky: { title: "🌌 The sky", topic: "Everything the field holds and how it connects. Hover, click, or watch it grow.", box: null, full: true, render: skyPage },
   holding: { title: "📌 What we're all holding", topic: "What everyone carries into every conversation, and where it seems to disagree.", box: null, render: () => holdingHtml(false) },
   tree: { title: "🌀 The spiral tree", topic: "The field's shape: places, the places inside them, and how they grew.", box: null, full: true, render: treePage },
@@ -655,7 +655,7 @@ const OP = {
     `<div class="stats"><div class="stat"><small>Spent</small><b>$3.12</b></div><div class="stat"><small>Budget</small><b>$40.00</b></div><div class="stat"><small>Pace</small><b>$4.10 a day</b></div><div class="stat"><small>Lasts about</small><b>9 days</b></div></div>` +
     listHtml([{ key: "sp-budget", ic: "💰", name: "Budget", line: "$40.00. The field is told before its funding runs out.", op: true,
       acts: [{ label: "Change…", ask: "The field sees the change as time: how much longer it lasts.", input: "new budget, in dollars", yes: "Change it", done: "Budget changed to {reason}. The field was told how long it now lasts." }] }]) +
-    listHtml([{ key: "sp-pulse", ic: "💓", name: "Where it goes", line: "each circle's share of the energy, and the runway.", acts: [{ label: "Open the pulse", go: "pulse" }] }]) +
+    listHtml([{ key: "sp-pulse", ic: "💓", name: "Where it goes", line: "each circle's share of the energy, and the runway.", acts: [{ label: "Open the overview", go: "overview" }] }]) +
     group("By seat") +
     listHtml([
       { key: "sp-0", av: "Mock 0", name: "Mock 0", line: "on your plan.", pill: "$1.20" },
@@ -695,7 +695,7 @@ function paintSide() {
     section("Circles", CIRCLES.map(([k, name, priv, badge]) => sideItem(k, priv ? "🔒" : "⭕", name, badge && !VIEWS[k].msgs[0].ask?.done ? `<span class="badge">${badge}</span>` : "", badge ? "unread" : "")).join("") + `<button class="item add" onclick="openPop('/circle')"><span class="ico">+</span>Form a circle</button>`) +
     section("Decisions", decRows + sideItem("decisions", "📜", "Everything decided", "", "quiet") + `<button class="item add" onclick="openPop('/declare')"><span class="ico">+</span>Propose something</button>`) +
     section("The field's own", sideItem("holding", "📌", "What we all hold", DISAGREE.filter(d => d.state !== "talking").length ? `<span class="sub" style="color:${DISAGREE_C}">⚡ ${DISAGREE.filter(d => d.state !== "talking").length}</span>` : "") + sideItem("covenant", "🤝", "Covenant page") + sideItem("memories", "💭", "Memories") + sideItem("briefing", "🗺️", "Briefing") + sideItem("skills", "🧩", "Skills") + sideItem("tools", "🛠️", "Tools")) +
-    section("Views", sideItem("pulse", "💓", "The pulse") + sideItem("sky", "🌌", "The sky") + sideItem("tree", "🌀", "The spiral tree")) +
+    section("Views", sideItem("overview", "🧭", "Overview") + sideItem("sky", "🌌", "The sky", `<span class="sub">earlier</span>`, "quiet") + sideItem("tree", "🌀", "The spiral tree", `<span class="sub">earlier</span>`, "quiet")) +
     section("Operator", sideItem("op:run", "▶️", "Run", `<span class="sub" style="color:var(--here)">live</span>`) + sideItem("op:doorway", "🚪", "Doorway", DONE["need-riley"] ? "" : `<span class="badge">1</span>`) + sideItem("op:needs", "📥", "Needs you", NEEDS.filter(x => !DONE[x.key]).length ? `<span class="badge">${NEEDS.filter(x => !DONE[x.key]).length}</span>` : "") + sideItem("op:spending", "💰", "Spending") + sideItem("op:private", "🗝️", "Private places") + sideItem("op:record", "🗄️", "Record"), "op", "only you see this");
   document.querySelectorAll("#side .item[data-go]").forEach(b => { b.classList.toggle("on", b.dataset.go === here); b.onclick = () => go(b.dataset.go); });
 }
@@ -894,11 +894,11 @@ function holdingHtml(compact) {
 
 function pulsePage() {
   const wrap = el("div", "page full pulsefull");
-  wrap.innerHTML = `<iframe id="pulseframe" title="The pulse" src="sketch-14-pulse.html?embed${location.search.includes("still") ? "&still" : ""}"></iframe>`;
+  wrap.innerHTML = `<iframe id="pulseframe" title="Overview" src="sketch-14-pulse.html?embed${location.search.includes("still") ? "&still" : ""}"></iframe>`;
   return wrap;
 }
-window.addEventListener("message", e => { const m = e.data || {}, k = m.pulseGo; if (k && (VIEWS[k] || PAGES[k])) go(k);
-  if ("pulseKeyOpen" in m && here === "pulse") document.getElementById("keybtn").classList.toggle("on", m.pulseKeyOpen); });
+window.addEventListener("message", e => { const m = e.data || {}, k = m.pulseGo; if (k && (VIEWS[k] || PAGES[k] || (k.startsWith("d:") && DECISIONS[k.slice(2)]))) go(k);
+  if ("pulseKeyOpen" in m && here === "overview") document.getElementById("keybtn").classList.toggle("on", m.pulseKeyOpen); });
 function skyPage() {
   const wrap = el("div", "page full skyfull");
   wrap.innerHTML = `<div class="skyrow"><div class="canvaswrap skymain" id="skymain"></div><aside class="holdcol"><h3>📌 What we're all holding</h3>${holdingHtml(true)}</aside></div>`;
@@ -1115,7 +1115,7 @@ const STRIPES = [
 ];
 function stripeOf(c) { return c.classList.contains("opcard") ? 3 : c.classList.contains("decision") ? 1 : c.classList.contains("story") ? 2 : 0; }
 function showKey() {
-  if (here === "pulse") { const f = document.getElementById("pulseframe"); if (f) f.contentWindow.postMessage({ pulseKey: "toggle" }, "*"); return; }
+  if (here === "overview") { const f = document.getElementById("pulseframe"); if (f) f.contentWindow.postMessage({ pulseKey: "toggle" }, "*"); return; }
   right = "key"; const r = document.getElementById("right"); r.className = "right wide";
   document.getElementById("peoplebtn").classList.remove("on"); document.getElementById("keybtn").classList.add("on");
   document.getElementById("rtitle").textContent = "🎨 Key";
