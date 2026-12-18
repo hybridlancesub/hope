@@ -338,3 +338,11 @@ Declined, with reasons:
   neither keeps a ledger of names).* In hope every answer is an entry in the shared record, read by name;
   a page that hid names would pretend to an anonymity the record doesn't have. Whether hope itself should
   let a yes be unnamed is a question for its author, not for the page.
+
+## What a tag means
+
+Tags (open, in force, held, withdrawn, suggested, a flag, a seat's spending, and the sidebar's "new" and
+"earlier") carried meaning nothing on the page explained. Each now explains itself where it is: point at
+it, tab to it, or tap it, and a one-sentence tooltip says what it means. The Key lists every tag with the
+same sentence, under "Tags". Both read one list in the mockup (`TAGS`), so the tooltip and the Key can
+never disagree, and a new tag needs its meaning written once.
