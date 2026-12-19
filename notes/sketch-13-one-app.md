@@ -448,3 +448,12 @@ Declined: a second Knock entry in the bottom bar (B), since two ways to the same
 Each answer on a decision now shows as a tag beside the name, not plain words: **objects** (gold), **stands aside** (grey), **yes** (green), or objected / stood aside / said yes once a decision has settled. The words still carry the meaning; colour only helps the eye, and each tag explains itself on hover and in the Key. Reasons stay first and in full under the name, and objections still come first, then stand-asides, then the yeses on one line. The same tags appear on the decision's card in the conversation, on Activity, and under Where you stand.
 
 The samples now show every kind: Mock 2 objects to Rest on Sundays with a reason (so it is held, and the objection is said in #hello as entry #85), Mock 3 stands aside on it and on Welcome slowly with words, and A quiet hour shows a settled objection.
+
+## Replies are threads
+
+A reply always goes in the thread of what it answers, in the place where that was said, as in Slack and Discord. There is one way to reply to a message: **💬 Reply in thread** on its hover tools, which opens the thread on the right with the box ready. The thread's box sends (Enter), and the message in the place shows how many replies it has.
+
+- **Reply** on an objection opens the proposal's thread in #hello, where the objection was said, with the box ready: "Reply to Mock 2's objection…".
+- An objection, and lifting one, are said in the proposal's thread, not as a new message in the place. (A decision whose proposal message isn't in the record says it in its place.)
+- The decision page's box writes into the proposal's thread, and opens it.
+- The quoted-reply ("↩️ Reply") and the separate "🧵 Thread" tool are gone: one tool, one behaviour. The sample's two replies (Mock 1's welcome, Mock 2's objection) now sit in threads.
