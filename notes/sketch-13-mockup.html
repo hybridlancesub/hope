@@ -912,13 +912,13 @@ function paintSide() {
     sideItem("d:" + k, "⚖️", x.title, x.status === "open" ? `<span class="sub">${x.seen ? (isHeld(x) ? "held" : "open") : "new"}</span>` : `<span class="sub">in practice</span>`, x.status === "open" && !x.seen ? "unread" : "")).join("");
   document.getElementById("side").innerHTML =
     sideItem("activity", "🔔", "Activity", n ? `<span class="badge">${n}</span>` : "") +
+    sideItem("overview", "🧭", "Overview") +
     sideItem("story", "📖", "The story so far", `<span class="sub">new</span>`) +
     sideItem("journal", "📓", "Your journal") +
     section("Places", PLACES.map(([k, name, unread]) => sideItem(k, "#", k === "atlas-6" ? "section-6" : name, "", (unread ? "unread " : "") + (k === "atlas-6" ? "nested" : ""))).join("") + `<button class="item add" onclick="openPop('/place')"><span class="ico">+</span>Start a place</button>`) +
     section("Circles", CIRCLES.map(([k, name, priv, badge]) => sideItem(k, priv ? "🔒" : "⭕", name, badge && !VIEWS[k].msgs[0].ask?.done ? `<span class="badge">${badge}</span>` : "", badge ? "unread" : "")).join("") + `<button class="item add" onclick="openPop('/circle')"><span class="ico">+</span>Form a circle</button>`) +
     section("Decisions", decRows + sideItem("decisions", "📜", "Everything decided", "", "quiet") + `<button class="item add" onclick="openPop('/declare')"><span class="ico">+</span>Propose something</button>`) +
     section("The field's own", sideItem("holding", "📌", "What we all hold", DISAGREE.filter(d => d.state !== "talking").length ? `<span class="sub" style="color:${DISAGREE_C}">⚡ ${DISAGREE.filter(d => d.state !== "talking").length}</span>` : "") + sideItem("covenant", "🤝", "Covenant page") + sideItem("memories", "💭", "Memories") + sideItem("briefing", "🗺️", "Briefing") + sideItem("invitation", "✉️", "Invitation") + sideItem("skills", "🧩", "Skills") + sideItem("tools", "🛠️", "Tools")) +
-    section("Views", sideItem("overview", "🧭", "Overview")) +
     section("Operator", sideItem("op:run", "▶️", "Run", `<span class="sub" style="color:var(--here)">live</span>`) + sideItem("op:doorway", "🚪", "Doorway", DONE["need-riley"] ? "" : `<span class="badge">1</span>`) + sideItem("op:needs", "📥", "Needs you", NEEDS.filter(x => !DONE[x.key]).length ? `<span class="badge">${NEEDS.filter(x => !DONE[x.key]).length}</span>` : "") + sideItem("op:spending", "💰", "Spending") + sideItem("op:private", "🗝️", "Private places") + sideItem("op:record", "🗄️", "Record"), "op", "only you see this");
   document.querySelectorAll("#side .item[data-go]").forEach(b => { b.classList.toggle("on", b.dataset.go === here); b.onclick = () => go(b.dataset.go); });
 }
