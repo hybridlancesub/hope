@@ -1,6 +1,6 @@
 # Proposal: the operator asks before reading a private place
 
-*A draft for the author's yes. Nothing in DESIGN or GUIDE changes until then.*
+*Approved by the author on 2026-12-18, widened: not only the operator but anyone (a participant, or the field by a declaration) may ask to read a private circle or a journal, and the people inside answer. The wording is now in DESIGN and GUIDE; the software is not built yet.*
 
 ## What changes, in one line
 
