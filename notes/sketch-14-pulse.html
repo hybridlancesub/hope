@@ -281,7 +281,7 @@ function baseToday() {
     ],
     privateRate: 0.7, upkeepRate: 0.35,
     decisions: { sundays: { title: "Rest on Sundays", state: "wants answers", where: "hello", note: "starts in 2 days, if it passes", go: "d:sundays" },
-                 slowly: { title: "Welcome slowly", state: "in force", go: "d:welcome" } },
+                 slowly: { title: "Welcome slowly", state: "in practice", go: "d:welcome" } },
     dis: { d1: { a: "the skill reading-slowly", b: "Rest on Sundays", why: "the skill reads a section every day; the decision rests on Sundays", ha: "s:reading-slowly", hb: "d:sundays" } },
     needs: [
       { k: "decide", ic: "⚖️", name: "Rest on Sundays", line: "wants your answer", act: "Answer", touches: ["hello","atlas","still"] },
@@ -311,7 +311,7 @@ function baseApp() {
     ],
     privateRate: 0.6, upkeepRate: 0.3,
     decisions: { sundays: { title: "Rest on Sundays", state: "wants answers", where: "hello", note: "takes effect in 2 days unless an objection holds", go: "d:sundays" },
-                 slowly: { title: "Welcome slowly", state: "in force", go: "d:welcome" } },
+                 slowly: { title: "Welcome slowly", state: "in practice", go: "d:welcome" } },
     dis: { d1: { a: "the skill reading-slowly", b: "Rest on Sundays", why: "the skill reads a section every day; the decision rests on Sundays", ha: "s:reading-slowly", hb: "d:sundays" } },
     needs: [
       { k: "decide", ic: "⚖️", name: "Rest on Sundays", line: "wants your answer", act: "Answer", touches: ["hello","atlas","stillness"] },
@@ -444,7 +444,7 @@ function marks(c) {
 function holdings() {
   const out = [], add = (id, ic, name, col, line, go, touches) => { if (touches.length) out.push({ id: id.replace(/[^\w:-]+/g, "-"), ic, name, col, line, go, touches }); };   // ids without spaces, so a line can name both its ends
   const uniq = f => [...new Set(S.circles.flatMap(f))];
-  for (const [k, d] of Object.entries(S.decisions)) add("d:" + k, "⚖️", d.title, "var(--decide)", d.state === "wants answers" ? "a decision that wants answers" : "a decision in force", d.go || "decisions", S.circles.filter(c => (c.decisions || []).includes(k)).map(c => c.id));
+  for (const [k, d] of Object.entries(S.decisions)) add("d:" + k, "⚖️", d.title, "var(--decide)", d.state === "wants answers" ? "a decision that wants answers" : "a decision in practice", d.go || "decisions", S.circles.filter(c => (c.decisions || []).includes(k)).map(c => c.id));
   for (const n of uniq(c => c.skills.map(x => x.name))) add("s:" + n, "🧩", n, "var(--soft)", S.circles.some(c => c.skills.some(x => x.name === n && x.lit)) ? "a skill, in use now" : "a skill the field keeps", "skills", S.circles.filter(c => c.skills.some(x => x.name === n)).map(c => c.id));
   for (const n of uniq(c => c.pages || [])) add("p:" + n, "🗺️", n, "var(--soft)", "a page being read", "briefing", S.circles.filter(c => (c.pages || []).includes(n)).map(c => c.id));
   for (const n of uniq(c => c.tools.map(x => x.name))) add("t:" + n, "🌐", n, "var(--soft)", "a tool that reaches outside the field", "tools", S.circles.filter(c => c.tools.some(x => x.name === n)).map(c => c.id));
@@ -611,7 +611,7 @@ function drawer() {
     <h2>In it · ${c.members.length} ${c.members.length > 6 ? `<button class="linkbtn" data-everyone>${EVERYONE ? "Show fewer" : "Show everyone"}</button>` : ""}</h2>${rows(named.map(m => row(`<span class="av">${esc(P(m).ini)}</span>`, P(m).name + (m === "C" ? " (you)" : ""), (c.helpers || []).includes(m) ? "came to help" : "")), " history")}
     ${using.length ? `<h2>Using</h2>` + rows(using.map(([i, w, l]) => row(i, w, l)), " history") : ""}
     ${c.made.length ? `<h2>Made here</h2>` + rows(c.made.map(m => row("✓", m.what, ago(m.ago + TICKS))), " history") : ""}
-    ${inForce.length ? `<h2>Decisions in force here</h2>` + rows(inForce.map(k => row("⚖️", S.decisions[k].title, "in force")), " history") : ""}
+    ${inForce.length ? `<h2>Decisions in practice here</h2>` + rows(inForce.map(k => row("⚖️", S.decisions[k].title, "in practice")), " history") : ""}
 `;
 }
 
