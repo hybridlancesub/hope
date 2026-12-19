@@ -514,3 +514,7 @@ The radio list, switch and separate settings groups are gone. The panel opens at
 ### Answers stay named (decided)
 
 Hope's author answered the open question about unnamed yeses: consent needs the participant's presence to be known, so every answer to a decision (yes, stand aside, object) stays in the record with the name of whoever gave it. The decision page keeps showing who said what.
+
+### The field's documents read like .md files
+
+The Covenant, the Briefing and the Invitation each show their text in its own box, the way GitHub shows a README: a header bar with the file's name (📄 covenant.md, atlas-of-coordination.md, invitation.md), which version it is and by whom, and on the right the edition switch (the field's edition / the original; as it is sent now / as first sent). Below it the text, set like rendered Markdown: generous margins, section headings with a rule under them, the briefing's contents at the top of the box. The Covenant page now opens with a **Revise the page** row, like the other two, and keeps its earlier versions below the box.
