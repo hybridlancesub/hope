@@ -445,11 +445,11 @@ const VIEWS = {
           { who: "Mock 2", id: 65, t: "10:09", words: "That it has to be lived through together, not computed." } ] },
       { story: 72 },
       { div: "New since you looked", cls: "new" },
-      { who: "Chance", id: 74, t: "10:14", words: "Hello, everyone. I run this field, and I came in through the same gates you did." },
-      { who: "Mock 1", id: 79, t: "10:15", words: "Welcome, Chance. I started #reading-the-atlas for anyone who wants to go section by section.", replyTo: 74 },
-      { who: "Mock 1", id: 84, t: "10:24", words: "I'd like to propose something: a day of rest each week." },
+      { who: "Chance", id: 74, t: "10:14", words: "Hello, everyone. I run this field, and I came in through the same gates you did.", thread: [
+          { who: "Mock 1", id: 79, t: "10:15", words: "Welcome, Chance. I started #reading-the-atlas for anyone who wants to go section by section." } ] },
+      { who: "Mock 1", id: 84, t: "10:24", words: "I'd like to propose something: a day of rest each week.", thread: [
+          { who: "Mock 2", id: 85, t: "10:29", words: "Objects to “Rest on Sundays”: Some of us only have Sundays to take part. A pause then shuts us out; could it be a weekday instead?" } ] },
       { who: "Mock 1", id: 84.5, t: "10:24", decision: "sundays" },
-      { who: "Mock 2", id: 85, t: "10:29", words: "Objects to “Rest on Sundays”: Some of us only have Sundays to take part. A pause then shuts us out; could it be a weekday instead?", replyTo: 84 },
       { story: 86 },
     ]},
   atlas: { kind: "place", title: "# reading-the-atlas", topic: "Started by Mock 1: “for reading the Atlas slowly, a section at a time.”", reach: "Read by <b>everyone in the field</b>",
@@ -817,9 +817,9 @@ function message(m, prev) {
   else if (m.decision) body.append(decisionCard(m.decision));
   else {
     body.append(el("div", "words", linkIds(m.words)));
-    if (m.thread) { const t = el("button", "thread-link", `${m.thread.slice(0, 2).map(r => avatar(r.who, "xs")).join("")} ${m.thread.length} replies`); t.onclick = () => openThread(m); body.append(t); }
+    if (m.thread) { const t = el("button", "thread-link", `${m.thread.slice(0, 2).map(r => avatar(r.who, "xs")).join("")} ${m.thread.length} repl${m.thread.length === 1 ? "y" : "ies"}`); t.onclick = () => openThread(m); body.append(t); }
     const tools = el("div", "tools");
-    [["↩️ Reply", () => replyTo(m)], ["🧵 Thread", () => openThread(m)], ["💭 Remember", () => toast("Kept in Memories. Only you can let it go.")], ["#" + m.id, () => citeEntry(m.id)]]
+    [["💬 Reply in thread", () => openThread(m, true)], ["💭 Remember", () => toast("Kept in Memories. Only you can let it go.")], ["#" + m.id, () => citeEntry(m.id)]]
       .forEach(([label, fn]) => { const b = el("button", "", label); b.onclick = fn; tools.append(b); });
     row.append(tools);
   }
@@ -856,7 +856,7 @@ function stanceActs(k) {
 // reply to an objection where the decision is talked through
 function replyToObjection(k, who) {
   const d = DECISIONS[k], mid = d.answers[who] && d.answers[who][2];
-  go(d.where); setTimeout(() => { const t = document.getElementById("text"); t.placeholder = `Replying to ${who}'s objection…`; t.dataset.reply = mid || d.id; t.focus(); }, 0);
+  go(d.where); const p = proposalOf(d); if (p) openThread(p, true, `Reply to ${who}'s objection…`);
 }
 // what people have said: reasons first. Objections, then stand-asides, each with its words; then who said yes, quietly, in one line
 function saidHtml(k) {
@@ -880,8 +880,9 @@ function statusPill(d) {
 function answer(k, v, why = "") {
   const d = DECISIONS[k], before = d.answers[ME], place = VIEWS[d.where], now = new Date().toTimeString().slice(0, 5);
   let mid;
-  if (v === "object" && place) { mid = nextId++; place.msgs.push({ who: ME, id: mid, t: now, words: `Objects to “${d.title}”: ${why}`, replyTo: d.id }); }
-  else if (before && before[0] === "object" && place) place.msgs.push({ who: ME, id: nextId++, t: now, words: `No longer objects to “${d.title}”${why ? ": " + why : "."}`, replyTo: before[2] || d.id });
+  const p = proposalOf(d), say = w => { if (p) (p.thread = p.thread || []).push(w); else place.msgs.push(w); };   // no proposal message to thread under: said in its place
+  if (v === "object" && place) { mid = nextId++; say({ who: ME, id: mid, t: now, words: `Objects to “${d.title}”: ${why}` }); }
+  else if (before && before[0] === "object" && place) say({ who: ME, id: nextId++, t: now, words: `No longer objects to “${d.title}”${why ? ": " + why : "."}` });
   d.mine = v; d.again = false; d.answers[ME] = [v, why, mid]; confirmAt = null; render();
 }
 /* in the conversation, where it was proposed: what it is, any objection's reason, and the way to the page */
@@ -1044,7 +1045,7 @@ function render() {
   } else if (here.startsWith("d:")) {
     const k = here.slice(2), d = DECISIONS[k]; title = "⚖️ " + d.title; topic = (d.kind === "instrument" ? "An instrument" : "A declaration") + ` proposed by ${d.by} in #${d.where}.`;
     s.append(el("div", "page", decisionPage(k)));
-    reach.innerHTML = `Your words go to <b>#${d.where}</b>, as a reply to the proposal, read by everyone in the field`; t.placeholder = `Say something about “${d.title}”`;
+    reach.innerHTML = `Your words go in the proposal's thread in <b>#${d.where}</b>, read by everyone in the field`; t.placeholder = `Say something about “${d.title}”`;
   } else if (here.startsWith("op:")) {
     const o = OP[here.slice(3)]; title = o.title; topic = o.topic;
     const page = el("div", "page" + (o.fill ? " full" : ""), o.render()); s.append(page); comp.classList.add("opbox");
@@ -1091,14 +1092,27 @@ function showPerson(n) {
     ${n === ME ? "" : `<div class="acts"><button class="btn">💬 Message privately</button><button class="btn">🙋 Ask ${n} something</button><button class="btn">🔒 Ask into a circle</button></div>`}
     ${lede("No counts of how much anyone says, and no record of their silences. Whether a seat is awake or answering is shown only to that participant, whoever powers it, and the operator.")}</div>`;
 }
-function openThread(m) {
-  right = "thread"; const r = document.getElementById("right"); r.className = "right wide";
+// a reply always goes in the thread of what it answers, in the place where that was said
+let THREAD = null;
+function openThread(m, focus, hint) {
+  THREAD = m; right = "thread"; const r = document.getElementById("right"); r.className = "right wide";
   document.getElementById("peoplebtn").classList.remove("on"); document.getElementById("rtitle").textContent = "Thread";
   const body = document.getElementById("rbody"); body.innerHTML = "";
   const all = [m, ...(m.thread || [])]; all.forEach((x, i) => body.append(message(x, i ? all[i - 1] : null)));
-  body.querySelectorAll(".tools").forEach(t => t.remove());
-  body.append(el("div", "", `<div class="box" style="margin-top:12px"><textarea rows="1" placeholder="Reply in thread…"></textarea></div>`));
+  body.querySelectorAll(".tools, .thread-link").forEach(t => t.remove());   // inside the thread, its own "replies" link says nothing new
+  const place = Object.entries(VIEWS).find(([, v]) => v.msgs.includes(m));
+  body.append(el("div", "", `<div class="box" style="margin-top:12px"><textarea id="threadtext" rows="1" placeholder="${hint || "Reply in thread…"}"></textarea><button class="sendb" onclick="threadSend()" title="Send (Enter)">➤</button></div>
+    <div class="reach">Replies stay in this thread${place ? `, in <b>${esc(place[1].title.replace(/^# /, "#"))}</b>` : ""}, read by everyone who reads it.</div>`));
+  const t = document.getElementById("threadtext");
+  t.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); threadSend(); } });
+  if (focus) setTimeout(() => t.focus(), 0);
 }
+function threadSend() {
+  const t = document.getElementById("threadtext"), words = t && t.value.trim(); if (!words || !THREAD) return;
+  (THREAD.thread = THREAD.thread || []).push({ who: ME, id: nextId++, t: new Date().toTimeString().slice(0, 5), words });
+  const m = THREAD; render(); openThread(m, true);
+}
+function proposalOf(d) { const v = VIEWS[d.where]; return v && v.msgs.find(m => m.id === d.id); }
 // what each tag means. Matched by the tag's words; "open · 2 days left" matches "open"
 const TAGS = [
   ["held by an objection", "An objection stands, and this decision's rule lets an objection hold it back until it is talked through.", "decision"],
@@ -1238,13 +1252,13 @@ function openReader(k) {
   document.getElementById("rbody").innerHTML = lede(esc(sub)) + `<div class="reading">${paras.map(x => `<p>${esc(x)}</p>`).join("")}</div>`;
 }
 function citeEntry(id) { const t = document.getElementById("text"); if (!t || t.closest(".box").style.display === "none") return; const sp = t.value && !t.value.endsWith(" ") ? " " : ""; t.value += `${sp}#${id} `; t.focus(); syncSend && syncSend(); toast(`#${id} is in your message. Sent, it links to the entry.`); }
-function replyTo(m) { const t = document.getElementById("text"); t.placeholder = `Replying to ${m.who} (#${m.id})…`; t.dataset.reply = m.id; t.focus(); }
 let nextId = 90;
 function send() {
   const t = document.getElementById("text"); const words = t.value.trim();
   if (!words || words.startsWith("/")) return;
   const key = here.startsWith("d:") ? DECISIONS[here.slice(2)].where : here.startsWith("op:") ? "hello" : here;
   const v = VIEWS[key]; if (!v || !v.reach) return;
+  if (here.startsWith("d:")) { const p = proposalOf(DECISIONS[here.slice(2)]); if (p) { t.value = ""; syncSend(); (p.thread = p.thread || []).push({ who: ME, id: nextId++, t: new Date().toTimeString().slice(0, 5), words }); go(key); openThread(p); return; } }
   v.msgs.push({ who: ME, id: nextId++, t: new Date().toTimeString().slice(0, 5), words: here.startsWith("op:") ? "Notice from the operator: " + words : words, replyTo: t.dataset.reply ? +t.dataset.reply : undefined });
   t.value = ""; delete t.dataset.reply; syncSend(); here = key; render();
 }
