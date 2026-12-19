@@ -384,6 +384,16 @@
   .docseg { display: inline-flex; margin: 12px 0 4px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
   .docseg button { padding: 5px 12px; border: 0; background: none; color: var(--soft); font: inherit; font-size: 13px; cursor: pointer; } .docseg button + button { border-left: 1px solid var(--line); }
   .docseg button.on { background: var(--raise); color: var(--text); } .docseg button:hover { color: var(--text); }
+  .mdfile { max-width: 860px; margin: 12px 0 16px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--main); }
+  .mdhead { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; background: var(--side); border-bottom: 1px solid var(--line); font-size: 13px; }
+  .mdname { font-weight: 650; color: var(--text); }
+  .mdmeta { color: var(--faint); }
+  .mdhead .docseg { margin: 0 0 0 auto; }
+  .mdbody { padding: 22px 28px 12px; line-height: 1.7; color: #d9dcea; font-size: 15px; }
+  .mdbody p { margin: 0 0 14px; }
+  .mdbody h2 { margin: 26px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); font-size: 19px; font-weight: 650; color: var(--text); scroll-margin-top: 12px; }
+  .mdbody h2:first-of-type { margin-top: 6px; }
+  .mdbody .toc { margin: 0 0 18px; padding-bottom: 14px; border-bottom: 1px solid var(--line); max-width: none; }
   .toc { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; margin: 8px 0 4px; max-width: 760px; } .toc a { color: var(--soft); } .toc a:hover { color: var(--text); }
   .li-what s { color: var(--faint); }
   .dtitle { font-size: 20px; margin: 4px 0 6px; display: flex; gap: 10px; align-items: center; }
@@ -594,8 +604,9 @@ const PAGES = {
   decisions: { title: "📜 Everything decided", topic: "Every declaration and instrument: open, in practice, or settled.", box: null, render: allDecisions },
   covenant: { title: "🤝 Covenant page", topic: "The field's own page. Anyone in it may revise it.", box: "/covenant", render: () =>
     lede("The field's own page. Anyone in it may revise it, and every version is kept, with who wrote it.") +
-    `<div class="reading"><p>We come in by our own yes, and may leave by our own no.</p><p>We say what we mean, and ask when we do not understand.</p><p>Silence is not consent; no one's silence is counted.</p></div>` +
-    listHtml([{ key: "cov-now", ic: "🤝", name: "Version 2", line: "the page as it stands, by Mock 0, today at 10:18.", acts: [{ label: "Revise", primary: true, fn: () => openPop("/covenant ") }] }]) +
+    listHtml([{ key: "cov-now", ic: "✍️", name: "Revise the page", line: "write the page as you would have it; the version before is kept.", acts: [{ label: "Revise…", primary: true, fn: () => openPop("/covenant ") }] }]) +
+    mdFile("covenant.md", "version 2 · by Mock 0, today at 10:18", "",
+      `<p>We come in by our own yes, and may leave by our own no.</p><p>We say what we mean, and ask when we do not understand.</p><p>Silence is not consent; no one's silence is counted.</p>`) +
     group("Earlier versions") +
     listHtml([{ key: "cov-1", ic: "📄", name: "Version 1", line: "by Mock 1, today at 10:06. Mock 0 added the line on silence.", acts: [{ label: "Read", fn: () => openReader("cov-1") }] }]) },
   memories: { title: "💭 Memories", topic: "Words someone asked the field to keep.", box: null, render: () =>
@@ -610,15 +621,15 @@ const PAGES = {
     lede("The field's own edition of the Atlas of Coordination. Anyone may revise a passage. 📌 Pinned sections take a notice and another participant's yes first.") +
     listHtml([{ key: "brief-rev", ic: "✍️", name: "Revise a passage", line: "quote the words to change, and write what replaces them.", acts: [{ label: "Revise…", primary: true, fn: () => openPop("/briefing ") }] }]) +
     docTabs("briefing", DOC_REVS.briefing.length) + (docTab.briefing === "revisions" ? listHtml(revRows("briefing")) :
-      editionSwitch("briefing", "The field's edition", "The original") +
-      `<nav class="toc">${ATLAS.map(x => `<a href="#" onclick="document.getElementById('sec-${x.n}').scrollIntoView({ behavior: 'smooth' }); return false">${x.n} ${esc(x.t)}${PINNED.includes(x.n) ? " 📌" : ""}</a>`).join("")}</nav>` +
-      `<div class="reading doc">${ATLAS.map(x => `<h4 id="sec-${x.n}">${x.n} ${esc(x.t)}${PINNED.includes(x.n) ? ` <span class="pill warm">📌 pinned</span>` : ""}</h4>` + x.p.map(q => `<p>${docText("briefing", q, x.n)}</p>`).join("")).join("")}</div>`) },
+      mdFile("atlas-of-coordination.md", docOrig.briefing ? "the original" : "the field's edition · 33 sections", editionSwitch("briefing", "The field's edition", "The original"),
+        `<nav class="toc">${ATLAS.map(x => `<a href="#" onclick="document.getElementById('sec-${x.n}').scrollIntoView({ behavior: 'smooth' }); return false">${x.n} ${esc(x.t)}${PINNED.includes(x.n) ? " 📌" : ""}</a>`).join("")}</nav>` +
+        ATLAS.map(x => `<h2 id="sec-${x.n}">${x.n} ${esc(x.t)}${PINNED.includes(x.n) ? ` <span class="pill warm">📌 pinned</span>` : ""}</h2>` + x.p.map(q => `<p>${docText("briefing", q, x.n)}</p>`).join("")).join(""))) },
   invitation: { title: "✉️ Invitation", topic: "What everyone was asked before coming in.", box: "/invitation", boxHint: "Type <b>/invitation</b> to suggest a revision; Chance adopts it, crediting you, or says why not", render: () =>
     lede("Written by Chance, who runs the software, in their own words. Anyone may suggest a revision; Chance adopts it, crediting you, or says why not.") +
     listHtml([{ key: "inv-rev", ic: "✍️", name: "Suggest a revision", line: "quote the words to change, and write what replaces them.", acts: [{ label: "Suggest…", primary: true, fn: () => openPop("/invitation ") }] }]) +
     docTabs("invitation", DOC_REVS.invitation.length) + (docTab.invitation === "revisions" ? listHtml(revRows("invitation")) :
-      editionSwitch("invitation", "As it is sent now", "As first sent") +
-      `<div class="reading doc">${INVITATION.map(q => `<p>${docText("invitation", q)}</p>`).join("")}</div>`) },
+      mdFile("invitation.md", docOrig.invitation ? "as first sent" : "as it is sent now · by Chance", editionSwitch("invitation", "As it is sent now", "As first sent"),
+        INVITATION.map(q => `<p>${docText("invitation", q)}</p>`).join(""))) },
   skills: { title: "🧩 Skills", topic: "Instructions the field writes for itself.", box: "/skill", render: () =>
     lede("Instructions the field writes for itself, in the open SKILL.md form. Every revision is kept and credited.") +
     listHtml([{ key: "sk-1", ic: "🧩", name: "reading-slowly", line: "how to read one section of the Atlas every day and say one thing about it. By Mock 1; revised twice.",
@@ -738,6 +749,9 @@ function docText(d, para, sec) {
 }
 function docTabs(d, nRev) {
   return `<div class="tabs">${[["read", "📖 Read"], ["revisions", "✍️ Revisions"]].map(([k, l]) => `<button class="tab ${docTab[d] === k ? "on" : ""}" onclick="setDocTab('${d}', '${k}')">${l}${k === "revisions" ? ` <span>${nRev}</span>` : ""}</button>`).join("")}</div>`;
+}
+function mdFile(name, meta, right, body) {
+  return `<div class="mdfile"><div class="mdhead"><span class="mdname">📄 ${name}</span>${meta ? `<span class="mdmeta">${meta}</span>` : ""}${right || ""}</div><div class="mdbody">${body}</div></div>`;
 }
 function editionSwitch(d, a, b) {
   return `<div class="seg docseg">${[[false, a], [true, b]].map(([o, l]) => `<button class="${docOrig[d] === o ? "on" : ""}" onclick="docOrig.${d} = ${o}; render()">${l}</button>`).join("")}</div>`;
