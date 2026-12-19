@@ -382,6 +382,9 @@
   .li-confirm input.reason, .pc-ask input.reason { flex: 1; min-width: 160px; background: var(--main); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font: inherit; font-size: 14px; }
   .li-confirm { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; }
   .li-confirm .li-ask { grid-column: 1 / -1; color: var(--soft); }
+  .li-pick { display: flex; gap: 8px; min-width: 0; } .li-pick input.reason { flex: 1; }
+  .li-pick select { background: var(--main); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font: inherit; font-size: 14px; max-width: 45%; }
+  .li-pick select:focus-visible { outline: 2px solid var(--focus, #5865f2); outline-offset: 1px; }
   .li-confirm .li-acts { grid-column: 2; margin-left: 0; }
   .li-check { grid-column: 1 / -1; justify-self: start; display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 6px 0 2px; color: var(--text); font-size: 13px; cursor: pointer; border-radius: 6px; }
   .li-check:hover { background: #ffffff08; }
@@ -631,7 +634,7 @@ function rowHtml(x) {
   let conf = "";
   if (confirmAt && confirmAt[0] === x.key) {
     const a = x.acts[confirmAt[1]];
-    conf = `<div class="li-confirm"><span class="li-ask">${a.ask}</span>${a.input ? `<input class="reason" id="reason" placeholder="${a.input}">` : ""}
+    conf = `<div class="li-confirm"><span class="li-ask">${a.ask}</span>${a.choose ? `<span class="li-pick"><select id="reasonsel" aria-label="Where">${a.choose.map(([v, l]) => `<option value="${v}"${v === a.pick ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>` : ""}${a.input ? `<input class="reason" id="reason" placeholder="${a.input}">` : ""}${a.choose ? "</span>" : ""}
       <span class="li-acts"><button class="btn ${x.op === true ? "opb" : "yes"}" onclick="rowConfirm()">${a.yes || "Yes"}</button><button class="btn" onclick="confirmAt = null; render()">Cancel</button></span>${a.check ? `<label class="li-check"><input type="checkbox" id="reasoncheck">${a.check}</label>` : ""}</div>`;
   }
   const lead = x.lead === false ? "" : x.av ? avatar(x.av, "sm") : x.avHtml || `<span class="li-ic">${x.ic || ""}</span>`;
@@ -649,9 +652,9 @@ function rowConfirm() {
   const [key, i] = confirmAt, a = ROWS[key].acts[i], r = document.getElementById("reason");
   const why = r && r.value.trim() ? esc(r.value.trim()) : "";
   if (a.need && !why) { r.classList.add("wanted"); r.placeholder = a.need === true ? "an objection needs a reason" : a.need; r.setAttribute("aria-invalid", "true"); r.focus(); return; }
-  const ck = document.getElementById("reasoncheck"), checked = !!(ck && ck.checked);
+  const ck = document.getElementById("reasoncheck"), checked = !!(ck && ck.checked), sel = document.getElementById("reasonsel"), choice = sel ? sel.value : undefined;
   if (a.done) DONE[key] = (typeof a.done === "function" ? a.done(why, checked) : a.done).replace("{reason}", why ? `“${why}”` : "(your reason)");
-  confirmAt = null; if (a.then) a.then(why, checked); render();
+  confirmAt = null; if (a.then) a.then(why, checked, choice); render();
 }
 function page(html, cls = "") { return `<div class="page ${cls}">${html}</div>`; }
 
@@ -669,12 +672,7 @@ const PAGES = {
     listHtml([{ key: "cov-1", ic: "📄", name: "Version 1", line: "by Mock 1, today at 10:06. Mock 0 added the line on silence.", acts: [{ label: "Read", fn: () => openReader("cov-1") }] }]) },
   memories: { title: "💭 Memories", topic: "Words someone asked the field to keep.", box: null, render: () =>
     lede("Words someone asked the field to keep. Only the person who kept a memory can let it go. To keep something, hover a message and choose 💭.") +
-    listHtml([
-      { key: "mem-c", ic: "💭", name: "“I came in through the same gates you did.”", line: "kept by you, from #74 in #commons.",
-        acts: [{ label: "See where", fn: () => openEntry(74) }, { label: "Let go…", ask: "It will be gone from Memories for everyone. The entry itself stays where it was said.", yes: "Let it go", done: "You let it go. It is gone from Memories." }] },
-      { key: "mem-0", ic: "💭", name: "“The field is quiet, and that is not a problem.”", line: "kept by Mock 0, from #57 in #commons.", acts: [{ label: "See where", fn: () => openEntry(57) }] },
-      { key: "mem-3", ic: "💭", name: "“Synthesis has to be lived through together, not computed.”", line: "kept by Mock 3, from #65 in #commons.", acts: [{ label: "See where", fn: () => openEntry(65) }] },
-    ]) },
+    listHtml(MEMS.map(memRow)) },
   briefing: { title: "🌍 The Atlas", topic: "The Atlas of Coordination, in the field's own edition.", box: "/atlas", render: () =>
     lede("The field's own edition of the Atlas of Coordination. Anyone may revise a passage. 📌 Pinned sections take a notice and another participant's yes first.") +
     listHtml([{ key: "brief-rev", ic: "✍️", name: "Revise a passage", line: "quote the words to change, and write what replaces them.", acts: [{ label: "Revise…", primary: true, fn: () => openPop("/atlas ") }] }]) +
@@ -836,6 +834,29 @@ function askedRow(k) {
   const said = [...d.answers.map(a => `<b>${a.who}</b> ${a.help ? "asked the field's help, as operator" : a.op ? "answered, as operator" : "said"}: ${a.op && !a.help ? a.text : `“${a.text}”`}${a.help ? " Help comes in its thread, below." : ""}`), ...(NOTES[key] || [])].join("<br>");
   const answer = { label: "Answer…", primary: true, ask: "The field reads your answer here, with your name. If you can do it, or part of it, say how.", input: "your answer, or how you'd help", need: "your answer", yes: "Send", then: why => answerAsked(k, why) };
   return { key, tag: tagHtml("opask"), line: d.line, said, acts: [...(mine ? [] : [answer]), ...fromSaid(key, d.what)] };
+}
+// memories: words someone asked the field to keep. Anyone may share one into a conversation, as a quote that
+// links back to where it was said; a memory kept in a private circle may be shared only inside that circle.
+const MEMS = [
+  { key: "mem-c", words: "I came in through the same gates you did.", by: ME, id: 74, from: "hello" },
+  { key: "mem-0", words: "The field is quiet, and that is not a problem.", by: "Mock 0", id: 57, from: "hello" },
+  { key: "mem-3", words: "Synthesis has to be lived through together, not computed.", by: "Mock 3", id: 65, from: "hello" },
+];
+const MEM_SHARED = {};
+function speakIn() { return [...DOMAINS.map(d => d[0]), ...CIRCLES.filter(c => MEMBER[c[0]]).map(c => c[0])].filter(k => VIEWS[k]); }
+function memRow(m) {
+  const src = VIEWS[m.from], closed = src && src.kind === "circle" && CIRCLES.some(c => c[0] === m.from && c[2]);
+  const where = (closed ? [m.from] : speakIn()).filter(k => VIEWS[k]);
+  const shared = (MEM_SHARED[m.key] || []).map(k => `You shared it in <a data-go="${k}" tabindex="0">${esc(chanName(VIEWS[k]))}</a>.`).join(" ");
+  return { key: m.key, ic: "💭", name: `“${esc(m.words)}”`, line: `kept by ${m.by === ME ? "you" : m.by}, from #${m.id} in ${esc(chanName(src))}.`, said: shared, keep: true, op: 3,
+    acts: [
+      { label: "Share…", primary: true, ask: closed ? `It was kept in a private circle, so it can be shared only there.` : "Everyone who reads that domain or circle sees it, as a quote that links back to where it was said.",
+        choose: where.map(k => [k, chanName(VIEWS[k])]), pick: where.find(k => k !== m.from) || where[0], input: "a note, if you like", yes: "Share",
+        then: (note, _c, to) => { VIEWS[to].msgs.push({ who: ME, id: nextId++, t: nowT(), words: `Sharing a memory, kept by ${m.by === ME ? "me" : m.by} from #${m.id} in ${chanName(src)}: “${m.words}”${note ? " " + note : ""}` });
+          (MEM_SHARED[m.key] = MEM_SHARED[m.key] || []).push(to); saidN++; paintSide(); } },
+      { label: "See where", fn: () => openEntry(m.id) },
+      ...(m.by === ME ? [{ label: "Let go…", ask: "It will be gone from Memories for everyone. The entry itself stays where it was said.", yes: "Let it go", done: "You let it go. It is gone from Memories." }] : []),
+    ] };
 }
 let needsFilter = "all", privTab = "circles", actFilter = "all", docTab = { briefing: "read", invitation: "read" }, docOrig = { briefing: false, invitation: false };
 const PINNED = [6, 29];   // the Maxims are pinned by default; this field also pinned section 6

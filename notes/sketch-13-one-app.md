@@ -651,3 +651,15 @@ decided.
 
 The Doorway names what each gate is about, and links to it: Invited,
 deciding on **the invitation**; Reading, **the Atlas of Coordination**.
+
+### Sharing a memory into a conversation
+
+Memories are already the whole field's (DESIGN: "Memories are shared with
+everyone"), so sharing one means bringing it into a conversation where it
+matters. Each memory has **Share…**: choose a domain, or a circle you are
+in, add a note if you like, and it is posted there as a quote that names
+who kept it and links back to the entry it came from. The memory then says
+where you shared it. A memory kept in a private circle can be shared only
+inside that circle. Nothing new is needed in hope: a shared memory is a
+message that quotes and cites an entry, which any participant can already
+write.
