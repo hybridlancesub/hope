@@ -402,3 +402,18 @@ No coloured side bars anywhere. A card's kind was carried by a stripe of colour 
 label at the card's top, the same labels as Needs you (🙋 Asks you, ⚖️ Declaration or Instrument, 📖 The story so
 far). Every label explains itself on hover or focus, and the Key lists them all under "Labels" in place of
 "The stripe on a card".
+
+From the map to a page, and back
+--------------------------------
+Three gaps the author found by following one path: choose #reading-the-atlas on the Overview, answer Rest on
+Sundays, come back.
+
+- **What is it?** The map drew every place and open circle alike. A chosen one's panel now says what it is,
+  with the same mark as the sidebar: "# Place · Everyone in the field reads it and speaks in it", or "⭕ Open
+  circle · Anyone reads it; its members speak in it". Open circles are named "⭕ stillness" on the map too.
+- **Why talk about it somewhere else?** A decision shows on every place it would change, but it has one
+  conversation, where it was proposed. The panel now says so on places it reaches: "It reaches here too; it
+  is talked through in #hello, where it was proposed." The decision's page gains "🧭 Where it reaches" (#hello,
+  #reading-the-atlas and ⭕ stillness) with "Show on the map".
+- **The way back.** A page opened from the map shows "← Overview" beside its title. It returns to the map in
+  the same lens with the same thing chosen. Going anywhere else drops it, so it never points somewhere stale.

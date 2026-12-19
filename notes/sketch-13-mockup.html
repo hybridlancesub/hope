@@ -71,6 +71,7 @@
   main { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; min-height: 0; min-width: 0; }
   .top { display: flex; align-items: center; gap: 12px; padding: 0 16px; height: 52px; border-bottom: 1px solid var(--line); }
   .top h1 { font-size: 16px; margin: 0; white-space: nowrap; }
+  .backbtn { flex: none; font-size: 13px; color: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 3px 9px; background: var(--raise); } .backbtn:hover { color: var(--text); background: #2d3240; }
   .top .topic { flex: 1; min-width: 0; color: var(--faint); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 1px solid var(--line); padding-left: 12px; }
   .search { background: var(--side); border: 1px solid var(--line); border-radius: 6px; color: var(--text); font: inherit; font-size: 13px; padding: 5px 10px; width: 200px; }
   .tbtn { white-space: nowrap; color: var(--soft); padding: 6px; border-radius: 6px; font-size: 13px; display: flex; gap: 6px; align-items: center; }
@@ -354,6 +355,7 @@
 <main id="main">
   <div class="opbar"></div>
   <div class="top">
+    <button class="backbtn" id="backbtn" hidden onclick="backToOverview()">← Overview</button>
     <h1 id="title"></h1>
     <div class="topic" id="topic"></div>
     <span class="mocknote" tabindex="0" data-tip="A made-up field, with made-up people and words, to show how the app works." data-tip-title="">mockup · sample words</span>
@@ -400,7 +402,7 @@ const TELLINGS = [
 ];
 
 const DECISIONS = {
-  sundays: { kind: "declaration", title: "Rest on Sundays", by: "Mock 1", id: 84, where: "hello", status: "open",
+  sundays: { kind: "declaration", title: "Rest on Sundays", by: "Mock 1", id: 84, where: "hello", reaches: ["hello", "atlas", "stillness"], status: "open",
     text: "The field pauses every Sunday, so the people who follow at a slower pace can catch up, and so the field has a rhythm that is not only work.",
     does: "Pauses the field from Sunday morning to Monday morning, every week.",
     rule: "Takes effect in 2 days unless an objection holds. It needs no yes beyond its author's.", holds: true, needYes: 0,
@@ -802,6 +804,7 @@ function storyCard(t, inline) {
 const ANSWER_WORDS = { yes: "Yes, go ahead", "stand aside": "Stand aside", object: "Object" };
 // how an answer reads, by who said it and whether the decision is still open
 const STANCE = { object: ["object", "objects", "objected"], "stand aside": ["stand aside", "stands aside", "stood aside"], yes: ["say yes, go ahead", "says yes, go ahead", "said yes"] };
+function listWords(xs) { return xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " and " + xs[xs.length - 1]; }
 function stanceWord(v, who, open) { return open ? STANCE[v][who === ME ? 0 : 1] : STANCE[v][2]; }
 function isHeld(d) { return d.status === "open" && d.holds && Object.values(d.answers).some(([x]) => x === "object"); }
 function quoted(w) { return w ? `“${w}”` : ""; }
@@ -869,10 +872,13 @@ function decisionPage(k) {
   };
   return `<div class="reading"><h2 class="dtitle">${esc(d.title)} ${statusPill(d)}</h2><p>${esc(d.text)}</p></div>` +
     (d.does ? listHtml([{ key: `df-${k}-1`, ic: "⚙️", name: "What it does", line: esc(d.does) },
+      ...(d.reaches ? [{ key: `dr-${k}`, ic: "🧭", name: "Where it reaches", keep: true,
+        line: listWords(d.reaches.map(r => VIEWS[r] ? VIEWS[r].title.replace(/^# /, "#") : r)) + ".",
+        acts: ON_MAP[k] ? [{ label: "Show on the map", fn: () => showConnections(ON_MAP[k]) }] : [] }] : []),
       open ? { key: `df-${k}-2`, ic: "⏳", name: "How it settles", line: esc(d.rule) + silence }
            : { key: `df-${k}-2`, ic: "⏳", name: "Its rule", line: "For each question raised under it: " + esc(d.rule.charAt(0).toLowerCase() + d.rule.slice(1)) + silence }]) : "") +
     (d.note ? lede(esc(d.note)) : "") +
-    listHtml([{ key: `dt-${k}`, ic: "💬", name: `Talk it through in #${d.where}`, line: `where ${d.by} proposed it.`, acts: [{ label: "Go to #" + d.where, go: d.where }] }].concat(
+    listHtml([{ key: `dt-${k}`, ic: "💬", name: `Talk it through in #${d.where}`, line: `where ${d.by} proposed it${d.reaches && d.reaches.length > 1 ? "; the conversation stays in one place, wherever it reaches" : ""}.`, acts: [{ label: "Go to #" + d.where, go: d.where }] }].concat(
       d.status === "in force" ? [{ key: `dc-${k}`, ic: "✍️", name: "Change it or put it down", line: "by a declaration, which anyone may answer.", acts: [{ label: "Propose…", fn: () => openPop("/declare ") }] }] : [])) +
     saidHtml(k) + (open ? mineRow() : "");
 }
@@ -966,11 +972,13 @@ function showConnections(id) {
   const m = { pulseShow: id, lens: "links" }, f = document.getElementById("pulseframe");
   if (here === "overview" && f) f.contentWindow.postMessage(m, "*"); else { PULSE_PENDING = m; go("overview"); }
 }
-window.addEventListener("message", e => { const m = e.data || {}, k = m.pulseGo; if (k && (VIEWS[k] || PAGES[k] || (k.startsWith("d:") && DECISIONS[k.slice(2)]))) go(k);
+let CAME_FROM = null;   // { to, sel, lens }: the page the overview sent you to, and what was chosen there
+function backToOverview() { const c = CAME_FROM; CAME_FROM = null; if (c && c.sel) PULSE_PENDING = { pulseShow: c.sel, lens: c.lens }; go("overview"); }
+window.addEventListener("message", e => { const m = e.data || {}, k = m.pulseGo; if (k && (VIEWS[k] || PAGES[k] || (k.startsWith("d:") && DECISIONS[k.slice(2)]))) { CAME_FROM = { to: k, sel: m.sel, lens: m.lens }; go(k); }
   if ("pulseKeyOpen" in m && here === "overview") document.getElementById("keybtn").classList.toggle("on", m.pulseKeyOpen); });
 
 /* ------------------------------------------------------------------ painting the middle */
-function go(key, keep) { if (!keep) confirmAt = null; if (key.startsWith("d:") && DECISIONS[key.slice(2)]) DECISIONS[key.slice(2)].seen = true; doorAsk = false; here = key; document.getElementById("menu").classList.remove("open"); const p = PLACES.find(x => x[0] === key); if (p) p[2] = false; render(); }
+function go(key, keep) { if (!keep) confirmAt = null; if (CAME_FROM && CAME_FROM.to !== key) CAME_FROM = null; if (key.startsWith("d:") && DECISIONS[key.slice(2)]) DECISIONS[key.slice(2)].seen = true; doorAsk = false; here = key; document.getElementById("menu").classList.remove("open"); const p = PLACES.find(x => x[0] === key); if (p) p[2] = false; render(); }
 function render() {
   paintSide();
   const main = document.getElementById("main"), s = document.getElementById("stream"), comp = document.getElementById("composer");
@@ -1006,6 +1014,7 @@ function render() {
     s.scrollTop = 0;
   }
   document.getElementById("title").textContent = title;
+  document.getElementById("backbtn").hidden = !(CAME_FROM && CAME_FROM.to === here);
   document.getElementById("topic").textContent = topic;
   if (right === "people") showPeople();
   document.getElementById("keybtn").classList.toggle("on", right === "key");
