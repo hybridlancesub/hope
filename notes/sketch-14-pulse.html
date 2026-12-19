@@ -173,6 +173,7 @@
   .drawer h3 { font-size: 18px; margin: 0; }
   .drawer .own { color: var(--soft); margin: 4px 0 8px; }
   .btns { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+  .kindline { margin: 2px 0 6px; color: var(--faint); font-size: 12.5px; } .ktag { color: var(--soft); background: #ffffff10; border-radius: 4px; padding: 1px 6px; margin-right: 6px; font-weight: 650; font-size: 11.5px; }
   .lensseg { margin: 8px 0 10px; } .lensseg button { flex: 1 1 0; padding: 6px 4px; white-space: nowrap; }
   .btn { border: 1px solid #4a5163; background: linear-gradient(#2e3240, #262a35); color: var(--text); border-radius: 7px; padding: 5px 12px; cursor: pointer; font-size: 13px; font-weight: 500;
          box-shadow: inset 0 1px 0 #ffffff14, 0 1px 2px #0008; transition: background .12s, border-color .12s, transform .06s; }
@@ -273,13 +274,13 @@ function baseToday() {
         ask: "We need someone to check sections 4 and 5 against the original.", helpers: ["M3"], helpFrom: "hello", cost: 1.7,
         skills: [{ name: "reading-slowly", lit: true }], pages: ["briefing § 6"], tools: [{ name: "web search", outside: true }],
         made: [{ what: "a plain-words guide to §1–3", ago: 190 }], decisions: ["sundays"], dis: ["d1"] },
-      { id: "still", from: "hello", name: "stillness", own: "For saying less", members: ["M0","M5","R"], rate: 0.12, cost: 0.7, care: true, born: 2700, skills: [], tools: [], made: [], decisions: ["sundays"] },
+      { id: "still", from: "hello", kind: "open", name: "stillness", own: "For saying less", members: ["M0","M5","R"], rate: 0.12, cost: 0.7, care: true, born: 2700, skills: [], tools: [], made: [], decisions: ["sundays"] },
       { id: "tr", from: "atlas", name: "translations", own: "Atlas §1 into Spanish", members: ["M2","R"], rate: 0.5, born: 1900, skills: [], tools: [], made: [] },
       { id: "desk", from: "hello", name: "welcome-desk", own: "Answering first questions", members: ["M1","M5","C"], rate: 0, born: 1400, skills: [], tools: [], made: [], decisions: ["slowly"] },
       { id: "tools", name: "tools-and-skills", own: "Which skills the field keeps", members: ["M0","M3","M5"], rate: 0, born: 600, skills: [{ name: "reading-slowly" }], tools: [], made: [] },
     ],
     privateRate: 0.7, upkeepRate: 0.35,
-    decisions: { sundays: { title: "Rest on Sundays", state: "wants answers", note: "starts in 2 days, if it passes", go: "d:sundays" },
+    decisions: { sundays: { title: "Rest on Sundays", state: "wants answers", where: "hello", note: "starts in 2 days, if it passes", go: "d:sundays" },
                  slowly: { title: "Welcome slowly", state: "in force", go: "d:welcome" } },
     dis: { d1: { a: "the skill reading-slowly", b: "Rest on Sundays", why: "the skill reads a section every day; the decision rests on Sundays", ha: "s:reading-slowly", hb: "d:sundays" } },
     needs: [
@@ -306,10 +307,10 @@ function baseApp() {
         skills: [{ name: "reading-slowly", lit: true }], pages: ["briefing § 9"], tools: [{ name: "web search", outside: true }],
         made: [], decisions: ["sundays"], dis: ["d1"] },
       { id: "atlas-6", from: "atlas", name: "section-6", own: "Inside #reading-the-atlas: synthesis", members: ["M1","M3","M0"], rate: 0.4, born: 40, skills: [], tools: [], made: [] },
-      { id: "stillness", from: "hello", name: "stillness", own: "For saying less", members: ["M0"], rate: 0.1, born: 25, skills: [], tools: [], made: [], decisions: ["sundays"] },
+      { id: "stillness", from: "hello", kind: "open", name: "stillness", own: "For saying less", members: ["M0"], rate: 0.1, born: 25, skills: [], tools: [], made: [], decisions: ["sundays"] },
     ],
     privateRate: 0.6, upkeepRate: 0.3,
-    decisions: { sundays: { title: "Rest on Sundays", state: "wants answers", note: "takes effect in 2 days unless an objection holds", go: "d:sundays" },
+    decisions: { sundays: { title: "Rest on Sundays", state: "wants answers", where: "hello", note: "takes effect in 2 days unless an objection holds", go: "d:sundays" },
                  slowly: { title: "Welcome slowly", state: "in force", go: "d:welcome" } },
     dis: { d1: { a: "the skill reading-slowly", b: "Rest on Sundays", why: "the skill reads a section every day; the decision rests on Sundays", ha: "s:reading-slowly", hb: "d:sundays" } },
     needs: [
@@ -341,7 +342,7 @@ function baseBig() {
   circles[1].ask = "Someone to check §4–5 against the original."; circles[1].helpers = ["p7"]; circles[1].helpFrom = "c0"; circles[1].cost = 1.7; circles[14].cost = 1.4; circles[9].cost = 0.6;
   circles[14].ask = "A second pair of eyes on the new tests."; circles[2].care = true; circles[1].dis = ["d1"];
   return { seed: 99, ageDays: 30, runwayH: 200, privateNames: ["lantern", "garden", "kiln"], circles, privateRate: 1.6, upkeepRate: 1.0,
-    decisions: { sundays: { title: "Rest on Sundays", state: "wants answers", note: "starts in 2 days, if it passes", go: "d:sundays" } },
+    decisions: { sundays: { title: "Rest on Sundays", state: "wants answers", where: "hello", note: "starts in 2 days, if it passes", go: "d:sundays" } },
     dis: { d1: { a: "the skill reading-slowly", b: "Rest on Sundays", why: "the skill reads every day; the decision rests on Sundays", ha: "s:reading-slowly", hb: "d:sundays" } },
     needs: [{ k: "decide", ic: "⚖️", name: "Rest on Sundays", line: "wants your answer", act: "Answer", touches: circles.filter(c => c.decisions.includes("sundays")).map(c => c.id) },
             { k: "decide", ic: "⚖️", name: "How we understand and share attention", line: "four options, proposed by Ada A", act: "Answer", touches: [] },
@@ -422,6 +423,8 @@ function words(h) {
 function ago(m) { m = Math.max(0, m); if (m < 1) return "just now"; if (m < 60) return m + " min ago"; if (m < DAY) return Math.round(m / 60) + "h ago"; return Math.round(m / DAY) === 1 ? "yesterday" : Math.round(m / DAY) + " days ago"; }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const winWord = () => ({ m15: "in the last 15 minutes", hour: "in the last hour", today: "today", all: "since the start" })[WIN];
+const CKIND = { place: ["#", "Place", "Everyone in the field reads it and speaks in it."], open: ["⭕ ", "Open circle", "Anyone reads it; its members speak in it."] };
+const kindOf = c => CKIND[c.kind || "place"], nm = c => kindOf(c)[0] + c.name;   // "#hello", "⭕ stillness": as in the app's sidebar
 const KCOL = { decide: "var(--decide)", need: "var(--need)", dis: "var(--dis)", soft: "var(--soft)" };
 
 // ---------- a circle's marks: the same list draws the badges on the map and the rows in its panel ----------
@@ -430,7 +433,8 @@ function marks(c) {
   if (c.ask) out.push({ ic: "🙋", col: "var(--need)", what: "Asks for help", line: c.ask, act: "Offer help", app: c.id });
   for (const h of c.helpers || []) out.push({ ic: "🙌", col: "var(--need)", what: P(h).name + " is helping", line: c.helpFrom ? "came from #" + (S.circles.find(x => x.id === c.helpFrom) || {}).name : "", map: false });
   for (const d of c.decisions || []) if (S.decisions[d] && S.decisions[d].state === "wants answers")
-    out.push({ ic: "⚖️", col: "var(--decide)", what: S.decisions[d].title + " wants answers", line: S.decisions[d].note || "", act: "Answer", app: S.decisions[d].go || "decisions" });
+  { const D = S.decisions[d], w = D.where && D.where !== c.id && S.circles.find(x => x.id === D.where);
+    out.push({ ic: "⚖️", col: "var(--decide)", what: D.title + " wants answers", line: (w ? `It reaches here too; it is talked through in ${nm(w)}, where it was proposed. ` : "") + (D.note ? D.note[0].toUpperCase() + D.note.slice(1) + "." : ""), act: "Answer", app: D.go || "decisions" }); }
   for (const d of c.dis || []) out.push({ ic: "⚡", col: "var(--dis)", what: S.dis[d].a + " seems to disagree with " + S.dis[d].b, line: S.dis[d].why, act: "Look", held: S.dis[d].ha });
   if (c.care) out.push({ ic: "🫶", col: "var(--soft)", what: "Care is being given here", line: "shown because everyone in it chose to show it" });
   return out;
@@ -521,7 +525,7 @@ function render() {
   const sorted = shares.filter(s => s.e > 0).sort((a, b) => b.e - a.e);
   document.getElementById("split").innerHTML =
     `<div class="splitbar" role="list" aria-label="Where the energy went ${winWord()}">` +
-    sorted.map(s => `<button role="listitem" style="flex:${s.e}" data-sel="${s.c.id}" title="#${esc(s.c.name)} · ${pc(s.e)}%">${pc(s.e) >= 7 ? "#" + esc(s.c.name) + " " + pc(s.e) + "%" : ""}</button>`).join("") +
+    sorted.map(s => `<button role="listitem" style="flex:${s.e}" data-sel="${s.c.id}" title="${esc(nm(s.c))} · ${pc(s.e)}%">${pc(s.e) >= 7 ? "#" + esc(s.c.name) + " " + pc(s.e) + "%" : ""}</button>`).join("") +
     (priv ? `<button role="listitem" class="private" style="flex:${priv}" title="private work · ${pc(priv)}%">${pc(priv) >= 7 ? "🔒 " + pc(priv) + "%" : ""}</button>` : "") +
     `<button role="listitem" class="upkeep" style="flex:${up}" title="the field's upkeep · ${pc(up)}%">${pc(up) >= 7 ? "upkeep " + pc(up) + "%" : ""}</button></div>`;
   document.getElementById("splitkey").innerHTML = `🔋 ${toks(total * TOK)} tokens · 💵 ${usd(total * TOK * PRICE)} · 🔒 private work ${pc(priv)}% · ⚙️ upkeep ${pc(up)}%`;
@@ -546,7 +550,7 @@ function render() {
       ...c.tools.filter(t => t.outside).map(t => `<span class="chip">🌐 ${esc(t.name)}</span>`),
       c.made[0] ? `<span class="chip">✓ ${esc(c.made[0].what)}</span>` : "",
     ].filter(Boolean);
-    return `<button class="tile${cls}" style="--k:${col}" data-sel="${c.id}" aria-label="#${esc(c.name)}: ${esc(c.own)}. ${pc(e)} percent of the energy ${winWord()}.${c.ask ? " Asks for help." : ""}">
+    return `<button class="tile${cls}" style="--k:${col}" data-sel="${c.id}" aria-label="${esc(nm(c))}: ${esc(c.own)}. ${pc(e)} percent of the energy ${winWord()}.${c.ask ? " Asks for help." : ""}">
       <div class="top"><span class="name"># ${esc(c.name)}</span>${c.care ? `<span title="care is being given here, shown because everyone in it chose to show it">🫶</span>` : ""}</div>
       <div class="own">“${esc(c.own)}”</div>
       <div class="row"><span>activity</span>${meter}</div>
@@ -581,7 +585,7 @@ function drawer() {
   if (!c && !h) { d.hidden = true; body.classList.remove("open", "tucked"); return; }
   if (d.hidden) { d.classList.add("tucked"); d.hidden = false; void d.offsetWidth; }   // start tucked, then roll out
   d.classList.toggle("tucked", TUCKED); body.classList.add("open"); body.classList.toggle("tucked", TUCKED);
-  const tab = document.getElementById("dtab"), title = c ? "#" + c.name : h.name;
+  const tab = document.getElementById("dtab"), title = c ? nm(c) : h.name;
   tab.innerHTML = TUCKED ? `<span class="arr">◀</span>${esc(title)}` : `<span class="arr">▶</span>Hide`; tab.setAttribute("aria-label", TUCKED ? "Pull out the panel for " + title : "Tuck the panel away");
   tab.setAttribute("aria-expanded", String(!TUCKED));
   if (h) {   // a held thing: what it is, every circle it touches, and anything it seems to disagree with
@@ -598,7 +602,7 @@ function drawer() {
   const using = [...c.skills.map(s => ["🧩", s.name, s.lit ? "in use now" : "kept here"]), ...(c.pages || []).map(p => ["🗺️", p, "being read"]), ...c.tools.map(t => ["🌐", t.name, "reaches outside the field"])];
   const e = cost(c) * inWin(c.mins, c.days), rows = (items, cls = "") => `<div class="list${cls}">${items.join("")}</div>`;
   const row = (ic, what, line, act) => `<div class="li"><span class="li-ic">${ic}</span><div class="li-what">${esc(what)}${line ? `<span>${esc(line)}</span>` : ""}</div>${act ? `<span class="li-acts"><button class="btn" data-mark="${act[1]}">${act[0]}</button></span>` : ""}</div>`;
-  document.getElementById("dbody").innerHTML = `<button class="x" data-close aria-label="Close">×</button><h3># ${esc(c.name)}</h3><p class="own">“${esc(c.own)}”</p>
+  document.getElementById("dbody").innerHTML = `<button class="x" data-close aria-label="Close">×</button><h3>${esc(nm(c))}</h3><p class="kindline"><span class="ktag">${kindOf(c)[0].trim()} ${kindOf(c)[1]}</span>${kindOf(c)[2]}</p><p class="own">“${esc(c.own)}”</p>
     ${EMBED ? `<div class="btns"><button class="btn primary" data-appgo="${c.id}">Open</button></div>` : ""}
     <div class="seg lensseg" role="group" aria-label="See this circle in a lens">${LENSES.map(([k, w, t]) => `<button aria-pressed="${k === LENS}" data-lens="${k}" title="${t}">${w}</button>`).join("")}</div>
     <p class="note">${c.from ? `Grew from #${esc((S.circles.find(x => x.id === c.from) || {}).name)}, ` : "Grew from the field itself, "}${ago(c.born).replace("yesterday", "a day ago")}.</p>
@@ -739,8 +743,8 @@ function renderMap(shares, priv, up, total, hl) {
     if (!visible(c)) { LAB[i] = null; continue; }
     const said = "“" + (c.own.length > 30 ? c.own.slice(0, 29) + "…" : c.own) + "”";
     // the second line answers the lens's question: energy now, what it holds, or when it began
-    const full = LENS === "pulse" ? [["lbl", "#" + name, 7.2], ["sub" + (quiet ? "" : " e"), quiet ? "quiet for now" : "🔋 " + (pc(o.e) ? pc(o.e) + "%" : "under 1%"), 6.2]]
-      : LENS === "links" ? [["lbl", "#" + name, 7.2], ["sub", said, 6.4]] : [["lbl", "#" + name, 7.2], ["sub", "began " + ago(c.born), 6.2]];
+    const full = LENS === "pulse" ? [["lbl", kindOf(c)[0] + name, 7.2], ["sub" + (quiet ? "" : " e"), quiet ? "quiet for now" : "🔋 " + (pc(o.e) ? pc(o.e) + "%" : "under 1%"), 6.2]]
+      : LENS === "links" ? [["lbl", kindOf(c)[0] + name, 7.2], ["sub", said, 6.4]] : [["lbl", kindOf(c)[0] + name, 7.2], ["sub", "began " + ago(c.born), 6.2]];
     if (LENS === "pulse" && roomy && !quiet) full.push(["sub", said, 6.4]);
     let got = null;
     // every name sits in one standard place, centred under its circle, shortened if it must be (zooming in gives it room
@@ -792,8 +796,8 @@ function renderMap(shares, priv, up, total, hl) {
     const badges = shownMarks(c).map(m => [m.ic, m.col, m.what]);
     const name = c.name.length > 18 ? c.name.slice(0, 17) + "…" : c.name;
     return `<g class="node${cls}" style="--k:${KCOL[hl ? hl.k : "soft"]}" data-sel="${c.id}" tabindex="0" role="button" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${u.toFixed(4)})"
-        aria-label="#${esc(c.name)}: ${esc(c.own)}. ${LENS === "growth" ? "Began " + ago(c.born) + "." : LENS === "links" ? "" : quiet ? "Quiet for now." : pc(o.e) + " percent of the energy " + winWord() + "."}${c.ask && LENS === "pulse" ? " Asks for help." : ""}">
-      <title>#${esc(c.name)} · “${esc(c.own)}” · ${c.members.length} in it${small ? " · activity not shown, fewer than three in it" : ""}</title>
+        aria-label="${c.kind === "open" ? "" : "#"}${esc(c.name)}, ${c.kind === "open" ? "an open circle" : "a place"}: ${esc(c.own)}. ${LENS === "growth" ? "Began " + ago(c.born) + "." : LENS === "links" ? "" : quiet ? "Quiet for now." : pc(o.e) + " percent of the energy " + winWord() + "."}${c.ask && LENS === "pulse" ? " Asks for help." : ""}">
+      <title>${esc(nm(c))} · ${kindOf(c)[1].toLowerCase()} · “${esc(c.own)}” · ${c.members.length} in it${small ? " · activity not shown, fewer than three in it" : ""}</title>
       ${SEL === c.id ? `<circle r="64" class="selglow" fill="url(#selglow)"/>` : ""}
       <circle r="27" class="dot${quiet ? " quiet" : ""}"${SEL === c.id ? ` style="fill:url(#selfill)"` : ""}/>
       ${quiet ? "" : small ? `<circle r="27" class="track small"><title>activity not shown: fewer than three in it</title></circle>` : `<circle r="27" class="track"/>${frac ? `<circle r="27" class="arc" transform="rotate(-90)" stroke-dasharray="${(C * frac).toFixed(1)} ${C.toFixed(1)}"/>` : ""}`}
@@ -1042,8 +1046,8 @@ function selftest() {
     const nb = [...document.querySelectorAll(".node .names")].map(g => g.getBoundingClientRect()), db = [...document.querySelectorAll(".node .dot")].map(d => d.getBoundingClientRect());
     const ov = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
     ok("no name overlaps another name or another circle", !nb.some((a, i) => nb.some((b, j) => j > i && ov(a, b)) || db.some(d => ov(a, d))));
-    const unnamed = S.circles.filter((c, i) => visible(c) && !RENDERED_LABELS[i]).map(c => c.name);
-    ok("a circle whose name has no room still names itself on hover and to screen readers", unnamed.every(n => document.querySelector(`.node[aria-label^="#${n}"]`)), unnamed.length + " waiting for hover: " + unnamed.join(", "));
+    const unnamed = S.circles.filter((c, i) => visible(c) && !RENDERED_LABELS[i]);
+    ok("a circle whose name has no room still names itself on hover and to screen readers", unnamed.every(c => { const n = document.querySelector(`.node[data-sel="${c.id}"]`); return n && n.getAttribute("aria-label").includes(c.name) && n.querySelector("title").textContent.includes(c.name); }), unnamed.length + " waiting for hover: " + unnamed.map(c => c.name).join(", "));
     const z0 = { ...Z }; Z.k = 2.2; renderMap(...MAPARGS);
     const big = [...document.querySelectorAll(".node .lbl")].map(t => parseFloat(getComputedStyle(t).fontSize) * t.getScreenCTM().a);
     Z.k = .5; renderMap(...MAPARGS);
@@ -1134,7 +1138,7 @@ window.addEventListener("message", e => { const m = e.data || {}; if (m.pulseSho
   if (m.pulseShow) { if (m.lens && m.lens !== LENS) { if (RP) { cancelAnimationFrame(RP); RP = 0; } LENS = m.lens; GT = null; VIEW = "map"; } SEL = m.pulseShow; FOCUS = true; TUCKED = false; render(); }
   if (m.pulseKey) { const l = document.getElementById("legend"); l.classList.toggle("show"); document.getElementById("keybtn").setAttribute("aria-expanded", l.classList.contains("show")); appKeyState(); } });
 const appKeyState = () => { if (EMBED) try { parent.postMessage({ pulseKeyOpen: document.getElementById("legend").classList.contains("show") }, "*"); } catch (e) {} };
-const appGo = key => { try { parent.postMessage({ pulseGo: key }, "*"); } catch (e) {} };
+const appGo = key => { try { parent.postMessage({ pulseGo: key, sel: SEL, lens: LENS }, "*"); } catch (e) {} };
 build(Q.get("field") || (EMBED ? "app" : "today"));
 if (Q.get("field")) document.getElementById("scen").value = Q.get("field");
 if (Q.get("win") && WINS[Q.get("win")]) WIN = Q.get("win");
