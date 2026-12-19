@@ -537,3 +537,14 @@ other fields running elsewhere, and a domain that grows into operating as a fiel
 Where "place" meant any channel one can speak in (a domain, a circle, a journal), hope's own word
 "channel" replaces it, in the docs, the seat page's data (chat.json's "places" is now "channels"),
 and the code. Idioms ("in one place") stay. Earlier notes keep "place" as written then.
+
+Checked by a second reader, cold. No breakage: the chat.json rename is read consistently
+everywhere, and every remaining "place" is an idiom or a verb. Taken:
+- GUIDE's sample wake line still said "each naming its place"; it says "channel", as hope does.
+- The seat page listed the field itself under "Domains", which filed the whole as one of its own
+  parts. The field now has its own row (◎ the field) above the Domains section.
+- Against "domain" reading as a web address: the # tooltip and the Key now say "a topic the field
+  gathers around, open to everyone in it."
+Declined: dropping "channel" from what participants see. It is hope's defined word for any space
+one speaks in, already on the seat page ("Follow this channel"), and the operator's tab holds
+circles, journals and repair threads together, which only that word names.

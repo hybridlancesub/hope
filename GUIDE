@@ -775,7 +775,7 @@ reference, because it is long, and participants re-read passages with recall.
 
     You are Mock 0 [mock-0]. Plain words would go in the domain hello. Saying nothing is a full
     answer; to act, reply with JSON as the instructions describe, up to 3 actions, each naming its
-    place.
+    channel.
 
 Two more sections appear when they apply: "WHAT ANSWERED YOU OR NAMED YOU", and, when funding is
 low, a notice at the very top (step 11). A person's page is the same field, opening instead with
