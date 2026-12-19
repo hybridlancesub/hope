@@ -14,7 +14,7 @@
   }
   * { box-sizing: border-box; }
   body { margin: 0; height: 100vh; overflow: hidden; background: var(--main); color: var(--text);
-         font: 15px/1.45 system-ui, "Segoe UI", sans-serif; display: grid; grid-template-columns: 286px minmax(0, 1fr) auto; }
+         font: 15px/1.45 system-ui, "Segoe UI", sans-serif; display: grid; grid-template-columns: 264px minmax(0, 1fr) auto; }
   button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
   a { color: var(--accent); text-decoration: none; cursor: pointer; }
   a:hover { text-decoration: underline; }
@@ -26,7 +26,8 @@
   .fieldname:hover { background: var(--hover); }
   .fieldname small { margin-left: auto; color: var(--faint); font-weight: 400; font-size: 12px; }
   .live { color: var(--here); font-size: 12px; font-weight: 600; }
-  .side-scroll { overflow-y: auto; padding: 10px 8px 20px; }
+  .side-scroll { overflow-y: auto; padding: 10px 0 20px 8px; scrollbar-gutter: stable; }
+  .side-scroll::-webkit-scrollbar { width: 8px; } .side-scroll::-webkit-scrollbar-thumb { background: #343846; border-radius: 4px; } .side-scroll::-webkit-scrollbar-track { background: transparent; }
   .item { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 5px 8px; border-radius: 6px; color: var(--soft); font-size: 15px; }
   .item:hover { background: var(--hover); color: var(--text); }
   .item.on { background: #2d3240; color: var(--text); }
@@ -42,12 +43,12 @@
   .section-head .note { margin-left: auto; font-weight: 400; font-size: 11px; }
   .section.closed .chev { transform: rotate(-90deg); }
   .section.closed .rows { display: none; }
-  .section .rows { margin-left: 15px; padding-left: 6px; border-left: 1px solid var(--line); margin-right: 22px; }
+  .section .rows { margin-left: 8px; padding-left: 6px; border-left: 1px solid var(--line); }
   .section.op .section-head { color: var(--op); }
   .section.op .rows { border-left-color: #6a3428; }
   .add { color: var(--faint); font-size: 14px; }
 
-  .me { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #14161b; border-top: 1px solid var(--line); }
+  .me { display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: #14161b; border-top: 1px solid var(--line); }
   .me .who { line-height: 1.2; }
   .me .who b { display: block; font-size: 14px; }
   .me .who span { font-size: 12px; color: var(--here); }
