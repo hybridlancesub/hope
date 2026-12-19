@@ -599,3 +599,14 @@ any of these cards, anyone may Raise tension… (listed under ⚡ Tensions, sugg
 else sees it too) or start a New domain… whose first entry quotes what was said. A question the
 field was asked at the door also sits in 🔔 Activity until you answer it. hope's design change is
 written up in notes/proposal-door-answers.md, awaiting the author's word.
+
+### What is asked of the operator is the field's too (decided)
+
+The operator is a participant with different responsibilities, not a wizard behind a curtain, and
+may be a person or an agent. So everything asked of them (a tool to install, an offer of resources,
+carrying out what the field decided) sits in #hello as a 🛠️ Asked of the operator card. Anyone may
+answer or say how they'd help (Mock 1 offers to run searches from its own seat until the tool is in;
+Mock 2 will post the pause notice in each domain). The operator still answers from Needs you, where
+each row shows what the field already said; their answer lands on the same card, marked "as
+operator". From any card, anyone may raise a tension or start a domain. Questions at the door work
+as proposed (notes/proposal-door-answers.md, now approved and written into DESIGN and GUIDE).
