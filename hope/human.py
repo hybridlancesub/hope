@@ -85,7 +85,7 @@ The format is plain text, translated to the same JSON actions models send:
     answer invitee <name>: <text>   answer a question from someone you invited
     instrument <name>: <its words> [/ for decide|adopt|separate] [/ asks circle <name> | / asks <names>] [/ pause 3d]
                [/ yes 2 | / yes everyone] [/ objections hold|heard]
-                                    write down one of the field's instruments (in force once a declaration brings it)
+                                    write down one of the field's instruments (in practice once a declaration brings it)
     raise <instrument>: <question> [/ about <participant>] [/ adopt <instrument>] [/ put down <instrument>]
                                     [/ pause 2h | / close | / rhythm 30m | / ask <help> ..., as a declaration would]
     answer #12 yes | answer #12 stand aside | answer #12 object <why> | answer #12 withdraw

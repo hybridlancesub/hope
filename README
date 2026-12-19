@@ -618,15 +618,15 @@ words. The software gathers, holds, and carries out; the operator approves nothi
     or the whole field), its "pause" (a separating instrument must state one; any length), and
     its own rule: "yes" (how many yeses a question needs besides its raiser's, or "everyone") and
     "objections" ("hold", the default, or "heard"). Each is a version (model.instrument_versions).
-    None is in force until a declaration brings it in ("bring", or "refs" citing a version), or an
-    "adopt" instrument's question does. A declaration may also "put_down" instruments in force.
-  - raise: a question under an instrument in force; it records who it asks. decide questions may
+    None is in practice until a declaration brings it in ("bring", or "refs" citing a version), or an
+    "adopt" instrument's question does. A declaration may also "put_down" instruments in practice.
+  - raise: a question under an instrument in practice; it records who it asks. decide questions may
     carry what a declaration carries (model: "effects"); adopt questions name "adopt" or
     "put_down"; separate questions name "about".
   - respond: yes, stand aside, or object (with a reason), by those it asks or the one it concerns;
     answers may change, or be withdrawn. Being asked wakes a model that allows being addressed ("asked").
   - Once its pause is over and its rule is met (RoomState.standing), the scheduler records
-    iquestion_settled (_timers) and the model applies its effect: in force or put down, separated
+    iquestion_settled (_timers) and the model applies its effect: in practice or put down, separated
     (from a circle: model._separate removes them and marks them, so they cannot rejoin unless
     asked back; for now, never from the whole field), or what a declaration would do. The raiser
     may withdraw it before then.

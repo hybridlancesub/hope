@@ -4906,7 +4906,7 @@ class StepFiveTest(unittest.TestCase):
 
 class StepSixTest(unittest.TestCase):
     """Step 6 (notes/sketch-7-instruments.md), with the operator as bridge (sketch 8): the field's
-    own instruments. One comes into force when a declaration brings it in. A question under one
+    own instruments. One is put into practice when a declaration brings it in. A question under one
     gathers answers and holds its pause, then settles by the instrument's own rule, carried out by
     the software: unless it says otherwise, unless an objection stands. Separation comes with
     repair first."""
@@ -4950,7 +4950,7 @@ class StepSixTest(unittest.TestCase):
         from hope import labels
         return self.st().instruments[labels.normalize(name)]
 
-    def into_force(self, vid):
+    def into_practice(self, vid):
         self.act(self.b, action="declare", text=f"We talked it over and chose #{vid}.", refs=[vid])
         self.due(later=181)
         self.assertEqual(self.st().declarations[self.last("declare")["id"]]["status"], "in effect")
@@ -4962,21 +4962,21 @@ class StepSixTest(unittest.TestCase):
     def raised(self):
         return self.last("iquestion")["id"]
 
-    # coming into force -------------------------------------------------------------------------------
-    def test_an_instrument_comes_into_force_when_a_declaration_brings_it_in_after_its_notice(self):
+    # put into practice -------------------------------------------------------------------------------
+    def test_an_instrument_comes_into_practice_when_a_declaration_brings_it_in_after_its_notice(self):
         self.write("a slow yes")
         self.assertEqual(self.inst("a slow yes")["status"], "draft")
         self.act(self.c, action="raise", instrument="a slow yes", question="Shall we meet at dawn?")
-        self.assertIn("not in force", self.rejected(), "one participant writing it binds no one")
+        self.assertIn("not in practice", self.rejected(), "one participant writing it binds no one")
         self.act(self.b, action="declare", text="We chose it.", bring=["a slow yes"])
         self.assertEqual(self.inst("a slow yes")["status"], "draft", "announced, not yet in effect")
         self.due(later=181)
-        self.assertEqual(self.inst("a slow yes")["status"], "in force", "the software brought it in")
+        self.assertEqual(self.inst("a slow yes")["status"], "in practice", "the software brought it in")
         entry = prompts.instruments_fact(self.st())
-        self.assertIn("In force now: a slow yes (for decide)", entry, "and the entry question names it")
+        self.assertIn("In practice now: a slow yes (for decide)", entry, "and the entry question names it")
 
     def test_a_question_asks_everyone_its_instrument_asks_and_silence_is_never_a_yes(self):
-        self.into_force(self.write("a slow yes"))
+        self.into_practice(self.write("a slow yes"))
         self.act(self.c, action="raise", instrument="a slow yes", question="Shall we meet at dawn?")
         q = self.st().iquestions[self.raised()]
         self.assertEqual(sorted(q["asked"]), sorted([self.a, self.b, self.c, self.d]))
@@ -4994,7 +4994,7 @@ class StepSixTest(unittest.TestCase):
 
     def test_a_question_settles_by_its_instruments_rule_carried_out_by_the_software_unless_an_objection_stands(self):
         import time
-        self.into_force(self.write("a slow yes", pause="1h"))
+        self.into_practice(self.write("a slow yes", pause="1h"))
         self.act(self.c, action="raise", instrument="a slow yes", question="Pause for the night?", pause="8h")
         qid = self.raised()
         self.assertEqual(self.st().iquestions[qid]["effects"], {"pause": 28800.0})
@@ -5020,7 +5020,7 @@ class StepSixTest(unittest.TestCase):
     def test_an_instrument_may_ask_for_more_yeses_or_let_objections_be_heard_without_holding(self):
         self.act(self.a, action="instrument", name="all of us", **{"for": "decide"}, pause="0", yes="everyone",
                  text="We act only when everyone says yes.")
-        self.into_force(self.last("instrument")["id"])
+        self.into_practice(self.last("instrument")["id"])
         self.assertIn("with every other participant's yes", self.view(self.a))
         self.act(self.c, action="raise", instrument="all of us", question="Beat every half hour?", rhythm="30m")
         qid = self.raised()
@@ -5033,19 +5033,19 @@ class StepSixTest(unittest.TestCase):
         self.assertEqual((self.st().iquestions[qid]["status"], self.st().rhythm), ("settled", 1800.0))
         self.act(self.a, action="instrument", name="heard", **{"for": "decide"}, pause="0", objections="heard",
                  text="An objection is heard, and holds nothing.")
-        self.into_force(self.last("instrument")["id"])
+        self.into_practice(self.last("instrument")["id"])
         self.act(self.c, action="raise", instrument="heard", question="Beat hourly?", rhythm="1h")
         qid = self.raised()
         self.act(self.d, action="respond", question=qid, answer="object", reason="too slow")
         self.due()
         self.assertEqual((self.st().iquestions[qid]["status"], self.st().rhythm), ("settled", 3600.0))
 
-    def test_an_instrument_for_adopting_brings_another_into_force_or_puts_one_down(self):
-        self.into_force(self.write("how we adopt", purpose="adopt"))
+    def test_an_instrument_for_adopting_brings_another_into_practice_or_puts_one_down(self):
+        self.into_practice(self.write("how we adopt", purpose="adopt"))
         other = self.write("a quiet no")
         self.act(self.c, action="raise", instrument="how we adopt", question="Adopt a quiet no?", adopt="a quiet no")
         self.due()
-        self.assertEqual(self.inst("a quiet no")["status"], "in force", "settled, and carried out by the software")
+        self.assertEqual(self.inst("a quiet no")["status"], "in practice", "settled, and carried out by the software")
         self.assertEqual(self.inst("a quiet no")["current"], other)
         self.act(self.c, action="raise", instrument="how we adopt", question="Put it down?", put_down="a quiet no")
         self.due()
@@ -5063,7 +5063,7 @@ class StepSixTest(unittest.TestCase):
         cid = self.circle_with_d()
         self.act(self.a, action="instrument", name="parting", **{"for": "separate"}, circle=cid, pause="3d",
                  text="We part only after we have tried to repair, and waited.")
-        self.into_force(self.last("instrument")["id"])
+        self.into_practice(self.last("instrument")["id"])
         self.act(self.b, action="raise", instrument="parting", question="Mock 3 has harmed us repeatedly.", about="Mock 3")
         qid = self.raised()
         self.room.emit("room", "wake", {"presence": self.d, "upto": qid - 1, "why": "news"})
@@ -5079,7 +5079,7 @@ class StepSixTest(unittest.TestCase):
         self.act(self.d, action="contribute", circle=cid, content="WORDS-THAT-STAY")
         self.act(self.a, action="instrument", name="parting", **{"for": "separate"}, circle=cid, pause="0",
                  text="We part only after repair was tried.")
-        self.into_force(self.last("instrument")["id"])
+        self.into_practice(self.last("instrument")["id"])
         self.act(self.b, action="raise", instrument="parting", question="Repair did not work.", about="Mock 3")
         self.due()
         st = self.st()
@@ -5104,7 +5104,7 @@ class StepSixTest(unittest.TestCase):
         cid = self.circle_with_d()
         self.act(self.a, action="instrument", name="parting", **{"for": "separate"}, circle=cid, text="words")
         self.assertIn("says how long", self.rejected(), "a separating instrument says its pause, whatever it is")
-        self.into_force(self.write("two days", pause="2d"))
+        self.into_practice(self.write("two days", pause="2d"))
         self.act(self.c, action="raise", instrument="two days", question="?")
         qid = self.raised()
         self.due(later=86400)
