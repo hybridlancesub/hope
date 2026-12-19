@@ -162,7 +162,7 @@
   [data-tip] { cursor: help; }
   a[data-entry] { cursor: pointer; }
   a[data-entry].noentry { cursor: help; color: inherit; text-decoration: none; }
-  .msg.flash { animation: flash 2.2s ease-out; }
+  .msg.flash, .li.flash { animation: flash 2.2s ease-out; }
   @keyframes flash { 0%, 35% { background: #6d8cff2e; box-shadow: inset 3px 0 0 #6d8cff; } 100% { background: transparent; box-shadow: inset 3px 0 0 transparent; } }
   [data-tip]:focus-visible { outline: 2px solid #6d8cff; outline-offset: 2px; border-radius: 9px; }
   #tip { position: fixed; z-index: 50; max-width: 280px; padding: 7px 10px; border-radius: 7px; background: #0e1015; border: 1px solid #3a4050;
@@ -598,6 +598,9 @@ function threadsPage() {
   });
   return rows.length ? listHtml(rows) : lede("Nothing here yet. Reply in a thread, or start one, and it appears here.");
 }
+// light one row of a list briefly and bring it into view, as an entry link does for a message
+function flashRow(key) { const r = document.querySelector(`#stream [data-row="${key}"]`); if (!r) return;
+  r.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); r.classList.remove("flash"); void r.offsetWidth; r.classList.add("flash"); }
 function lede(t) { return `<p class="lede"><span>${t}</span></p>`; }
 function group(label) { return `<h3>${label}</h3>`; }
 let LIST_SLOTS = 3;
@@ -617,7 +620,7 @@ function rowHtml(x) {
       <span class="li-acts"><button class="btn ${x.op === true ? "opb" : "yes"}" onclick="rowConfirm()">${a.yes || "Yes"}</button><button class="btn" onclick="confirmAt = null; render()">Cancel</button></span>${a.check ? `<label class="li-check"><input type="checkbox" id="reasoncheck">${a.check}</label>` : ""}</div>`;
   }
   const lead = x.lead === false ? "" : x.av ? avatar(x.av, "sm") : x.avHtml || `<span class="li-ic">${x.ic || ""}</span>`;
-  return `<div class="li${x.dim || (!btns && !x.keep) ? " dim" : ""}">${lead}<div class="li-what">${x.tag || ""}<b>${x.name}</b> <span>${x.line || ""}</span>${said ? `<span class="said">${said}</span>` : ""}</div>${x.pill ? `<span class="pill ${x.pillCls || ""}">${x.pill}</span>` : ""}<span class="li-acts${x.op ? " slots" : ""}${x.op === 3 ? " " + ["one", "two", "three"][Math.min(3, LIST_SLOTS) - 1] : ""}">${btns}</span></div>${conf}`;
+  return `<div class="li${x.dim || (!btns && !x.keep) ? " dim" : ""}"${x.key ? ` data-row="${x.key}"` : ""}>${lead}<div class="li-what">${x.tag || ""}<b>${x.name}</b> <span>${x.line || ""}</span>${said ? `<span class="said">${said}</span>` : ""}</div>${x.pill ? `<span class="pill ${x.pillCls || ""}">${x.pill}</span>` : ""}<span class="li-acts${x.op ? " slots" : ""}${x.op === 3 ? " " + ["one", "two", "three"][Math.min(3, LIST_SLOTS) - 1] : ""}">${btns}</span></div>${conf}`;
 }
 function rowAct(key, i, after) {
   const x = ROWS[key], a = (after ? x.after : x.acts)[i];
@@ -1178,7 +1181,7 @@ let CAME_FROM = null;   // { to, sel, lens }: the page the overview sent you to,
 document.addEventListener("click", e => { const a = e.target.closest("a[data-go]"); if (a && !a.closest("#side")) { e.preventDefault(); go(a.dataset.go); } });
 document.addEventListener("keydown", e => { const a = e.target.closest && e.target.closest("a[data-go]"); if (a && e.key === "Enter" && !a.closest("#side")) go(a.dataset.go); });
 function backToOverview() { const c = CAME_FROM; CAME_FROM = null; if (c && c.sel) PULSE_PENDING = { pulseShow: c.sel, lens: c.lens }; go("overview"); }
-window.addEventListener("message", e => { const m = e.data || {}, k = m.pulseGo; if (k && (VIEWS[k] || PAGES[k] || (k.startsWith("d:") && DECISIONS[k.slice(2)]))) { CAME_FROM = { to: k, sel: m.sel, lens: m.lens }; go(k); }
+window.addEventListener("message", e => { const m = e.data || {}, [k, row] = String(m.pulseGo || "").split("#"); if (k && (VIEWS[k] || PAGES[k] || (k.startsWith("d:") && DECISIONS[k.slice(2)]))) { CAME_FROM = { to: k, sel: m.sel, lens: m.lens }; go(k); if (row) flashRow(row); }
   if ("pulseKeyOpen" in m && here === "overview") document.getElementById("keybtn").classList.toggle("on", m.pulseKeyOpen); });
 
 /* ------------------------------------------------------------------ painting the middle */
@@ -1274,7 +1277,6 @@ function showPerson(n, editStatus) {
     ${listHtml(rows, "pf-list")}
     ${you ? lede("Everyone sees your status. No one's words or silences are counted.") : ""}</div>`;
   const body = document.getElementById("rbody");
-  body.querySelectorAll(".pf-list .li").forEach((li, k) => li.dataset.row = rows[k].key);
   if (!you) wirePersonActs(body, n);
   if (you && STATUS_EDIT) body.querySelector('[data-row="pf-status"]').insertAdjacentHTML("afterend", statusEditor());
   if (you && STATUS_EDIT) wireStatusEditor();

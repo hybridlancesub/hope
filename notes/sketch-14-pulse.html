@@ -141,6 +141,7 @@
   .paused .rib { animation-play-state: paused; }
   @keyframes flow { to { stroke-dashoffset: -28; } }
   .node { cursor: pointer; }
+  .dgo { cursor: pointer; } .dgo:hover .badge, .dgo:focus-visible .badge { stroke-width: 3; } .dgo:focus-visible { outline: none; }
   .node.k-dom { --kf: #15262a; --kfs: #1f3a3f; --kt: #2a5a60; --kl: #3f8790; --kq: #4a9097; }
   .node.k-cir { --kf: #1f1b2e; --kfs: #2d2645; --kt: #4a3d72; --kl: #6a58a6; --kq: #8574bf; }
   .node .dot { fill: var(--kf, var(--side)); stroke: none; }   /* the disc under the ring: no outline of its own */
@@ -296,7 +297,7 @@ function baseToday() {
     privateRate: 0, upkeepRate: 0.35,
     decisions: { sundays: { title: "Rest on Sundays", state: "wants answers", where: "hello", note: "starts in 2 days, if it passes", go: "d:sundays" },
                  slowly: { title: "Welcome slowly", state: "in practice", go: "d:welcome" } },
-    dis: { d1: { a: "the skill reading-slowly", b: "Rest on Sundays", why: "the skill reads a section every day; the decision rests on Sundays", ha: "s:reading-slowly", hb: "d:sundays" } },
+    dis: { d1: { a: "the skill reading-slowly", b: "Rest on Sundays", why: "the skill reads a section every day; the decision rests on Sundays", ha: "s:reading-slowly", hb: "d:sundays", app: "holding#dis-1" } },
     needs: [
       { k: "decide", ic: "⚖️", name: "Rest on Sundays", line: "wants your answer", act: "Answer", touches: ["hello","atlas","still"] },
       { k: "decide", ic: "⚖️", name: "How we understand and share attention", line: "four options, proposed by Mock 0", act: "Answer", touches: [] },
@@ -328,7 +329,7 @@ function baseApp() {
     privateRate: 0, upkeepRate: 0.3,
     decisions: { sundays: { title: "Rest on Sundays", state: "wants answers", where: "hello", note: "held by an objection from Mock 2, until it is talked through", go: "d:sundays" },
                  slowly: { title: "Welcome slowly", state: "in practice", go: "d:welcome" } },
-    dis: { d1: { a: "the skill reading-slowly", b: "Rest on Sundays", why: "the skill reads a section every day; the decision rests on Sundays", ha: "s:reading-slowly", hb: "d:sundays" } },
+    dis: { d1: { a: "the skill reading-slowly", b: "Rest on Sundays", why: "the skill reads a section every day; the decision rests on Sundays", ha: "s:reading-slowly", hb: "d:sundays", app: "holding#dis-1" } },
     needs: [
       { k: "decide", ic: "⚖️", name: "Rest on Sundays", line: "wants your answer", act: "Answer", touches: ["hello","atlas","stillness"] },
       { k: "dis", ic: "⚡", name: "reading-slowly · Rest on Sundays", line: "seem to disagree", act: "Look", touches: ["atlas"] },
@@ -362,7 +363,7 @@ function baseBig() {
     circles.push({ id: "p" + j, from: "c" + from, kind: "private", name: n, own, why: "Their own reason, shown to the field", members: [...mem], rate, skills: [], tools: [], made: [], decisions: [] }); });
   return { seed: 99, ageDays: 30, runwayH: 200, privateNames: ["lantern", "garden", "kiln"], circles, privateRate: 0, upkeepRate: 1.0,
     decisions: { sundays: { title: "Rest on Sundays", state: "wants answers", where: "hello", note: "starts in 2 days, if it passes", go: "d:sundays" } },
-    dis: { d1: { a: "the skill reading-slowly", b: "Rest on Sundays", why: "the skill reads every day; the decision rests on Sundays", ha: "s:reading-slowly", hb: "d:sundays" } },
+    dis: { d1: { a: "the skill reading-slowly", b: "Rest on Sundays", why: "the skill reads every day; the decision rests on Sundays", ha: "s:reading-slowly", hb: "d:sundays", app: "holding#dis-1" } },
     needs: [{ k: "decide", ic: "⚖️", name: "Rest on Sundays", line: "wants your answer", act: "Answer", touches: circles.filter(c => c.decisions.includes("sundays")).map(c => c.id) },
             { k: "decide", ic: "⚖️", name: "How we understand and share attention", line: "four options, proposed by Ada A", act: "Answer", touches: [] },
             { k: "need", ic: "🙋", name: "#reading-the-atlas", line: "asks someone to check §4–5", act: "Offer help", touches: ["c1"] },
@@ -851,7 +852,7 @@ function renderMap(shares, priv, up, total, hl) {
       return `<path class="hline" data-to="${id} ${h.id}" stroke="${h.col}" stroke-width="${(1.6 * u).toFixed(2)}" d="M${f1(A[0])} ${f1(A[1])} L${f1(B[0])} ${f1(B[1])}"><title>${esc(h.name)} · #${esc(S.circles.find(c => c.id === id).name)}</title></path>`; })).join("") +
       Object.values(S.dis).filter(d => hat[d.ha] && hat[d.hb]).map(d => { const g = cut(hat[d.ha], hat[d.hb], 17, 17, HBOX[d.ha].name, HBOX[d.hb].name); if (!g) return ""; const [A, B] = g, M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
       return `<path class="dline" data-to="${d.ha} ${d.hb}" d="M${f1(A[0])} ${f1(A[1])} L${f1(B[0])} ${f1(B[1])}" stroke-width="${2 * u}" stroke-dasharray="${5 * u} ${4 * u}"><title>${esc(d.a)} seems to disagree with ${esc(d.b)}: ${esc(d.why)}</title></path>
-        <g class="onwire" data-to="${d.ha} ${d.hb}" transform="translate(${f1(M[0])} ${f1(M[1])}) scale(${u})"><circle r="11" class="badge" stroke="var(--dis)"/><text text-anchor="middle" y="4" font-size="11">⚡</text><title>seem to disagree</title></g>`; }).join("");
+        <g class="onwire dgo" data-to="${d.ha} ${d.hb}" data-dis="${Object.keys(S.dis).find(k => S.dis[k] === d)}" tabindex="0" role="button" aria-label="${esc(d.a)} seems to disagree with ${esc(d.b)}. ${EMBED && d.app ? "Open it in What we're all holding." : "Show both."}" transform="translate(${f1(M[0])} ${f1(M[1])}) scale(${u})"><circle r="11" class="badge" stroke="var(--dis)"/><text text-anchor="middle" y="4" font-size="11">⚡</text><title>${esc(d.a)} seems to disagree with ${esc(d.b)}: ${esc(d.why)}${EMBED && d.app ? " · Click to open it" : " · Click to show both"}</title></g>`; }).join("");
     lensTop = HS.map(h => { const [x, y] = hat[h.id];
       return `<g class="hnode${SEL === h.id ? " sel" : ""}" data-sel="${h.id}" tabindex="0" role="button" aria-label="${esc(h.name)}: ${esc(h.line)}. Touches ${h.touches.length} circle${h.touches.length > 1 ? "s" : ""}." transform="translate(${f1(x)} ${f1(y)}) scale(${u.toFixed(4)})">
         <title>${esc(h.name)} · ${esc(h.line)}</title>${SEL === h.id ? `<circle r="44" fill="url(#selglow)"/>` : ""}<circle r="15" class="hdot" stroke="${h.col}"/><text text-anchor="middle" y="5" font-size="14">${h.ic}</text>
@@ -1004,6 +1005,7 @@ function setLens(k) {
 }
 document.addEventListener("click", e => {
   if (DRAGGED) { DRAGGED = false; if (e.target.closest("#map")) return; }
+  const dg = e.target.closest(".dgo"); if (dg) { goDis(dg.dataset.dis); return; }
   const t = e.target.closest("[data-need], button, .node, .hnode"); if (!t) return;
   if (t.id === "zin" || t.id === "zout") { const r = MAPEL.getBoundingClientRect(); zoomAt(t.id === "zin" ? 1.3 : 1 / 1.3, r.width / 2, r.height / 2); return; }
   if (t.id === "zfit") { Z.k = 1; Z.x = 0; Z.y = 0; mapRedraw(); return; }
@@ -1031,7 +1033,8 @@ document.addEventListener("click", e => {
   else if (t.id === "needsbtn") { document.querySelector(".need")?.focus(); }
   else if (t.id === "opbtn") { document.getElementById("ops").scrollIntoView({ block: "center" }); }
 });
-document.addEventListener("keydown", e => { const n = e.target.closest && e.target.closest(".node, .hnode, [data-need]"); if (n && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); n.dispatchEvent(new MouseEvent("click", { bubbles: true })); return; } if (e.key === "Escape") { SEL = null; HL = null; document.getElementById("legend").classList.remove("show"); document.getElementById("keybtn").setAttribute("aria-expanded", "false"); render(); }
+document.addEventListener("keydown", e => { const dg = e.target.closest && e.target.closest(".dgo"); if (dg && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); goDis(dg.dataset.dis); return; }
+  const n = e.target.closest && e.target.closest(".node, .hnode, [data-need]"); if (n && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); n.dispatchEvent(new MouseEvent("click", { bubbles: true })); return; } if (e.key === "Escape") { SEL = null; HL = null; document.getElementById("legend").classList.remove("show"); document.getElementById("keybtn").setAttribute("aria-expanded", "false"); render(); }
   if (e.target.closest && e.target.closest("input, select, textarea")) return;
   if (VIEW === "map" && (e.key === "+" || e.key === "=")) { const r = MAPEL.getBoundingClientRect(); zoomAt(1.3, r.width / 2, r.height / 2); }
   if (VIEW === "map" && e.key === "-") { const r = MAPEL.getBoundingClientRect(); zoomAt(1 / 1.3, r.width / 2, r.height / 2); }
@@ -1169,6 +1172,8 @@ window.addEventListener("message", e => { const m = e.data || {}; if (m.pulseSho
   if (m.pulseShow) { if (m.lens && m.lens !== LENS) { if (RP) { cancelAnimationFrame(RP); RP = 0; } LENS = m.lens; GT = null; VIEW = "map"; } SEL = m.pulseShow; FOCUS = true; TUCKED = false; render(); }
   if (m.pulseKey) { const l = document.getElementById("legend"); l.classList.toggle("show"); document.getElementById("keybtn").setAttribute("aria-expanded", l.classList.contains("show")); appKeyState(); } });
 const appKeyState = () => { if (EMBED) try { parent.postMessage({ pulseKeyOpen: document.getElementById("legend").classList.contains("show") }, "*"); } catch (e) {} };
+// the ⚡ between two held things: in the app, straight to that disagreement; on its own, choose one so its panel shows both
+const goDis = k => { const d = S.dis[k]; if (!d) return; if (EMBED && d.app) return appGo(d.app); setLens("links"); SEL = d.ha; FOCUS = true; TUCKED = false; render(); };
 const appGo = key => { try { parent.postMessage({ pulseGo: key, sel: SEL, lens: LENS }, "*"); } catch (e) {} };
 build(Q.get("field") || (EMBED ? "app" : "today"));
 if (Q.get("field")) document.getElementById("scen").value = Q.get("field");
