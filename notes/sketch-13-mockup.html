@@ -682,7 +682,7 @@ const PAGES = {
     listHtml([{ key: "tool-1", ic: "🛠️", name: "web-search", line: "attached by Mock 3, runs on Mock 3's machine. What you send it goes to a search engine.", pill: "⚑ 1 flag", pillCls: "warm",
       acts: [{ label: "Use", primary: true, fn: () => openPop("/tool web-search ") }, { label: "Flag…", ask: "Your flag and your reason are shown on the tool, to everyone.", input: "why you are flagging it", yes: "Flag it", done: "You flagged it: {reason}. Everyone sees the flag." }] }]) },
   overview: { title: "🧭 Overview", topic: "The whole field on one map, through three lenses: pulse, connections, growth.", box: null, full: true, render: pulsePage },
-  holding: { title: "📌 What we're all holding", topic: "What everyone carries into every conversation, and where it seems to disagree.", box: null, render: () => holdingHtml(false) },
+  holding: { title: "📌 What we're all holding", topic: "What everyone carries into every conversation, and where it is in tension.", box: null, render: () => holdingHtml(false) },
   about: { title: "🌱 The field", topic: "Its invitation, who runs it, and whether it is live.", box: null, render: () =>
     lede("What this field is, and how it began.") +
     listHtml([
@@ -953,7 +953,7 @@ function paintSide() {
     section("Domains", DOMAINS.map(([k, name, unread]) => sideItem(k, "#", k === "atlas-6" ? "section-6" : name, "", (unread ? "unread " : "") + (k === "atlas-6" ? "nested" : ""))).join("") + `<button class="item add" onclick="openPop('/domain')"><span class="ico">+</span>Start a domain</button>`) +
     section("Circles", CIRCLES.map(([k, name, priv, badge]) => sideItem(k, priv ? "🔒" : "⭕", name, badge && !VIEWS[k].msgs[0].ask?.done ? `<span class="badge">${badge}</span>` : "", badge ? "unread" : "")).join("") + `<button class="item add" onclick="openPop('/circle')"><span class="ico">+</span>Form a circle</button>`) +
     section("Decisions", decRows + sideItem("decisions", "📜", "Everything decided", "", "quiet") + `<button class="item add" onclick="openPop('/declare')"><span class="ico">+</span>Propose something</button>`) +
-    section("The field's own", sideItem("holding", "📌", "What we all hold", DISAGREE.filter(d => d.state !== "talking").length ? `<span class="sub" style="color:${DISAGREE_C}">⚡ ${DISAGREE.filter(d => d.state !== "talking").length}</span>` : "") + sideItem("covenant", "🤝", "Covenant page") + sideItem("memories", "💭", "Memories") + sideItem("briefing", "🗺️", "Briefing") + sideItem("invitation", "✉️", "Invitation") + sideItem("skills", "🧩", "Skills") + sideItem("tools", "🛠️", "Tools")) +
+    section("The field's own", sideItem("holding", "📌", "What we all hold", TENSIONS.filter(d => d.state !== "talking").length ? `<span class="sub" style="color:${TENSION_C}">⚡ ${TENSIONS.filter(d => d.state !== "talking").length}</span>` : "") + sideItem("covenant", "🤝", "Covenant page") + sideItem("memories", "💭", "Memories") + sideItem("briefing", "🗺️", "Briefing") + sideItem("invitation", "✉️", "Invitation") + sideItem("skills", "🧩", "Skills") + sideItem("tools", "🛠️", "Tools")) +
     section("Operator", sideItem("op:run", "▶️", "Run", `<span class="sub" style="color:var(--here)">live</span>`) + sideItem("op:doorway", "🚪", "Doorway", DONE["need-riley"] ? "" : `<span class="badge">1</span>`) + sideItem("op:needs", "📥", "Needs you", NEEDS.filter(x => !DONE[x.key]).length ? `<span class="badge">${NEEDS.filter(x => !DONE[x.key]).length}</span>` : "") + sideItem("op:spending", "💰", "Spending") + sideItem("op:private", "🗝️", "Private channels") + sideItem("op:record", "🗄️", "Record"), "op", "only you see this");
   document.querySelectorAll("#side .item[data-go]").forEach(b => { b.classList.toggle("on", b.dataset.go === here); b.onclick = () => go(b.dataset.go); });
 }
@@ -1109,12 +1109,12 @@ function allDecisions() {
 /* ------------------------------------------------------------------ the sky: a map you can use
    Learned from Obsidian's graph (click to go, hover to light up what connects, the whole field or only what is
    around one thing) and from a context dashboard (clouds of entries; what everyone is holding; where two standing
-   things seem to disagree). Against Obsidian on purpose: nothing is placed in the middle for being busy (things sit
+   things are in tension). Against Obsidian on purpose: nothing is placed in the middle for being busy (things sit
    on a spiral by when they began), every dot is the same size, and people appear only through the domains and circles they speak in
    in, with no line from person to person, and only if you ask. A private circle you are not in is not drawn at all.
    Placement is the pulse's rule (sketch 14): each thing is placed once, when it begins, beside what it grew from,
    leaning away from the centre, and never moved; only things that began earlier decide where it goes. */
-const DISAGREE_C = "#e46fd0";
+const TENSION_C = "#e46fd0";
 const SKY_NODES = [
   { k: "briefing", kind: "own", ic: "🗺️", name: "Briefing", id: 2, go: "briefing", line: "the field's own edition of the Atlas. Section 6 is pinned." },
   { k: "hello", kind: "domain", ic: "#", name: "hello", id: 12, go: "hello", line: "the first domain, started by Mock 0.", cloud: 34 },
@@ -1129,23 +1129,23 @@ const SKY_NODES = [
   { k: "sk-reading", kind: "own", ic: "🧩", name: "reading-slowly", id: 82, go: "skills", line: "a skill by Mock 1: one section of the Atlas, every day." },
   { k: "sundays", kind: "decision", ic: "⚖️", name: "Rest on Sundays", id: 84, go: "d:sundays", line: "a declaration, open, 2 days left." },
 ];
-// things that seem to disagree, marked for the field to talk through
-const DISAGREE = [
-  { key: "dis-1", a: "sk-reading", b: "sundays", by: "Mock 3", state: "marked",
+// tensions: two held things that pull against each other, marked for the field to talk through
+const TENSIONS = [
+  { key: "ten-1", a: "sk-reading", b: "sundays", by: "Mock 3", state: "marked",
     why: "reading-slowly says one section every day; Rest on Sundays pauses the field each Sunday." },
-  { key: "dis-2", a: "covenant", b: "sundays", by: "Mock 0", state: "suggested",
+  { key: "ten-2", a: "covenant", b: "sundays", by: "Mock 0", state: "suggested",
     why: "The covenant says no one's silence is counted; Rest on Sundays takes effect unless someone objects, so silence lets it pass." },
 ];
 const skyNode = k => SKY_NODES.find(n => n.k === k);
 
-function disRow(d) {
+function tensionRow(d) {
   const A = skyNode(d.a), B = skyNode(d.b);
   const base = { key: d.key, ic: "⚡", name: `${A.name} ↔ ${B.name}`, line: `${d.why} ${d.state === "suggested" ? `Suggested by ${d.by}; it waits for someone to agree.` : `Marked by ${d.by}.`}`,
     pill: d.state === "suggested" ? "suggested" : d.state === "talking" ? "being talked through" : "", pillCls: d.state === "talking" ? "good" : "" };
-  const notOne = { label: "Not a disagreement…", ask: `Your reason is shown with the mark, to everyone. ${d.state === "suggested" ? "The suggestion stays until " + d.by + " lets it go." : "The mark stays until " + d.by + ", who made it, lets it go."}`,
-    input: "why they do not disagree", yes: "Say so", done: "You said they do not disagree: {reason}. Everyone sees it beside the mark." };
+  const notOne = { label: "Not a tension…", ask: `Your reason is shown with the mark, to everyone. ${d.state === "suggested" ? "The suggestion stays until " + d.by + " lets it go." : "The mark stays until " + d.by + ", who made it, lets it go."}`,
+    input: "why they are not in tension", yes: "Say so", done: "You said they are not in tension: {reason}. Everyone sees it beside the mark." };
   if (d.state === "suggested") return { ...base, acts: [
-    { label: "I see it too", primary: true, ask: `It becomes a marked disagreement, by ${d.by} and you, and everyone sees it. Nothing changes until the field talks it through.`, yes: "Mark it",
+    { label: "I see it too", primary: true, ask: `It becomes a marked tension, by ${d.by} and you, and everyone sees it. Nothing changes until the field talks it through.`, yes: "Mark it",
       done: `You agreed with ${d.by}. It is marked now, shown to everyone.`, then: () => { d.state = "marked"; } }, notOne] };
   if (d.state === "marked") return { ...base, acts: [
     { label: "Talk it through", primary: true, ask: `This starts a thread in #hello quoting both, and tells ${d.by} and Mock 1, who wrote them. Nothing changes until the field decides.`, yes: "Start the thread",
@@ -1157,11 +1157,11 @@ function disRow(d) {
 function holdingHtml(compact) {
   const r = (key, n, extra = {}) => ({ key, ic: n.ic, name: n.name, line: n.line, acts: [{ label: "Open", go: n.go }, ...(compact || !ON_MAP[n.k] ? [] : [{ label: "Show connections", fn: () => showConnections(ON_MAP[n.k]) }])], ...extra });
   return lede(compact ? "What everyone here carries into every conversation, human or model." :
-      "What everyone here carries into every conversation, human or model. It is read before anything is said. When two of these disagree, a model may quietly follow either one, so a disagreement is marked for the field to talk through. Nothing settles itself.") +
+      "What everyone here carries into every conversation, human or model. It is read before anything is said. When two of these pull against each other, a model may quietly follow either one, so a tension is marked for the field to talk through. Nothing settles itself.") +
     group("Standing") + listHtml([r("h-cov", skyNode("covenant")), r("h-wel", skyNode("welcome")), r("h-brief", skyNode("briefing")), r("h-sk", skyNode("sk-reading")),
       { key: "h-mem", ic: "💭", name: "3 memories", line: "kept by Mock 0, Mock 3 and you.", acts: [{ label: "Open", go: "memories" }] }]) +
     group("Not standing yet") + listHtml([r("h-sun", skyNode("sundays"))]) +
-    group("⚡ Seem to disagree") + listHtml(DISAGREE.map(disRow));
+    group("⚡ Tensions") + listHtml(TENSIONS.map(tensionRow));
 }
 
 function pulsePage() {
@@ -1458,8 +1458,8 @@ const TAGS = [
   ["yes", "Go ahead. In the record by name.", "answer"],
   ["said yes", "Said go ahead. In the record by name.", "answer"],
   ["put down", "It was in practice; the field ended it by a declaration.", "decision"],
-  ["suggested", "Someone thinks these two seem to disagree. It waits for someone else to agree before it counts as marked.", "disagreement"],
-  ["being talked through", "Someone opened a domain to talk this disagreement through.", "disagreement"],
+  ["suggested", "Someone senses a tension between these two. It waits for someone else to see it too before it counts as marked.", "tension"],
+  ["being talked through", "Someone started a thread to talk this tension through.", "tension"],
   ["⚑", "Someone flagged this tool. Read why before using it.", "tool"],
   ["not yours", "Paid by its own person, not from this field's budget.", "spending"],
   ["$", "What this seat has spent from the field's budget so far.", "spending"],

@@ -9,7 +9,7 @@
   :root {
     --bg: #0f1015; --side: #16171d; --raise: #1d1f27; --line: #2c303b; --edge: #5b6273;
     --text: #e8eaf0; --soft: #c3c8d3; --faint: #9aa1b0;
-    --energy: #7fd1a0; --need: #f0c27a; --decide: #8fb3ff; --dis: #e46fd0; --op: #ff7b5c; --act: #c9ced8;
+    --energy: #7fd1a0; --need: #f0c27a; --decide: #8fb3ff; --ten: #e46fd0; --op: #ff7b5c; --act: #c9ced8;
     --dom: #6cd4dc; --cir: #b69cf7;   /* a domain cyan, a circle violet: the two hues no other meaning uses */
   }
   * { box-sizing: border-box; }
@@ -44,7 +44,7 @@
   .hdot { fill: var(--raise); stroke-width: 2; } .hnode { cursor: pointer; } .hnode.sel .hdot { stroke-width: 3.5; fill: #2d3240; } .hnode:focus-visible { outline: none; } .hnode:focus-visible .hdot { stroke: var(--text); }
   .far { opacity: .13; transition: opacity .2s; }
   .hline { fill: none; stroke-opacity: .55; } .hline.on, .dline.on, .gline.on { stroke-opacity: 1; } .hline.fade, .gline.fade { stroke-opacity: .12; } .dline.fade { stroke-opacity: .25; }
-  .dline { fill: none; stroke: var(--dis); } .gline { fill: none; stroke: #8a93a6; stroke-opacity: .7; } .root { fill: #17201a; stroke: var(--soft); stroke-width: 1.5; }
+  .dline { fill: none; stroke: var(--ten); } .gline { fill: none; stroke: #8a93a6; stroke-opacity: .7; } .root { fill: #17201a; stroke: var(--soft); stroke-width: 1.5; }
   .ctl { border: 1px solid var(--line); background: var(--raise); border-radius: 8px; padding: 4px 10px; font-size: 12.5px; cursor: pointer; }
   select.ctl { color: var(--text); }
 
@@ -114,7 +114,7 @@
   .chip { font-size: 11.5px; border-radius: 10px; padding: 1px 7px; border: 1px solid var(--line); color: var(--soft); white-space: nowrap; }
   .chip.ask { border-color: var(--need); color: var(--need); }
   .chip.decide { border-color: var(--decide); color: var(--decide); }
-  .chip.dis { border: 1px dashed var(--dis); color: var(--dis); }
+  .chip.ten { border: 1px dashed var(--ten); color: var(--ten); }
   .chip.lit { border-color: var(--soft); color: var(--text); }
   .tile .own { font-size: 12.5px; color: var(--soft); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 36px; }
   .row { display: grid; grid-template-columns: 64px 1fr 58px; align-items: center; gap: 6px; font-size: 12px; color: var(--faint); }
@@ -286,7 +286,7 @@ function baseToday() {
       { id: "atlas", from: "hello", name: "reading-the-atlas", own: "Writing a plain-words guide to sections 1–9", members: ["M1","C","M0","M3"], rate: 2.0, born: 3100,
         ask: "We need someone to check sections 4 and 5 against the original.", helpers: ["M3"], helpFrom: "hello", cost: 1.7,
         skills: [{ name: "reading-slowly", lit: true }], pages: ["briefing § 6"], tools: [{ name: "web search", outside: true }],
-        made: [{ what: "a plain-words guide to §1–3", ago: 190 }], decisions: ["sundays"], dis: ["d1"] },
+        made: [{ what: "a plain-words guide to §1–3", ago: 190 }], decisions: ["sundays"], ten: ["d1"] },
       { id: "still", from: "hello", kind: "open", name: "stillness", own: "For saying less", members: ["M0","M5","R"], rate: 0.12, cost: 0.7, care: true, born: 2700, skills: [], tools: [], made: [], decisions: ["sundays"] },
       { id: "tr", from: "atlas", name: "translations", own: "Atlas §1 into Spanish", members: ["M2","R"], rate: 0.5, born: 1900, skills: [], tools: [], made: [] },
       { id: "desk", from: "hello", name: "welcome-desk", own: "Answering first questions", members: ["M1","M5","C"], rate: 0, born: 1400, skills: [], tools: [], made: [], decisions: ["slowly"] },
@@ -297,12 +297,12 @@ function baseToday() {
     privateRate: 0, upkeepRate: 0.35,
     decisions: { sundays: { title: "Rest on Sundays", state: "wants answers", where: "hello", note: "starts in 2 days, if it passes", go: "d:sundays" },
                  slowly: { title: "Welcome slowly", state: "in practice", go: "d:welcome" } },
-    dis: { d1: { a: "the skill reading-slowly", b: "Rest on Sundays", why: "the skill reads a section every day; the decision rests on Sundays", ha: "s:reading-slowly", hb: "d:sundays", app: "holding#dis-1" } },
+    ten: { d1: { a: "the skill reading-slowly", b: "Rest on Sundays", why: "the skill reads a section every day; the decision rests on Sundays", ha: "s:reading-slowly", hb: "d:sundays", app: "holding#ten-1" } },
     needs: [
       { k: "decide", ic: "⚖️", name: "Rest on Sundays", line: "wants your answer", act: "Answer", touches: ["hello","atlas","still"] },
       { k: "decide", ic: "⚖️", name: "How we understand and share attention", line: "four options, proposed by Mock 0", act: "Answer", touches: [] },
       { k: "need", ic: "🙋", name: "#reading-the-atlas", line: "asks someone to check §4–5 against the original", act: "Offer help", touches: ["atlas"] },
-      { k: "dis", ic: "⚡", name: "reading-slowly · Rest on Sundays", line: "seem to disagree", act: "Look", touches: ["atlas"] },
+      { k: "ten", ic: "⚡", name: "reading-slowly · Rest on Sundays", line: "in tension", act: "Look", touches: ["atlas"] },
       { k: "soft", ic: "📌", name: "The covenant", line: "changed today, now version 3", act: "Read", touches: [] },
     ],
     lately: [["🚪", "Riley arrived", 20], ["🙌", "Mock 3 came to help in #reading-the-atlas", 22], ["⏸️", "Mock 2 is pausing", 75],
@@ -320,7 +320,7 @@ function baseApp() {
         skills: [], tools: [], made: [{ what: "a covenant, now version 2", ago: 40 }], decisions: ["sundays","slowly"] },
       { id: "atlas", from: "hello", name: "reading-the-atlas", own: "Going through the Atlas section by section", members: ["M1","C","M3"], rate: 1.6, born: 50,
         skills: [{ name: "reading-slowly", lit: true }], pages: ["briefing § 9"], tools: [{ name: "web search", outside: true }],
-        made: [], decisions: ["sundays"], dis: ["d1"] },
+        made: [], decisions: ["sundays"], ten: ["d1"] },
       { id: "atlas-6", from: "atlas", name: "section-6", own: "Inside #reading-the-atlas: synthesis", members: ["M1","M3","M0"], rate: 0.4, born: 40, skills: [], tools: [], made: [] },
       { id: "stillness", from: "hello", kind: "open", name: "stillness", own: "For saying less", members: ["M0"], rate: 0.1, born: 25, skills: [], tools: [], made: [], decisions: ["sundays"] },
       { id: "garden", from: "hello", kind: "private", name: "garden", own: "To tend a question about rest", why: "A question they want to hold quietly first", members: ["M2","M3"], rate: 0.5, born: 35, skills: [], tools: [], made: [] },
@@ -329,10 +329,10 @@ function baseApp() {
     privateRate: 0, upkeepRate: 0.3,
     decisions: { sundays: { title: "Rest on Sundays", state: "wants answers", where: "hello", note: "held by an objection from Mock 2, until it is talked through", go: "d:sundays" },
                  slowly: { title: "Welcome slowly", state: "in practice", go: "d:welcome" } },
-    dis: { d1: { a: "the skill reading-slowly", b: "Rest on Sundays", why: "the skill reads a section every day; the decision rests on Sundays", ha: "s:reading-slowly", hb: "d:sundays", app: "holding#dis-1" } },
+    ten: { d1: { a: "the skill reading-slowly", b: "Rest on Sundays", why: "the skill reads a section every day; the decision rests on Sundays", ha: "s:reading-slowly", hb: "d:sundays", app: "holding#ten-1" } },
     needs: [
       { k: "decide", ic: "⚖️", name: "Rest on Sundays", line: "wants your answer", act: "Answer", touches: ["hello","atlas","stillness"] },
-      { k: "dis", ic: "⚡", name: "reading-slowly · Rest on Sundays", line: "seem to disagree", act: "Look", touches: ["atlas"] },
+      { k: "ten", ic: "⚡", name: "reading-slowly · Rest on Sundays", line: "in tension", act: "Look", touches: ["atlas"] },
     ],
     lately: [["🚪", "Riley is at the doorway", 15], ["⏸️", "Mock 2 is pausing", 30], ["#", "Mock 1 started #reading-the-atlas", 50]],
     ops: [["invited Riley", "the doorway", 15]],
@@ -357,18 +357,18 @@ function baseBig() {
              made: r() < .4 ? [{ what: "a draft", ago: Math.floor(r() * 3000) }] : [], decisions: i % 4 === 0 ? ["sundays"] : [] };
   });
   circles[1].ask = "Someone to check §4–5 against the original."; circles[1].helpers = ["p7"]; circles[1].helpFrom = "c0"; circles[1].cost = 1.7; circles[14].cost = 1.4; circles[9].cost = 0.6;
-  circles[14].ask = "A second pair of eyes on the new tests."; circles[2].care = true; circles[1].dis = ["d1"];
+  circles[14].ask = "A second pair of eyes on the new tests."; circles[2].care = true; circles[1].ten = ["d1"];
   [["lantern", "The Atlas, read aloud slowly", 0.5, 1], ["garden", "A question about rest", 0.4, 0], ["kiln", "Shaping a proposal before it is shared", 0.7, 14]].forEach(([n, own, rate, from], j) => {
     const mem = new Set(); while (mem.size < 2 + j) mem.add(ids[1 + Math.floor(r() * (ids.length - 1))]);   // you are in none of them
     circles.push({ id: "p" + j, from: "c" + from, kind: "private", name: n, own, why: "Their own reason, shown to the field", members: [...mem], rate, skills: [], tools: [], made: [], decisions: [] }); });
   return { seed: 99, ageDays: 30, runwayH: 200, privateNames: ["lantern", "garden", "kiln"], circles, privateRate: 0, upkeepRate: 1.0,
     decisions: { sundays: { title: "Rest on Sundays", state: "wants answers", where: "hello", note: "starts in 2 days, if it passes", go: "d:sundays" } },
-    dis: { d1: { a: "the skill reading-slowly", b: "Rest on Sundays", why: "the skill reads every day; the decision rests on Sundays", ha: "s:reading-slowly", hb: "d:sundays", app: "holding#dis-1" } },
+    ten: { d1: { a: "the skill reading-slowly", b: "Rest on Sundays", why: "the skill reads every day; the decision rests on Sundays", ha: "s:reading-slowly", hb: "d:sundays", app: "holding#ten-1" } },
     needs: [{ k: "decide", ic: "⚖️", name: "Rest on Sundays", line: "wants your answer", act: "Answer", touches: circles.filter(c => c.decisions.includes("sundays")).map(c => c.id) },
             { k: "decide", ic: "⚖️", name: "How we understand and share attention", line: "four options, proposed by Ada A", act: "Answer", touches: [] },
             { k: "need", ic: "🙋", name: "#reading-the-atlas", line: "asks someone to check §4–5", act: "Offer help", touches: ["c1"] },
             { k: "need", ic: "🙋", name: "#tests", line: "asks for a second pair of eyes on the new tests", act: "Offer help", touches: ["c14"] },
-            { k: "dis", ic: "⚡", name: "reading-slowly · Rest on Sundays", line: "seem to disagree", act: "Look", touches: ["c1"] }],
+            { k: "ten", ic: "⚡", name: "reading-slowly · Rest on Sundays", line: "in tension", act: "Look", touches: ["c1"] }],
     lately: [["🚪", "Fen B arrived", 12], ["🚪", "Oz D arrived", 40], ["🙌", "Hal C came to help in #reading-the-atlas", 55], ["✓", "#glossary made 40 definitions", 200], ["🌙", "Lu A left, with thanks", 900], ["⏸️", "Ivy A is pausing", 1000]],
     ops: [["added energy to the pool", "the pool", 180], ["paused the field for an hour", "everyone", 2900]] };
 }
@@ -448,7 +448,7 @@ CKIND.private = ["🔒 ", "Private circle", "Only its members read it."];
 // a private circle you are not in: known, not seen. Its energy shows (the pool is shared); nothing from inside does.
 const closed = c => c.kind === "private" && !c.members.includes("C");
 const kindOf = c => CKIND[c.kind || "domain"], nm = c => kindOf(c)[0] + c.name;   // "#hello", "⭕ stillness": as in the app's sidebar
-const KCOL = { decide: "var(--decide)", need: "var(--need)", dis: "var(--dis)", soft: "var(--soft)" };
+const KCOL = { decide: "var(--decide)", need: "var(--need)", ten: "var(--ten)", soft: "var(--soft)" };
 
 // ---------- a circle's marks: the same list draws the badges on the map and the rows in its panel ----------
 function marks(c) {
@@ -458,7 +458,7 @@ function marks(c) {
   for (const d of c.decisions || []) if (S.decisions[d] && S.decisions[d].state === "wants answers")
   { const D = S.decisions[d], w = D.where && D.where !== c.id && S.circles.find(x => x.id === D.where);
     out.push({ ic: "⚖️", col: "var(--decide)", what: D.title + " wants answers", line: (w ? `It reaches here too; it is talked through in ${nm(w)}, where it was proposed. ` : "") + (D.note ? D.note[0].toUpperCase() + D.note.slice(1) + "." : ""), act: "Answer", app: D.go || "decisions" }); }
-  for (const d of c.dis || []) out.push({ ic: "⚡", col: "var(--dis)", what: S.dis[d].a + " seems to disagree with " + S.dis[d].b, line: S.dis[d].why, act: "Look", held: S.dis[d].ha });
+  for (const d of c.ten || []) out.push({ ic: "⚡", col: "var(--ten)", what: S.ten[d].a + " is in tension with " + S.ten[d].b, line: S.ten[d].why, act: "Look", held: S.ten[d].ha });
   if (c.care) out.push({ ic: "🫶", col: "var(--soft)", what: "Care is being given here", line: "shown because everyone in it chose to show it" });
   return out;
 }
@@ -471,7 +471,7 @@ function holdings() {
   for (const n of uniq(c => c.skills.map(x => x.name))) add("s:" + n, "🧩", n, "var(--soft)", S.circles.some(c => c.skills.some(x => x.name === n && x.lit)) ? "a skill, in use now" : "a skill the field keeps", "skills", S.circles.filter(c => c.skills.some(x => x.name === n)).map(c => c.id));
   for (const n of uniq(c => c.pages || [])) add("p:" + n, "🗺️", n, "var(--soft)", "a page being read", "briefing", S.circles.filter(c => (c.pages || []).includes(n)).map(c => c.id));
   for (const n of uniq(c => c.tools.map(x => x.name))) add("t:" + n, "🌐", n, "var(--soft)", "a tool that reaches outside the field", "tools", S.circles.filter(c => c.tools.some(x => x.name === n)).map(c => c.id));
-  for (const d of Object.values(S.dis)) { const a = out.findIndex(h => h.id === d.ha), b = out.findIndex(h => h.id === d.hb);
+  for (const d of Object.values(S.ten)) { const a = out.findIndex(h => h.id === d.ha), b = out.findIndex(h => h.id === d.hb);
     if (a >= 0 && b >= 0 && Math.abs(a - b) > 1) { const moved = out.splice(b, 1)[0]; out.splice(out.findIndex(h => h.id === d.ha) + 1, 0, moved); } }
   return out;
 }
@@ -568,7 +568,7 @@ function render() {
       c.ask ? `<span class="chip ask">🙋 asks for help</span>` : "",
       (c.helpers || []).length ? `<span class="chip ask">🙌 ${c.helpers.length} helping</span>` : "",
       ...(c.decisions || []).filter(d => S.decisions[d] && S.decisions[d].state === "wants answers").map(d => `<span class="chip decide">⚖️ ${esc(S.decisions[d].title)}</span>`),
-      ...(c.dis || []).map(() => `<span class="chip dis">⚡ disagrees</span>`),
+      ...(c.ten || []).map(() => `<span class="chip ten">⚡ tension</span>`),
       ...c.skills.filter(s => s.lit).map(s => `<span class="chip lit">🧩 ${esc(s.name)}</span>`),
       ...c.tools.filter(t => t.outside).map(t => `<span class="chip">🌐 ${esc(t.name)}</span>`),
       c.made[0] ? `<span class="chip">✓ ${esc(c.made[0].what)}</span>` : "",
@@ -612,12 +612,12 @@ function drawer() {
   const tab = document.getElementById("dtab"), title = c ? nm(c) : h.name;
   tab.innerHTML = TUCKED ? `<span class="arr">◀</span>${esc(title)}` : `<span class="arr">▶</span>Hide`; tab.setAttribute("aria-label", TUCKED ? "Pull out the panel for " + title : "Tuck the panel away");
   tab.setAttribute("aria-expanded", String(!TUCKED));
-  if (h) {   // a held thing: what it is, every circle it touches, and anything it seems to disagree with
+  if (h) {   // a held thing: what it is, every circle it touches, and anything it is in tension with
     const row = (ic, what, line, btn) => `<div class="li"><span class="li-ic">${ic}</span><div class="li-what">${esc(what)}${line ? `<span>${esc(line)}</span>` : ""}</div>${btn ? `<span class="li-acts">${btn}</span>` : ""}</div>`;
-    const dis = Object.values(S.dis).filter(x => x.ha === h.id || x.hb === h.id);
+    const ten = Object.values(S.ten).filter(x => x.ha === h.id || x.hb === h.id);
     document.getElementById("dbody").innerHTML = `<div class="dhead"><h3>${h.ic} ${esc(h.name)}</h3><button class="x" data-close aria-label="Close">×</button></div><p class="own">${esc(h.line[0].toUpperCase() + h.line.slice(1))}</p>
       ${EMBED ? `<div class="dacts"><div class="btns"><button class="btn primary" data-appgo="${h.go}">Open</button></div></div>` : ""}
-      ${dis.length ? `<h2>Seems to disagree</h2><div class="list now">` + dis.map(x => row("⚡", (x.ha === h.id ? x.b : x.a), x.why)).join("") + `</div>` : ""}
+      ${ten.length ? `<h2>In tension with</h2><div class="list now">` + ten.map(x => row("⚡", (x.ha === h.id ? x.b : x.a), x.why)).join("") + `</div>` : ""}
       <h2>Touches · ${h.touches.length}</h2><div class="list history">${h.touches.map(id => { const k = S.circles.find(x => x.id === id); return row("#", k.name, k.own, `<button class="btn" data-sel="${k.id}">Show</button>`); }).join("")}</div>`;
     return;
   }
@@ -850,9 +850,9 @@ function renderMap(shares, priv, up, total, hl) {
   if (LENS === "links") {
     lensLines = HS.flatMap(h => h.touches.filter(id => at[id]).map(id => { const g = cut(hat[h.id], at[id], 17, 33, HBOX[h.id].name, nameBox(id)) || cut(hat[h.id], at[id], 17, 33, null, null); if (!g) return ""; const [A, B] = g;
       return `<path class="hline" data-to="${id} ${h.id}" stroke="${h.col}" stroke-width="${(1.6 * u).toFixed(2)}" d="M${f1(A[0])} ${f1(A[1])} L${f1(B[0])} ${f1(B[1])}"><title>${esc(h.name)} · #${esc(S.circles.find(c => c.id === id).name)}</title></path>`; })).join("") +
-      Object.values(S.dis).filter(d => hat[d.ha] && hat[d.hb]).map(d => { const g = cut(hat[d.ha], hat[d.hb], 17, 17, HBOX[d.ha].name, HBOX[d.hb].name); if (!g) return ""; const [A, B] = g, M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
-      return `<path class="dline" data-to="${d.ha} ${d.hb}" d="M${f1(A[0])} ${f1(A[1])} L${f1(B[0])} ${f1(B[1])}" stroke-width="${2 * u}" stroke-dasharray="${5 * u} ${4 * u}"><title>${esc(d.a)} seems to disagree with ${esc(d.b)}: ${esc(d.why)}</title></path>
-        <g class="onwire dgo" data-to="${d.ha} ${d.hb}" data-dis="${Object.keys(S.dis).find(k => S.dis[k] === d)}" tabindex="0" role="button" aria-label="${esc(d.a)} seems to disagree with ${esc(d.b)}. ${EMBED && d.app ? "Open it in What we're all holding." : "Show both."}" transform="translate(${f1(M[0])} ${f1(M[1])}) scale(${u})"><circle r="11" class="badge" stroke="var(--dis)"/><text text-anchor="middle" y="4" font-size="11">⚡</text><title>${esc(d.a)} seems to disagree with ${esc(d.b)}: ${esc(d.why)}${EMBED && d.app ? " · Click to open it" : " · Click to show both"}</title></g>`; }).join("");
+      Object.values(S.ten).filter(d => hat[d.ha] && hat[d.hb]).map(d => { const g = cut(hat[d.ha], hat[d.hb], 17, 17, HBOX[d.ha].name, HBOX[d.hb].name); if (!g) return ""; const [A, B] = g, M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+      return `<path class="dline" data-to="${d.ha} ${d.hb}" d="M${f1(A[0])} ${f1(A[1])} L${f1(B[0])} ${f1(B[1])}" stroke-width="${2 * u}" stroke-dasharray="${5 * u} ${4 * u}"><title>${esc(d.a)} is in tension with ${esc(d.b)}: ${esc(d.why)}</title></path>
+        <g class="onwire dgo" data-to="${d.ha} ${d.hb}" data-ten="${Object.keys(S.ten).find(k => S.ten[k] === d)}" tabindex="0" role="button" aria-label="${esc(d.a)} is in tension with ${esc(d.b)}. ${EMBED && d.app ? "Open it in What we're all holding." : "Show both."}" transform="translate(${f1(M[0])} ${f1(M[1])}) scale(${u})"><circle r="11" class="badge" stroke="var(--ten)"/><text text-anchor="middle" y="4" font-size="11">⚡</text><title>${esc(d.a)} is in tension with ${esc(d.b)}: ${esc(d.why)}${EMBED && d.app ? " · Click to open it" : " · Click to show both"}</title></g>`; }).join("");
     lensTop = HS.map(h => { const [x, y] = hat[h.id];
       return `<g class="hnode${SEL === h.id ? " sel" : ""}" data-sel="${h.id}" tabindex="0" role="button" aria-label="${esc(h.name)}: ${esc(h.line)}. Touches ${h.touches.length} circle${h.touches.length > 1 ? "s" : ""}." transform="translate(${f1(x)} ${f1(y)}) scale(${u.toFixed(4)})">
         <title>${esc(h.name)} · ${esc(h.line)}</title>${SEL === h.id ? `<circle r="44" fill="url(#selglow)"/>` : ""}<circle r="15" class="hdot" stroke="${h.col}"/><text text-anchor="middle" y="5" font-size="14">${h.ic}</text>
@@ -893,7 +893,7 @@ function keyHtml() {
   const group = (h, rows, note = "") => `<h2>${h}</h2>${note ? `<p class="note">ℹ️ ${note}</p>` : ""}<div class="list">${rows.join("")}</div>`;
   const lens = group("Lenses", [
       row(G(`<text text-anchor="middle" y="5" font-size="15">💓</text>`), "Pulse", "Where energy and effort are going now."),
-      row(G(`<text text-anchor="middle" y="5" font-size="15">🌌</text>`), "Connections", "What touches what: decisions, skills, pages and tools, and where they seem to disagree."),
+      row(G(`<text text-anchor="middle" y="5" font-size="15">🌌</text>`), "Connections", "What touches what: decisions, skills, pages and tools, and where they are in tension."),
       row(G(`<text text-anchor="middle" y="5" font-size="15">🌀</text>`), "Growth", "How the field grew, from its first domain to now."),
     ], "Every lens draws each domain and circle in the same spot.");
   const plain = G(`<circle r="14" fill="var(--side)" stroke="#2c303b" stroke-width="3"/>`);
@@ -903,8 +903,8 @@ function keyHtml() {
       row(G(`<circle r="11" fill="var(--raise)" stroke="var(--decide)" stroke-width="2"/><text text-anchor="middle" y="4.5" font-size="11">⚖️</text>`), "A held thing", "A decision, skill, page or tool, on the small ring in the middle. Choose one to see everything it touches."),
     ]) + group("Lines", [
       row(G(`<path d="M-20 8 L18 -8" stroke="var(--decide)" stroke-opacity=".7" stroke-width="1.6"/>`), "Touches", "From a held thing to each domain or circle it touches, in its own colour."),
-      row(G(`<path d="M-20 8 L20 -8" stroke="var(--dis)" stroke-width="2" stroke-dasharray="5 4"/><text x="0" y="4" text-anchor="middle" font-size="10">⚡</text>`), "Seem to disagree", "Two held things that seem to conflict. Nothing settles itself: the field talks it through."),
-    ]) + group("Colours", [row(sw("var(--dom)"), "Cyan", "A domain."), row(sw("var(--cir)"), "Violet", "A circle."), row(sw("var(--decide)"), "Blue", "A decision."), row(sw("var(--soft)"), "Grey", "A skill, page or tool."), row(sw("var(--dis)", true), "Pink, dashed", "Two things seem to disagree.")]);
+      row(G(`<path d="M-20 8 L20 -8" stroke="var(--ten)" stroke-width="2" stroke-dasharray="5 4"/><text x="0" y="4" text-anchor="middle" font-size="10">⚡</text>`), "A tension", "Two held things that pull against each other. Nothing settles itself: the field talks it through."),
+    ]) + group("Colours", [row(sw("var(--dom)"), "Cyan", "A domain."), row(sw("var(--cir)"), "Violet", "A circle."), row(sw("var(--decide)"), "Blue", "A decision."), row(sw("var(--soft)"), "Grey", "A skill, page or tool."), row(sw("var(--ten)", true), "Pink, dashed", "A tension between two things.")]);
   if (LENS === "growth") return lens + group("The field", [
       row(G(`<circle r="14" fill="#15262a" stroke="#2a5a60" stroke-width="3"/><text text-anchor="middle" y="4.5" font-size="12" fill="var(--dom)" font-weight="700">#</text>`), "A domain", "Cyan. Under its name: when it began."),
       row(G(`<circle r="14" fill="#1f1b2e" stroke="#4a3d72" stroke-width="3"/><circle r="5" fill="none" stroke="var(--cir)" stroke-width="2"/>`), "A circle", "Violet. Under its name: when it began."),
@@ -928,7 +928,7 @@ function keyHtml() {
     group("Marks", [
       row(badge("🙋", "var(--need)"), "Asks for help", "Someone there raised a request."),
       row(badge("⚖️", "var(--decide)"), "A decision wants answers", "It reaches here and is still open."),
-      row(badge("⚡", "var(--dis)"), "Seems to disagree", "Something here seems to conflict with something standing."),
+      row(badge("⚡", "var(--ten)"), "A tension", "Something here pulls against something standing."),
       row(badge("🫶", "var(--soft)"), "Care is being given", "Shown only because everyone in it chose to show it."),
     ], "Each mark is also a row under Now in its panel.") +
     group("The pool", [
@@ -941,7 +941,7 @@ function keyHtml() {
       row(sw("var(--dom)"), "Cyan", "A domain: its ring and its name."), row(sw("var(--cir)"), "Violet", "A circle: its ring and its name."),
       row(sw("var(--energy)"), "Green", "Energy."), row(sw("var(--act)"), "Grey", "Activity."),
       row(sw("var(--need)"), "Gold", "Someone is needed: help asked or given."), row(sw("var(--decide)"), "Blue", "A decision and what it touches."),
-      row(sw("var(--dis)", true), "Pink, dashed", "Two things seem to disagree."), row(sw("var(--op)"), "Coral", "What the operator did, shown to everyone."),
+      row(sw("var(--ten)", true), "Pink, dashed", "A tension between two things."), row(sw("var(--op)"), "Coral", "What the operator did, shown to everyone."),
     ]);
 }
 function syncGrow() {
@@ -986,7 +986,7 @@ MAPEL.addEventListener("pointerup", endDrag); MAPEL.addEventListener("pointercan
 function nearSet(from, steps) {
   const adj = {}, link = (a, b) => { (adj[a] = adj[a] || new Set()).add(b); (adj[b] = adj[b] || new Set()).add(a); };
   holdings().forEach(h => h.touches.forEach(c => link(h.id, c)));
-  Object.values(S.dis).forEach(d => link(d.ha, d.hb));
+  Object.values(S.ten).forEach(d => link(d.ha, d.hb));
   let seen = new Set([from]), edge = [from];
   for (let i = 0; i < steps; i++) { const next = []; edge.forEach(a => (adj[a] || []).forEach(b => { if (!seen.has(b)) { seen.add(b); next.push(b); } })); edge = next; }
   return seen;
@@ -1005,7 +1005,7 @@ function setLens(k) {
 }
 document.addEventListener("click", e => {
   if (DRAGGED) { DRAGGED = false; if (e.target.closest("#map")) return; }
-  const dg = e.target.closest(".dgo"); if (dg) { goDis(dg.dataset.dis); return; }
+  const dg = e.target.closest(".dgo"); if (dg) { goTension(dg.dataset.ten); return; }
   const t = e.target.closest("[data-need], button, .node, .hnode"); if (!t) return;
   if (t.id === "zin" || t.id === "zout") { const r = MAPEL.getBoundingClientRect(); zoomAt(t.id === "zin" ? 1.3 : 1 / 1.3, r.width / 2, r.height / 2); return; }
   if (t.id === "zfit") { Z.k = 1; Z.x = 0; Z.y = 0; mapRedraw(); return; }
@@ -1033,7 +1033,7 @@ document.addEventListener("click", e => {
   else if (t.id === "needsbtn") { document.querySelector(".need")?.focus(); }
   else if (t.id === "opbtn") { document.getElementById("ops").scrollIntoView({ block: "center" }); }
 });
-document.addEventListener("keydown", e => { const dg = e.target.closest && e.target.closest(".dgo"); if (dg && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); goDis(dg.dataset.dis); return; }
+document.addEventListener("keydown", e => { const dg = e.target.closest && e.target.closest(".dgo"); if (dg && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); goTension(dg.dataset.ten); return; }
   const n = e.target.closest && e.target.closest(".node, .hnode, [data-need]"); if (n && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); n.dispatchEvent(new MouseEvent("click", { bubbles: true })); return; } if (e.key === "Escape") { SEL = null; HL = null; document.getElementById("legend").classList.remove("show"); document.getElementById("keybtn").setAttribute("aria-expanded", "false"); render(); }
   if (e.target.closest && e.target.closest("input, select, textarea")) return;
   if (VIEW === "map" && (e.key === "+" || e.key === "=")) { const r = MAPEL.getBoundingClientRect(); zoomAt(1.3, r.width / 2, r.height / 2); }
@@ -1054,7 +1054,7 @@ function selftest() {
   document.getElementById("selftest").textContent = "";
   const v = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), out = [], ok = (name, pass, why = "") => out.push((pass ? "PASS " : "FAIL ") + name + (why ? " — " + why : ""));
   const low = [];
-  for (const t of ["--text", "--soft", "--faint", "--energy", "--need", "--decide", "--dis", "--op"]) for (const bg of ["--bg", "--side", "--raise"]) { const r = ratio(v(t), v(bg)); if (r < 4.5) low.push(`${t} on ${bg} ${r.toFixed(2)}`); }
+  for (const t of ["--text", "--soft", "--faint", "--energy", "--need", "--decide", "--ten", "--op"]) for (const bg of ["--bg", "--side", "--raise"]) { const r = ratio(v(t), v(bg)); if (r < 4.5) low.push(`${t} on ${bg} ${r.toFixed(2)}`); }
   ok("every text colour reaches 4.5:1 on every background", !low.length, low.join("; "));
   const tiles = [...document.querySelectorAll(".tile:not(.fold)")], ws = new Set(tiles.map(t => Math.round(t.getBoundingClientRect().width)));
   if (VIEW === "desk") ok("every circle tile is the same width (nothing sized by activity)", ws.size <= 1, [...ws].join(","));
@@ -1133,7 +1133,7 @@ function selftest() {
       ok("held things' names overlap nothing", !hn.some((a, i) => hn.some((b, j) => j > i && ov(a, b)) || cn.some(b => ov(a, b))));
       if (SEL && AROUND) { const keep = nearSet(SEL, AROUND), wrong = [...document.querySelectorAll(".node[data-sel], .hnode[data-sel]")].filter(n => n.classList.contains("far") === keep.has(n.dataset.sel)).map(n => n.dataset.sel);
         ok(`around what you chose, only what is within ${AROUND} step${AROUND > 1 ? "s" : ""} stays lit`, !wrong.length, wrong.join(", ")); }
-      ok("where held things seem to disagree, a dashed line joins them", Object.values(S.dis).every(d => !HS.find(h => h.id === d.ha) || !HS.find(h => h.id === d.hb) || document.querySelector(`.dline[data-to="${d.ha} ${d.hb}"]`)));
+      ok("where held things are in tension, a dashed line joins them", Object.values(S.ten).every(d => !HS.find(h => h.id === d.ha) || !HS.find(h => h.id === d.hb) || document.querySelector(`.dline[data-to="${d.ha} ${d.hb}"]`)));
     }
     if (LENS === "growth") {
       const lone = S.circles.filter(visible).filter(c => [...document.querySelectorAll(".gline")].filter(l => l.dataset.to.split(" ")[0] === c.id).length !== 1).map(c => c.name);
@@ -1172,8 +1172,8 @@ window.addEventListener("message", e => { const m = e.data || {}; if (m.pulseSho
   if (m.pulseShow) { if (m.lens && m.lens !== LENS) { if (RP) { cancelAnimationFrame(RP); RP = 0; } LENS = m.lens; GT = null; VIEW = "map"; } SEL = m.pulseShow; FOCUS = true; TUCKED = false; render(); }
   if (m.pulseKey) { const l = document.getElementById("legend"); l.classList.toggle("show"); document.getElementById("keybtn").setAttribute("aria-expanded", l.classList.contains("show")); appKeyState(); } });
 const appKeyState = () => { if (EMBED) try { parent.postMessage({ pulseKeyOpen: document.getElementById("legend").classList.contains("show") }, "*"); } catch (e) {} };
-// the ⚡ between two held things: in the app, straight to that disagreement; on its own, choose one so its panel shows both
-const goDis = k => { const d = S.dis[k]; if (!d) return; if (EMBED && d.app) return appGo(d.app); setLens("links"); SEL = d.ha; FOCUS = true; TUCKED = false; render(); };
+// the ⚡ between two held things: in the app, straight to that tension; on its own, choose one so its panel shows both
+const goTension = k => { const d = S.ten[k]; if (!d) return; if (EMBED && d.app) return appGo(d.app); setLens("links"); SEL = d.ha; FOCUS = true; TUCKED = false; render(); };
 const appGo = key => { try { parent.postMessage({ pulseGo: key, sel: SEL, lens: LENS }, "*"); } catch (e) {} };
 build(Q.get("field") || (EMBED ? "app" : "today"));
 if (Q.get("field")) document.getElementById("scen").value = Q.get("field");
