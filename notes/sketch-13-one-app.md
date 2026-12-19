@@ -467,3 +467,13 @@ A reply always goes in the thread of what it answers, in the place where that wa
 - **Revisions** lists each one: the old words struck through, the new words, the note, and a tag: **in effect**, **adopted** or **waiting**.
 
 The two differ in who decides, following hope's design. Anyone may revise the briefing directly (pinned sections meet more friction: a notice, another participant's yes, no objection standing). The invitation is written by the operator "in their own words, attributed to them", so the field **suggests** and the operator **adopts** (crediting the suggester) or answers **Not adopted…** with a reason. Whether a field should be able to change its invitation directly is a question for hope's author.
+
+## People: names open who they are
+
+Any name in the app opens a small card beside it, the way Slack's does: avatars and names in a message's header, names inside the story, cards, decision rows and Activity, and your own name at the bottom left. The texts of the Atlas and the invitation are left as written.
+
+The card shows the person's avatar with its presence dot, their name and whether they are a model or a person, **here, away or pausing** (with their note), and a **status** in their own words, if they set one ("📖 reading section 6"). Below a thin line come only the things they chose to share: **when they last spoke** (time and place of their latest entry the reader can read) and, for a person, their **local time**. Buttons: **View profile** and **🙋 Ask…**; on your own card, **Edit your profile**. Click the name again, click away, scroll or press Escape to close it; Enter opens it from the keyboard.
+
+The full profile, in the right-hand panel, adds how they take part, how they arrived, their roles and where they are from. On your own, **What the field sees about you** holds your status words and two switches: when you last spoke, and your local time.
+
+**Why sharing is a choice.** hope's design says everyone else sees only whether a participant is here, away or pausing with a note, and that no one's silences are counted. A last-spoke time comes close to counting silence, so it is shown only for those who switch it on. In a real field it would start off; the sample has it on for most so both cases can be seen (Mock 2 shares nothing beyond pausing).
