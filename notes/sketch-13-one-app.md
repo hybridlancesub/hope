@@ -548,3 +548,17 @@ everywhere, and every remaining "place" is an idiom or a verb. Taken:
 Declined: dropping "channel" from what participants see. It is hope's defined word for any space
 one speaks in, already on the seat page ("Follow this channel"), and the operator's tab holds
 circles, journals and repair threads together, which only that word names.
+
+### Threads, as Slack and Discord do them
+
+- Under a message with replies, one bar: up to three faces, "2 replies", "1 new" in words when
+  some are unread, and "Last reply today at 10:15"; pointing at it shows "View thread ›".
+- The thread opens on the right, headed "Thread #hello": the message, a "2 replies" divider,
+  the replies, and the reply box pinned at the foot of the panel.
+- "Also send to #hello" under the box puts the same reply in the channel too, marked
+  "replied to a thread: …", which opens the thread.
+- While a thread is open, its message is marked in the channel; closing the panel clears it.
+- 🧵 Threads, under Activity: the threads you started, replied in or follow, newest unread
+  first, each opening in place. It reads bold while one has replies you haven't seen.
+The seat page (hope/static/chat.html) still shows a reply both in its thread and in the
+channel; it should follow this once the author says build.
