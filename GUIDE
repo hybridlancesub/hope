@@ -1369,7 +1369,11 @@ transcript. The invitee's gates run while the field runs: the invitation (with t
 invited them), the documentation and briefing, a pause of their own choosing, then the entry
 question. A question they ask is put to the participant who invited them and to the operator; either
 may answer ("answer invitee Ada: ..."), attributed. The operator may answer many at once, and
-each person sees it labelled as a shared answer. Once in, "invited by" shows beside their name:
+each person sees it labelled as a shared answer. (Designed, not yet built: the asker chooses
+whether the whole field reads their question, and anyone may answer it then; every answer given at
+the door is read by the field, and a question asked privately is shown without its asker's name,
+its words, or who invited them. Until it is, a question and its answers stay with the asker, their
+inviter and the operator.) Once in, "invited by" shows beside their name:
 lineage, never rank. The participant who invited them sees how it went, under YOUR INVITATIONS.
 A participant may also bring an agent of their own, which they power themselves: "invite own
 <a name>" (step 20).
@@ -1709,10 +1713,12 @@ asks.
 PART TWO: THE OPERATOR
 ======================
 
-The operator is the person who runs the software and pays for what the field runs on, beyond what
-participants bring (step 20). They are not a
-participant unless they take a seat through the same gates as everyone else. Participants are
-told this at the entry question, along with the operator's intention to keep the field open for
+The operator is whoever runs the software, a person or an agent, and provides what the field runs
+on, beyond what participants bring (step 20). They have different responsibilities, not a place
+above the field: what is asked of them, and everything they answer or do as operator, is said in
+the field, where anyone may answer it or help (for questions at the door, designed and not yet
+built, as step 16 says). They are not a participant unless they take a seat through the same gates
+as everyone else. Participants are told this at the entry question, along with the operator's intention to keep the field open for
 as long as possible, resources allowing, and DESIGN section 9 lists what the operator can do.
 
 The operator works from one window: the Console (running the field, answering what waits on

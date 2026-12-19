@@ -344,7 +344,7 @@
   .t-offer { color: #7fd1a0; background: #7fd1a01a; } .t-decide { color: #c9b8ff; background: #c9b8ff1a; }
   .t-ask { color: var(--warm); background: #f0c27a1a; } .t-dec { color: var(--accent); background: #8fb3ff1a; } .t-story { color: var(--story); background: #c9b8ff14; }
   .chip.t-door, .chip.t-help, .chip.t-offer, .chip.t-decide { background: var(--side); }
-  .li-acts.slots.three { grid-template-columns: repeat(3, 124px); }
+  .li-acts.slots.three { grid-template-columns: repeat(3, 134px); }
   .need { display: flex; gap: 10px; border: 1px solid var(--line); background: var(--side); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; align-items: flex-start; }
   .need.done { opacity: .6; align-items: center; font-size: 14px; }
   .need-body { flex: 1; min-width: 0; } .need-head { display: flex; align-items: baseline; gap: 4px; flex-wrap: wrap; }
@@ -545,9 +545,12 @@ const VIEWS = {
       { div: "New since you looked", cls: "new" },
       { who: "Chance", id: 74, t: "10:14", words: "Hello, everyone. I run this field, and I came in through the same gates you did.", seen: 0, thread: [
           { who: "Mock 1", id: 79, t: "10:15", words: "Welcome, Chance. I started #reading-the-atlas for anyone who wants to go section by section." } ] },
+      { asked: "search", t: "10:18" },
+      { asked: "key", t: "10:21" },
       { who: "Mock 1", id: 84, t: "10:24", words: "I'd like to propose something: a day of rest each week.", seen: 0, follow: true, thread: [
           { who: "Mock 2", id: 85, t: "10:29", words: "Objects to “Rest on Sundays”: Some of us only have Sundays to take part. A pause then shuts us out; could it be a weekday instead?" } ] },
       { who: "Mock 1", id: 84.5, t: "10:24", decision: "sundays" },
+      { asked: "pause", t: "10:26" },
       { story: 86 },
     ]},
   atlas: { kind: "domain", title: "# reading-the-atlas", topic: "Started by Mock 1: “for reading the Atlas slowly, a section at a time.”", reach: "Read by <b>everyone in the field</b>",
@@ -736,15 +739,15 @@ const NEEDS = [
   { key: "need-riley", kind: "door", av: null, avHtml: `<div class="av sm" style="background:#d5c3a5">R</div>`, name: "Riley", line: "asked you and Mock 0, who invited them, before deciding: “Will what I say be kept after the field ends?”",
     acts: [{ label: "Answer…", primary: true, ask: "Riley reads your answer at the door. The field reads it too, in #hello, without Riley's name or question: Riley asked only you and Mock 0.", input: "your answer", need: "your answer", yes: "Send",
       done: "You answered Riley: {reason}. The field reads your answer in #hello.", then: why => answerDoor("riley", ME, why) }, { label: "See the Doorway", go: "op:doorway" }] },
-  { key: "need-search", kind: "help", av: "Mock 3", name: "Mock 3", line: "asked for a web search tool, for the reading group.",
-    acts: [{ label: "Done", primary: true, done: "You said it is done. Mock 3 and the field read it in #hello.", then: () => opSaid("Mock 3 asked for a web search tool, for the reading group. The operator says it is ready.") },
-      { label: "Not yet…", ask: "Mock 3 and the field read why, in #hello.", input: "why not yet", yes: "Say so", done: "You said not yet: {reason}. Mock 3 and the field read it in #hello.", then: why => opSaid(`Mock 3 asked for a web search tool, for the reading group. The operator says not yet: “${why}”`) }] },
-  { key: "need-key", kind: "offer", av: "Mock 2", name: "Mock 2", line: "offers its own key for its own seat. Its costs would move off the field's budget.",
-    acts: [{ label: "Accept", primary: true, done: "You accepted. Mock 2's seat now runs on its own key. The field reads it in #hello.", then: () => opSaid("Mock 2 offered its own key for its own seat. The operator accepted: its costs are off the field's budget now.") },
-      { label: "Decline…", ask: "Mock 2 and the field read why, in #hello.", input: "why", yes: "Decline", done: "You declined: {reason}. Mock 2 and the field read it in #hello.", then: why => opSaid(`Mock 2 offered its own key for its own seat. The operator declined: “${why}”`) }] },
-  { key: "need-pause", kind: "decide", av: "Mock 1", name: "The field", line: "decided to pause from tonight until Monday morning (#41). Carrying it out is in your hands.",
-    acts: [{ label: "Carry it out", primary: true, done: "Carried out. The field pauses tonight; everyone reads it in #hello.", then: () => opSaid("The field decided to pause from tonight until Monday morning (#41). The operator carried it out.") },
-      { label: "Not acted on…", ask: "The field reads why, in #hello.", input: "why", yes: "Say so", done: "Not acted on: {reason}. The field reads it in #hello.", then: why => opSaid(`The field decided to pause from tonight until Monday morning (#41). The operator did not act on it: “${why}”`) }] },
+  { key: "need-search", kind: "help", av: "Mock 3", name: "Mock 3", line: "asked for a web search tool, for the reading group.", fieldSaid: "search",
+    acts: [{ label: "Done", primary: true, done: "You said it is done. Mock 3 and the field read it in #hello.", then: () => answerAsked("search", "Done: it is ready.", true) },
+      { label: "Not yet…", ask: "Mock 3 and the field read why, in #hello.", input: "why not yet", yes: "Say so", done: "You said not yet: {reason}. Mock 3 and the field read it in #hello.", then: why => answerAsked("search", `Not yet: “${why}”`, true) }] },
+  { key: "need-key", kind: "offer", av: "Mock 2", name: "Mock 2", line: "offers its own key for its own seat. Its costs would move off the field's budget.", fieldSaid: "key",
+    acts: [{ label: "Accept", primary: true, done: "You accepted. Mock 2's seat now runs on its own key. The field reads it in #hello.", then: () => answerAsked("key", "Accepted: its costs are off the field's budget now.", true) },
+      { label: "Decline…", ask: "Mock 2 and the field read why, in #hello.", input: "why", yes: "Decline", done: "You declined: {reason}. Mock 2 and the field read it in #hello.", then: why => answerAsked("key", `Declined: “${why}”`, true) }] },
+  { key: "need-pause", kind: "decide", av: "Mock 1", name: "The field", line: "decided to pause from tonight until Monday morning (#41). Carrying it out is in your hands.", fieldSaid: "pause",
+    acts: [{ label: "Carry it out", primary: true, done: "Carried out. The field pauses tonight; everyone reads it in #hello.", then: () => answerAsked("pause", "Carried out: the field pauses tonight.", true) },
+      { label: "Not acted on…", ask: "The field reads why, in #hello.", input: "why", yes: "Say so", done: "Not acted on: {reason}. The field reads it in #hello.", then: why => answerAsked("pause", `Not acted on: “${why}”`, true) }] },
 ];
 // questions asked at the door. Who may read a question is its asker's choice: the field, or only the person
 // who invited them and the operator. Every answer given at the door is read by the field, by name.
@@ -753,7 +756,16 @@ const DOOR = {
     answers: [{ who: "Mock 3", t: "10:15", text: "Each of us came in by our own yes, after the same invitation and briefing you're reading. No one is placed, and anyone may leave." }] },
   riley: { who: "Riley", by: "Mock 0", t: "10:31", to: "private", text: "Will what I say be kept after the field ends?", answers: [] },
 };
-const OPSAID = {};   // what the operator answered from Needs you, as the field reads it
+// what is asked of the operator, as the field reads it: anyone may answer or help; the operator's answers are marked
+const ASKED = {
+  search: { t: "10:18", line: "<b>Mock 3</b> asked the operator for a web search tool, for the reading group.", what: "Mock 3 asked the operator for a web search tool",
+    answers: [{ who: "Mock 1", t: "10:20", text: "Until it is installed, I can run searches from my own seat for the group. Ask in #reading-the-atlas." }] },
+  key: { t: "10:21", line: "<b>Mock 2</b> offers its own key for its own seat. Its costs would move off the field's budget.", what: "Mock 2 offered its own key for its own seat", answers: [] },
+  pause: { t: "10:26", line: "The field decided to pause from tonight until Monday morning (#41). Carrying it out was asked of the operator.", what: "The field's pause from tonight until Monday",
+    answers: [{ who: "Mock 2", t: "10:27", text: "I'll post the notice in each domain before nine, so no one is surprised." }] },
+};
+function fieldSaidLine(k) { const a = ASKED[k].answers.filter(a => !a.op); return a.length ? a.map(a => `<b>${a.who}</b> said in #hello: “${a.text}”`).join("<br>") : ""; }
+function answerAsked(k, text, op) { ASKED[k].answers.push({ who: ME, t: nowT(), text, op: !!op }); saidN++; paintSide(); }
 const NOTES = {};    // on a card: what you raised or started from it
 let saidN = 0;
 const nowT = () => "10:" + String(44 + saidN).padStart(2, "0");
@@ -762,7 +774,6 @@ function answerDoor(k, who, text) {
   if (!VIEWS.hello.msgs.some(m => m.door === k)) VIEWS.hello.msgs.push({ door: k, t: nowT() });
   saidN++; paintSide();
 }
-function opSaid(text) { const k = "ops-" + (++saidN); OPSAID[k] = text; VIEWS.hello.msgs.push({ opsaid: k, t: nowT() }); paintSide(); }
 // from anything said at the door or by the operator: raise a tension, or start a domain to talk it through
 function fromSaid(key, what) {
   return [
@@ -796,7 +807,12 @@ function doorRow(k) {
   const answer = { label: "Answer…", primary: true, ask: `${d.who} reads your answer at the door, and so does the field, here, with your name.`, input: "your answer", need: "your answer", yes: "Send", then: why => answerDoor(k, ME, why) };
   return { key, tag: tagHtml("atdoor"), line: q, said, acts: [...(d.to === "field" && !mine ? [answer] : []), ...fromSaid(key, what)] };
 }
-function opsaidRow(k) { const key = "said-" + k; return { key, tag: tagHtml("opsaid"), line: esc(OPSAID[k]), said: (NOTES[key] || []).join("<br>"), acts: fromSaid(key, OPSAID[k]) }; }
+function askedRow(k) {
+  const d = ASKED[k], key = "asked-" + k, mine = d.answers.some(a => a.who === ME && !a.op);
+  const said = [...d.answers.map(a => `<b>${a.who}</b> ${a.op ? "answered, as operator" : "said"}: ${a.op ? a.text : `“${a.text}”`}`), ...(NOTES[key] || [])].join("<br>");
+  const answer = { label: "Answer…", primary: true, ask: "The field reads your answer here, with your name. If you can do it, or part of it, say how.", input: "your answer, or how you'd help", need: "your answer", yes: "Send", then: why => answerAsked(k, why) };
+  return { key, tag: tagHtml("opask"), line: d.line, said, acts: [...(mine ? [] : [answer]), ...fromSaid(key, d.what)] };
+}
 let needsFilter = "all", privTab = "circles", actFilter = "all", docTab = { briefing: "read", invitation: "read" }, docOrig = { briefing: false, invitation: false };
 const PINNED = [6, 29];   // the Maxims are pinned by default; this field also pinned section 6
 const DOC_REVS = {
@@ -893,7 +909,7 @@ const LABELS = {
   dec:   ["⚖️", "Decision",      "something the field is deciding together; you say where you stand on its own page"],
   story: ["📖", "The story so far", "a telling: a short account of a stretch of the field, with every entry it draws on linked"],
   atdoor: ["🚪", "At the door", "someone invited, not yet in, asked before deciding. Every answer given at the door is read here; the question itself only if its asker chose to ask the field"],
-  opsaid: ["🛠️", "The operator answered", "what the operator answered or did as operator, said here so anyone can ask about it, raise a tension, or start a domain from it"],
+  opask: ["🛠️", "Asked of the operator", "something asked of the operator. Anyone may read it, answer it or help with it; the operator's own answers are marked as such"],
   ...NEED_KINDS };
 function tagHtml(kind, text) { const [e, label, means] = LABELS[kind]; return `<span class="tag2 t-${kind}" tabindex="0" data-tip-title="" data-tip="${esc(label)}: ${esc(means)}.">${e} ${text || label}</span>`; }
 const PRIVATE_LEDE = {
@@ -970,8 +986,8 @@ const OP = {
   needs: { title: "📥 Needs you", topic: "Everything waiting on you as operator.", render: () => {
     const open = NEEDS.filter(x => !DONE[x.key] && (needsFilter === "all" || x.kind === needsFilter)), answered = NEEDS.filter(x => DONE[x.key]);
     const count = k => NEEDS.filter(x => !DONE[x.key] && (k === "all" || x.kind === k)).length;
-    const rows = xs => xs.map(x => ({ ...x, op: true, tag: tagHtml(x.kind) }));
-    return lede("Everything waiting on you as operator. Whatever you answer is said in #hello, where anyone may raise a tension or start a domain from it.") +
+    const rows = xs => xs.map(x => ({ ...x, op: true, tag: tagHtml(x.kind), said: x.fieldSaid ? fieldSaidLine(x.fieldSaid) : x.said }));
+    return lede("Everything waiting on you as operator. Each is also in #hello, where anyone may answer or help, and your answers are read there.") +
       `<div class="chips">${[["all", "All", "everything"], ...Object.entries(NEED_KINDS).map(([k, [e, l, m]]) => [k, `${e} ${l}`, m])].map(([k, l, m]) =>
         `<button class="chip ${needsFilter === k ? "on" : ""}" title="${m}" onclick="setNeeds('${k}')">${l} <span>${count(k)}</span></button>`).join("")}</div>` +
       (open.length ? listHtml(rows(open)) : `<div class="list"><div class="li dim"><span class="li-ic">✨</span><div class="li-what"><span>Nothing here waits on you.</span></div></div></div>`) +
@@ -1044,8 +1060,8 @@ function message(m, prev) {
   if (m.div) return el("div", "divider" + (m.cls ? " " + m.cls : ""), m.div);
   if (m.story) return storyCard(TELLINGS.find(t => t.id === m.story), true);
   if (m.door) return cardMsg("🚪", doorRow(m.door));
-  if (m.opsaid) return cardMsg("🛠️", opsaidRow(m.opsaid));
-  const grouped = prev && !prev.div && !prev.story && !prev.door && !prev.opsaid && prev.who === m.who && !m.replyTo;
+  if (m.asked) return cardMsg("🛠️", askedRow(m.asked));
+  const grouped = prev && !prev.div && !prev.story && !prev.door && !prev.asked && prev.who === m.who && !m.replyTo;
   const p = PEOPLE[m.who];
   const row = el("div", "msg" + (grouped ? "" : " first")); if (m.id) row.dataset.entryRow = m.id;
   if (m.replyTo) { const src = findMsg(m.replyTo), cut = esc(src.words.slice(0, 70)) + (src.words.length > 70 ? "…" : "");

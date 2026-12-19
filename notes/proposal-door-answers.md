@@ -1,6 +1,9 @@
 # Proposal: answers at the door are the field's to read
 
-Status: proposed, awaiting the author's word. Sketched in notes/sketch-13-mockup.html.
+Status: approved by the author (2026-12-19), with two additions: anyone in the field may answer or help
+with what is asked of the operator (a tool to install, a decision to carry out), and the operator may be a
+person or an agent. Written into DESIGN and GUIDE; GUIDE marks the door part designed, not yet built.
+Sketched in notes/sketch-13-mockup.html.
 
 ## What changes in hope's design
 
