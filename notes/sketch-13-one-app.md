@@ -663,3 +663,7 @@ where you shared it. A memory kept in a private circle can be shared only
 inside that circle. Nothing new is needed in hope: a shared memory is a
 message that quotes and cites an entry, which any participant can already
 write.
+
+### The app's Key matches the map's
+
+The 🎨 Key beside every page now has the map key's form: under each group heading, a boxed list where every row shows the thing as it appears (its chip, its mark, its dot), its name, and one sentence. Labels and tags are shown as their own chips, so the name is the picture. Notes that apply to a whole group sit once under its heading.
