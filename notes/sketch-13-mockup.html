@@ -389,11 +389,20 @@
   .mdname { font-weight: 650; color: var(--text); }
   .mdmeta { color: var(--faint); }
   .mdhead .docseg { margin: 0 0 0 auto; }
-  .mdbody { padding: 22px 28px 12px; line-height: 1.7; color: #d9dcea; font-size: 15px; }
-  .mdbody p { margin: 0 0 14px; }
-  .mdbody h2 { margin: 26px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); font-size: 19px; font-weight: 650; color: var(--text); scroll-margin-top: 12px; }
-  .mdbody h2:first-of-type { margin-top: 6px; }
-  .mdbody .toc { margin: 0 0 18px; padding-bottom: 14px; border-bottom: 1px solid var(--line); max-width: none; }
+  .mdbody { padding: 10px 0 14px; }
+  .mdfile .toc { margin: 0; padding: 8px 14px; border-bottom: 1px solid var(--line); max-width: none; background: var(--side); font-family: var(--mono); font-size: 12px; }
+  .code { --mono: "Cascadia Code", "JetBrains Mono", Consolas, ui-monospace, monospace; font-family: var(--mono); font-size: 13.5px; line-height: 1.7; color: #d4d7e2; }
+  .mdfile { --mono: "Cascadia Code", "JetBrains Mono", Consolas, ui-monospace, monospace; }
+  .ln { display: grid; grid-template-columns: 56px minmax(0, 1fr); }
+  .ln:hover { background: #ffffff06; }
+  .ln .no { text-align: right; padding-right: 18px; color: #5b6272; user-select: none; font-variant-numeric: tabular-nums; }
+  .ln:hover .no { color: var(--soft); }
+  .ln .tx { white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 24px; min-height: 1.7em; }
+  .ln.h { scroll-margin-top: 12px; }
+  .md-mark { color: #6f88c9; }
+  .md-h { color: #8fb3ff; font-weight: 700; }
+  .ln .pill { font-family: system-ui, sans-serif; vertical-align: 1px; }
+  .code mark.rev { font: inherit; }
   .toc { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; margin: 8px 0 4px; max-width: 760px; } .toc a { color: var(--soft); } .toc a:hover { color: var(--text); }
   .li-what s { color: var(--faint); }
   .dtitle { font-size: 20px; margin: 4px 0 6px; display: flex; gap: 10px; align-items: center; }
@@ -606,7 +615,7 @@ const PAGES = {
     lede("The field's own page. Anyone in it may revise it, and every version is kept, with who wrote it.") +
     listHtml([{ key: "cov-now", ic: "✍️", name: "Revise the page", line: "write the page as you would have it; the version before is kept.", acts: [{ label: "Revise…", primary: true, fn: () => openPop("/covenant ") }] }]) +
     mdFile("covenant.md", "version 2 · by Mock 0, today at 10:18", "",
-      `<p>We come in by our own yes, and may leave by our own no.</p><p>We say what we mean, and ask when we do not understand.</p><p>Silence is not consent; no one's silence is counted.</p>`) +
+      mdLines(["We come in by our own yes, and may leave by our own no.", "We say what we mean, and ask when we do not understand.", "Silence is not consent; no one's silence is counted."].map(t => ({ html: esc(t) })))) +
     group("Earlier versions") +
     listHtml([{ key: "cov-1", ic: "📄", name: "Version 1", line: "by Mock 1, today at 10:06. Mock 0 added the line on silence.", acts: [{ label: "Read", fn: () => openReader("cov-1") }] }]) },
   memories: { title: "💭 Memories", topic: "Words someone asked the field to keep.", box: null, render: () =>
@@ -622,14 +631,14 @@ const PAGES = {
     listHtml([{ key: "brief-rev", ic: "✍️", name: "Revise a passage", line: "quote the words to change, and write what replaces them.", acts: [{ label: "Revise…", primary: true, fn: () => openPop("/briefing ") }] }]) +
     docTabs("briefing", DOC_REVS.briefing.length) + (docTab.briefing === "revisions" ? listHtml(revRows("briefing")) :
       mdFile("atlas-of-coordination.md", docOrig.briefing ? "the original" : "the field's edition · 33 sections", editionSwitch("briefing", "The field's edition", "The original"),
-        `<nav class="toc">${ATLAS.map(x => `<a href="#" onclick="document.getElementById('sec-${x.n}').scrollIntoView({ behavior: 'smooth' }); return false">${x.n} ${esc(x.t)}${PINNED.includes(x.n) ? " 📌" : ""}</a>`).join("")}</nav>` +
-        ATLAS.map(x => `<h2 id="sec-${x.n}">${x.n} ${esc(x.t)}${PINNED.includes(x.n) ? ` <span class="pill warm">📌 pinned</span>` : ""}</h2>` + x.p.map(q => `<p>${docText("briefing", q, x.n)}</p>`).join("")).join(""))) },
+        mdLines(ATLAS.flatMap(x => [{ h: `${x.n} ${esc(x.t)}`, id: "sec-" + x.n, after: PINNED.includes(x.n) ? ` <span class="pill warm">📌 pinned</span>` : "" }, ...x.p.map(q => ({ html: docText("briefing", q, x.n) }))])),
+        `<nav class="toc">${ATLAS.map(x => `<a href="#" onclick="document.getElementById('sec-${x.n}').scrollIntoView({ behavior: 'smooth', block: 'start' }); return false">${x.n} ${esc(x.t)}${PINNED.includes(x.n) ? " 📌" : ""}</a>`).join("")}</nav>`)) },
   invitation: { title: "✉️ Invitation", topic: "What everyone was asked before coming in.", box: "/invitation", boxHint: "Type <b>/invitation</b> to suggest a revision; Chance adopts it, crediting you, or says why not", render: () =>
     lede("Written by Chance, who runs the software, in their own words. Anyone may suggest a revision; Chance adopts it, crediting you, or says why not.") +
     listHtml([{ key: "inv-rev", ic: "✍️", name: "Suggest a revision", line: "quote the words to change, and write what replaces them.", acts: [{ label: "Suggest…", primary: true, fn: () => openPop("/invitation ") }] }]) +
     docTabs("invitation", DOC_REVS.invitation.length) + (docTab.invitation === "revisions" ? listHtml(revRows("invitation")) :
       mdFile("invitation.md", docOrig.invitation ? "as first sent" : "as it is sent now · by Chance", editionSwitch("invitation", "As it is sent now", "As first sent"),
-        INVITATION.map(q => `<p>${docText("invitation", q)}</p>`).join(""))) },
+        mdLines(INVITATION.map(q => ({ html: docText("invitation", q) }))))) },
   skills: { title: "🧩 Skills", topic: "Instructions the field writes for itself.", box: "/skill", render: () =>
     lede("Instructions the field writes for itself, in the open SKILL.md form. Every revision is kept and credited.") +
     listHtml([{ key: "sk-1", ic: "🧩", name: "reading-slowly", line: "how to read one section of the Atlas every day and say one thing about it. By Mock 1; revised twice.",
@@ -750,8 +759,19 @@ function docText(d, para, sec) {
 function docTabs(d, nRev) {
   return `<div class="tabs">${[["read", "📖 Read"], ["revisions", "✍️ Revisions"]].map(([k, l]) => `<button class="tab ${docTab[d] === k ? "on" : ""}" onclick="setDocTab('${d}', '${k}')">${l}${k === "revisions" ? ` <span>${nRev}</span>` : ""}</button>`).join("")}</div>`;
 }
-function mdFile(name, meta, right, body) {
-  return `<div class="mdfile"><div class="mdhead"><span class="mdname">📄 ${name}</span>${meta ? `<span class="mdmeta">${meta}</span>` : ""}${right || ""}</div><div class="mdbody">${body}</div></div>`;
+function mdFile(name, meta, right, body, outline) {
+  return `<div class="mdfile"><div class="mdhead"><span class="mdname">📄 ${name}</span>${meta ? `<span class="mdmeta">${meta}</span>` : ""}${right || ""}</div>${outline || ""}<div class="mdbody">${body}</div></div>`;
+}
+// the text as an editor shows a .md file: numbered lines, a blank line between paragraphs, headings marked ##
+function mdLines(blocks) {
+  const rows = []; let n = 0;
+  const row = (html, cls = "", id = "") => rows.push(`<div class="ln ${cls}"${id ? ` id="${id}"` : ""}><span class="no">${++n}</span><span class="tx">${html}</span></div>`);
+  blocks.forEach((b, i) => {
+    if (i) row("");
+    if (b.h) row(`<span class="md-mark">## </span><span class="md-h">${b.h}</span>${b.after || ""}`, "h", b.id);
+    else b.html.split("<br>").forEach(l => row(l));
+  });
+  return `<div class="code">${rows.join("")}</div>`;
 }
 function editionSwitch(d, a, b) {
   return `<div class="seg docseg">${[[false, a], [true, b]].map(([o, l]) => `<button class="${docOrig[d] === o ? "on" : ""}" onclick="docOrig.${d} = ${o}; render()">${l}</button>`).join("")}</div>`;
