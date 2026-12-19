@@ -503,7 +503,7 @@ function render() {
   document.getElementById("needsbtn").innerHTML = `🙋 Needs you: <b>${needs.length}</b>`;
   const op = S.ops[0];
   document.getElementById("opbtn").innerHTML = `🛠️ The operator <small>${esc(op[0])} · ${ago(op[2] + TICKS)}</small>`;
-  document.getElementById("win").innerHTML = Object.entries(WINS).map(([k, [w]]) => `<button aria-pressed="${k === WIN}" data-win="${k}">${w}</button>`).join("");
+  document.getElementById("win").innerHTML = Object.entries(WINS).reverse().map(([k, [w]]) => `<button aria-pressed="${k === WIN}" data-win="${k}">${w}</button>`).join("");
 
   // side
   document.getElementById("needs").innerHTML = `<div class="list" role="list">` + needs.map((n, i) =>
