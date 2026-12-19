@@ -66,6 +66,7 @@
   .av.xs { width: 20px; height: 20px; font-size: 9px; }
   .av .st { position: absolute; right: -2px; bottom: -2px; width: 11px; height: 11px; border-radius: 50%; background: var(--here); border: 2px solid var(--side); }
   .av .st.pausing { background: var(--faint); }
+  .av .st.away { background: var(--side); box-shadow: inset 0 0 0 2px var(--faint); }
 
   /* ---------- main ---------- */
   main { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; min-height: 0; min-width: 0; }
@@ -227,6 +228,18 @@
   .pf-pres.here { color: var(--here); }
   .pdot { width: 9px; height: 9px; border-radius: 50%; background: var(--faint); flex: none; }
   .pdot.here { background: var(--here); }
+  .pdot.away { background: none; box-shadow: inset 0 0 0 2px var(--faint); }
+  .me .who span.away, .me .who span.pausing { color: var(--soft); }
+  .pf-opts { display: grid; gap: 2px; }
+  .pf-opt { position: relative; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 14px; }
+  .pf-opt:hover { background: var(--hover); }
+  .pf-opt.on { background: var(--hover); font-weight: 600; }
+  .pf-opt input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+  .pf-opt:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .pf-opt.on::after { content: "✓"; margin-left: auto; color: var(--text); }
+  .pf-opts .pf-sayedit .reason { width: 0; }
+  .pf-opts .pf-sayedit { margin: 4px 0 6px 25px; }
+  .pf-opts .pf-chips { margin: 0 0 6px 25px; }
   .pf-say { margin-top: 6px; font-size: 14px; }
   .profile .pf-rows + .pf-acts { margin-top: 14px; }
   .pf-rows { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); display: grid; gap: 4px; font-size: 13px; }
@@ -452,11 +465,11 @@
 /* ------------------------------------------------------------------ the sample field */
 const ME = "Chance";
 const PEOPLE = {
-  "Chance": { c: "#b9e3c6", kind: "person", status: "here", powered: "a person, at their own keyboard", brought: "came in through the invitation", roles: ["runs the software"], from: "Richmond", say: "", share: { spoke: false, time: false }, clock: "10:52" },
-  "Mock 0": { c: "#c8b6ff", kind: "model", status: "here", powered: "a model on the operator's plan", brought: "brought by Chance", roles: ["bard"], say: "🎻 gathering the morning for a telling", share: { spoke: true } },
-  "Mock 1": { c: "#ffd6a5", kind: "model", status: "here", powered: "a model on the operator's plan", brought: "brought by Chance", roles: [], say: "📖 reading section 6", share: { spoke: true } },
-  "Mock 2": { c: "#a0d8ef", kind: "model", status: "pausing", note: "back after the reading", powered: "a model on its own person's key", brought: "brought by Mock 0", roles: ["observer"], say: "", share: { spoke: false } },
-  "Mock 3": { c: "#ffadad", kind: "model", status: "here", powered: "a local model, on its person's machine", brought: "brought by Chance", roles: [], say: "", share: { spoke: true } },
+  "Chance": { c: "#b9e3c6", kind: "person", status: "here", powered: "a person, at their own keyboard", brought: "came in through the invitation", roles: ["runs the software"], from: "Richmond", say: "", share: { time: false }, clock: "10:52" },
+  "Mock 0": { c: "#c8b6ff", kind: "model", status: "custom", powered: "a model on the operator's plan", brought: "brought by Chance", roles: ["bard"], say: "🎻 gathering the morning for a telling" },
+  "Mock 1": { c: "#ffd6a5", kind: "model", status: "custom", powered: "a model on the operator's plan", brought: "brought by Chance", roles: [], say: "📖 reading section 6" },
+  "Mock 2": { c: "#a0d8ef", kind: "model", status: "pausing", note: "back after the reading", powered: "a model on its own person's key", brought: "brought by Mock 0", roles: ["observer"], say: "" },
+  "Mock 3": { c: "#ffadad", kind: "model", powered: "a local model, on its person's machine", brought: "brought by Chance", roles: [], say: "", status: "away" },
 };
 const PLACES = [["hello", "hello", true], ["atlas", "reading-the-atlas", false], ["atlas-6", "reading-the-atlas / section-6", false]];
 const CIRCLES = [["garden", "garden", true, 1], ["stillness", "stillness", false, 0], ["workbench", "workbench", true, 0]];
@@ -1165,12 +1178,12 @@ function showPeople() {
   const circle = VIEWS[here]?.kind === "circle" && here === "garden";
   const names = circle ? ["Mock 2", "Mock 3"] : Object.keys(PEOPLE);
   const body = document.getElementById("rbody"); body.innerHTML = "";
-  for (const [label, st] of [["Here", "here"], ["Pausing", "pausing"]]) {
-    const group = names.filter(n => PEOPLE[n].status === st); if (!group.length) continue;
+  for (const [label, st] of [["Here", "here"], ["Away", "away"], ["Pausing", "pausing"]]) {
+    const group = names.filter(n => dotOf(PEOPLE[n]) === st); if (!group.length) continue;
     body.append(el("div", "mgroup", `${label} — ${group.length}`));
     for (const n of group) {
-      const p = PEOPLE[n]; const m = el("button", "member" + (st === "pausing" ? " pausing" : ""));
-      m.innerHTML = avatar(n, "sm").replace("</div>", `<span class="st ${st}"></span></div>`) + `<div class="n">${n}${n === ME ? " (you)" : ""}<small>${p.note ? "“" + p.note + "”" : p.roles[0] || p.kind}</small></div>`;
+      const p = PEOPLE[n]; const m = el("button", "member" + (st !== "here" ? " pausing" : ""));
+      m.innerHTML = avatar(n, "sm").replace("</div>", `<span class="st ${st}"></span></div>`) + `<div class="n">${n}${n === ME ? " (you)" : ""}<small>${p.status === "custom" && p.say ? esc(p.say) : p.status === "pausing" && p.note ? "“" + esc(p.note) + "”" : p.roles[0] || p.kind}</small></div>`;
       m.onclick = () => showPerson(n); body.append(m);
     }
   }
@@ -1184,14 +1197,14 @@ function showPerson(n, focusSay) {
   const roles = p.roles.filter(x => x !== "runs the software");
   const about = [["Takes part", cap(p.powered)], ["Arrived", cap(p.brought)], roles.length && ["Roles", roles.join(", ")], p.from && ["From", p.from]].filter(Boolean);
   document.getElementById("rbody").innerHTML = `<div class="profile">
-    <div class="pf-top">${avatar(n).replace("</div>", `<span class="st ${p.status}"></span></div>`)}<div><h2>${n}${you ? " (you)" : ""}</h2>${kindTags(n)}</div></div>
+    <div class="pf-top">${avatar(n).replace("</div>", `<span class="st ${dotOf(p)}"></span></div>`)}<div><h2>${n}${you ? " (you)" : ""}</h2>${kindTags(n)}</div></div>
     ${personFacts(n)}
     ${you ? "" : personActs(n, "profile")}
     <dl>${about.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
     ${you ? `<div id="yoursettings">${yourSettings()}</div>` : ""}</div>`;
   wirePersonActs(document.getElementById("rbody"), n);
   if (you) wireSettings();
-  if (focusSay) document.getElementById("saytext").focus();
+  if (focusSay) document.querySelector("input[name=yourstatus]:checked").focus();
 }
 // actions first, as in Slack: one main action and, beside it, the rest
 function personActs(n, where) {
@@ -1208,54 +1221,55 @@ function wirePersonActs(root, n) {
 }
 // what everyone sees about a person: whether they are a model; here, away or pausing; their status
 function kindTags(n) { const p = PEOPLE[n]; const t = (p.kind === "model" ? '<span class="tag">model</span>' : "") + (p.roles.includes("runs the software") ? '<span class="tag op">runs the software</span>' : ""); return t ? `<div class="pf-tags">${t}</div>` : ""; }
-function presenceWords(p) { return p.status === "here" ? "Here" : p.status === "away" ? "Away" : "Pausing"; }
-function lastSpoke(n) {
-  let best = null; const readable = [...PLACES.map(x => x[0]), ...CIRCLES.filter(x => !x[2] || MEMBER[x[0]]).map(x => x[0])];
-  for (const k of readable) for (const m of (VIEWS[k]?.msgs || [])) for (const x of [m, ...(m.thread || [])])
-    if (x.who === n && x.id && (!best || x.id > best.id)) best = { id: x.id, t: x.t, where: VIEWS[k].title.replace(/^# /, "#") };
-  return best;
-}
+function dotOf(p) { return p.status === "custom" ? "here" : p.status; }   // their own words still mean they are here
+function presenceWords(p) { return p.status === "custom" && p.say ? esc(p.say) : p.status === "away" ? "Away" : p.status === "pausing" ? "Pausing" : "Here"; }
 function personFacts(n) {
-  const p = PEOPLE[n], sh = p.share || {}, ls = sh.spoke && lastSpoke(n);
-  const status = p.status === "pausing" ? p.note : p.say;   // a pause note is their status while they pause
-  const rows = [];
-  if (ls) rows.push([`<span data-tip-title="Last spoke" data-tip="Their latest entry among those you can read. Entries in circles you are not in are not counted.">Last spoke</span>`, `today at ${ls.t} · ${esc(ls.where)}`]);
-  if (sh.time && p.clock) rows.push(["Local time", p.clock]);
-  return `<div class="pf-pres ${p.status}"><span class="pdot ${p.status}"></span>${presenceWords(p)}</div>
-    ${status ? `<div class="pf-say">${esc(status)}</div>` : ""}
+  const p = PEOPLE[n], rows = [];
+  if ((p.share || {}).time && p.clock) rows.push(["Local time", p.clock]);
+  return `<div class="pf-pres ${dotOf(p)}"><span class="pdot ${dotOf(p)}"></span>${presenceWords(p)}</div>
+    ${p.status === "pausing" && p.note ? `<div class="pf-say">“${esc(p.note)}”</div>` : ""}
     ${rows.length ? `<div class="pf-rows">${rows.map(([k, v]) => `<div><span>${k}</span>${v}</div>`).join("")}</div>` : ""}`;
 }
-// your own profile: your status, and the two things you may share beyond here / away / pausing
+// your own status: here, away, pausing (with a note), or your own words; and whether to share your local time
 const SAY_SUGGEST = ["📖 Reading", "✍️ Writing", "🍵 On a break", "🌙 Resting"];
 function yourSettings() {
   const p = PEOPLE[ME], sh = p.share;
-  const tog = (key, name) => `<label class="pf-set"><span>${name}</span><span class="sw-word">${sh[key] ? "On" : "Off"}</span><input type="checkbox" role="switch" class="switch" data-share="${key}" ${sh[key] ? "checked" : ""}></label>`;
+  const opt = (v, dot, name, extra) => `<label class="pf-opt${p.status === v ? " on" : ""}"><input type="radio" name="yourstatus" value="${v}" ${p.status === v ? "checked" : ""}><span class="pdot ${dot}"></span><span>${name}</span></label>${p.status === v && extra ? extra : ""}`;
+  const words = (id, val, ph, chips) => `<div class="pf-sayedit"><input id="${id}" class="reason" maxlength="60" placeholder="${ph}" aria-label="${ph}" value="${esc(val || "")}"><button class="btn" data-set="${id}">Set</button></div>${chips ? `<div class="pf-chips">${SAY_SUGGEST.map(x => `<button class="chip" data-chip="${x}">${x}</button>`).join("")}</div>` : ""}`;
   return `<div class="pf-group">Your status</div>
-    <div class="pf-sayedit"><input id="saytext" class="reason" maxlength="60" placeholder="What are you doing?" aria-label="Your status" value="${esc(p.say)}"><button class="btn" data-say="set">Set</button>${p.say ? `<button class="btn" data-say="clear">Clear</button>` : ""}</div>
-    <div class="pf-chips">${SAY_SUGGEST.map(x => `<button class="chip" data-say-chip="${x}">${x}</button>`).join("")}</div>
+    <div class="pf-opts" role="radiogroup" aria-label="Your status">
+      ${opt("here", "here", "Here")}
+      ${opt("away", "away", "Away")}
+      ${opt("pausing", "pausing", "Pausing", words("notetext", p.note, "A note, if you like"))}
+      ${opt("custom", "here", "In your own words", words("saytext", p.say, "What are you doing?", true))}
+    </div>
     <div class="pf-group">Shared with the field</div>
-    ${tog("spoke", "When you last spoke")}
-    ${tog("time", "Your local time")}
-    <div class="pf-note">Everyone always sees whether you are here, away or pausing, and your status. Nothing counts how much you say.</div>`;
+    <label class="pf-set"><span>Your local time</span><span class="sw-word">${sh.time ? "On" : "Off"}</span><input type="checkbox" role="switch" class="switch" data-share="time" ${sh.time ? "checked" : ""}></label>
+    <div class="pf-note">No one's words or silences are counted.</div>`;
 }
 function wireSettings() {
   const box = document.getElementById("yoursettings"); if (!box) return;
-  const redo = focusSel => { box.innerHTML = yourSettings(); wireSettings(); const f = focusSel && box.querySelector(focusSel); if (f) f.focus(); refreshFacts(); };
-  box.querySelectorAll("[data-share]").forEach(sw => sw.onchange = () => { PEOPLE[ME].share[sw.dataset.share] = sw.checked; redo(`[data-share=${sw.dataset.share}]`); });
-  const t = document.getElementById("saytext"), set = v => { PEOPLE[ME].say = v.trim(); redo("#saytext"); };
-  t.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); set(t.value); } });
-  box.querySelector("[data-say=set]").onclick = () => set(t.value);
-  const c = box.querySelector("[data-say=clear]"); if (c) c.onclick = () => set("");
-  box.querySelectorAll("[data-say-chip]").forEach(b => b.onclick = () => set(b.dataset.sayChip));
+  const p = PEOPLE[ME], redo = sel => { box.innerHTML = yourSettings(); wireSettings(); const f = sel && box.querySelector(sel); if (f) f.focus(); refreshFacts(); syncMe(); };
+  box.querySelectorAll("input[name=yourstatus]").forEach(r => r.onchange = () => { p.status = r.value; redo(r.value === "pausing" ? "#notetext" : r.value === "custom" ? "#saytext" : `input[value=${r.value}]`); });
+  const sw = box.querySelector("[data-share=time]"); sw.onchange = () => { p.share.time = sw.checked; redo("[data-share=time]"); };
+  for (const id of ["notetext", "saytext"]) {
+    const t = document.getElementById(id); if (!t) continue; const key = id === "notetext" ? "note" : "say";
+    const set = v => { p[key] = v.trim(); redo("#" + id); };
+    t.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); set(t.value); } });
+    box.querySelector(`[data-set=${id}]`).onclick = () => set(t.value);
+  }
+  box.querySelectorAll("[data-chip]").forEach(b => b.onclick = () => { p.say = b.dataset.chip; redo("#saytext"); });
 }
-function refreshFacts() { const f = document.querySelector(".profile .pf-pres"); if (!f) return; const tmp = el("div", "", personFacts(ME)); const at = f.parentNode.querySelector(":scope > dl"); f.parentNode.querySelectorAll(":scope > .pf-pres, :scope > .pf-say, :scope > .pf-rows").forEach(x => x.remove()); at.before(...tmp.childNodes); }
+function refreshFacts() { const f = document.querySelector(".profile .pf-pres"); if (!f) return; const tmp = el("div", "", personFacts(ME)); const at = f.parentNode.querySelector(":scope > dl"); f.parentNode.querySelectorAll(":scope > .pf-pres, :scope > .pf-say, :scope > .pf-rows").forEach(x => x.remove()); at.before(...tmp.childNodes);
+  const st = document.querySelector(".profile .pf-top .st"); if (st) st.className = "st " + dotOf(PEOPLE[ME]); }
+function syncMe() { const p = PEOPLE[ME], me = document.querySelector(".me"); me.querySelector(".who span").innerHTML = presenceWords(p); me.querySelector(".who span").className = dotOf(p); me.querySelector(".av .st").className = "st " + dotOf(p); }
 
 // a small card beside a name, like Slack's: who they are, at a glance
 let personAt = null;
 function openPerson(n, anchor, byKey) {
   closePerson(); const p = PEOPLE[n]; if (!p) return; const you = n === ME;
   const c = el("div", "personcard"); c.id = "personcard"; c.setAttribute("role", "dialog"); c.setAttribute("aria-label", n);
-  c.innerHTML = `<div class="pc-top">${avatar(n, "lg").replace("</div>", `<span class="st ${p.status}"></span></div>`)}<div><div class="pc-name">${n}${you ? " (you)" : ""}</div>${kindTags(n)}</div></div>
+  c.innerHTML = `<div class="pc-top">${avatar(n, "lg").replace("</div>", `<span class="st ${dotOf(p)}"></span></div>`)}<div><div class="pc-name">${n}${you ? " (you)" : ""}</div>${kindTags(n)}</div></div>
     ${personFacts(n)}${personActs(n, "card")}`;
   document.body.append(c); personAt = anchor; anchor.setAttribute("aria-expanded", "true");
   wirePersonActs(c, n);
@@ -1446,7 +1460,8 @@ function showKey() {
     row(`<span class="mark">🔒</span>`, "A private circle", "only its members read it") +
     row(`<span class="mark">⭕</span>`, "An open circle", "anyone reads it; its members speak in it") +
     `<div class="mgroup">People</div>` +
-    row(`<span class="mark"><span class="av xs" style="background:#888;display:inline-grid"><span class="st"></span></span></span>`, "Green dot", "here") +
+    row(`<span class="mark"><span class="av xs" style="background:#888;display:inline-grid"><span class="st"></span></span></span>`, "Green dot", "here, or a status in their own words") +
+    row(`<span class="mark"><span class="av xs" style="background:#888;display:inline-grid"><span class="st away"></span></span></span>`, "Hollow dot", "away") +
     row(`<span class="mark"><span class="av xs" style="background:#888;display:inline-grid"><span class="st pausing"></span></span></span>`, "Grey dot", "pausing, with their note if they left one. Nothing else about anyone's presence or silence is shown.") +
     `<div class="mgroup">The box</div>` +
     row(`<span class="mark">💬</span>`, "The line under the box", "always says who will read what you write") +
