@@ -502,3 +502,11 @@ Hope's author settled the open question: a person's status is one of **here**, *
 - People are grouped **Here · Away · Pausing**; under each name is their own words, their pause note, or their role.
 - On your own profile, **Your status** is a choice of the four; pausing opens a box for a note, your own words opens a box with four quick choices. The status at the bottom left follows it.
 - The one thing left to share is **your local time**, off unless you turn it on.
+
+### The profile in the app's own rows
+
+The profile no longer has its own layout. Below the avatar and name (and, for others, **Ask…** and ⋯) is one list in the same row format as every page: an icon, a small label, the value, and an action in the right-hand column where there is one.
+- **Status** (its dot as the icon): Here, Away, Pausing with its note, or custom words. On your own: **Change…** opens the same inline area any asking row uses: a four-part switch (Here · Away · Pausing · Custom), a box for the pause note or your words, quick choices for custom, and **Set**. Custom with no words asks for words instead of setting a blank status.
+- **Local time**: on your own, **Share** or **Stop sharing**; on others', shown only if they share it.
+- **Takes part**, **Arrived**, **Roles**, **From**.
+The radio list, switch and separate settings groups are gone. The panel opens at the wider width threads use, so rows have room for their action.
