@@ -110,11 +110,8 @@
   .tools button:hover { background: var(--hover); color: var(--text); }
 
   /* cards: a request, a decision, the story so far */
-  .card { margin: 6px 0 2px; border: 1px solid var(--line); border-left: 3px solid var(--warm); background: var(--side); border-radius: 6px; padding: 10px 12px; max-width: 600px; }
-  .card.decision { border-left-color: var(--accent); }
-  .card.story { border-left-color: var(--story); }
-  .card.opcard { border-left-color: var(--op); }
-  .card .kicker { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); margin-bottom: 4px; }
+  .card { margin: 6px 0 2px; border: 1px solid var(--line); background: var(--side); border-radius: 8px; padding: 10px 12px; max-width: 600px; }
+  .card .kicker { font-size: 12px; color: var(--faint); margin-bottom: 6px; } .card .kicker .tag2 { margin-right: 6px; }
   .card h3, .page .card h3 { margin: 0 0 4px; font-size: 16px; text-transform: none; letter-spacing: 0; color: var(--text); font-weight: 700; }
   .card .hint { color: var(--faint); font-size: 12px; margin-top: 4px; }
   .answers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
@@ -253,7 +250,6 @@
   .crumb { font-size: 13px; color: var(--faint); margin: 4px 0 12px; }
   .yourpart { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; margin-bottom: 16px; }
   .yourpart > div { border: 1px solid var(--line); background: var(--side); border-radius: 8px; padding: 10px 12px; font-size: 14px; }
-  .yourpart > div:first-child { border-left: 3px solid var(--op); }
   .yourpart ul { margin: 6px 0 0; padding: 0; list-style: none; } .yourpart li { padding: 2px 0; color: var(--soft); }
   .board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
   .col { background: #191b21; border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-height: 150px; }
@@ -273,7 +269,9 @@
   .tag2 { font-size: 11px; font-weight: 650; border-radius: 4px; padding: 1px 6px; white-space: nowrap; margin-right: 6px; }
   .t-door { color: #9cc3ff; background: #9cc3ff1a; } .t-help { color: #f0c27a; background: #f0c27a1a; }
   .t-offer { color: #7fd1a0; background: #7fd1a01a; } .t-decide { color: #c9b8ff; background: #c9b8ff1a; }
+  .t-ask { color: var(--warm); background: #f0c27a1a; } .t-dec { color: var(--accent); background: #8fb3ff1a; } .t-story { color: var(--story); background: #c9b8ff14; }
   .chip.t-door, .chip.t-help, .chip.t-offer, .chip.t-decide { background: var(--side); }
+  .li-acts.slots.three { grid-template-columns: repeat(3, 124px); }
   .need { display: flex; gap: 10px; border: 1px solid var(--line); background: var(--side); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; align-items: flex-start; }
   .need.done { opacity: .6; align-items: center; font-size: 14px; }
   .need-body { flex: 1; min-width: 0; } .need-head { display: flex; align-items: baseline; gap: 4px; flex-wrap: wrap; }
@@ -446,7 +444,7 @@ const VIEWS = {
     intro: ["⭕", "stillness is an open circle", "Anyone may read it. Join to speak in it."], msgs: [ { who: "Mock 0", id: 70, t: "10:11", words: "…" } ] },
   journal: { kind: "self", title: "📓 Your journal", topic: "Only you read this, unless you open it to someone.", reach: "Read by <b>only you</b>",
     intro: ["📓", "Your journal", "Like a note to yourself. No one else sees it unless you open it to them."], msgs: [] },
-  activity: { kind: "activity", title: "🔔 Activity", topic: "What asks something of you, and where you were named. Each also sits where it was asked.", reach: null,
+  activity: { kind: "activity", title: "🔔 Activity", topic: "What asks something of you.", reach: null,
     intro: ["🔔", "Activity", "Answer here or where it was asked; it is the same thing in two places."], msgs: [] },
 };
 
@@ -465,15 +463,15 @@ function rowHtml(x) {
   const tipOf = a => { const t = a.tip || a.ask; return t ? ` data-tip="${String(t).replace(/<[^>]+>/g, "").replace(/"/g, "&quot;")}" data-tip-title=""` : ""; };
   // the operator's rows keep a fixed action column: the main action always in the first slot, the alternative in the second
   const slot = (a, i) => x.op ? ` style="grid-column:${acts.length === 1 ? (a.primary ? 1 : 2) : i + 1}"` : "";
-  const btns = acts.map((a, i) => `<button class="btn ${a.primary ? (x.op ? "opb" : "yes") : ""}"${slot(a, i)}${tipOf(a)} onclick="rowAct('${x.key}', ${i}, ${done ? 1 : 0})">${a.label}</button>`).join("");
+  const btns = acts.map((a, i) => `<button class="btn ${a.primary ? (x.op === true ? "opb" : "yes") : ""}"${slot(a, i)}${tipOf(a)} onclick="rowAct('${x.key}', ${i}, ${done ? 1 : 0})">${a.label}</button>`).join("");
   let conf = "";
   if (confirmAt && confirmAt[0] === x.key) {
     const a = x.acts[confirmAt[1]];
     conf = `<div class="li-confirm"><span class="li-ask">${a.ask}</span>${a.input ? `<input class="reason" id="reason" placeholder="${a.input}">` : ""}
-      <span class="li-acts"><button class="btn ${x.op ? "opb" : "yes"}" onclick="rowConfirm()">${a.yes || "Yes"}</button><button class="btn" onclick="confirmAt = null; render()">Cancel</button></span></div>`;
+      <span class="li-acts"><button class="btn ${x.op === true ? "opb" : "yes"}" onclick="rowConfirm()">${a.yes || "Yes"}</button><button class="btn" onclick="confirmAt = null; render()">Cancel</button></span></div>`;
   }
   const lead = x.av ? avatar(x.av, "sm") : x.avHtml || `<span class="li-ic">${x.ic || ""}</span>`;
-  return `<div class="li${x.dim || (!btns && !x.keep) ? " dim" : ""}">${lead}<div class="li-what">${x.tag || ""}<b>${x.name}</b> <span>${x.line || ""}</span>${said ? `<span class="said">${said}</span>` : ""}</div>${x.pill ? `<span class="pill ${x.pillCls || ""}">${x.pill}</span>` : ""}<span class="li-acts${x.op ? " slots" : ""}">${btns}</span></div>${conf}`;
+  return `<div class="li${x.dim || (!btns && !x.keep) ? " dim" : ""}">${lead}<div class="li-what">${x.tag || ""}<b>${x.name}</b> <span>${x.line || ""}</span>${said ? `<span class="said">${said}</span>` : ""}</div>${x.pill ? `<span class="pill ${x.pillCls || ""}">${x.pill}</span>` : ""}<span class="li-acts${x.op ? " slots" : ""}${x.op === 3 ? " three" : ""}">${btns}</span></div>${conf}`;
 }
 function rowAct(key, i, after) {
   const x = ROWS[key], a = (after ? x.after : x.acts)[i];
@@ -576,10 +574,48 @@ const NEEDS = [
   { key: "need-pause", kind: "decide", av: "Mock 1", name: "The field", line: "decided to pause from tonight until Monday morning (#41). Carrying it out is in your hands.",
     acts: [{ label: "Carry it out", primary: true, done: "Carried out. The field pauses tonight; everyone was told." }, { label: "Not acted on…", ask: "The field will read why.", input: "why", yes: "Say so", done: "Not acted on: {reason}. The field was told." }] },
 ];
-let needsFilter = "all", privTab = "circles";
+let needsFilter = "all", privTab = "circles", actFilter = "all";
+const ACT_KINDS = ["ask", "dec"];
+// what asks something of you, one row each; answering here is answering where it was asked
+function activityRows() {
+  const rows = [];
+  for (const [vk, v] of Object.entries(VIEWS)) for (const m of v.msgs.filter(m => m.ask)) {
+    const text = m.ask.text.startsWith(m.who + " ") ? m.ask.text.slice(m.who.length + 1) : m.ask.text, key = "act-ask-" + m.id;
+    const answer = (ans, i) => ans.endsWith("…")
+      ? { label: ans, ask: `${m.who} reads your answer, and your reason if you give one.`, input: "a reason, if you like", yes: "Say " + ans.replace("…", "").toLowerCase(),
+          done: `You answered: ${ans.replace("…", "")}. ${m.who} was told.`,
+          then: why => { m.ask.done = ans.replace("…", ""); DONE[key] = `You answered: ${m.ask.done}${why ? ", " + quoted(why) : ""}. ${m.who} was told.`; paintSide(); } }
+      : { label: ans, primary: i === 0, done: `You answered: ${ans}. ${m.who} was told.`, then: () => { m.ask.done = ans; paintSide(); } };
+    rows.push({ key, kind: "ask", av: m.who, name: m.who, line: esc(text), answered: !!m.ask.done,
+      said: m.ask.done && !DONE[key] ? `You answered: ${esc(m.ask.done)}.` : "", acts: m.ask.done ? [] : m.ask.answers.map(answer), after: [{ label: "Go to " + v.title.replace(/^\S+ /, ""), go: vk }], keep: true });
+  }
+  for (const [k, d] of Object.entries(DECISIONS).filter(([, d]) => d.status === "open")) {
+    const mine = d.answers[ME];
+    rows.push({ key: "act-dec-" + k, kind: "dec", av: d.by, name: d.by, line: `proposes <b>${esc(d.title)}</b> ${statusPill(d)}`, answered: !!mine,
+      said: mine ? `You ${stanceWord(mine[0], ME, true)}${mine[1] ? ": " + quoted(esc(mine[1])) : "."}` : "",
+      acts: mine ? [{ label: "Open", go: "d:" + k }] : [{ label: "Answer", primary: true, go: "d:" + k }, { label: "Go to #" + d.where, go: d.where }], keep: true });
+  }
+  return rows;
+}
+function activityHtml() {
+  const all = activityRows(), open = all.filter(x => !x.answered && !DONE[x.key]), answered = all.filter(x => x.answered || DONE[x.key]);
+  const count = k => open.filter(x => k === "all" || x.kind === k).length;
+  const rows = xs => xs.filter(x => actFilter === "all" || x.kind === actFilter).map(x => ({ ...x, op: 3, tag: tagHtml(x.kind) }));   // op: 3, a fixed column of three; only op: true is the operator's
+  const shown = rows(open);
+  return lede("What asks something of you, in one place. Each also sits where it was asked; answering here is answering there.") +
+    `<div class="chips">${[["all", "All", "everything"], ...ACT_KINDS.map(k => [k, `${LABELS[k][0]} ${LABELS[k][1]}`, LABELS[k][2]])].map(([k, l, m]) =>
+      `<button class="chip ${actFilter === k ? "on" : ""}" title="${m}" onclick="actFilter = '${k}'; confirmAt = null; render()">${l} <span>${count(k)}</span></button>`).join("")}</div>` +
+    (shown.length ? listHtml(shown) : `<div class="list"><div class="li dim"><span class="li-ic">✨</span><div class="li-what"><span>Nothing here asks anything of you.</span></div></div></div>`) +
+    (answered.length ? group("Answered") + listHtml(rows(answered)) : "");
+}
 function setNeeds(k) { needsFilter = k; confirmAt = null; render(); }
 function setPriv(k) { privTab = k; confirmAt = null; render(); }
-function tagHtml(kind) { const [e, label] = NEED_KINDS[kind]; return `<span class="tag2 t-${kind}">${e} ${label}</span>`; }
+const LABELS = {
+  ask:   ["🙋", "Asks you",      "someone is asking you something: to join a circle, to answer a question. No, not now and saying nothing are answers too"],
+  dec:   ["⚖️", "Decision",      "something the field is deciding together; you say where you stand on its own page"],
+  story: ["📖", "The story so far", "a telling: a short account of a stretch of the field, with every entry it draws on linked"],
+  ...NEED_KINDS };
+function tagHtml(kind, text) { const [e, label, means] = LABELS[kind]; return `<span class="tag2 t-${kind}" tabindex="0" data-tip-title="" data-tip="${esc(label)}: ${esc(means)}.">${e} ${text || label}</span>`; }
 const PRIVATE_LEDE = {
   circles: "Only their members read these. You read one only if its members open it to you; you can ask, with a reason, and it opens only if everyone in it says yes. Repair threads never appear here: only the people in them know they exist.",
   journals: "Each person's own notes. You read one only if its writer opens it to you; you can ask, with a reason.",
@@ -748,7 +784,7 @@ function message(m, prev) {
 }
 function findMsg(id) { for (const v of Object.values(VIEWS)) for (const m of v.msgs) if (m.id === id) return m; }
 function askCard(m) {
-  const c = el("div", "card" + (m.ask.done ? " done" : ""), `<div class="kicker">🙋 Asks you</div><div>${esc(m.ask.text)}</div>`);
+  const c = el("div", "card" + (m.ask.done ? " done" : ""), `<div class="kicker">${tagHtml("ask")}</div><div>${esc(m.ask.text)}</div>`);
   if (m.ask.done) c.append(el("div", "said", `You answered: ${esc(m.ask.done)}.`));
   else {
     const a = el("div", "answers");
@@ -758,7 +794,7 @@ function askCard(m) {
   return c;
 }
 function storyCard(t, inline) {
-  const c = el("div", "card story", `<div class="kicker">📖 Told by ${t.by}${t.kind === "mechanical" ? " (the software)" : ""} · ${t.t.toLowerCase()} · entries #${t.from}–#${t.to}</div><div class="story-body">${linkIds(t.story)}</div>`);
+  const c = el("div", "card story", `<div class="kicker">${tagHtml("story")}told by ${t.by}${t.kind === "mechanical" ? " (the software)" : ""} · ${t.t.toLowerCase()} · entries #${t.from}–#${t.to}</div><div class="story-body">${linkIds(t.story)}</div>`);
   if (inline) { const wrap = el("div", "msg first"); wrap.append(el("div", "gutter", `<div class="av" style="background:var(--raise)">📖</div>`)); const b = el("div", ""); b.append(c); wrap.append(b); return wrap; }
   return c;
 }
@@ -811,7 +847,7 @@ function answer(k, v, why = "") {
 /* in the conversation, where it was proposed: what it is, any objection's reason, and the way to the page */
 function decisionCard(key) {
   const d = DECISIONS[key], open = d.status === "open";
-  const c = el("div", "card decision", `<div class="kicker">⚖️ ${d.kind === "instrument" ? "An instrument" : "A declaration"} · proposed by ${d.by}</div>
+  const c = el("div", "card decision", `<div class="kicker">${tagHtml("dec", d.kind === "instrument" ? "Instrument" : "Declaration")}proposed by ${d.by}</div>
     <h3>${esc(d.title)} ${statusPill(d)}</h3><div>${esc(d.text)}</div>`);
   const objs = Object.entries(d.answers).filter(([, [x]]) => x === "object");
   if (objs.length) c.append(el("div", "said", objs.map(([w, [v, why]]) => `<b>${w === ME ? "You" : w}</b> ${stanceWord(v, w, open)}: ${quoted(why)}`).join("<br>")));
@@ -947,12 +983,7 @@ function render() {
     const v = VIEWS[here]; title = v.title; topic = v.topic;
     s.append(el("div", "intro", `<div class="big">${v.intro[0]}</div><h2>${esc(v.intro[1])}</h2><p>${esc(v.intro[2])}</p>`));
     let msgs = v.msgs;
-    if (here === "activity") {
-      const asks = Object.values(VIEWS).flatMap(x => x.msgs.filter(m => m.ask));
-      asks.forEach(m => s.append(message(m)));
-      Object.keys(DECISIONS).filter(k => DECISIONS[k].status === "open").forEach(k => { const w = el("div", "msg first"); w.append(el("div", "gutter", avatar(DECISIONS[k].by))); const b = el("div", ""); b.append(decisionCard(k)); w.append(b); s.append(w); });
-      msgs = [];
-    }
+    if (here === "activity") { s.innerHTML = ""; s.append(el("div", "page", activityHtml())); msgs = []; }
     msgs.forEach((m, i) => s.append(message(m, msgs[i - 1])));
     if (v.reach) { reach.innerHTML = v.reach + " · Enter to send, Shift+Enter for a new line, / for more"; t.placeholder = "Message " + (v.title.startsWith("# ") ? "#" + v.title.slice(2) : v.title.replace(/^\S+ /, "")); }
     else if (v.kind === "circle") { box.style.display = "none"; reach.innerHTML = "You can read and speak here once you join."; }
@@ -977,7 +1008,6 @@ function render() {
   document.getElementById("topic").textContent = topic;
   if (right === "people") showPeople();
   document.getElementById("keybtn").classList.toggle("on", right === "key");
-  document.querySelectorAll("#stream .card").forEach(c => { if (!c.title) { const [, e, t] = STRIPES[stripeOf(c)]; c.title = `${e} ${t} · the 🎨 Key explains the colours`; } });
 }
 
 /* ------------------------------------------------------------------ right panel */
@@ -1016,13 +1046,6 @@ function openThread(m) {
   body.querySelectorAll(".tools").forEach(t => t.remove());
   body.append(el("div", "", `<div class="box" style="margin-top:12px"><textarea rows="1" placeholder="Reply in thread…"></textarea></div>`));
 }
-const STRIPES = [
-  ["var(--warm)", "🙋", "Asks you", "someone is asking you something: join a circle, answer a question. No, not now and saying nothing are answers too."],
-  ["var(--accent)", "⚖️", "A decision", "something the field is deciding together, or has decided. Its own page is under Decisions."],
-  ["var(--story)", "📖", "The story so far", "a telling: a short account of a stretch of the field, with every entry it draws on linked."],
-  ["var(--op)", "🛠️", "Operator", "only the person who runs the software sees these: Run, Doorway, Needs you and the rest."],
-];
-function stripeOf(c) { return c.classList.contains("opcard") ? 3 : c.classList.contains("decision") ? 1 : c.classList.contains("story") ? 2 : 0; }
 // what each tag means. Matched by the tag's words; "open · 2 days left" matches "open"
 const TAGS = [
   ["held by an objection", "An objection stands, and this decision's rule lets an objection hold it back until it is talked through.", "decision"],
@@ -1119,8 +1142,8 @@ function showKey() {
   document.getElementById("rtitle").textContent = "🎨 Key";
   const row = (lead, title, means) => `<div class="keyrow">${lead}<div><b>${title}</b>${means}</div></div>`;
   document.getElementById("rbody").innerHTML =
-    `<div class="mgroup">The stripe on a card</div>` +
-    STRIPES.map(([c, e, t, m]) => row(`<span class="swatch" style="border-left:4px solid ${c}"></span>`, `${e} ${t}`, m)).join("") +
+    `<div class="mgroup">Labels</div>` +
+    Object.keys(LABELS).map(k => row(`<span class="tagmark">${tagHtml(k)}</span>`, "", LABELS[k][2].replace(/^./, c => c.toUpperCase()) + ".")).join("") +
     `<div class="mgroup">Tags</div>` +
     TAGS.filter(t => !t[3]).map(([w, m]) => row(`<span class="tagmark"><span class="pill${w === "open" || w.startsWith("held") ? " warm" : w === "in force" || w === "being talked through" ? " good" : ""}" style="margin:0">${w === "$" ? "$1.20" : w === "⚑" ? "⚑ 1 flag" : w}</span></span>`, "", m)).join("") +
     `<div class="mgroup">In the sidebar</div>` +
