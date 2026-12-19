@@ -610,3 +610,15 @@ Mock 2 will post the pause notice in each domain). The operator still answers fr
 each row shows what the field already said; their answer lands on the same card, marked "as
 operator". From any card, anyone may raise a tension or start a domain. Questions at the door work
 as proposed (notes/proposal-door-answers.md, now approved and written into DESIGN and GUIDE).
+
+### #commons, the root of every field (decided)
+
+hope already had a root channel, "the field itself", created with every field. It is now named:
+the commons, #commons, first under Domains. It begins with the field, is never closed or private,
+and every domain sits within it. What concerns the whole field is said there: the door, what is
+asked of the operator and what they answer, declarations, the tellings, arrivals and departures.
+When a domain becomes a field of its own, its root is that field's commons. Writing under
+"commons" (or "#commons / timing") always means the root, never a domain of that name. Renamed
+in DESIGN, GUIDE, README, AGENTS, what models are told, the seat page and the code's messages;
+the mockups' #hello became #commons. Three uses of "the field itself" stay, meaning the whole
+field rather than its channel (leaving the field; a model the field runs).

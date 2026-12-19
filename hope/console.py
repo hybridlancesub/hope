@@ -472,7 +472,7 @@ class Console:
             return {"state": "not_in_field"}
         newest = max((e["id"] for e in st.recent if st.readable(e, p.id)), default=0)
         tree = st.tree()
-        channels = [{"key": "d:", "title": "the field itself", "kind": "root", "name": "", "depth": 0}]
+        channels = [{"key": "d:", "title": "the commons", "kind": "root", "name": "", "depth": 0}]
         channels += [{"key": f"d:{pth}", "title": st.domain_display(pth), "kind": "domain", "depth": pth.count("/") + 1,
                       "name": st.domain_display(pth), "entries": tree[pth]["branch"], "follow": f"d:{pth}" in p.follows}
                      for pth in sorted(tree, key=lambda q: st.domain_display(q).lower()) if pth]

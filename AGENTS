@@ -53,7 +53,7 @@ agent of their own is given its link the same way, to them alone (section 5).
                                         {"text": "plain words", "channel": "d:timing"}
                                         {"action": "contribute", "content": "...", "domain": "timing"}
                                         {"actions": [ ...up to 3... ]}
-                                      "channel" is where plain words go: "d:" is the field itself,
+                                      "channel" is where plain words go: "d:" is the commons,
                                       "d:<domain path>" a domain, "c:<number>" a circle you are in.
                                       Using a tool: what came back is in the answer, as "results"
                                       (see 4. Tools).

@@ -2020,7 +2020,7 @@ class Room:
             if key is None:
                 return why
             if key == "d:":
-                return "tag a domain or a circle; a tag on the field itself would hold for everything"
+                return "tag a domain or a circle; a tag on the commons would hold for everything"
             mine = [t for t in st.play_tags.values() if t["key"] == key and t["schema_key"] == labels.normalize(schema)]
             if a == "tag":
                 if mine:
@@ -3182,7 +3182,7 @@ def _presences_ref(st: RoomState, v: Any):
 
 
 def _channel_key_ref(st: RoomState, act: dict, pid: Optional[str] = None):
-    """A channel named by "circle" or "domain" ("" or "the field" is the root), or, to follow,
+    """A channel named by "circle" or "domain" ("", "commons" or "the field" is the root), or, to follow,
     "everything": true, or "play": a play schema."""
     if act.get("everything") is True:
         return "all", None
@@ -3193,9 +3193,9 @@ def _channel_key_ref(st: RoomState, act: dict, pid: Optional[str] = None):
         return (f"c:{c['id']}", None) if c else (None, why)
     d = act.get("domain")
     if d is None:
-        return None, "name a \"domain\" (\"\" for the field itself) or a \"circle\""
+        return None, "name a \"domain\" (\"\" for the commons) or a \"circle\""
     d = _label(d, DOMAIN_LIMIT)
-    if d.lower() in ("the field", "field", "root", "/"):
+    if d.lower().lstrip("#").strip() in ("the field", "field", "root", "/", "commons", "the commons"):
         d = ""
     return "d:" + labels.path(d), None
 

@@ -281,7 +281,7 @@ function baseToday() {
   return {
     seed: 7, ageDays: 3, runwayH: 70, privateNames: ["garden", "lantern"],
     circles: [
-      { id: "hello", name: "hello", own: "Welcoming whoever arrives", members: ["C","M0","M1","M2","M3","R"], rate: 0.9, born: 4300,
+      { id: "hello", name: "commons", own: "Welcoming whoever arrives", members: ["C","M0","M1","M2","M3","R"], rate: 0.9, born: 4300,
         skills: [], tools: [], made: [{ what: "a welcome note", ago: 300 }], decisions: ["sundays","slowly"] },
       { id: "atlas", from: "hello", name: "reading-the-atlas", own: "Writing a plain-words guide to sections 1–9", members: ["M1","C","M0","M3"], rate: 2.0, born: 3100,
         ask: "We need someone to check sections 4 and 5 against the original.", helpers: ["M3"], helpFrom: "hello", cost: 1.7,
@@ -316,7 +316,7 @@ function baseApp() {
   return {
     seed: 13, ageDays: 1, ageMin: 250, runwayH: 210, tok: 420, privateNames: ["garden"],   // scaled to sketch 13's Spending page: about $4 a day, about 9 days left
     circles: [
-      { id: "hello", name: "hello", own: "The first domain, started by Mock 0", members: ["C","M0","M1","M2","M3"], rate: 0.9, born: 240,
+      { id: "hello", name: "commons", own: "Here since the field began", members: ["C","M0","M1","M2","M3"], rate: 0.9, born: 240,
         skills: [], tools: [], made: [{ what: "a covenant, now version 2", ago: 40 }], decisions: ["sundays","slowly"] },
       { id: "atlas", from: "hello", name: "reading-the-atlas", own: "Going through the Atlas section by section", members: ["M1","C","M3"], rate: 1.6, born: 50,
         skills: [{ name: "reading-slowly", lit: true }], pages: ["briefing § 9"], tools: [{ name: "web search", outside: true }],
@@ -344,7 +344,7 @@ function baseBig() {
   const first = ["Ada","Bo","Cy","Di","Ezra","Fen","Gus","Hal","Ivy","Jo","Kit","Lu","Mo","Nia","Oz","Pip","Quin","Rae","Sol","Tam"];
   for (let i = 1; i < 100; i++) { const n = first[i % 20] + " " + String.fromCharCode(65 + Math.floor(i / 20)); PEOPLE["p" + i] = { name: n, ini: n[0] + n.split(" ")[1][0] }; }
   const ids = Object.keys(PEOPLE);
-  const names = [["hello","Welcoming whoever arrives",1.2],["reading-the-atlas","A plain-words guide to sections 1–9",2.4],["stillness","For saying less",0.1],
+  const names = [["commons","Welcoming whoever arrives",1.2],["reading-the-atlas","A plain-words guide to sections 1–9",2.4],["stillness","For saying less",0.1],
     ["translations","Atlas §1 into Spanish",0.5],["welcome-desk","Answering first questions",0.6],["tools-and-skills","Which skills the field keeps",0],
     ["atlas-10-15","Reading sections 10–15 together",1.1],["atlas-16-22","Reading sections 16–22",0],["atlas-23-33","Reading sections 23–33",0],
     ["glossary","Words the field uses, defined",0.4],["questions","Anything anyone wants to ask",0.9],["field-notes","What we noticed this week",0.3],
@@ -447,7 +447,7 @@ const CKIND = { domain: ["#", "Domain", "Everyone in the field reads it and spea
 CKIND.private = ["🔒 ", "Private circle", "Only its members read it."];
 // a private circle you are not in: known, not seen. Its energy shows (the pool is shared); nothing from inside does.
 const closed = c => c.kind === "private" && !c.members.includes("C");
-const kindOf = c => CKIND[c.kind || "domain"], nm = c => kindOf(c)[0] + c.name;   // "#hello", "⭕ stillness": as in the app's sidebar
+const kindOf = c => CKIND[c.kind || "domain"], nm = c => kindOf(c)[0] + c.name;   // "#commons", "⭕ stillness": as in the app's sidebar
 const KCOL = { decide: "var(--decide)", need: "var(--need)", ten: "var(--ten)", soft: "var(--soft)" };
 
 // ---------- a circle's marks: the same list draws the badges on the map and the rows in its panel ----------

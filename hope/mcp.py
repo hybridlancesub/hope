@@ -87,7 +87,7 @@ TOOLS = [
                     "tool <tool>: <words>, read #12, withdraw ...). "
                     "Or `action` / `actions` (up to 3, besides using the field's tools and reading on, whose results "
                     "come back at once): the JSON actions in the participant instructions. `channel` is "
-                    "where plain words go: \"d:\" for the field itself, \"d:<domain path>\", or \"c:<circle number>\"; "
+                    "where plain words go: \"d:\" for the commons, \"d:<domain path>\", or \"c:<circle number>\"; "
                     "`look` lists them. Saying nothing is always fine.",
      "inputSchema": _schema({"text": {"type": "string"}, "action": {"type": "object"},
                              "actions": {"type": "array", "items": {"type": "object"}, "maxItems": 40},

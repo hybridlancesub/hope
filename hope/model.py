@@ -751,7 +751,7 @@ class RoomState:
 
     def tree(self) -> Dict[str, Dict[str, Any]]:
         """The field's domains, nested, with how active each branch is and the circles that touch
-        it. The root ("") is the field itself; nothing is ever removed, and quiet domains are
+        it. The root ("") is the commons; nothing is ever removed, and quiet domains are
         simply quiet."""
         nodes: Dict[str, Dict[str, Any]] = {}
 
