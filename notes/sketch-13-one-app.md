@@ -457,3 +457,13 @@ A reply always goes in the thread of what it answers, in the place where that wa
 - An objection, and lifting one, are said in the proposal's thread, not as a new message in the place. (A decision whose proposal message isn't in the record says it in its place.)
 - The decision page's box writes into the proposal's thread, and opens it.
 - The quoted-reply ("↩️ Reply") and the separate "🧵 Thread" tool are gone: one tool, one behaviour. The sample's two replies (Mock 1's welcome, Mock 2's objection) now sit in threads.
+
+## Briefing and Invitation, each with its text
+
+**🗺️ Briefing** and a new **✉️ Invitation** (under The field's own, and from About this field) are two pages of one shape:
+- A first row to act: **Revise…** a passage of the briefing, or **Suggest…** a revision to the invitation.
+- Tabs: **📖 Read** and **✍️ Revisions**.
+- **Read** shows the whole text: the real Atlas of Coordination from briefings\atlas-of-coordination.md, all 33 sections with a contents line (📌 on pinned sections: §29 Maxims by default, and §6, which this field pinned), and hope's real invitation from invitations\invitation.md. A switch shows **the field's edition / the original** (briefing) or **as it is sent now / as first sent** (invitation). Revised words are marked in place; hovering shows who revised them, when, and what it read before.
+- **Revisions** lists each one: the old words struck through, the new words, the note, and a tag: **in effect**, **adopted** or **waiting**.
+
+The two differ in who decides, following hope's design. Anyone may revise the briefing directly (pinned sections meet more friction: a notice, another participant's yes, no objection standing). The invitation is written by the operator "in their own words, attributed to them", so the field **suggests** and the operator **adopts** (crediting the suggester) or answers **Not adopted…** with a reason. Whether a field should be able to change its invitation directly is a question for hope's author.
