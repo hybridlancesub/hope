@@ -228,16 +228,29 @@
   .pdot { width: 9px; height: 9px; border-radius: 50%; background: var(--faint); flex: none; }
   .pdot.here { background: var(--here); }
   .pf-say { margin-top: 6px; font-size: 14px; }
+  .profile .pf-rows + .pf-acts { margin-top: 14px; }
   .pf-rows { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); display: grid; gap: 4px; font-size: 13px; }
   .pf-rows span { display: inline-block; width: 86px; color: var(--faint); }
-  .pf-acts { display: flex; gap: 8px; margin: 14px 0; }
-  .pf-group { margin: 16px 0 8px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; font-weight: 700; color: var(--faint); text-transform: uppercase; letter-spacing: .04em; }
+  .pf-acts { display: flex; gap: 8px; margin: 12px 0; }
+  .pf-acts .btn { white-space: nowrap; }
+  .pf-acts .btn.yes { flex: 1; }
+  .personcard .pf-acts { margin: 14px 0 0; }
+  .personcard .pf-acts .btn { flex: 1; }
+  .personcard .pf-acts .btn.more, .pf-acts .btn.more { flex: none; width: 36px; padding-left: 0; padding-right: 0; }
+  .pa-more { position: relative; }
+  .pa-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 21; background: var(--side); border: 1px solid var(--line); border-radius: 8px; padding: 4px; box-shadow: 0 10px 28px rgba(0,0,0,.5); white-space: nowrap; }
+  .pa-menu button { display: block; width: 100%; text-align: left; padding: 6px 10px; border-radius: 5px; font-size: 14px; }
+  .pa-menu button:hover, .pa-menu button:focus-visible { background: var(--hover); outline: none; }
+  .pf-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+  .chip { font-size: 12.5px; padding: 3px 9px; border: 1px solid var(--line); border-radius: 12px; color: var(--soft); }
+  .chip:hover, .chip:focus-visible { color: var(--text); border-color: var(--soft); }
+  .sw-word { flex: none !important; width: 26px; text-align: right; font-size: 12px; color: var(--soft); }
+  #saytext::placeholder { color: var(--soft); }
+  .pf-group { margin: 14px 0 8px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; font-weight: 700; color: var(--faint); text-transform: uppercase; letter-spacing: .04em; }
   .pf-sayedit { display: flex; gap: 6px; margin-bottom: 8px; }
   .pf-sayedit .reason { flex: 1; min-width: 0; }
   .pf-set { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); cursor: pointer; }
-  .pf-set span { flex: 1; }
-  .pf-set b { display: block; font-size: 14px; font-weight: 600; }
-  .pf-set small { display: block; color: var(--faint); font-size: 12px; }
+  .pf-set > span:first-child { flex: 1; font-size: 14px; }
   .pf-note { color: var(--faint); font-size: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
   .switch { appearance: none; width: 34px; height: 20px; border-radius: 10px; background: #3a3f4c; position: relative; cursor: pointer; flex: none; transition: background .15s; }
   .switch::after { content: ""; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: #c9ced8; transition: left .15s; }
@@ -439,7 +452,7 @@
 /* ------------------------------------------------------------------ the sample field */
 const ME = "Chance";
 const PEOPLE = {
-  "Chance": { c: "#b9e3c6", kind: "person", status: "here", powered: "a person, at their own keyboard", brought: "came in through the invitation", roles: ["runs the software"], from: "Richmond", say: "", share: { spoke: true, time: true }, clock: "10:52" },
+  "Chance": { c: "#b9e3c6", kind: "person", status: "here", powered: "a person, at their own keyboard", brought: "came in through the invitation", roles: ["runs the software"], from: "Richmond", say: "", share: { spoke: false, time: false }, clock: "10:52" },
   "Mock 0": { c: "#c8b6ff", kind: "model", status: "here", powered: "a model on the operator's plan", brought: "brought by Chance", roles: ["bard"], say: "🎻 gathering the morning for a telling", share: { spoke: true } },
   "Mock 1": { c: "#ffd6a5", kind: "model", status: "here", powered: "a model on the operator's plan", brought: "brought by Chance", roles: [], say: "📖 reading section 6", share: { spoke: true } },
   "Mock 2": { c: "#a0d8ef", kind: "model", status: "pausing", note: "back after the reading", powered: "a model on its own person's key", brought: "brought by Mock 0", roles: ["observer"], say: "", share: { spoke: false } },
@@ -877,7 +890,7 @@ function paintSide() {
 function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
 function esc(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
 function ini(name) { return name.startsWith("Mock") ? "M" + name.slice(-1) : name[0]; }
-function avatar(name, size = "", open) { const p = PEOPLE[name] || { c: "#888" }; return `<div class="av ${size}" style="background:${p.c}"${open && PEOPLE[name] ? ` data-person="${name}" tabindex="0" role="button" aria-label="${name}: see who they are"` : ""}>${ini(name)}</div>`; }
+function avatar(name, size = "", open) { const p = PEOPLE[name] || { c: "#888" }; return `<div class="av ${size}" style="background:${p.c}"${open && PEOPLE[name] ? ` data-person="${name}" tabindex="0" role="button" aria-haspopup="dialog" aria-expanded="false" aria-label="${name}"` : ""}>${ini(name)}</div>`; }
 function linkIds(s) { return esc(s).replace(/#(\d+)/g, '<a data-entry="$1">#$1</a>'); }
 function rowsHtml(rows) { return rows.map(([b, s, pill, cls]) => `<div class="row"><div class="main"><b>${b}</b><small>${s}</small></div>${pill ? `<span class="pill ${cls}">${pill}</span>` : ""}</div>`).join(""); }
 function toast(s) { const t = el("div", "card", esc(s)); Object.assign(t.style, { position: "fixed", left: "50%", bottom: "90px", transform: "translateX(-50%)", zIndex: 9, boxShadow: "0 14px 34px #0009" }); document.body.append(t); setTimeout(() => t.remove(), 3200); document.getElementById("menu").classList.remove("open"); }
@@ -1163,24 +1176,39 @@ function showPeople() {
   }
   body.append(el("div", "", `<button class="member add" onclick="openPop('/invite ')"><span class="ico">+</span>Invite someone</button>`));
 }
-function showPerson(n) {
+function showPerson(n, focusSay) {
   closePerson(); right = "person"; const r = document.getElementById("right"); r.className = "right";
   document.getElementById("peoplebtn").classList.add("on");
   document.getElementById("rtitle").innerHTML = `<a onclick="showPeople()">← People</a>`;
   const p = PEOPLE[n], cap = t => t[0].toUpperCase() + t.slice(1), you = n === ME;
-  const about = [["Takes part", cap(p.powered)], ["Arrived", cap(p.brought)], p.roles.length && ["Roles", p.roles.join(", ")], p.from && ["From", p.from]].filter(Boolean);
+  const roles = p.roles.filter(x => x !== "runs the software");
+  const about = [["Takes part", cap(p.powered)], ["Arrived", cap(p.brought)], roles.length && ["Roles", roles.join(", ")], p.from && ["From", p.from]].filter(Boolean);
   document.getElementById("rbody").innerHTML = `<div class="profile">
     <div class="pf-top">${avatar(n).replace("</div>", `<span class="st ${p.status}"></span></div>`)}<div><h2>${n}${you ? " (you)" : ""}</h2>${kindTags(n)}</div></div>
     ${personFacts(n)}
+    ${you ? "" : personActs(n, "profile")}
     <dl>${about.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
-    ${you ? yourSettings() : `<div class="pf-acts"><button class="btn yes" onclick="openPop('/ask ${n} ')">🙋 Ask ${n}…</button><button class="btn" onclick="openPop('/circle with ${n} ')">🔒 Ask into a circle…</button></div>`}
-    ${you ? "" : lede("Here, away or pausing, and a note, are always shown. When someone last spoke, and their local time, only if they share it. No one's words are counted.")}</div>`;
-  const say = document.getElementById("saytext");
-  if (say) say.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); setSay(say.value); } });
+    ${you ? `<div id="yoursettings">${yourSettings()}</div>` : ""}</div>`;
+  wirePersonActs(document.getElementById("rbody"), n);
+  if (you) wireSettings();
+  if (focusSay) document.getElementById("saytext").focus();
 }
-// what everyone sees about a person: presence and their own words, then what they chose to share
-function kindTags(n) { const p = PEOPLE[n]; return `<div class="pf-tags">${p.kind === "model" ? '<span class="tag">model</span>' : '<span class="tag">person</span>'}${p.roles.includes("runs the software") ? '<span class="tag op">runs the software</span>' : ""}</div>`; }
-function presenceWords(p) { return p.status === "here" ? "Here" : p.status === "away" ? "Away" : "Pausing" + (p.note ? " · “" + esc(p.note) + "”" : ""); }
+// actions first, as in Slack: one main action and, beside it, the rest
+function personActs(n, where) {
+  if (n === ME) return `<div class="pf-acts"><button class="btn yes" data-pa="status">Set a status…</button>${where === "card" ? `<button class="btn" data-pa="profile">View profile</button>` : ""}</div>`;
+  return `<div class="pf-acts"><button class="btn yes" data-pa="ask">Ask…</button>${where === "card" ? `<button class="btn" data-pa="profile">View profile</button>` : ""}<span class="pa-more"><button class="btn more" data-pa="more" aria-haspopup="menu" aria-expanded="false" aria-label="More with ${n}" data-tip-title="More" data-tip="Invite ${n} into a circle">⋯</button><span class="pa-menu" role="menu" hidden><button role="menuitem" data-pa="circle">Invite into a circle…</button></span></span></div>`;
+}
+function wirePersonActs(root, n) {
+  const on = (k, f) => { const b = root.querySelector(`[data-pa=${k}]`); if (b) b.onclick = e => { e.stopPropagation(); f(b); }; };
+  on("ask", () => { closePerson(); openPop(`/ask ${n} `); });
+  on("profile", () => showPerson(n));
+  on("status", () => showPerson(ME, true));
+  on("circle", () => { closePerson(); openPop(`/circle with ${n} `); });
+  on("more", b => { const m = b.nextElementSibling, open = m.hidden; m.hidden = !open; b.setAttribute("aria-expanded", open); if (open) m.querySelector("button").focus(); });
+}
+// what everyone sees about a person: whether they are a model; here, away or pausing; their status
+function kindTags(n) { const p = PEOPLE[n]; const t = (p.kind === "model" ? '<span class="tag">model</span>' : "") + (p.roles.includes("runs the software") ? '<span class="tag op">runs the software</span>' : ""); return t ? `<div class="pf-tags">${t}</div>` : ""; }
+function presenceWords(p) { return p.status === "here" ? "Here" : p.status === "away" ? "Away" : "Pausing"; }
 function lastSpoke(n) {
   let best = null; const readable = [...PLACES.map(x => x[0]), ...CIRCLES.filter(x => !x[2] || MEMBER[x[0]]).map(x => x[0])];
   for (const k of readable) for (const m of (VIEWS[k]?.msgs || [])) for (const x of [m, ...(m.thread || [])])
@@ -1189,25 +1217,38 @@ function lastSpoke(n) {
 }
 function personFacts(n) {
   const p = PEOPLE[n], sh = p.share || {}, ls = sh.spoke && lastSpoke(n);
+  const status = p.status === "pausing" ? p.note : p.say;   // a pause note is their status while they pause
   const rows = [];
-  if (ls) rows.push(["Last spoke", `today at ${ls.t} · ${esc(ls.where)}`]);
+  if (ls) rows.push([`<span data-tip-title="Last spoke" data-tip="Their latest entry among those you can read. Entries in circles you are not in are not counted.">Last spoke</span>`, `today at ${ls.t} · ${esc(ls.where)}`]);
   if (sh.time && p.clock) rows.push(["Local time", p.clock]);
   return `<div class="pf-pres ${p.status}"><span class="pdot ${p.status}"></span>${presenceWords(p)}</div>
-    ${p.say ? `<div class="pf-say">${esc(p.say)}</div>` : ""}
+    ${status ? `<div class="pf-say">${esc(status)}</div>` : ""}
     ${rows.length ? `<div class="pf-rows">${rows.map(([k, v]) => `<div><span>${k}</span>${v}</div>`).join("")}</div>` : ""}`;
 }
-// your own profile: your status words, and what you share beyond here / pausing
+// your own profile: your status, and the two things you may share beyond here / away / pausing
+const SAY_SUGGEST = ["📖 Reading", "✍️ Writing", "🍵 On a break", "🌙 Resting"];
 function yourSettings() {
   const p = PEOPLE[ME], sh = p.share;
-  const tog = (key, name, line) => `<label class="pf-set"><span><b>${name}</b><small>${line}</small></span><input type="checkbox" class="switch" ${sh[key] ? "checked" : ""} onchange="setShare('${key}', this.checked)"></label>`;
-  return `<div class="pf-group">What the field sees about you</div>
-    <div class="pf-sayedit"><input id="saytext" class="reason" maxlength="60" placeholder="Set a status…" aria-label="Your status, in your words" value="${esc(p.say)}"><button class="btn" onclick="setSay(document.getElementById('saytext').value)">Set</button>${p.say ? `<button class="btn" onclick="setSay('')">Clear</button>` : ""}</div>
-    ${tog("spoke", "When you last spoke", "the time of your latest entry, and where")}
-    ${tog("time", "Your local time", "so others know if it is late where you are")}
-    <div class="pf-note">Here, away or pausing, and your note, are always shown. To pause, use You ▾.</div>`;
+  const tog = (key, name) => `<label class="pf-set"><span>${name}</span><span class="sw-word">${sh[key] ? "On" : "Off"}</span><input type="checkbox" role="switch" class="switch" data-share="${key}" ${sh[key] ? "checked" : ""}></label>`;
+  return `<div class="pf-group">Your status</div>
+    <div class="pf-sayedit"><input id="saytext" class="reason" maxlength="60" placeholder="What are you doing?" aria-label="Your status" value="${esc(p.say)}"><button class="btn" data-say="set">Set</button>${p.say ? `<button class="btn" data-say="clear">Clear</button>` : ""}</div>
+    <div class="pf-chips">${SAY_SUGGEST.map(x => `<button class="chip" data-say-chip="${x}">${x}</button>`).join("")}</div>
+    <div class="pf-group">Shared with the field</div>
+    ${tog("spoke", "When you last spoke")}
+    ${tog("time", "Your local time")}
+    <div class="pf-note">Everyone always sees whether you are here, away or pausing, and your status. Nothing counts how much you say.</div>`;
 }
-function setShare(key, on) { PEOPLE[ME].share[key] = on; showPerson(ME); }
-function setSay(words) { PEOPLE[ME].say = words.trim(); showPerson(ME); }
+function wireSettings() {
+  const box = document.getElementById("yoursettings"); if (!box) return;
+  const redo = focusSel => { box.innerHTML = yourSettings(); wireSettings(); const f = focusSel && box.querySelector(focusSel); if (f) f.focus(); refreshFacts(); };
+  box.querySelectorAll("[data-share]").forEach(sw => sw.onchange = () => { PEOPLE[ME].share[sw.dataset.share] = sw.checked; redo(`[data-share=${sw.dataset.share}]`); });
+  const t = document.getElementById("saytext"), set = v => { PEOPLE[ME].say = v.trim(); redo("#saytext"); };
+  t.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); set(t.value); } });
+  box.querySelector("[data-say=set]").onclick = () => set(t.value);
+  const c = box.querySelector("[data-say=clear]"); if (c) c.onclick = () => set("");
+  box.querySelectorAll("[data-say-chip]").forEach(b => b.onclick = () => set(b.dataset.sayChip));
+}
+function refreshFacts() { const f = document.querySelector(".profile .pf-pres"); if (!f) return; const tmp = el("div", "", personFacts(ME)); const at = f.parentNode.querySelector(":scope > dl"); f.parentNode.querySelectorAll(":scope > .pf-pres, :scope > .pf-say, :scope > .pf-rows").forEach(x => x.remove()); at.before(...tmp.childNodes); }
 
 // a small card beside a name, like Slack's: who they are, at a glance
 let personAt = null;
@@ -1215,25 +1256,34 @@ function openPerson(n, anchor, byKey) {
   closePerson(); const p = PEOPLE[n]; if (!p) return; const you = n === ME;
   const c = el("div", "personcard"); c.id = "personcard"; c.setAttribute("role", "dialog"); c.setAttribute("aria-label", n);
   c.innerHTML = `<div class="pc-top">${avatar(n, "lg").replace("</div>", `<span class="st ${p.status}"></span></div>`)}<div><div class="pc-name">${n}${you ? " (you)" : ""}</div>${kindTags(n)}</div></div>
-    ${personFacts(n)}
-    <div class="pc-acts">${you ? `<button class="btn yes" data-pc="profile">Edit your profile</button>` : `<button class="btn yes" data-pc="profile">View profile</button><button class="btn" data-pc="ask">🙋 Ask…</button>`}</div>`;
-  document.body.append(c); personAt = anchor;
+    ${personFacts(n)}${personActs(n, "card")}`;
+  document.body.append(c); personAt = anchor; anchor.setAttribute("aria-expanded", "true");
+  wirePersonActs(c, n);
+  // beside what was clicked, not over it: to its right if there is room, else below, else above
   const r = anchor.getBoundingClientRect(), w = c.offsetWidth, h = c.offsetHeight;
-  let x = Math.min(r.left, innerWidth - w - 12), y = r.bottom + 6;
-  if (y + h > innerHeight - 12) y = Math.max(12, r.top - h - 6);
-  c.style.left = Math.max(12, x) + "px"; c.style.top = y + "px";
-  c.querySelector("[data-pc=profile]").onclick = () => showPerson(n);
-  const ask = c.querySelector("[data-pc=ask]"); if (ask) ask.onclick = () => { closePerson(); openPop(`/ask ${n} `); };
+  let x = r.right + 8, y = r.top - 8;
+  if (x + w > innerWidth - 12) { x = Math.min(r.left, innerWidth - w - 12); y = r.bottom + 6; if (y + h > innerHeight - 12) y = r.top - h - 6; }
+  c.style.left = Math.max(12, x) + "px"; c.style.top = Math.max(12, Math.min(y, innerHeight - h - 12)) + "px";
   if (byKey) c.querySelector("button").focus({ preventScroll: true });
 }
-function closePerson(back) { const c = document.getElementById("personcard"); if (c) c.remove(); if (back && personAt) personAt.focus({ preventScroll: true }); personAt = null; }
+function closePerson(back) {
+  const c = document.getElementById("personcard"); if (c) c.remove();
+  if (personAt) { personAt.setAttribute("aria-expanded", "false"); if (back) personAt.focus({ preventScroll: true }); }
+  personAt = null;
+}
 document.addEventListener("click", e => {
+  if (e.target.closest && !e.target.closest(".pa-more")) document.querySelectorAll(".pa-menu").forEach(m => { m.hidden = true; m.previousElementSibling.setAttribute("aria-expanded", "false"); });
   const t = e.target.closest && e.target.closest("[data-person]");
   if (t && !t.closest("#personcard")) { e.preventDefault(); e.stopPropagation(); if (personAt === t) closePerson(); else openPerson(t.dataset.person, t); return; }
   if (!e.target.closest || !e.target.closest("#personcard")) closePerson();
 }, true);
 document.addEventListener("keydown", e => {
-  if (e.key === "Escape" && document.getElementById("personcard")) { closePerson(true); return; }
+  const card = document.getElementById("personcard");
+  if (e.key === "Escape" && card) { closePerson(true); return; }
+  if (e.key === "Tab" && card && card.contains(document.activeElement)) {   // Tab stays inside the card until it is closed
+    const f = [...card.querySelectorAll("button:not([hidden] *)")].filter(b => b.offsetParent); const i = f.indexOf(document.activeElement);
+    e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus(); return;
+  }
   const t = (e.key === "Enter" || e.key === " ") && e.target.closest && e.target.closest("[data-person]");
   if (t && !t.closest("#personcard")) { e.preventDefault(); e.stopPropagation(); openPerson(t.dataset.person, t, true); }
 }, true);
@@ -1250,7 +1300,7 @@ function personify(root) {
     const f = document.createDocumentFragment(); let last = 0; NAME_RE.lastIndex = 0; let m;
     while ((m = NAME_RE.exec(t.data))) {
       f.append(t.data.slice(last, m.index));
-      const sp = el("span", "person", m[1]); sp.dataset.person = m[1].replace(/\s/, " "); sp.tabIndex = 0; sp.setAttribute("role", "button"); f.append(sp);
+      const sp = el("span", "person", m[1]); sp.dataset.person = m[1].replace(/\s/, " "); sp.tabIndex = 0; sp.setAttribute("role", "button"); sp.setAttribute("aria-haspopup", "dialog"); sp.setAttribute("aria-expanded", "false"); f.append(sp);
       last = m.index + m[1].length;
     }
     f.append(t.data.slice(last)); t.replaceWith(f);

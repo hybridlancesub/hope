@@ -477,3 +477,19 @@ The card shows the person's avatar with its presence dot, their name and whether
 The full profile, in the right-hand panel, adds how they take part, how they arrived, their roles and where they are from. On your own, **What the field sees about you** holds your status words and two switches: when you last spoke, and your local time.
 
 **Why sharing is a choice.** hope's design says everyone else sees only whether a participant is here, away or pausing with a note, and that no one's silences are counted. A last-spoke time comes close to counting silence, so it is shown only for those who switch it on. In a real field it would start off; the sample has it on for most so both cases can be seen (Mock 2 shares nothing beyond pausing).
+
+### The profile, reviewed (builder/checker)
+
+A checker read the card and profile cold, against Slack's profile and the app's rules. Taken:
+- **One main action and a ⋯ menu**, as in Slack: **Ask…** (gold) and, under ⋯, **Invite into a circle…**. No name or emoji in the labels; nothing wraps. The card adds **View profile**. Your own card: **Set a status…** and **View profile**.
+- **Order as in Slack:** name, presence, status, what they share, then the actions, then about.
+- **One status:** while someone pauses, their pause note is their status; the presence line says only Here, Away or Pausing.
+- **"Last spoke" is honest:** it counts only entries you can read, and says so on hover.
+- **Settings keep your place:** switching or setting a status no longer redraws the panel or loses focus. Switches say On/Off in words; the status box has four quick choices (📖 Reading, ✍️ Writing, 🍵 On a break, 🌙 Resting).
+- **Less text:** the privacy paragraph is gone from others' profiles (one line remains on your own), the "person" tag and the repeated "runs the software" role are gone.
+- **The card opens beside the name**, not over it, and keyboard focus stays inside it until it closes.
+- Your own sharing now starts **off**, as it would in a real field.
+
+Declined: saying "not shared" when someone shares nothing (it would single out those who choose not to); making names inside the profile unclickable.
+
+Open: the checker's strongest point was that "last spoke" measures participation under another name, and that opt-in still puts quiet pressure on whoever opts out. Whether hope offers it at all is a question for hope's author.
