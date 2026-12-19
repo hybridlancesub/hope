@@ -222,7 +222,7 @@
 </head>
 <body>
 <header class="strip">
-  <div class="title">🧭 Overview<small>prototype · <select id="scen" aria-label="Which made-up field" style="background:none;border:none;color:var(--faint);font:inherit;padding:0">
+  <div class="title">🗺️ Map<small>prototype · <select id="scen" aria-label="Which made-up field" style="background:none;border:none;color:var(--faint);font:inherit;padding:0">
       <option value="today">today: six domains and circles</option><option value="burst">a busy burst</option><option value="big">twenty-three domains and circles</option></select></small></div>
   <div class="energy" id="energy"></div>
   <div class="energy money" id="money"></div>
@@ -586,7 +586,7 @@ function render() {
     (quiet.length ? (FOLD_OPEN ? quiet.map(tile).join("") + `<button class="tile fold" data-fold="0">Fold the ${quiet.length} quiet ones away</button>`
       : `<button class="tile fold" data-fold="1">💤 ${quiet.length} quiet ${quiet.length > 1 ? "ones" : "one"} ${winWord()}<br><span class="note">${quiet.slice(0, 6).map(q => "#" + esc(q.c.name) + (q.c.care ? " 🫶" : "")).join(" · ")}${quiet.length > 6 ? " …" : ""}</span>Show them</button>`) : "");
 
-  document.getElementById("view").innerHTML = [["map", "🗺️ Map"], ["desk", "🎛️ Desk"]].map(([k, w]) => `<button aria-pressed="${k === VIEW}" data-view="${k}">${w}</button>`).join("");
+  document.getElementById("view").innerHTML = [["map", "🖼️ Drawn"], ["desk", "📋 Listed"]].map(([k, w]) => `<button aria-pressed="${k === VIEW}" data-view="${k}">${w}</button>`).join("");
   document.getElementById("lens").innerHTML = LENSES.map(([k, w, t]) => `<button aria-pressed="${k === LENS}" data-lens="${k}" title="${t}">${w}</button>`).join("");
   const pulse = LENS === "pulse";   // the desk, the time window and the energy shares belong to the pulse; Growth has its own clock
   document.getElementById("view").hidden = !pulse; document.getElementById("win").hidden = !pulse; document.getElementById("splitkey").hidden = !pulse;

@@ -464,12 +464,12 @@
 <main id="main">
   <div class="opbar"></div>
   <div class="top">
-    <button class="backbtn" id="backbtn" hidden>← Overview</button>
+    <button class="backbtn" id="backbtn" hidden>← Map</button>
     <h1 id="title"></h1>
     <div class="topic" id="topic"></div>
     <span class="mocknote" tabindex="0" data-tip="A made-up field, with made-up people and words, to show how the app works." data-tip-title="">mockup · sample words</span>
     <input class="search" placeholder="Search what you may read" title="Searches only what you may read. Nothing is recorded.">
-    <button class="tbtn" id="mapbtn" hidden onclick="showOnMap()">🧭 Map</button>
+    <button class="tbtn" id="mapbtn" hidden onclick="showOnMap()">🗺️ Map</button>
     <button class="tbtn" id="keybtn" onclick="right === 'key' && here !== 'overview' ? closeRight() : showKey()" title="What the colours and marks mean">🎨 Key</button>
     <button class="tbtn on" id="peoplebtn" onclick="right === 'people' ? closeRight() : showPeople()" title="Everyone in the field">👥 5</button>
   </div>
@@ -689,7 +689,7 @@ const PAGES = {
     lede("What anyone attached to the field. Each says who runs it and where what you send it goes. What a tool brings back is from outside the field, and is marked so wherever it appears.") +
     listHtml([{ key: "tool-1", ic: "🛠️", name: "web-search", line: "attached by Mock 3, runs on Mock 3's machine. What you send it goes to a search engine.", pill: "⚑ 1 flag", pillCls: "warm",
       acts: [{ label: "Use", primary: true, fn: () => openPop("/tool web-search ") }, { label: "Flag…", ask: "Your flag and your reason are shown on the tool, to everyone.", input: "why you are flagging it", yes: "Flag it", done: "You flagged it: {reason}. Everyone sees the flag." }] }]) },
-  overview: { title: "🧭 Overview", topic: "The whole field on one map, through three lenses: pulse, connections, growth.", box: null, full: true, render: pulsePage },
+  overview: { title: "🗺️ Map", topic: "The whole field, through three lenses: pulse, connections, growth.", box: null, full: true, render: pulsePage },
   holding: { title: "📌 What we're all holding", topic: "What everyone carries into every conversation, and where it is in tension.", box: null, render: () => holdingHtml(false) },
   about: { title: "🌱 The field", topic: "Its invitation, who runs it, and whether it is live.", box: null, render: () =>
     lede("What this field is, and how it began.") +
@@ -919,7 +919,7 @@ const OP = {
     `<div class="stats"><div class="stat"><small>Spent</small><b>$3.12</b></div><div class="stat"><small>Budget</small><b>$40.00</b></div><div class="stat"><small>Pace</small><b>$4.10 a day</b></div><div class="stat"><small>Lasts about</small><b>9 days</b></div></div>` +
     listHtml([{ key: "sp-budget", ic: "💰", name: "Budget", line: "$40.00. The field is told before its funding runs out.", op: true,
       acts: [{ label: "Change…", ask: "The field sees the change as time: how much longer it lasts.", input: "new budget, in dollars", yes: "Change it", done: "Budget changed to {reason}. The field was told how long it now lasts." }] }]) +
-    listHtml([{ key: "sp-pulse", ic: "💓", name: "Where it goes", line: "each circle's share of the energy, and the runway.", acts: [{ label: "Open the overview", go: "overview" }] }]) +
+    listHtml([{ key: "sp-pulse", ic: "💓", name: "Where it goes", line: "each circle's share of the energy, and the runway.", acts: [{ label: "Open the map", go: "overview" }] }]) +
     group("By seat") +
     listHtml([
       { key: "sp-0", av: "Mock 0", name: "Mock 0", line: "on your plan.", pill: "$1.20" },
@@ -955,7 +955,7 @@ function paintSide() {
   document.getElementById("side").innerHTML =
     sideItem("activity", "🔔", "Activity", n ? `<span class="badge">${n}</span>` : "") +
     sideItem("threads", "🧵", "Threads", "", myThreads().some(([, , m]) => threadNew(m)) ? "unread" : "") +
-    sideItem("overview", "🧭", "Overview") +
+    sideItem("overview", "🗺️", "Map") +
     sideItem("story", "📖", "The story so far", `<span class="sub">new</span>`) +
     sideItem("journal", "📓", "Your journal") +
     section("Domains", DOMAINS.map(([k, name, unread]) => sideItem(k, "#", k === "atlas-6" ? "section-6" : name, "", (unread ? "unread " : "") + (k === "atlas-6" ? "nested" : ""))).join("") + `<button class="item add" onclick="openPop('/domain')"><span class="ico">+</span>Start a domain</button>`) +
@@ -1085,7 +1085,7 @@ function decisionPage(k) {
   };
   return `<div class="reading"><h2 class="dtitle">${esc(d.title)} ${statusPill(d)}</h2><p>${esc(d.text)}</p></div>` +
     (d.does ? listHtml([{ key: `df-${k}-1`, ic: "⚙️", name: "What it does", line: esc(d.does) },
-      ...(d.reaches ? [{ key: `dr-${k}`, ic: "🧭", name: "Where it reaches", keep: true,
+      ...(d.reaches ? [{ key: `dr-${k}`, ic: "🗺️", name: "Where it reaches", keep: true,
         line: listWords(d.reaches.map(r => VIEWS[r] ? `<a data-go="${r}" tabindex="0">${VIEWS[r].title.replace(/^# /, "#")}</a>` : esc(r))) + ".",
         acts: ON_MAP[k] ? [{ label: "Show on the map", fn: () => showConnections(ON_MAP[k]) }] : [] }] : []),
       open ? { key: `df-${k}-2`, ic: "⏳", name: "How it settles", line: esc(d.rule) + silence }
@@ -1174,18 +1174,18 @@ function holdingHtml(compact) {
 
 function pulsePage() {
   const wrap = el("div", "page full pulsefull");
-  wrap.innerHTML = `<iframe id="pulseframe" title="Overview" src="sketch-14-pulse.html?embed${location.search.includes("still") ? "&still" : ""}"></iframe>`;
+  wrap.innerHTML = `<iframe id="pulseframe" title="Map" src="sketch-14-pulse.html?embed${location.search.includes("still") ? "&still" : ""}"></iframe>`;
   wrap.firstChild.addEventListener("load", e => { if (PULSE_PENDING) { e.target.contentWindow.postMessage(PULSE_PENDING, "*"); PULSE_PENDING = null; } });
   return wrap;
 }
-// what the overview's map draws in Connections, by the names it knows them by
+// what the map draws in Connections, by the names it knows them by
 const ON_MAP = { sundays: "d:sundays", welcome: "d:slowly", "sk-reading": "s:reading-slowly", briefing: "p:briefing" };
 let PULSE_PENDING = null;
 function showConnections(id) {
   const m = { pulseShow: id, lens: "links" }, f = document.getElementById("pulseframe");
   if (here === "overview" && f) f.contentWindow.postMessage(m, "*"); else { PULSE_PENDING = m; go("overview"); }
 }
-let CAME_FROM = null;   // { to, sel, lens }: the page the overview sent you to, and what was chosen there
+let CAME_FROM = null;   // { to, sel, lens }: the page the map sent you to, and what was chosen there
 document.addEventListener("click", e => { const a = e.target.closest("a[data-go]"); if (a && !a.closest("#side")) { e.preventDefault(); go(a.dataset.go); } });
 document.addEventListener("keydown", e => { const a = e.target.closest && e.target.closest("a[data-go]"); if (a && e.key === "Enter" && !a.closest("#side")) go(a.dataset.go); });
 // a domain or circle, and the map: one click to see it there, one click back
@@ -1238,11 +1238,11 @@ function render() {
   }
   document.getElementById("title").textContent = title;
   const bb = document.getElementById("backbtn"), mb = document.getElementById("mapbtn"), v = VIEWS[here];
-  if (CAME_FROM && CAME_FROM.to === here) { bb.hidden = false; bb.textContent = "← Overview"; bb.onclick = backToOverview; }
+  if (CAME_FROM && CAME_FROM.to === here) { bb.hidden = false; bb.textContent = "← Map"; bb.onclick = backToOverview; }
   else if (here === "overview" && RETURN_TO && VIEWS[RETURN_TO]) { bb.hidden = false; bb.textContent = "← " + chanName(VIEWS[RETURN_TO]); bb.onclick = () => go(RETURN_TO); }
   else bb.hidden = true;
   mb.hidden = !(v && (v.kind === "domain" || v.kind === "circle"));
-  mb.title = mb.hidden ? "" : `See ${chanName(v)} on the Overview map`;
+  mb.title = mb.hidden ? "" : `See ${chanName(v)} on the map`;
   document.getElementById("topic").textContent = topic;
   if (right === "people") showPeople();
   markThread();
@@ -1482,7 +1482,7 @@ const TAGS = [
   ["model", "An AI model taking part through its own seat. It came in through the same gates as everyone.", "role"],
   ["runs the software", "Keeps this field's software running and holds its budget. Approves nothing the field decides.", "role"],
   ["new", "Added since you last looked.", "sidebar", true],
-  ["earlier", "The earlier version, kept until it is compared with the overview.", "sidebar", true],
+  ["earlier", "The earlier version, kept until it is compared with the map.", "sidebar", true],
 ];
 function tagMeaning(text) {
   const t = text.trim().toLowerCase();
