@@ -873,7 +873,7 @@ function decisionPage(k) {
   return `<div class="reading"><h2 class="dtitle">${esc(d.title)} ${statusPill(d)}</h2><p>${esc(d.text)}</p></div>` +
     (d.does ? listHtml([{ key: `df-${k}-1`, ic: "⚙️", name: "What it does", line: esc(d.does) },
       ...(d.reaches ? [{ key: `dr-${k}`, ic: "🧭", name: "Where it reaches", keep: true,
-        line: listWords(d.reaches.map(r => VIEWS[r] ? VIEWS[r].title.replace(/^# /, "#") : r)) + ".",
+        line: listWords(d.reaches.map(r => VIEWS[r] ? `<a data-go="${r}" tabindex="0">${VIEWS[r].title.replace(/^# /, "#")}</a>` : esc(r))) + ".",
         acts: ON_MAP[k] ? [{ label: "Show on the map", fn: () => showConnections(ON_MAP[k]) }] : [] }] : []),
       open ? { key: `df-${k}-2`, ic: "⏳", name: "How it settles", line: esc(d.rule) + silence }
            : { key: `df-${k}-2`, ic: "⏳", name: "Its rule", line: "For each question raised under it: " + esc(d.rule.charAt(0).toLowerCase() + d.rule.slice(1)) + silence }]) : "") +
@@ -973,6 +973,8 @@ function showConnections(id) {
   if (here === "overview" && f) f.contentWindow.postMessage(m, "*"); else { PULSE_PENDING = m; go("overview"); }
 }
 let CAME_FROM = null;   // { to, sel, lens }: the page the overview sent you to, and what was chosen there
+document.addEventListener("click", e => { const a = e.target.closest("a[data-go]"); if (a && !a.closest("#side")) { e.preventDefault(); go(a.dataset.go); } });
+document.addEventListener("keydown", e => { const a = e.target.closest && e.target.closest("a[data-go]"); if (a && e.key === "Enter" && !a.closest("#side")) go(a.dataset.go); });
 function backToOverview() { const c = CAME_FROM; CAME_FROM = null; if (c && c.sel) PULSE_PENDING = { pulseShow: c.sel, lens: c.lens }; go("overview"); }
 window.addEventListener("message", e => { const m = e.data || {}, k = m.pulseGo; if (k && (VIEWS[k] || PAGES[k] || (k.startsWith("d:") && DECISIONS[k.slice(2)]))) { CAME_FROM = { to: k, sel: m.sel, lens: m.lens }; go(k); }
   if ("pulseKeyOpen" in m && here === "overview") document.getElementById("keybtn").classList.toggle("on", m.pulseKeyOpen); });

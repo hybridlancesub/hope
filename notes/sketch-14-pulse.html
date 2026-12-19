@@ -210,7 +210,7 @@
 <body>
 <header class="strip">
   <div class="title">🧭 Overview<small>prototype · <select id="scen" aria-label="Which made-up field" style="background:none;border:none;color:var(--faint);font:inherit;padding:0">
-      <option value="today">today: six circles</option><option value="burst">a busy burst</option><option value="big">twenty circles</option></select></small></div>
+      <option value="today">today: six places and circles</option><option value="burst">a busy burst</option><option value="big">twenty places and circles</option></select></small></div>
   <div class="energy" id="energy"></div>
   <div class="energy money" id="money"></div>
   <button class="needsbtn" id="needsbtn"></button>
@@ -222,7 +222,7 @@
     <h2>Lately</h2><div id="lately"></div>
     <h2>The operator's acts</h2><div id="ops"></div>
   </aside>
-  <main class="desk" aria-label="Circles">
+  <main class="desk" aria-label="The field">
     <div class="mainhead">
       <div class="deskhead"><div class="seg lens" role="group" aria-label="Lens" id="lens"></div>
         <div class="seg" role="group" aria-label="View" id="view"></div>
@@ -559,8 +559,8 @@ function render() {
       <div class="chips">${chips.join("")}</div></button>`;
   };
   document.getElementById("grid").innerHTML = active.map(tile).join("") +
-    (quiet.length ? (FOLD_OPEN ? quiet.map(tile).join("") + `<button class="tile fold" data-fold="0">Fold the ${quiet.length} quiet circles away</button>`
-      : `<button class="tile fold" data-fold="1">💤 ${quiet.length} quiet circle${quiet.length > 1 ? "s" : ""} ${winWord()}<br><span class="note">${quiet.slice(0, 6).map(q => "#" + esc(q.c.name) + (q.c.care ? " 🫶" : "")).join(" · ")}${quiet.length > 6 ? " …" : ""}</span>Show them</button>`) : "");
+    (quiet.length ? (FOLD_OPEN ? quiet.map(tile).join("") + `<button class="tile fold" data-fold="0">Fold the ${quiet.length} quiet ones away</button>`
+      : `<button class="tile fold" data-fold="1">💤 ${quiet.length} quiet ${quiet.length > 1 ? "ones" : "one"} ${winWord()}<br><span class="note">${quiet.slice(0, 6).map(q => "#" + esc(q.c.name) + (q.c.care ? " 🫶" : "")).join(" · ")}${quiet.length > 6 ? " …" : ""}</span>Show them</button>`) : "");
 
   document.getElementById("view").innerHTML = [["map", "🗺️ Map"], ["desk", "🎛️ Desk"]].map(([k, w]) => `<button aria-pressed="${k === VIEW}" data-view="${k}">${w}</button>`).join("");
   document.getElementById("lens").innerHTML = LENSES.map(([k, w, t]) => `<button aria-pressed="${k === LENS}" data-lens="${k}" title="${t}">${w}</button>`).join("");
@@ -604,7 +604,7 @@ function drawer() {
   const row = (ic, what, line, act) => `<div class="li"><span class="li-ic">${ic}</span><div class="li-what">${esc(what)}${line ? `<span>${esc(line)}</span>` : ""}</div>${act ? `<span class="li-acts"><button class="btn" data-mark="${act[1]}">${act[0]}</button></span>` : ""}</div>`;
   document.getElementById("dbody").innerHTML = `<button class="x" data-close aria-label="Close">×</button><h3>${esc(nm(c))}</h3><p class="kindline"><span class="ktag">${kindOf(c)[0].trim()} ${kindOf(c)[1]}</span>${kindOf(c)[2]}</p><p class="own">“${esc(c.own)}”</p>
     ${EMBED ? `<div class="btns"><button class="btn primary" data-appgo="${c.id}">Open</button></div>` : ""}
-    <div class="seg lensseg" role="group" aria-label="See this circle in a lens">${LENSES.map(([k, w, t]) => `<button aria-pressed="${k === LENS}" data-lens="${k}" title="${t}">${w}</button>`).join("")}</div>
+    <div class="seg lensseg" role="group" aria-label="See it in a lens">${LENSES.map(([k, w, t]) => `<button aria-pressed="${k === LENS}" data-lens="${k}" title="${t}">${w}</button>`).join("")}</div>
     <p class="note">${c.from ? `Grew from #${esc((S.circles.find(x => x.id === c.from) || {}).name)}, ` : "Grew from the field itself, "}${ago(c.born).replace("yesterday", "a day ago")}.</p>
     ${mk.length ? `<h2>Now</h2>` + rows(mk.map((m, j) => row(m.ic, m.what, m.line, m.act && (m.held || (EMBED && m.app)) ? [m.act, j] : null)), " now") : ""}
     <h2>Energy ${winWord()}</h2>${rows([row("🔋", e ? Math.round(100 * e / totalWin()) + "% of the field's energy" : "None", e ? toks(e * TOK / winSpan() * 60) + " tokens, " + usd(e * TOK * PRICE / winSpan() * 60) + " an hour" : "")], " history")}
@@ -780,7 +780,7 @@ function renderMap(shares, priv, up, total, hl) {
   let links = "", hub = "";
   if (LENS === "pulse" && hl && hl.touches.length) {
     const tp = hl.touches.map(id => at[id]).filter(Boolean), col = KCOL[hl.k];
-    const full = hl.ic + " " + hl.name + (tp.length > 4 ? ` · ${tp.length} circles, outlined` : ""), hubT = full.length > 52 ? full.slice(0, 51) + "…" : full, hubW = Math.max(120, hubT.length * 6.6 + 24);
+    const full = hl.ic + " " + hl.name + (tp.length > 4 ? ` · ${tp.length} places and circles, outlined` : ""), hubT = full.length > 52 ? full.slice(0, 51) + "…" : full, hubW = Math.max(120, hubT.length * 6.6 + 24);
     let hx = sum(tp.map(p => p[0])) / tp.length, hy = sum(tp.map(p => p[1])) / tp.length;
     if (tp.length === 1) { const [x, y] = tp[0], L = LAB[S.circles.findIndex(c => c.id === hl.touches[0])]; hx = x; hy = L && L.pos === "below" ? y - 62 * u : y + 62 * u + (L ? 0 : 0); }   // just beside the circle, on the side its name is not
     else { hx = (12 + hubW / 2 - tx) / s; hy = (24 - ty) / s; }   // a thing touching several circles is named once, in the empty top corner, with a line to each
@@ -868,23 +868,23 @@ function keyHtml() {
       row(G(`<text text-anchor="middle" y="5" font-size="15">💓</text>`), "Pulse", "Where energy and effort are going now."),
       row(G(`<text text-anchor="middle" y="5" font-size="15">🌌</text>`), "Connections", "What touches what: decisions, skills, pages and tools, and where they seem to disagree."),
       row(G(`<text text-anchor="middle" y="5" font-size="15">🌀</text>`), "Growth", "How the field grew, from its first place to now."),
-    ], "Every lens draws the same circles in the same places.");
+    ], "Every lens draws each place and circle in the same spot.");
   const plain = G(`<circle r="14" fill="var(--side)" stroke="#2c303b" stroke-width="3"/>`);
-  if (LENS === "links") return lens + group("Circles", [
-      row(plain, "A circle", "Every circle is drawn the same size."),
+  if (LENS === "links") return lens + group("The field", [
+      row(plain, "A place or circle", "Every one is drawn the same size."),
       row(G(`<circle r="11" fill="var(--raise)" stroke="var(--decide)" stroke-width="2"/><text text-anchor="middle" y="4.5" font-size="11">⚖️</text>`), "A held thing", "A decision, skill, page or tool, on the small ring in the middle. Choose one to see everything it touches."),
     ]) + group("Lines", [
-      row(G(`<path d="M-20 8 L18 -8" stroke="var(--decide)" stroke-opacity=".7" stroke-width="1.6"/>`), "Touches", "From a held thing to each circle it touches, in its own colour."),
+      row(G(`<path d="M-20 8 L18 -8" stroke="var(--decide)" stroke-opacity=".7" stroke-width="1.6"/>`), "Touches", "From a held thing to each place or circle it touches, in its own colour."),
       row(G(`<path d="M-20 8 L20 -8" stroke="var(--dis)" stroke-width="2" stroke-dasharray="5 4"/><text x="0" y="4" text-anchor="middle" font-size="10">⚡</text>`), "Seem to disagree", "Two held things that seem to conflict. Nothing settles itself: the field talks it through."),
     ]) + group("Colours", [row(sw("var(--decide)"), "Blue", "A decision."), row(sw("var(--soft)"), "Grey", "A skill, page or tool."), row(sw("var(--dis)", true), "Pink, dashed", "Two things seem to disagree.")]);
-  if (LENS === "growth") return lens + group("Circles", [
-      row(plain, "A circle", "Every circle is drawn the same size. Under its name: when it began."),
+  if (LENS === "growth") return lens + group("The field", [
+      row(plain, "A place or circle", "Every one is drawn the same size. Under its name: when it began."),
       row(G(`<circle r="13" fill="#17201a" stroke="var(--soft)" stroke-width="1.5"/><text text-anchor="middle" y="5" font-size="13">🌱</text>`), "The field", "Where it all began. Circles that grew from the field itself start here."),
     ]) + group("Lines", [
       row(G(`<circle cx="-13" cy="7" r="6" fill="var(--side)" stroke="var(--edge)" stroke-width="1.5"/><circle cx="13" cy="-7" r="6" fill="var(--side)" stroke="var(--edge)" stroke-width="1.5"/><path d="M-7 4 L7 -4" stroke="#8a93a6" stroke-width="2"/>`), "Grew from", "From the place a circle grew from to the circle."),
       row(G(`<text text-anchor="middle" y="5" font-size="14">▶</text>`), "Replay", "Builds the field from its first place to now. The slider holds any moment."),
     ]);
-  return lens + group("Circles", [
+  return lens + group("The field", [
       row(G(`<circle r="14" fill="var(--side)" stroke="#2c303b" stroke-width="3"/><circle r="14" fill="none" stroke="var(--act)" stroke-width="3" stroke-linecap="round" stroke-dasharray="52 99" transform="rotate(-90)"/>${dot}`), "A circle", "Every circle is drawn the same size. The grey arc is how much has been said there lately."),
       row(G(`<circle r="14" fill="none" stroke="var(--edge)" stroke-width="1.5" stroke-dasharray="3 3"/>`), "Quiet for now", "Nothing said in this time window."),
       row(G(`<circle r="14" fill="var(--side)" stroke="#7d8494" stroke-width="1.5" stroke-dasharray="2 4"/>${dot}`), "Fewer than three in it", "Activity is not shown, since it would measure a person."),
@@ -892,21 +892,21 @@ function keyHtml() {
       row(G(`<circle cx="-11" cy="6" r="6" fill="var(--side)" stroke="var(--edge)" stroke-width="1.5"/><circle cx="11" cy="-6" r="6" fill="var(--side)" stroke="var(--edge)" stroke-width="1.5"/><path d="M-6 3 L6 -3" stroke="var(--faint)" stroke-dasharray="1 3"/>`), "Where a circle sits", "Beside the place it grew from. Placed once, never moved."),
     ]) +
     group("Lines", [
-      row(G(`<path d="M-20 12 Q0 10 18 -10" stroke="var(--energy)" stroke-opacity=".6" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M-20 14 Q-4 14 6 4" stroke="var(--energy)" stroke-opacity=".6" stroke-width="2" fill="none" stroke-linecap="round"/>`), "Energy", "Flows from the pool to each circle spending it. Wider means faster than the field's usual pace. It shows cost, not attention. Point at or choose a circle to brighten its wires."),
-      row(G(`<path d="M-20 10 Q0 -14 20 8" stroke="var(--need)" stroke-width="2" stroke-dasharray="5 4" fill="none"/><text x="0" y="-1" text-anchor="middle" font-size="10">🙌</text>`), "Help being given", "From the place the helper came from to the circle that asked."),
-      row(G(`<rect x="-21" y="-14" width="20" height="10" rx="5" fill="var(--raise)" stroke="var(--decide)"/><path d="M-1 -9 Q12 -9 15 8" stroke="var(--decide)" stroke-width="2" fill="none"/><circle cx="15" cy="10" r="5" fill="var(--side)" stroke="var(--decide)" stroke-width="2"/>`), "What a chosen thing touches", "Drawn only while it is chosen, for four circles or fewer."),
+      row(G(`<path d="M-20 12 Q0 10 18 -10" stroke="var(--energy)" stroke-opacity=".6" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M-20 14 Q-4 14 6 4" stroke="var(--energy)" stroke-opacity=".6" stroke-width="2" fill="none" stroke-linecap="round"/>`), "Energy", "Flows from the pool to each place or circle spending it. Wider means faster than the field's usual pace. It shows cost, not attention. Point at or choose one to brighten its wires."),
+      row(G(`<path d="M-20 10 Q0 -14 20 8" stroke="var(--need)" stroke-width="2" stroke-dasharray="5 4" fill="none"/><text x="0" y="-1" text-anchor="middle" font-size="10">🙌</text>`), "Help being given", "From where the helper came from to where help was asked."),
+      row(G(`<rect x="-21" y="-14" width="20" height="10" rx="5" fill="var(--raise)" stroke="var(--decide)"/><path d="M-1 -9 Q12 -9 15 8" stroke="var(--decide)" stroke-width="2" fill="none"/><circle cx="15" cy="10" r="5" fill="var(--side)" stroke="var(--decide)" stroke-width="2"/>`), "What a chosen thing touches", "Drawn only while it is chosen, when it reaches four or fewer."),
     ]) +
-    group("Marks on a circle", [
+    group("Marks", [
       row(badge("🙋", "var(--need)"), "Asks for help", "Someone there raised a request."),
-      row(badge("⚖️", "var(--decide)"), "A decision wants answers", "It touches this circle and is still open."),
+      row(badge("⚖️", "var(--decide)"), "A decision wants answers", "It reaches here and is still open."),
       row(badge("⚡", "var(--dis)"), "Seems to disagree", "Something here seems to conflict with something standing."),
       row(badge("🫶", "var(--soft)"), "Care is being given", "Shown only because everyone in it chose to show it."),
-    ], "Each mark is also a row under Now in the circle's panel.") +
+    ], "Each mark is also a row under Now in its panel.") +
     group("The pool", [
       row(G(`<circle r="14" fill="#16201b" stroke="var(--energy)" stroke-width="1.5"/><circle r="14" fill="none" stroke="var(--energy)" stroke-width="4" stroke-opacity=".35" stroke-dasharray="36 99" transform="rotate(-90)"/>`), "The pool", "Energy left. The arc is the share remaining."),
       row(G(`<text text-anchor="middle" y="5" font-size="15">🔒</text>`), "Private work", "What private circles spend. They are never named."),
       row(G(`<text text-anchor="middle" y="5" font-size="15">⚙️</text>`), "Upkeep", "What the field spends running itself."),
-      row(G(`<text text-anchor="middle" y="5" font-size="15">💵</text>`), "Dollars", "Energy at the provider's prices. For the field and circles, never a person."),
+      row(G(`<text text-anchor="middle" y="5" font-size="15">💵</text>`), "Dollars", "Energy at the provider's prices. For the field and each place or circle, never a person."),
     ]) +
     group("Colours", [
       row(sw("var(--energy)"), "Green", "Energy."), row(sw("var(--act)"), "Grey", "Activity."),
