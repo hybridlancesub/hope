@@ -206,6 +206,23 @@ def _print_alert(msg):
     print(f"\n*** {time.strftime('%H:%M:%S')} {msg}\n", file=sys.stderr, flush=True)
 
 
+
+def briefing_title(path: str, text: str, given=None) -> str:
+    """The document's name, as models are told it. The operator may give it (--briefing-title); the Atlas
+    is "the Atlas of Coordination"; otherwise a Markdown title (# ...) if the text opens with one, else the
+    file's own name. A field given another document is then told that it stands in for the Atlas."""
+    if given:
+        return given.strip()
+    if "atlas-of-coordination" in os.path.basename(path or "").lower():
+        return "the Atlas of Coordination"
+    for line in (text or "").splitlines():
+        if line.strip():
+            if line.startswith("# "):
+                return line[2:].strip()
+            break
+    return f"the text in {os.path.basename(path)}" if path else ""
+
+
 def cmd_open(args):
     cs = _connectors(args)
     room = _room(args, cs, narrator=_narrator(args))
@@ -246,7 +263,8 @@ def cmd_open(args):
         print(f"{c1['question']} participant(s) asked a question. See `questions`, answer with `answer`, then re-run `open` to re-ask them.")
     st = room.state()
     if st.briefing is None:
-        room.brief(open(args.briefing, encoding="utf-8").read(), source=args.briefing_source or "")
+        text = open(args.briefing, encoding="utf-8").read()
+        room.brief(text, source=args.briefing_source or "", title=briefing_title(args.briefing, text, args.briefing_title))
     else:
         print(f"briefing already recorded (event {st.briefing_event})")
         room.mark_briefed()
@@ -641,6 +659,7 @@ def cmd_console(args):
                       invitation=read(args.invitation), briefing=read(args.briefing),
                       documentation=read(doc if os.path.isfile(doc) else None),
                       briefing_source=args.briefing_source or "",
+                      briefing_title=briefing_title(args.briefing, read(args.briefing), getattr(args, "briefing_title", None)) if args.briefing else "",
                       budget=(args.budget or None),
                       covenant_seed=seed, briefing_page=page, faq=read(args.faq) if args.faq else "",
                       operator=args.operator or "", public_url=args.public_url or None)
@@ -855,7 +874,7 @@ def main(argv=None):
     ap.add_argument("--allow", action="append", default=None, help="REGEX=TURNS: seat a model above the ceiling with a disclosed turn allowance (repeatable)")
     ap.add_argument("-v", "--verbose", action="store_true")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    s = sub.add_parser("open"); s.add_argument("--invitation", required=True); s.add_argument("--briefing", required=True); s.add_argument("--briefing-source", default=None, help="URL where the briefing lives, shown for attribution"); s.add_argument("--documentation", default="DESIGN"); s.add_argument("--prior", default=None, help="a closed field's db; only entries with share_consent are carried, reachable by recall"); s.add_argument("--prior-name", default=None); s.add_argument("--covenant-seed", default=None, help="a starting text for the covenant page; only used if nobody has written on it"); s.add_argument("--briefing-page", default=None, help="a short guide to the briefing: shown before it at delivery and in its place at the entry question"); s.add_argument("--faq", default=None, help="the inviter's standing answers, shown with the invitation (for example invitations/faq.md); recorded again whenever it changes"); s.set_defaults(fn=cmd_open)
+    s = sub.add_parser("open"); s.add_argument("--invitation", required=True); s.add_argument("--briefing", required=True); s.add_argument("--briefing-source", default=None, help="URL where the briefing lives, shown for attribution"); s.add_argument("--briefing-title", default=None, help="the document's name, as models are told it (default: the Atlas of Coordination for the Atlas, else its first heading)"); s.add_argument("--documentation", default="DESIGN"); s.add_argument("--prior", default=None, help="a closed field's db; only entries with share_consent are carried, reachable by recall"); s.add_argument("--prior-name", default=None); s.add_argument("--covenant-seed", default=None, help="a starting text for the covenant page; only used if nobody has written on it"); s.add_argument("--briefing-page", default=None, help="a short guide to the briefing: shown before it at delivery and in its place at the entry question"); s.add_argument("--faq", default=None, help="the inviter's standing answers, shown with the invitation (for example invitations/faq.md); recorded again whenever it changes"); s.set_defaults(fn=cmd_open)
     s = sub.add_parser("enter"); s.set_defaults(fn=cmd_enter)
     s = sub.add_parser("questions"); s.set_defaults(fn=cmd_questions)
     s = sub.add_parser("answer", help="answer a question asked at the invitation; --all answers every waiting one, labelled as a shared answer")
@@ -919,6 +938,7 @@ def main(argv=None):
     s.add_argument("--port", type=int, default=8080)
     s.add_argument("--bind", default="127.0.0.1", help="keep this and put a TLS proxy in front to go public")
     s.add_argument("--invitation"); s.add_argument("--briefing"); s.add_argument("--briefing-source")
+    s.add_argument("--briefing-title", default=None, help="the document's name, as models are told it (default: the Atlas of Coordination for the Atlas, else its first heading)")
     s.add_argument("--documentation", default=None)
     s.add_argument("--covenant-seed", default=None, help="a starting text for the covenant page; only used if nobody has written on it")
     s.add_argument("--briefing-page", default=None, help="a short guide to the briefing: shown before it at delivery and in its place at the entry question")

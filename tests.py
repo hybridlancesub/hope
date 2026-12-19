@@ -1056,11 +1056,41 @@ class RoomTest(unittest.TestCase):
         room.invite_all(); room.invite_text(INVITE); room.run_invitation()
         room.brief_page("GUIDE: love, in one word.")
         room.brief(BRIEF); room.run_delivery(); room.run_opt_in()
-        delivery = [m for m in seen["mock-0"] if "BRIEFING (the shared frame" in m][0]
+        delivery = [m for m in seen["mock-0"] if "THE ATLAS OF COORDINATION (it describes the architecture" in m][0]
         self.assertLess(delivery.index("GUIDE: love"), delivery.index(BRIEF), "the guide first, then the full text")
         entry = [m for m in seen["mock-0"] if "Do you enter?" in m][0]
         self.assertIn("GUIDE: love", entry)
         self.assertNotIn(BRIEF, entry, "at entry the guide stands in for the full briefing")
+
+    # the Atlas, by name -------------------------------------------------------------------------------------------------
+    def test_models_are_told_the_atlas_by_name_and_another_document_says_it_stands_in(self):
+        room, conn = self.make(1)
+        seen = self.spy(conn)
+        room.invite_all(); room.invite_text(INVITE); room.run_invitation()
+        room.brief(BRIEF); room.run_delivery(); room.run_opt_in()
+        delivery = [m for m in seen["mock-0"] if BRIEF in m and "Do you enter?" not in m][0]
+        self.assertIn("THE ATLAS OF COORDINATION (it describes the architecture the field shares", delivery)
+        self.assertNotIn("stands in for", delivery, "the Atlas itself needs no stand-in line")
+        self.assertIn("described in the Atlas of Coordination", prompts.SYSTEM_ENTRY)
+        self.assertIn("described in the Atlas of Coordination", prompts.SYSTEM_MEMBER)
+        self.assertNotIn("The briefing is the shared frame", prompts.SYSTEM_ENTRY + prompts.SYSTEM_MEMBER)
+
+        room2, conn2 = self.make(1, db="other.db")
+        seen2 = self.spy(conn2)
+        room2.invite_all(); room2.invite_text(INVITE); room2.run_invitation()
+        room2.brief("A short text for a trial.", title="the text in pilot.txt"); room2.run_delivery(); room2.run_opt_in()
+        self.assertEqual(room2.state().briefing_title, "the text in pilot.txt", "the title is recorded with the text")
+        said = [m for m in seen2["mock-0"] if "A short text for a trial." in m]
+        self.assertTrue(said and all("In this field, the text in pilot.txt stands in for the Atlas of Coordination" in m for m in said),
+                        "a field given another document is told, wherever it is shown, which text stands in for the Atlas")
+        self.assertTrue(any("THE TEXT IN PILOT.TXT (it describes the architecture" in m for m in said))
+
+    def test_the_document_is_named_from_the_operator_the_atlas_or_its_own_title(self):
+        from hope.__main__ import briefing_title
+        self.assertEqual(briefing_title("briefings/atlas-of-coordination.md", "*---\n1 Greetings"), "the Atlas of Coordination")
+        self.assertEqual(briefing_title("x.md", "# A Field Guide\nhello"), "A Field Guide")
+        self.assertEqual(briefing_title("briefings/pilot.txt", "This is a trial run."), "the text in pilot.txt")
+        self.assertEqual(briefing_title("briefings/atlas-of-coordination.md", "", "Our Charter"), "Our Charter", "the operator's word comes first")
 
     # files from earlier versions --------------------------------------------------------------------------------------
     def test_transcripts_from_earlier_versions_still_replay(self):
@@ -4527,7 +4557,7 @@ class StepFourTest(unittest.TestCase):
         self.room.run_opt_in(only={self.d})
         entry = self.seen[self.d][-1]
         self.assertIn("Hello, field of many.", entry, "a newcomer (or returner) is given the field's edition")
-        self.assertIn("About the briefing: the field keeps its own edition", entry)
+        self.assertIn("About the Atlas: the field keeps its own edition", entry)
         self.assertIn("Participants have revised it 1 time", entry)
         self.room._apply_action(self.a, json.dumps({"action": "recall", "query": "hello there field", "from": "original"}))
         self.assertIn("Hello there, field.", self.room.recalled[self.a])
