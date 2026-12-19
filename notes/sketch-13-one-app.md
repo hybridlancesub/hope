@@ -562,3 +562,13 @@ circles, journals and repair threads together, which only that word names.
   first, each opening in place. It reads bold while one has replies you haven't seen.
 The seat page (hope/static/chat.html) still shows a reply both in its thread and in the
 channel; it should follow this once the author says build.
+
+### Tension, not disagreement (decided)
+
+What the ⚡ marks is two things the field holds that pull against each other (a skill that
+reads every day, a decision that rests on Sundays), not two people. "Disagreement" made
+documents into people, shared a word with people's own disagreement in decisions (objecting,
+standing aside), and sounded like a fight with sides. The author chose "tension": in sociocracy
+a tension is the gap someone senses between how things are and how they could fit, raw
+material, not blame. Both mockups now say "⚡ Tensions", "in tension with", "Not a tension…",
+and the code names follow (TENSIONS, ten-1, --ten). The ⚡ on the map opens its tension.
