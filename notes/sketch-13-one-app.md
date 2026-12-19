@@ -510,3 +510,7 @@ The profile no longer has its own layout. Below the avatar and name (and, for ot
 - **Local time**: on your own, **Share** or **Stop sharing**; on others', shown only if they share it.
 - **Takes part**, **Arrived**, **Roles**, **From**.
 The radio list, switch and separate settings groups are gone. The panel opens at the wider width threads use, so rows have room for their action.
+
+### Answers stay named (decided)
+
+Hope's author answered the open question about unnamed yeses: consent needs the participant's presence to be known, so every answer to a decision (yes, stand aside, object) stays in the record with the name of whoever gave it. The decision page keeps showing who said what.
