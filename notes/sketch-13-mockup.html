@@ -77,6 +77,7 @@
   .search { background: var(--side); border: 1px solid var(--line); border-radius: 6px; color: var(--text); font: inherit; font-size: 13px; padding: 5px 10px; width: 200px; }
   .tbtn { white-space: nowrap; color: var(--soft); padding: 6px; border-radius: 6px; font-size: 13px; display: flex; gap: 6px; align-items: center; }
   .tbtn:hover, .tbtn.on { color: var(--text); background: var(--hover); }
+  .tbtn[hidden] { display: none; }
   .mocknote { font-size: 11px; color: var(--warm); border: 1px dashed var(--warm); border-radius: 6px; padding: 1px 7px; white-space: nowrap; }
   .opbar { position: absolute; top: 0; left: 0; right: 0; height: 0; background: var(--op); z-index: 2; pointer-events: none; }   /* laid over the top edge, so nothing below it moves */
   main.opmode .opbar { height: 3px; }
@@ -463,11 +464,12 @@
 <main id="main">
   <div class="opbar"></div>
   <div class="top">
-    <button class="backbtn" id="backbtn" hidden onclick="backToOverview()">← Overview</button>
+    <button class="backbtn" id="backbtn" hidden>← Overview</button>
     <h1 id="title"></h1>
     <div class="topic" id="topic"></div>
     <span class="mocknote" tabindex="0" data-tip="A made-up field, with made-up people and words, to show how the app works." data-tip-title="">mockup · sample words</span>
     <input class="search" placeholder="Search what you may read" title="Searches only what you may read. Nothing is recorded.">
+    <button class="tbtn" id="mapbtn" hidden onclick="showOnMap()">🧭 Map</button>
     <button class="tbtn" id="keybtn" onclick="right === 'key' && here !== 'overview' ? closeRight() : showKey()" title="What the colours and marks mean">🎨 Key</button>
     <button class="tbtn on" id="peoplebtn" onclick="right === 'people' ? closeRight() : showPeople()" title="Everyone in the field">👥 5</button>
   </div>
@@ -1186,12 +1188,15 @@ function showConnections(id) {
 let CAME_FROM = null;   // { to, sel, lens }: the page the overview sent you to, and what was chosen there
 document.addEventListener("click", e => { const a = e.target.closest("a[data-go]"); if (a && !a.closest("#side")) { e.preventDefault(); go(a.dataset.go); } });
 document.addEventListener("keydown", e => { const a = e.target.closest && e.target.closest("a[data-go]"); if (a && e.key === "Enter" && !a.closest("#side")) go(a.dataset.go); });
+// a domain or circle, and the map: one click to see it there, one click back
+let RETURN_TO = null;
+function showOnMap() { const from = here; PULSE_PENDING = { pulseShow: from, lens: "pulse" }; go("overview"); RETURN_TO = from; render(); }
 function backToOverview() { const c = CAME_FROM; CAME_FROM = null; if (c && c.sel) PULSE_PENDING = { pulseShow: c.sel, lens: c.lens }; go("overview"); }
 window.addEventListener("message", e => { const m = e.data || {}, [k, row] = String(m.pulseGo || "").split("#"); if (k && (VIEWS[k] || PAGES[k] || (k.startsWith("d:") && DECISIONS[k.slice(2)]))) { CAME_FROM = { to: k, sel: m.sel, lens: m.lens }; go(k); if (row) flashRow(row); }
   if ("pulseKeyOpen" in m && here === "overview") document.getElementById("keybtn").classList.toggle("on", m.pulseKeyOpen); });
 
 /* ------------------------------------------------------------------ painting the middle */
-function go(key, keep) { if (!keep) confirmAt = null; if (CAME_FROM && CAME_FROM.to !== key) CAME_FROM = null; if (key.startsWith("d:") && DECISIONS[key.slice(2)]) DECISIONS[key.slice(2)].seen = true; doorAsk = false; here = key; document.getElementById("menu").classList.remove("open"); const p = DOMAINS.find(x => x[0] === key); if (p) p[2] = false; render(); }
+function go(key, keep) { if (!keep) confirmAt = null; if (key !== "overview") RETURN_TO = null; if (CAME_FROM && CAME_FROM.to !== key) CAME_FROM = null; if (key.startsWith("d:") && DECISIONS[key.slice(2)]) DECISIONS[key.slice(2)].seen = true; doorAsk = false; here = key; document.getElementById("menu").classList.remove("open"); const p = DOMAINS.find(x => x[0] === key); if (p) p[2] = false; render(); }
 function render() {
   paintSide();
   const main = document.getElementById("main"), s = document.getElementById("stream"), comp = document.getElementById("composer");
@@ -1232,7 +1237,12 @@ function render() {
     s.scrollTop = 0;
   }
   document.getElementById("title").textContent = title;
-  document.getElementById("backbtn").hidden = !(CAME_FROM && CAME_FROM.to === here);
+  const bb = document.getElementById("backbtn"), mb = document.getElementById("mapbtn"), v = VIEWS[here];
+  if (CAME_FROM && CAME_FROM.to === here) { bb.hidden = false; bb.textContent = "← Overview"; bb.onclick = backToOverview; }
+  else if (here === "overview" && RETURN_TO && VIEWS[RETURN_TO]) { bb.hidden = false; bb.textContent = "← " + chanName(VIEWS[RETURN_TO]); bb.onclick = () => go(RETURN_TO); }
+  else bb.hidden = true;
+  mb.hidden = !(v && (v.kind === "domain" || v.kind === "circle"));
+  mb.title = mb.hidden ? "" : `See ${chanName(v)} on the Overview map`;
   document.getElementById("topic").textContent = topic;
   if (right === "people") showPeople();
   markThread();
