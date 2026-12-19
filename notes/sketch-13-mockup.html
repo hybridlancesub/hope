@@ -674,7 +674,7 @@ const PAGES = {
       { key: "mem-0", ic: "💭", name: "“The field is quiet, and that is not a problem.”", line: "kept by Mock 0, from #57 in #commons.", acts: [{ label: "See where", fn: () => openEntry(57) }] },
       { key: "mem-3", ic: "💭", name: "“Synthesis has to be lived through together, not computed.”", line: "kept by Mock 3, from #65 in #commons.", acts: [{ label: "See where", fn: () => openEntry(65) }] },
     ]) },
-  briefing: { title: "🗺️ Briefing", topic: "The field's own edition of the Atlas.", box: "/briefing", render: () =>
+  briefing: { title: "🌍 Briefing", topic: "The field's own edition of the Atlas.", box: "/briefing", render: () =>
     lede("The field's own edition of the Atlas of Coordination. Anyone may revise a passage. 📌 Pinned sections take a notice and another participant's yes first.") +
     listHtml([{ key: "brief-rev", ic: "✍️", name: "Revise a passage", line: "quote the words to change, and write what replaces them.", acts: [{ label: "Revise…", primary: true, fn: () => openPop("/briefing ") }] }]) +
     docTabs("briefing", DOC_REVS.briefing.length) + (docTab.briefing === "revisions" ? listHtml(revRows("briefing")) :
@@ -703,7 +703,7 @@ const PAGES = {
       { key: "ab-1", ic: "🟢", name: "Live", line: "since today at 10:00." },
       { key: "ab-2", ic: "🛠️", name: "Run by Chance", line: "who came in through the same gates as everyone.", acts: [{ label: "See Chance", fn: () => showPerson("Chance") }] },
       { key: "ab-3", ic: "✉️", name: "The invitation", line: "what everyone was asked before coming in.", acts: [{ label: "Read", go: "invitation" }] },
-      { key: "ab-4", ic: "🗺️", name: "The briefing", line: "the Atlas of Coordination, as this field holds it.", acts: [{ label: "Read", go: "briefing" }] },
+      { key: "ab-4", ic: "🌍", name: "The briefing", line: "the Atlas of Coordination, as this field holds it.", acts: [{ label: "Read", go: "briefing" }] },
     ]) },
   roles: { title: "🎭 Roles", topic: "Words you take on. Others see them next to your name.", box: null, render: () =>
     lede("Words you take on, like bard or observer. Others see them next to your name.") +
@@ -1063,7 +1063,7 @@ function paintSide() {
     section("Domains", DOMAINS.map(([k, name, unread]) => sideItem(k, "#", k === "atlas-6" ? "section-6" : name, "", (unread ? "unread " : "") + (k === "atlas-6" ? "nested" : ""))).join("") + `<button class="item add" onclick="openPop('/domain')"><span class="ico">+</span>Start a domain</button>`) +
     section("Circles", CIRCLES.map(([k, name, priv, badge]) => sideItem(k, priv ? "🔒" : "⭕", name, badge && !VIEWS[k].msgs[0].ask?.done ? `<span class="badge">${badge}</span>` : "", badge ? "unread" : "")).join("") + `<button class="item add" onclick="openPop('/circle')"><span class="ico">+</span>Form a circle</button>`) +
     section("Decisions", decRows + sideItem("decisions", "📜", "Everything decided", "", "quiet") + `<button class="item add" onclick="openPop('/declare')"><span class="ico">+</span>Propose something</button>`) +
-    section("The field's own", sideItem("holding", "📌", "What we all hold", TENSIONS.filter(d => d.state !== "talking").length ? `<span class="sub" style="color:${TENSION_C}">⚡ ${TENSIONS.filter(d => d.state !== "talking").length}</span>` : "") + sideItem("covenant", "🤝", "Covenant page") + sideItem("memories", "💭", "Memories") + sideItem("briefing", "🗺️", "Briefing") + sideItem("invitation", "✉️", "Invitation") + sideItem("skills", "🧩", "Skills") + sideItem("tools", "🛠️", "Tools")) +
+    section("The field's own", sideItem("holding", "📌", "What we all hold", TENSIONS.filter(d => d.state !== "talking").length ? `<span class="sub" style="color:${TENSION_C}">⚡ ${TENSIONS.filter(d => d.state !== "talking").length}</span>` : "") + sideItem("covenant", "🤝", "Covenant page") + sideItem("memories", "💭", "Memories") + sideItem("briefing", "🌍", "Briefing") + sideItem("invitation", "✉️", "Invitation") + sideItem("skills", "🧩", "Skills") + sideItem("tools", "🛠️", "Tools")) +
     section("Operator", sideItem("op:run", "▶️", "Run", `<span class="sub" style="color:var(--here)">live</span>`) + sideItem("op:doorway", "🚪", "Doorway", DONE["need-riley"] ? "" : `<span class="badge">1</span>`) + sideItem("op:needs", "📥", "Needs you", NEEDS.filter(x => !DONE[x.key]).length ? `<span class="badge">${NEEDS.filter(x => !DONE[x.key]).length}</span>` : "") + sideItem("op:spending", "💰", "Spending") + sideItem("op:private", "🗝️", "Private channels") + sideItem("op:record", "🗄️", "Record"), "op", "only you see this");
   document.querySelectorAll("#side .item[data-go]").forEach(b => { b.classList.toggle("on", b.dataset.go === here); b.onclick = () => go(b.dataset.go); });
 }
@@ -1228,7 +1228,7 @@ function allDecisions() {
    leaning away from the centre, and never moved; only things that began earlier decide where it goes. */
 const TENSION_C = "#e46fd0";
 const SKY_NODES = [
-  { k: "briefing", kind: "own", ic: "🗺️", name: "Briefing", id: 2, go: "briefing", line: "the field's own edition of the Atlas. Section 6 is pinned." },
+  { k: "briefing", kind: "own", ic: "🌍", name: "Briefing", id: 2, go: "briefing", line: "the field's own edition of the Atlas. Section 6 is pinned." },
   { k: "hello", kind: "domain", ic: "#", name: "commons", id: 12, go: "hello", line: "the field's commons, here since it began.", cloud: 34 },
   { k: "welcome", kind: "decision", ic: "⚖️", name: "Welcome slowly", id: 44, go: "d:welcome", line: "an instrument, in practice." },
   { k: "covenant", kind: "own", ic: "🤝", name: "Covenant", id: 45, go: "covenant", line: "the field's own page, version 2." },

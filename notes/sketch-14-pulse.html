@@ -477,8 +477,8 @@ function holdings() {
     add("d:" + k, "⚖️", d.title, "var(--decide)", { open: "a decision, open: it wants answers", held: "a decision, held by an objection until it is talked through", practice: "a decision in practice" }[st], d.go || "decisions", S.circles.filter(c => (c.decisions || []).includes(k)).map(c => c.id));
     if (out.length && out[out.length - 1].id === ("d:" + k).replace(/[^\w:-]+/g, "-")) out[out.length - 1].st = st; }
   for (const n of uniq(c => c.skills.map(x => x.name))) add("s:" + n, "🧩", n, "var(--soft)", S.circles.some(c => c.skills.some(x => x.name === n && x.lit)) ? "a skill, in use now" : "a skill the field keeps", "skills", S.circles.filter(c => c.skills.some(x => x.name === n)).map(c => c.id));
-  for (const n of uniq(c => c.pages || [])) add("p:" + n, "🗺️", n, "var(--soft)", "a page being read", "briefing", S.circles.filter(c => (c.pages || []).includes(n)).map(c => c.id));
-  for (const n of uniq(c => c.tools.map(x => x.name))) add("t:" + n, "🌐", n, "var(--soft)", "a tool that reaches outside the field", "tools", S.circles.filter(c => c.tools.some(x => x.name === n)).map(c => c.id));
+  for (const n of uniq(c => c.pages || [])) add("p:" + n, "🌍", n, "var(--soft)", "a page being read", "briefing", S.circles.filter(c => (c.pages || []).includes(n)).map(c => c.id));
+  for (const n of uniq(c => c.tools.map(x => x.name))) add("t:" + n, "🛠️", n, "var(--soft)", "a tool that reaches outside the field", "tools", S.circles.filter(c => c.tools.some(x => x.name === n)).map(c => c.id));
   for (const d of Object.values(S.ten)) { const a = out.findIndex(h => h.id === d.ha), b = out.findIndex(h => h.id === d.hb);
     if (a >= 0 && b >= 0 && Math.abs(a - b) > 1) { const moved = out.splice(b, 1)[0]; out.splice(out.findIndex(h => h.id === d.ha) + 1, 0, moved); } }
   return out;
@@ -630,7 +630,7 @@ function render() {
       ...(c.decisions || []).filter(d => S.decisions[d] && S.decisions[d].state === "wants answers").map(d => `<span class="chip decide">⚖️ ${esc(S.decisions[d].title)}</span>`),
       ...(c.ten || []).map(() => `<span class="chip ten">⚡ tension</span>`),
       ...c.skills.filter(s => s.lit).map(s => `<span class="chip lit">🧩 ${esc(s.name)}</span>`),
-      ...c.tools.filter(t => t.outside).map(t => `<span class="chip">🌐 ${esc(t.name)}</span>`),
+      ...c.tools.filter(t => t.outside).map(t => `<span class="chip">🛠️ ${esc(t.name)}</span>`),
       c.made[0] ? `<span class="chip">✓ ${esc(c.made[0].what)}</span>` : "",
     ].filter(Boolean);
     if (shut) chips.length = 0;
@@ -683,7 +683,7 @@ function drawer() {
   }
   const mk = marks(c), named = EVERYONE ? c.members : c.members.slice(0, 6);
   const inForce = (c.decisions || []).filter(k => S.decisions[k] && S.decisions[k].state !== "wants answers");
-  const using = [...c.skills.map(s => ["🧩", s.name, s.lit ? "in use now" : "kept here"]), ...(c.pages || []).map(p => ["🗺️", p, "being read"]), ...c.tools.map(t => ["🌐", t.name, "reaches outside the field"])];
+  const using = [...c.skills.map(s => ["🧩", s.name, s.lit ? "in use now" : "kept here"]), ...(c.pages || []).map(p => ["🌍", p, "being read"]), ...c.tools.map(t => ["🛠️", t.name, "reaches outside the field"])];
   const e = cost(c) * inWin(c.mins, c.days), rows = (items, cls = "") => `<div class="list${cls}">${items.join("")}</div>`;
   const row = (ic, what, line, act) => `<div class="li"><span class="li-ic">${ic}</span><div class="li-what">${esc(what)}${line ? `<span>${esc(line)}</span>` : ""}</div>${act ? `<span class="li-acts"><button class="btn" data-mark="${act[1]}">${act[0]}</button></span>` : ""}</div>`;
   document.getElementById("dbody").innerHTML = `<div class="dhead"><h3>${esc(nm(c))}</h3><button class="x" data-close aria-label="Close">×</button></div><p class="kindline"><span class="ktag">${kindOf(c)[0].trim()} ${kindOf(c)[1]}</span>${kindOf(c)[2]}</p><p class="own">“${esc(c.own)}”</p>
