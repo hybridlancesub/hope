@@ -637,3 +637,17 @@ because the field may not read its question.
 
 Vocabulary: what waits on someone, anything that might elsewhere be called a
 task or an issue, is an **item** ("2 items for you", "4 items wait for you").
+
+### The Atlas, and Briefing as the step at the door (decided)
+
+In the app the document is **the Atlas** (🌍): the sidebar, its page ("The
+Atlas of Coordination, in the field's own edition"), the map's pages
+("Atlas § 9") and the /atlas command. "Briefing" carried a chain of
+command, given by those in charge to those who act, and hope's own frame
+has no task and no goal. The word stays only for the step at the door, the
+moment the Atlas is given. hope's DESIGN, GUIDE, README and what models are
+told still say "briefing" for the document; whether they follow is not yet
+decided.
+
+The Doorway names what each gate is about, and links to it: Invited,
+deciding on **the invitation**; Reading, **the Atlas of Coordination**.
