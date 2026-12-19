@@ -256,3 +256,20 @@ the two hues left between the meanings already taken (gold asks, green energy, b
 pink disagreement, coral the operator). Colour never stands alone: the # and ⭕/🔒 before each
 name still say which. The activity arc stays grey on either ring, and a chosen circle's ring
 lightens within its own hue. The Key shows both, in every lens.
+
+### Held things sit beside what they touch
+
+In 🌌 Connections, decisions, skills, pages and tools used to sit evenly on one small ring in the middle of the
+field. With five on the ring they crowded each other (web search almost touching briefing § 9), and their lines
+ran through circles they don't touch (web search → #reading-the-atlas through #hello).
+
+Now each takes the open spot nearest the domains and circles it touches. A spot is open when it is clear of every
+circle, every circle's name, its own name's room, and the held things already placed. A line through a circle it
+doesn't touch, through another held thing, or through a name costs heavily; the two sides of a tension sit near
+each other with their dashed line and ⚡ clear of every circle. Things touching the most choose first. Spacing is
+in screen pixels at the zoom that fits the field, since dots and names keep one size on screen; there is no
+randomness, so a field always draws the same way, and circles never move, so switching lenses moves nothing.
+
+In a crowded field (twenty-three domains and circles at full zoom-out) there is no full-size gap between circles,
+so where strict spacing would send a held thing far from what it touches, it takes a tighter spot beside them and
+its name gives way until you zoom in. A new check: held things keep clear of every circle and of each other.
