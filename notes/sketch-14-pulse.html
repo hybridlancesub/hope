@@ -50,7 +50,7 @@
   .body { display: grid; grid-template-columns: 320px 1fr; min-height: 0; }
   .embed .side, .embed .title, .embed .needsbtn, .embed .opbtn, .embed .keybtn { display: none; }
   /* inside the app, the app's colours: its page behind the map, its side colour for the panel, its words' greys */
-  body.embed { --bg: #1e2027; --side: #17191f; --raise: #262933; --soft: #a4abba; --faint: #737b8c; }
+  body.embed { --bg: #1e2027; --side: #17191f; --raise: #262933; --soft: #a4abba; --faint: #8a92a3; }
   .embed .strip { background: var(--bg); } .embed .mapbox { background: radial-gradient(ellipse at 50% 55%, #222a27 0, var(--bg) 70%); }
   .embed .node .dot { fill: var(--raise); } .embed .root { fill: #223027; }
   .embed .body, .embed.narrow .body { grid-template-columns: 1fr; }
@@ -165,17 +165,23 @@
   /* a circle's panel, only when a circle is chosen */
   .drawer { position: absolute; right: 0; top: var(--headh, 0px); bottom: 0; width: 360px; z-index: 4; box-shadow: -10px 0 30px #0008; border-left: 1px solid var(--line); background: var(--side); transition: transform .28s ease, box-shadow .28s; }
   .drawer.tucked { transform: translateX(100%); box-shadow: none; }
-  .dbody { height: 100%; overflow-y: auto; padding: 12px 16px; }
+  .dbody { height: 100%; overflow-y: auto; scrollbar-gutter: stable; padding: 12px 8px 12px 16px; }   /* a thin 8px lane kept for the scrollbar: 16px of space on both sides, scrolling or not */
+  .dbody::-webkit-scrollbar { width: 8px; } .dbody::-webkit-scrollbar-thumb { background: #343846; border-radius: 4px; }
   .dtab { position: absolute; left: -34px; top: 12px; width: 34px; padding: 12px 0; border: 1px solid var(--edge); border-right: none; border-radius: 9px 0 0 9px; background: var(--side); color: var(--soft); cursor: pointer;
           writing-mode: vertical-rl; display: flex; align-items: center; gap: 8px; font-size: 12.5px; box-shadow: -6px 4px 14px #0006; max-height: 220px; overflow: hidden; white-space: nowrap; }
   .dtab:hover { color: var(--text); border-color: var(--text); }
   .dtab .arr { writing-mode: horizontal-tb; font-size: 11px; }
   .drawer h3 { font-size: 18px; margin: 0; min-width: 0; overflow-wrap: anywhere; }
-  .dhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -12px -16px 12px; padding: 12px 10px 12px 16px; border-bottom: 1px solid var(--line); }
+  .dhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -12px -8px 12px -16px; padding: 12px 2px 12px 16px; border-bottom: 1px solid var(--line); }
   .dhead .x { float: none; flex: none; width: 28px; height: 28px; border-radius: 6px; line-height: 1; } .dhead .x:hover { color: var(--text); background: #ffffff10; }
-  .drawer .own { color: var(--soft); margin: 0 0 8px; }
+  .drawer .own { color: var(--text); font-size: 14.5px; line-height: 1.45; margin: 0 0 4px; }
+  .origin { font-size: 12px; color: var(--faint); margin: 0; }
+  .inlink { background: none; border: 0; padding: 0; font: inherit; color: var(--decide); cursor: pointer; border-radius: 3px;
+            text-decoration: underline; text-underline-offset: 2px; text-decoration-color: color-mix(in srgb, currentColor 50%, transparent); }
+  .inlink:hover { text-decoration-color: currentColor; } .inlink:focus-visible { outline: 2px solid var(--decide); outline-offset: 2px; }
+  .dacts { display: grid; gap: 8px; margin: 16px 0 2px; } .dacts .btns, .dacts .lensseg { margin: 0; }
   .btns { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 8px; }
-  .kindline { margin: 0 0 8px; color: var(--faint); font-size: 12.5px; } .ktag { color: var(--soft); background: #ffffff10; border-radius: 4px; padding: 1px 6px; margin-right: 6px; font-weight: 650; font-size: 11.5px; }
+  .kindline { margin: 0 0 8px; line-height: 1.5; color: var(--faint); font-size: 12.5px; } .ktag { color: var(--soft); background: #ffffff10; border-radius: 4px; padding: 1px 6px; margin-right: 6px; font-weight: 650; font-size: 11.5px; }
   .lensseg { margin: 0 0 8px; } .lensseg button { flex: 1 1 0; padding: 6px 4px; white-space: nowrap; }
   .btn { border: 1px solid #4a5163; background: linear-gradient(#2e3240, #262a35); color: var(--text); border-radius: 7px; padding: 5px 12px; cursor: pointer; font-size: 13px; font-weight: 500;
          box-shadow: inset 0 1px 0 #ffffff14, 0 1px 2px #0008; transition: background .12s, border-color .12s, transform .06s; }
@@ -433,7 +439,7 @@ function ago(m) { m = Math.max(0, m); if (m < 1) return "just now"; if (m < 60) 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const winWord = () => ({ m15: "in the last 15 minutes", hour: "in the last hour", today: "today", all: "since the start" })[WIN];
 const CKIND = { place: ["#", "Place", "Everyone in the field reads it and speaks in it."], open: ["⭕ ", "Open circle", "Anyone reads it; its members speak in it."] };
-CKIND.private = ["🔒 ", "Private circle", "Only its members read it. The field knows its purpose, its members, why it is private, and what it spends."];
+CKIND.private = ["🔒 ", "Private circle", "Only its members read it."];
 // a private circle you are not in: known, not seen. Its energy shows (the pool is shared); nothing from inside does.
 const closed = c => c.kind === "private" && !c.members.includes("C");
 const kindOf = c => CKIND[c.kind || "place"], nm = c => kindOf(c)[0] + c.name;   // "#hello", "⭕ stillness": as in the app's sidebar
@@ -605,7 +611,7 @@ function drawer() {
     const row = (ic, what, line, btn) => `<div class="li"><span class="li-ic">${ic}</span><div class="li-what">${esc(what)}${line ? `<span>${esc(line)}</span>` : ""}</div>${btn ? `<span class="li-acts">${btn}</span>` : ""}</div>`;
     const dis = Object.values(S.dis).filter(x => x.ha === h.id || x.hb === h.id);
     document.getElementById("dbody").innerHTML = `<div class="dhead"><h3>${h.ic} ${esc(h.name)}</h3><button class="x" data-close aria-label="Close">×</button></div><p class="own">${esc(h.line[0].toUpperCase() + h.line.slice(1))}</p>
-      ${EMBED ? `<div class="btns"><button class="btn primary" data-appgo="${h.go}">Open</button></div>` : ""}
+      ${EMBED ? `<div class="dacts"><div class="btns"><button class="btn primary" data-appgo="${h.go}">Open</button></div></div>` : ""}
       ${dis.length ? `<h2>Seems to disagree</h2><div class="list now">` + dis.map(x => row("⚡", (x.ha === h.id ? x.b : x.a), x.why)).join("") + `</div>` : ""}
       <h2>Touches · ${h.touches.length}</h2><div class="list history">${h.touches.map(id => { const k = S.circles.find(x => x.id === id); return row("#", k.name, k.own, `<button class="btn" data-sel="${k.id}">Show</button>`); }).join("")}</div>`;
     return;
@@ -616,9 +622,10 @@ function drawer() {
   const e = cost(c) * inWin(c.mins, c.days), rows = (items, cls = "") => `<div class="list${cls}">${items.join("")}</div>`;
   const row = (ic, what, line, act) => `<div class="li"><span class="li-ic">${ic}</span><div class="li-what">${esc(what)}${line ? `<span>${esc(line)}</span>` : ""}</div>${act ? `<span class="li-acts"><button class="btn" data-mark="${act[1]}">${act[0]}</button></span>` : ""}</div>`;
   document.getElementById("dbody").innerHTML = `<div class="dhead"><h3>${esc(nm(c))}</h3><button class="x" data-close aria-label="Close">×</button></div><p class="kindline"><span class="ktag">${kindOf(c)[0].trim()} ${kindOf(c)[1]}</span>${kindOf(c)[2]}</p><p class="own">“${esc(c.own)}”</p>
-    ${EMBED ? `<div class="btns"><button class="btn primary" data-appgo="${c.id}">Open</button></div>` : ""}
-    <div class="seg lensseg" role="group" aria-label="See it in a lens">${LENSES.map(([k, w, t]) => `<button aria-pressed="${k === LENS}" data-lens="${k}" title="${t}">${w}</button>`).join("")}</div>
-    <p class="note">${c.from ? `Grew from #${esc((S.circles.find(x => x.id === c.from) || {}).name)}, ` : "Grew from the field itself, "}${ago(c.born).replace("yesterday", "a day ago")}.</p>
+    <p class="origin">${(() => { const f = c.from && S.circles.find(x => x.id === c.from);
+      return (f ? `Grew from <button class="inlink" data-sel="${f.id}">${esc(nm(f))}</button>` : "Grew from the field itself") + ` · ${ago(c.born).replace("yesterday", "a day ago")}`; })()}</p>
+    <div class="dacts">${EMBED ? `<div class="btns"><button class="btn primary" data-appgo="${c.id}">Open</button></div>` : ""}
+    <div class="seg lensseg" role="group" aria-label="See it in a lens">${LENSES.map(([k, w, t]) => `<button aria-pressed="${k === LENS}" data-lens="${k}" title="${t}">${w}</button>`).join("")}</div></div>
     ${closed(c) ? `<h2>Why it is private</h2>` + rows([row("🔒", "“" + c.why + "”", "Only its members read what is said in it. You are not in it.")], " history") : ""}
     ${mk.length ? `<h2>Now</h2>` + rows(mk.map((m, j) => row(m.ic, m.what, m.line, m.act && (m.held || (EMBED && m.app)) ? [m.act, j] : null)), " now") : ""}
     <h2>Energy ${winWord()}</h2>${rows([row("🔋", e ? Math.round(100 * e / totalWin()) + "% of the field's energy" : "None", e ? toks(e * TOK / winSpan() * 60) + " tokens, " + usd(e * TOK * PRICE / winSpan() * 60) + " an hour" : "")], " history")}

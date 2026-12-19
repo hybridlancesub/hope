@@ -238,3 +238,13 @@ Private circles used to be left off the map entirely, their spending pooled as o
 - a middle way, such as showing each private circle's energy only over a day or more, so its timing can't be read.
 
 Until the field decides otherwise, the map follows option (a).
+
+## The top of the panel, reviewed (builder and checker)
+
+The top of a chosen place's or circle's panel felt scrunched. It is now two groups on one 4/8/16 scale:
+- **What it is:** the kind tag and its one line; 8px; the purpose, in full-strength text; 4px; a small origin line, "Grew from **#hello** · 35 min ago", where the place is an underlined link that chooses it on the map.
+- 16px, then **what you can do:** Open (in the app) and the lens switch, 8px apart; 16px to the first section.
+
+From the checker: the link is underlined, so it is not colour alone; it is the same size as its sentence; the private circle's line is cut to "Only its members read it." (the rest repeated the sections below); the embedded map's faint text is brighter, to pass contrast at 12px; and the panel keeps a thin 8px scrollbar lane, so content sits 16px from both edges whether it scrolls or not.
+
+Declined: italics (harder to read at 12px; smaller was enough); moving the origin into the header as a subtitle (the header stays one line, like every page header); dropping the kind tag (the icon alone would be a symbol to learn).
