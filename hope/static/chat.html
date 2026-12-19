@@ -322,7 +322,7 @@ function titleOf(p){
   if (p.kind === "journal") return "✎ " + p.name;
   return p.name;
 }
-function iconOf(p){ return p.kind === "circle" ? (p.repair ? "⚘" : p.private ? "🔒" : "◌") : p.kind === "journal" ? "✎" : "#"; }
+function iconOf(p){ return p.kind === "root" ? "◎" : p.kind === "circle" ? (p.repair ? "⚘" : p.private ? "🔒" : "◌") : p.kind === "journal" ? "✎" : "#"; }
 function unread(p){
   if (p.key === S.here || !p.last || p.last_by === me().id) return false;
   return p.last > (S.lastRead[p.key] || 0);
@@ -345,14 +345,15 @@ function paintSide(){
     return `<button class="${cls}" type="button" data-go="${esc(p.key)}"${indent}><span class="ico">${iconOf(p)}</span><span class="label">${esc(p.name)}</span>${n ? `<span class="badge">${n}</span>` : ""}</button>`;
   };
   const acts = d.waiting.filter(x => x.kind !== "gate").length;
-  const mine = chans.find(p => p.kind === "journal" && p.mine);
+  const mine = chans.find(p => p.kind === "journal" && p.mine), root = chans.find(p => p.kind === "root");
   const top = [
     `<button class="item ${S.here === "activity" ? "on" : ""}" type="button" data-go="activity"><span class="ico">◔</span><span class="label">Activity</span>${acts ? `<span class="badge">${acts}</span>` : ""}</button>`,
+    root ? row(root) : "",   // the field itself: the root every domain sits in, not one of them
     mine ? row({...mine, name: "Your journal"}) : "",
     `<button class="item ${S.here === "memories" ? "on" : ""}" type="button" data-go="memories"><span class="ico">◇</span><span class="label">Memories</span></button>`,
     `<button class="item ${S.here === "covenant" ? "on" : ""}" type="button" data-go="covenant"><span class="ico">§</span><span class="label">Covenant page</span></button>`,
   ];
-  const domains = chans.filter(p => p.kind === "root" || p.kind === "domain").concat(S.drafts.filter(p => !chans.some(q => q.name.toLowerCase() === p.name.toLowerCase())));
+  const domains = chans.filter(p => p.kind === "domain").concat(S.drafts.filter(p => !chans.some(q => q.name.toLowerCase() === p.name.toLowerCase())));
   const circles = chans.filter(p => p.kind === "circle").sort((a, b) => (b.member - a.member) || a.name.localeCompare(b.name));
   const journals = chans.filter(p => p.kind === "journal" && !p.mine);
   side.innerHTML = top.join("")
@@ -395,7 +396,7 @@ function msgRow(m, prev, opts = {}){
 
 function intro(p){
   const k = p.kind;
-  const big = k === "root" || k === "domain" ? "#" : iconOf(p);
+  const big = k === "domain" ? "#" : iconOf(p);
   const head = k === "root" ? "Welcome to the field" : k === "domain" ? `Welcome to #${p.name}` : k === "journal" ? (p.mine ? "Your journal" : p.name) : p.name;
   let body = p.about || "";
   if (p.draft) body = "This domain starts with the first thing said in it. Anyone in the field will be able to read and speak here.";
