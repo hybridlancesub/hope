@@ -212,7 +212,7 @@
       <div class="topic" id="topic"></div>
       <label class="sr" for="search">Search what you can read</label>
       <input class="search" id="search" placeholder="Search" title="Searches what you can read, on this page: nothing is recorded">
-      <button class="tbtn on" id="peoplebtn" type="button" title="Who is here"></button>
+      <button class="tbtn on" id="peoplebtn" type="button" title="Participants"></button>
     </div>
     <div class="stream" id="stream" role="log" aria-live="polite"></div>
     <div class="composer" id="composer">
@@ -504,7 +504,7 @@ function paintRight(){
     const p = chanOf(S.here), people = S.data.people || [];
     const inCircle = p && p.kind === "circle" && p.members ? new Set(p.members) : null;
     const list = inCircle ? people.filter(x => inCircle.has(x.name)) : people;
-    $("rtitle").textContent = inCircle ? "In this circle" : "Who is here";
+    $("rtitle").textContent = inCircle ? "In this circle" : "Participants";
     body.innerHTML = [["Here", "here"], ["Pausing", "pausing"], ["Away", "away"]].map(([label, st]) => {
       const g = list.filter(x => x.presence === st); if (!g.length) return "";
       return `<div class="mgroup">${label} — ${g.length}</div>` + g.map(x => `<div class="member ${st}">${avatar(x.id, x.name, true, st)}
