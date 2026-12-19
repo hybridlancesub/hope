@@ -170,11 +170,13 @@
           writing-mode: vertical-rl; display: flex; align-items: center; gap: 8px; font-size: 12.5px; box-shadow: -6px 4px 14px #0006; max-height: 220px; overflow: hidden; white-space: nowrap; }
   .dtab:hover { color: var(--text); border-color: var(--text); }
   .dtab .arr { writing-mode: horizontal-tb; font-size: 11px; }
-  .drawer h3 { font-size: 18px; margin: 0; }
-  .drawer .own { color: var(--soft); margin: 4px 0 8px; }
-  .btns { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
-  .kindline { margin: 2px 0 6px; color: var(--faint); font-size: 12.5px; } .ktag { color: var(--soft); background: #ffffff10; border-radius: 4px; padding: 1px 6px; margin-right: 6px; font-weight: 650; font-size: 11.5px; }
-  .lensseg { margin: 8px 0 10px; } .lensseg button { flex: 1 1 0; padding: 6px 4px; white-space: nowrap; }
+  .drawer h3 { font-size: 18px; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  .dhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -12px -16px 12px; padding: 12px 10px 12px 16px; border-bottom: 1px solid var(--line); }
+  .dhead .x { float: none; flex: none; width: 28px; height: 28px; border-radius: 6px; line-height: 1; } .dhead .x:hover { color: var(--text); background: #ffffff10; }
+  .drawer .own { color: var(--soft); margin: 0 0 8px; }
+  .btns { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 8px; }
+  .kindline { margin: 0 0 8px; color: var(--faint); font-size: 12.5px; } .ktag { color: var(--soft); background: #ffffff10; border-radius: 4px; padding: 1px 6px; margin-right: 6px; font-weight: 650; font-size: 11.5px; }
+  .lensseg { margin: 0 0 8px; } .lensseg button { flex: 1 1 0; padding: 6px 4px; white-space: nowrap; }
   .btn { border: 1px solid #4a5163; background: linear-gradient(#2e3240, #262a35); color: var(--text); border-radius: 7px; padding: 5px 12px; cursor: pointer; font-size: 13px; font-weight: 500;
          box-shadow: inset 0 1px 0 #ffffff14, 0 1px 2px #0008; transition: background .12s, border-color .12s, transform .06s; }
   .btn:hover { background: linear-gradient(#3a3f50, #313645); border-color: #7d8494; }
@@ -602,7 +604,7 @@ function drawer() {
   if (h) {   // a held thing: what it is, every circle it touches, and anything it seems to disagree with
     const row = (ic, what, line, btn) => `<div class="li"><span class="li-ic">${ic}</span><div class="li-what">${esc(what)}${line ? `<span>${esc(line)}</span>` : ""}</div>${btn ? `<span class="li-acts">${btn}</span>` : ""}</div>`;
     const dis = Object.values(S.dis).filter(x => x.ha === h.id || x.hb === h.id);
-    document.getElementById("dbody").innerHTML = `<button class="x" data-close aria-label="Close">×</button><h3>${h.ic} ${esc(h.name)}</h3><p class="own">${esc(h.line[0].toUpperCase() + h.line.slice(1))}</p>
+    document.getElementById("dbody").innerHTML = `<div class="dhead"><h3>${h.ic} ${esc(h.name)}</h3><button class="x" data-close aria-label="Close">×</button></div><p class="own">${esc(h.line[0].toUpperCase() + h.line.slice(1))}</p>
       ${EMBED ? `<div class="btns"><button class="btn primary" data-appgo="${h.go}">Open</button></div>` : ""}
       ${dis.length ? `<h2>Seems to disagree</h2><div class="list now">` + dis.map(x => row("⚡", (x.ha === h.id ? x.b : x.a), x.why)).join("") + `</div>` : ""}
       <h2>Touches · ${h.touches.length}</h2><div class="list history">${h.touches.map(id => { const k = S.circles.find(x => x.id === id); return row("#", k.name, k.own, `<button class="btn" data-sel="${k.id}">Show</button>`); }).join("")}</div>`;
@@ -613,7 +615,7 @@ function drawer() {
   const using = [...c.skills.map(s => ["🧩", s.name, s.lit ? "in use now" : "kept here"]), ...(c.pages || []).map(p => ["🗺️", p, "being read"]), ...c.tools.map(t => ["🌐", t.name, "reaches outside the field"])];
   const e = cost(c) * inWin(c.mins, c.days), rows = (items, cls = "") => `<div class="list${cls}">${items.join("")}</div>`;
   const row = (ic, what, line, act) => `<div class="li"><span class="li-ic">${ic}</span><div class="li-what">${esc(what)}${line ? `<span>${esc(line)}</span>` : ""}</div>${act ? `<span class="li-acts"><button class="btn" data-mark="${act[1]}">${act[0]}</button></span>` : ""}</div>`;
-  document.getElementById("dbody").innerHTML = `<button class="x" data-close aria-label="Close">×</button><h3>${esc(nm(c))}</h3><p class="kindline"><span class="ktag">${kindOf(c)[0].trim()} ${kindOf(c)[1]}</span>${kindOf(c)[2]}</p><p class="own">“${esc(c.own)}”</p>
+  document.getElementById("dbody").innerHTML = `<div class="dhead"><h3>${esc(nm(c))}</h3><button class="x" data-close aria-label="Close">×</button></div><p class="kindline"><span class="ktag">${kindOf(c)[0].trim()} ${kindOf(c)[1]}</span>${kindOf(c)[2]}</p><p class="own">“${esc(c.own)}”</p>
     ${EMBED ? `<div class="btns"><button class="btn primary" data-appgo="${c.id}">Open</button></div>` : ""}
     <div class="seg lensseg" role="group" aria-label="See it in a lens">${LENSES.map(([k, w, t]) => `<button aria-pressed="${k === LENS}" data-lens="${k}" title="${t}">${w}</button>`).join("")}</div>
     <p class="note">${c.from ? `Grew from #${esc((S.circles.find(x => x.id === c.from) || {}).name)}, ` : "Grew from the field itself, "}${ago(c.born).replace("yesterday", "a day ago")}.</p>
