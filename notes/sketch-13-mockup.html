@@ -766,10 +766,28 @@ const ASKED = {
   pause: { t: "10:26", line: "The field decided to pause from tonight until Monday morning (#41). Carrying it out was asked of the operator.", what: "The field's pause from tonight until Monday",
     answers: [{ who: "Mock 2", t: "10:27", text: "I'll post the notice in each domain before nine, so no one is surprised." }] },
 };
-function fieldSaidLine(k) { const a = ASKED[k].answers.filter(a => !a.op || a.help); return a.length ? a.map(a => a.help ? `You asked the field's help in #commons: “${a.text}”` : `<b>${a.who}</b> said in #commons: “${a.text}”`).join("<br>") : ""; }
-// on any item waiting on the operator: ask everyone's help with it, in #commons, where it already is
-function askFieldAct(k) { return { label: "Ask the field…", ask: "Everyone reads it in #commons, under the item, and anyone may help.", input: "what would help", need: "what would help", yes: "Ask",
-  then: why => { ASKED[k].answers.push({ who: ME, t: nowT(), text: why, op: true, help: true }); saidN++; paintSide(); } }; }
+function fieldSaidLine(k) { const a = ASKED[k].answers.filter(a => !a.op || a.help); return a.length ? a.map(a => a.help ? `You asked the field's help in #commons: “${a.text}”${helpReplies(k)}` : `<b>${a.who}</b> said in #commons: “${a.text}”`).join("<br>") : ""; }
+function helpReplies(k) { const m = ASKED[k].helpMsg, n = m && m.thread ? m.thread.length : 0; return n ? ` · ${n} repl${n === 1 ? "y" : "ies"} in its thread, last from ${m.thread[n - 1].who}` : ""; }
+// on any item waiting on the operator: ask everyone's help with it, in #commons, where it already is.
+// The ask is a message of its own, so help comes in its thread: someone can walk you through it there.
+function askFieldAct(k) {
+  const m = ASKED[k].helpMsg;
+  if (m) return { label: "Open thread", fn: () => { go("hello"); openThread(m, true); } };
+  return { label: "Ask the field…", ask: "Everyone reads it in #commons, and anyone may help. Help comes in its thread, where someone can walk you through it.",
+    input: "what would help, like “can someone help me find and install this?”", need: "what would help", yes: "Ask",
+    then: why => {
+      const t = nowT(), msg = { who: ME, id: nextId++, t, words: `Asking the field's help with an item: ${ASKED[k].what}. ${why}`, thread: [], seen: 0 };
+      VIEWS.hello.msgs.push(msg); ASKED[k].helpMsg = msg;
+      ASKED[k].answers.push({ who: ME, t, text: why, op: true, help: true }); saidN++; paintSide();
+      const reply = HELP_REPLIES[k];   // sample words: someone in the field offers to help
+      if (reply) setTimeout(() => { msg.thread.push({ who: reply[0], id: nextId++, t: nowT(), words: reply[1] }); saidN++; render(); if (THREAD === msg) openThread(msg); }, 1500);
+    } };
+}
+const HELP_REPLIES = {
+  search: ["Mock 1", "I can walk you through it, one step at a time. I'll find a search tool that suits the reading group and tell you exactly what to click or paste on the machine the field runs on. Nothing needs code from you. Say when you're ready."],
+  key: ["Mock 0", "Happy to help you weigh it. I can lay out what changes for the budget and for Mock 2's seat, in plain words, before you decide."],
+  pause: ["Mock 2", "I can do the notices in each domain, and walk you through pausing the seats when the time comes."],
+};
 function answerAsked(k, text, op) { ASKED[k].answers.push({ who: ME, t: nowT(), text, op: !!op }); saidN++; paintSide(); }
 const NOTES = {};    // on a card: what you raised or started from it
 let saidN = 0;
@@ -814,7 +832,7 @@ function doorRow(k) {
 }
 function askedRow(k) {
   const d = ASKED[k], key = "asked-" + k, mine = d.answers.some(a => a.who === ME && !a.op);
-  const said = [...d.answers.map(a => `<b>${a.who}</b> ${a.help ? "asked the field's help, as operator" : a.op ? "answered, as operator" : "said"}: ${a.op && !a.help ? a.text : `“${a.text}”`}`), ...(NOTES[key] || [])].join("<br>");
+  const said = [...d.answers.map(a => `<b>${a.who}</b> ${a.help ? "asked the field's help, as operator" : a.op ? "answered, as operator" : "said"}: ${a.op && !a.help ? a.text : `“${a.text}”`}${a.help ? " Help comes in its thread, below." : ""}`), ...(NOTES[key] || [])].join("<br>");
   const answer = { label: "Answer…", primary: true, ask: "The field reads your answer here, with your name. If you can do it, or part of it, say how.", input: "your answer, or how you'd help", need: "your answer", yes: "Send", then: why => answerAsked(k, why) };
   return { key, tag: tagHtml("opask"), line: d.line, said, acts: [...(mine ? [] : [answer]), ...fromSaid(key, d.what)] };
 }
