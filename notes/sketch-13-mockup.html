@@ -233,10 +233,14 @@
   .member .n { font-size: 14px; line-height: 1.2; }
   .member .n small { display: block; color: var(--faint); font-size: 12px; }
   .member.pausing { opacity: .6; }
-  .keyrow { display: flex; gap: 10px; align-items: flex-start; padding: 6px 8px; font-size: 13px; color: var(--soft); }
-  .keyrow b { color: var(--text); font-weight: 600; display: block; }
+  .klist { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--raise); margin: 0 4px 6px; }
+  .kli { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-top: 1px solid var(--line); }
+  .kli:first-child { border-top: 0; }
+  .kli-g { width: 48px; flex: none; display: grid; place-items: center; }
+  .kli-what { flex: 1; min-width: 0; font-size: 13.5px; color: var(--text); }
+  .kli-what .kmeans { display: block; color: var(--soft); font-size: 12.5px; margin-top: 2px; }
+  .knote { font-size: 12.5px; color: var(--faint); margin: 0 8px 6px; }
   .swatch { width: 26px; height: 20px; border-radius: 4px; background: var(--side); border: 1px solid var(--line); flex: none; margin-top: 2px; }
-  .tagmark { width: 138px; flex: none; margin-top: 1px; }
   .mark { width: 26px; flex: none; text-align: center; margin-top: 1px; }
   .profile { padding: 8px; }
   .profile .av { width: 64px; height: 64px; font-size: 24px; }
@@ -1697,26 +1701,33 @@ function showKey() {
   right = "key"; const r = document.getElementById("right"); r.className = "right wide";
   document.getElementById("peoplebtn").classList.remove("on"); document.getElementById("keybtn").classList.add("on");
   document.getElementById("rtitle").textContent = "🎨 Key";
-  const row = (lead, title, means) => `<div class="keyrow">${lead}<div><b>${title}</b>${means}</div></div>`;
+  // the same form as the map's key: each item a small picture of it, its name, one sentence; in boxed lists under group headings
+  const row = (g, name, line) => `<div class="kli">${g === null ? "" : `<span class="kli-g">${g}</span>`}<div class="kli-what">${name}<span class="kmeans">${line}</span></div></div>`;   // null: the name is its own picture
+  const group = (h, rows, note = "") => `<div class="mgroup">${h}</div>${note ? `<p class="knote">ℹ️ ${note}</p>` : ""}<div class="klist">${rows.join("")}</div>`;
+  const cap = t => t.replace(/^./, c => c.toUpperCase()) + (/[.!?]$/.test(t) ? "" : ".");
+  const pill = w => `<span class="pill${w === "open" || w.startsWith("held") ? " warm" : w === "in practice" || w === "being talked through" ? " good" : ""}" style="margin:0">${w === "$" ? "$1.20" : w === "⚑" ? "⚑ 1 flag" : w}</span>`;
+  const dotAv = cls => `<span class="av xs" style="background:#888;display:inline-grid"><span class="st${cls ? " " + cls : ""}"></span></span>`;
+  const big = t => `<span style="font-size:17px">${t}</span>`;
   document.getElementById("rbody").innerHTML =
-    `<div class="mgroup">Labels</div>` +
-    Object.keys(LABELS).map(k => row(`<span class="tagmark">${tagHtml(k)}</span>`, "", LABELS[k][2].replace(/^./, c => c.toUpperCase()) + ".")).join("") +
-    `<div class="mgroup">Tags</div>` +
-    TAGS.filter(t => !t[3]).map(([w, m]) => row(`<span class="tagmark"><span class="pill${w === "open" || w.startsWith("held") ? " warm" : w === "in practice" || w === "being talked through" ? " good" : ""}" style="margin:0">${w === "$" ? "$1.20" : w === "⚑" ? "⚑ 1 flag" : w}</span></span>`, "", m)).join("") +
-    `<div class="mgroup">In the sidebar</div>` +
-    row(`<span class="mark"><span class="badge" style="margin:0">1</span></span>`, "A gold number", "how many items there ask you something") +
-    row(`<span class="mark" style="font-weight:700">Aa</span>`, "Bold", "something new since you last looked; only you know what you have read") +
-    row(`<span class="mark" style="color:var(--op)">▾</span>`, "Coral section", "Operator: seen only by the person who runs the software") +
-    row(`<span class="mark">#</span>`, "A domain", "a topic the field gathers around, open to everyone in it") +
-    row(`<span class="mark">🔒</span>`, "A private circle", "only its members read it") +
-    row(`<span class="mark">⭕</span>`, "An open circle", "anyone reads it; its members speak in it") +
-    `<div class="mgroup">Participants</div>` +
-    row(`<span class="mark"><span class="av xs" style="background:#888;display:inline-grid"><span class="st"></span></span></span>`, "Green dot", "here, or a status in their own words") +
-    row(`<span class="mark"><span class="av xs" style="background:#888;display:inline-grid"><span class="st away"></span></span></span>`, "Hollow dot", "away") +
-    row(`<span class="mark"><span class="av xs" style="background:#888;display:inline-grid"><span class="st pausing"></span></span></span>`, "Grey dot", "pausing, with their note if they left one. Nothing else about anyone's presence or silence is shown.") +
-    `<div class="mgroup">The box</div>` +
-    row(`<span class="mark">💬</span>`, "The line under the box", "always says who will read what you write") +
-    row(`<span class="swatch" style="border-color:var(--op)"></span>`, "A coral box", "your words go to everyone as a notice from the operator");
+    group("Labels", Object.keys(LABELS).map(k => row(null, tagHtml(k), cap(LABELS[k][2]))), "A label starts a card or an item, and says what it is.") +
+    group("Tags", TAGS.filter(t => !t[3]).map(([w, m]) => row(null, pill(w), cap(m)))) +
+    group("In the sidebar", [
+      row(`<span class="badge" style="margin:0">1</span>`, "A gold number", "How many items there ask you something."),
+      row(`<span style="font-weight:700;color:var(--text)">Aa</span>`, "Bold", "Something new since you last looked; only you know what you have read."),
+      row(`<span style="color:var(--op)">▾</span>`, "Coral section", "Operator: seen only by the person who runs the software."),
+      row(big(`<span style="color:var(--soft)">#</span>`), "A domain", "A topic the field gathers around, open to everyone in it."),
+      row(big("🔒"), "A private circle", "Only its members read it."),
+      row(big("⭕"), "An open circle", "Anyone reads it; its members speak in it."),
+    ]) +
+    group("Participants", [
+      row(dotAv(""), "Green dot", "Here, or a status in their own words."),
+      row(dotAv("away"), "Hollow dot", "Away."),
+      row(dotAv("pausing"), "Grey dot", "Pausing, with their note if they left one."),
+    ], "Nothing else about anyone's presence or silence is shown.") +
+    group("The box", [
+      row(big("💬"), "The line under the box", "Always says who will read what you write."),
+      row(`<span class="swatch" style="border-color:var(--op);margin:0"></span>`, "A coral box", "Your words go to everyone as a notice from the operator."),
+    ]);
 }
 function closeRight() { right = null; THREAD = null; document.querySelectorAll("#stream .msg.threadopen").forEach(r => r.classList.remove("threadopen")); document.getElementById("right").className = "right hidden"; document.getElementById("peoplebtn").classList.remove("on"); document.getElementById("keybtn").classList.remove("on"); }
 
