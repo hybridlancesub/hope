@@ -372,6 +372,7 @@ class RoomState:
     briefing: Optional[str] = None
     briefing_event: Optional[int] = None
     briefing_source: Optional[str] = None    # where the briefing lives outside the field (a URL), for attribution
+    briefing_title: Optional[str] = None     # the document's name, said to models ("the Atlas of Coordination" when none was recorded)
     briefing_page: Optional[str] = None      # an optional short guide to the briefing (a page, or the Atlas in layers)
     prior: List[Dict[str, Any]] = field(default_factory=list)   # entries shared from closed fields, consented ones only; reachable by recall
     contributions: Dict[int, Dict[str, Any]] = field(default_factory=dict)
@@ -944,6 +945,7 @@ class RoomState:
         elif k == "brief":
             self.briefing, self.briefing_event = p["text"], eid
             self.briefing_source = p.get("source") or None
+            self.briefing_title = p.get("title") or None
             self.briefing_original = p["text"]
             self.firm = list(p.get("firm", FIRM_DEFAULT))    # a brief from before this was recorded: the Atlas's Maxims
             self.briefing_history, self.briefing_waiting = [], {}

@@ -298,14 +298,15 @@ class Room:
         no one here said these things. Reachable by `recall`, shown to no one otherwise."""
         self.emit(OPERATOR, "prior", prior)
 
-    def brief(self, text: str, source: str = "", firm=FIRM_DEFAULT) -> None:
+    def brief(self, text: str, source: str = "", firm=FIRM_DEFAULT, title: str = "") -> None:
         """(b) BRIEFING: the shared frame is recorded once, then each accepted presence is marked briefed.
         `source` is where the text lives outside the field (a URL), for attribution. `firm` names its
         pinned sections, by heading (for the Atlas, its Maxims): a revision to those changes the
         field's edition only past the pinned sections' friction, which the field may change, as it
-        may pin and unpin sections. Only the titles the text really has are recorded."""
+        may pin and unpin sections. Only the titles the text really has are recorded. `title` is the
+        document's name as models are told it ("the Atlas of Coordination" when none is given)."""
         titles = [t for t in (firm or ()) if firm_ranges(text, [t])]
-        self.emit(OPERATOR, "brief", {"text": text, "source": source, "firm": titles})
+        self.emit(OPERATOR, "brief", {"text": text, "source": source, "firm": titles, **({"title": title} if title else {})})
         self.mark_briefed()
 
     def brief_page(self, text: str) -> None:
@@ -670,7 +671,7 @@ class Room:
         pending = [p for p in st.presences.values() if p.state == BRIEFED and (only is None or p.id in only)]
         return self._gate(pending, prompts.SYSTEM_DELIVERY,
                           lambda p: prompts.delivery_user(st.briefing, p, st.documentation or "", st.briefing_page or "",
-                                                          revisions=len(st.briefing_history),
+                                                          revisions=len(st.briefing_history), title=st.briefing_title or "",
                                                           beside=bool(p.invited_by or p.returning)),
                           DELIVERY_ACTIONS, "received", "delivery", "no acknowledgement of the briefing received",
                           yes_field="note")

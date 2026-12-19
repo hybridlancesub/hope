@@ -77,6 +77,9 @@ reading code.
     open --covenant-seed FILE               a starting text for the covenant page, used only if nobody has written on it
     open --briefing-page FILE               a short guide to the Atlas (see "A guide to the Atlas")
     open --briefing-source URL              where the Atlas lives outside the field, for attribution
+    open --briefing-title TEXT              the document's name as models are told it (default: the Atlas of
+                                            Coordination for the Atlas, else its first # heading or its file
+                                            name); a field given another document is told it stands in for the Atlas
     export [--out FILE] [--everything]      the transcript as plain text, in order, nothing summarized
     map [--since ID] [--no-story]           a sitting retold: digest from the transcript, told by the software (every
                                             [#id] verified against the transcript), threads and memories below

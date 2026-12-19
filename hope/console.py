@@ -133,7 +133,7 @@ class Console:
 
     def __init__(self, room, rv=None, operator_key: str = "", invitation: str = "",
                  briefing: str = "", documentation: str = "",
-                 briefing_source: str = "", budget: Optional[float] = None,
+                 briefing_source: str = "", budget: Optional[float] = None, briefing_title: str = "",
                  covenant_seed: str = "",
                  briefing_page: str = "", viewer_dir: Optional[str] = None, faq: str = "", operator: str = "",
                  public_url: Optional[str] = None):
@@ -148,6 +148,7 @@ class Console:
         self.invitation, self.briefing = invitation, briefing
         self.documentation = documentation
         self.briefing_source = briefing_source
+        self.briefing_title = briefing_title
         self.budget = budget
         self.covenant_seed, self.briefing_page = covenant_seed, briefing_page
         self.faq = faq
@@ -226,7 +227,7 @@ class Console:
         if self.briefing_page and st.briefing_page is None:
             room.brief_page(self.briefing_page)
         if st.briefing is None and self.briefing:
-            room.brief(self.briefing, source=self.briefing_source)
+            room.brief(self.briefing, source=self.briefing_source, title=self.briefing_title)
         else:
             room.mark_briefed()
         self._say(f"briefing delivered: {room.run_delivery()}")
