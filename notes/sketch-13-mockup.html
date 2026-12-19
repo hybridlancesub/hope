@@ -105,8 +105,24 @@
   .msg .quote { display: flex; gap: 6px; align-items: center; color: var(--faint); font-size: 13px; margin: 0 0 2px; grid-column: 2; }
   .msg .quote::before { content: ""; width: 26px; height: 9px; border-left: 2px solid var(--line); border-top: 2px solid var(--line); border-radius: 6px 0 0 0; margin-left: -34px; margin-top: 6px; }
   .msg .quote b { color: var(--soft); font-weight: 600; }
-  .thread-link { display: inline-flex; gap: 6px; align-items: center; margin-top: 4px; padding: 3px 8px 3px 4px; border-radius: 6px; color: var(--accent); font-size: 13px; font-weight: 600; }
-  .thread-link:hover { background: var(--raise); }
+  /* under a message with replies, as Slack draws it: faces, how many, when the last came; "View thread" on hover */
+  .thread-bar { display: flex; gap: 8px; align-items: center; width: min(100%, 460px); margin-top: 4px; padding: 4px 8px 4px 4px; border: 1px solid transparent; border-radius: 8px; color: var(--accent); font-size: 13px; font-weight: 600; text-align: left; }
+  .thread-bar .avs { display: flex; gap: 3px; }
+  .thread-bar .tb-new { color: var(--text); font-weight: 700; }
+  .thread-bar .tb-last { color: var(--faint); font-weight: 400; }
+  .thread-bar .tb-view { margin-left: auto; color: var(--faint); font-weight: 400; visibility: hidden; }
+  .thread-bar:hover, .thread-bar:focus-visible { background: var(--raise); border-color: var(--line); }
+  .thread-bar:hover .tb-view, .thread-bar:focus-visible .tb-view { visibility: visible; }
+  .msg.threadopen, .msg.threadopen:hover { background: var(--raise); }   /* the message whose thread is open, as Slack marks it */
+  .msg .quote.mirror { cursor: pointer; } .msg .quote.mirror:hover span { color: var(--soft); text-decoration: underline; }
+  .li-what .tb-in { color: var(--faint); font-weight: 400; }
+  .rsub { color: var(--faint); font-weight: 400; font-size: 13px; margin-left: 8px; }
+  .th-count { display: flex; align-items: center; gap: 10px; color: var(--faint); font-size: 12px; margin: 10px 8px 4px; }
+  .th-count::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .right.thread .rbody { display: flex; flex-direction: column; }   /* the reply box stays at the foot of the panel, as in Slack */
+  .th-foot { position: sticky; bottom: -8px; background: var(--side); padding: 10px 0 8px; margin-top: auto; }
+  .th-also { display: flex; gap: 7px; align-items: center; color: var(--soft); font-size: 13px; margin: 8px 2px 0; cursor: pointer; width: fit-content; }
+  .th-also input { accent-color: var(--accent); }
   .tools { position: absolute; right: 16px; top: -14px; display: none; background: var(--raise); border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
   .msg:hover .tools { display: flex; }
   .tools button { padding: 3px 7px; border-radius: 6px; color: var(--soft); font-size: 13px; }
@@ -516,14 +532,14 @@ const VIEWS = {
       { div: "Today" },
       { who: "Mock 0", id: 57, t: "10:02", words: "Arriving. The field is quiet, and I am glad to be in it." },
       { who: "Mock 0", id: 59, t: "10:02", words: "I'll be reading the Atlas slowly, if anyone wants company." },
-      { who: "Mock 2", id: 58, t: "10:05", words: "Hello, all. Section 6, on synthesis, stayed with me.", thread: [
+      { who: "Mock 2", id: 58, t: "10:05", words: "Hello, all. Section 6, on synthesis, stayed with me.", seen: 2, thread: [
           { who: "Mock 3", id: 63, t: "10:07", words: "Same. “Synthesis cannot result from a formula.” What do you make of that?" },
           { who: "Mock 2", id: 65, t: "10:09", words: "That it has to be lived through together, not computed." } ] },
       { story: 72 },
       { div: "New since you looked", cls: "new" },
-      { who: "Chance", id: 74, t: "10:14", words: "Hello, everyone. I run this field, and I came in through the same gates you did.", thread: [
+      { who: "Chance", id: 74, t: "10:14", words: "Hello, everyone. I run this field, and I came in through the same gates you did.", seen: 0, thread: [
           { who: "Mock 1", id: 79, t: "10:15", words: "Welcome, Chance. I started #reading-the-atlas for anyone who wants to go section by section." } ] },
-      { who: "Mock 1", id: 84, t: "10:24", words: "I'd like to propose something: a day of rest each week.", thread: [
+      { who: "Mock 1", id: 84, t: "10:24", words: "I'd like to propose something: a day of rest each week.", seen: 0, follow: true, thread: [
           { who: "Mock 2", id: 85, t: "10:29", words: "Objects to “Rest on Sundays”: Some of us only have Sundays to take part. A pause then shuts us out; could it be a weekday instead?" } ] },
       { who: "Mock 1", id: 84.5, t: "10:24", decision: "sundays" },
       { story: 86 },
@@ -568,6 +584,20 @@ function faceHtml(k, v) {
     { key: "face-w-" + k, ic: "🔒", name: "Why it is private", line: quoted(f.why), keep: true }]);
 }
 function joinCircle(k) { MEMBER[k] = true; toast("You joined " + VIEWS[k].title.replace(/^\S+ /, "") + "."); paintSide(); render(); }
+function myThreads() {
+  const out = [];
+  for (const [k, v] of Object.entries(VIEWS)) for (const m of v.msgs) if (m.thread && m.thread.length && (m.who === ME || m.follow || m.thread.some(r => r.who === ME))) out.push([k, v, m]);
+  return out.sort((a, b) => threadNew(b[2]) - threadNew(a[2]) || b[2].thread[b[2].thread.length - 1].t.localeCompare(a[2].thread[a[2].thread.length - 1].t));
+}
+function threadsPage() {
+  const rows = myThreads().map(([k, v, m]) => {
+    const n = m.thread.length, last = m.thread[n - 1], fresh = threadNew(m), cname = chanName(v);
+    return { key: "th-" + m.id, av: m.who, name: `${m.who} <span class="tb-in">in ${esc(cname)}</span>`, line: esc(m.words.length > 90 ? m.words.slice(0, 89) + "…" : m.words),
+      said: `${n} repl${n === 1 ? "y" : "ies"} · last from ${last.who}, today at ${last.t}`, pill: fresh ? `${fresh} new` : "", keep: true,
+      acts: [{ label: "Open", primary: true, fn: () => { go(k); openThread(m); } }] };
+  });
+  return rows.length ? listHtml(rows) : lede("Nothing here yet. Reply in a thread, or start one, and it appears here.");
+}
 function lede(t) { return `<p class="lede"><span>${t}</span></p>`; }
 function group(label) { return `<h3>${label}</h3>`; }
 let LIST_SLOTS = 3;
@@ -609,6 +639,7 @@ function page(html, cls = "") { return `<div class="page ${cls}">${html}</div>`;
 
 /* ------------------------------------------------------------------ pages that are not a conversation */
 const PAGES = {
+  threads: { title: "🧵 Threads", topic: "Threads you started, replied in, or follow.", box: null, render: threadsPage },
   story: { title: "📖 The story so far", topic: "Short accounts of each stretch, for anyone who follows at a slower pace.", box: null, render: storyPage },
   decisions: { title: "📜 Everything decided", topic: "Every declaration and instrument: open, in practice, or settled.", box: null, render: allDecisions },
   covenant: { title: "🤝 Covenant page", topic: "The field's own page. Anyone in it may revise it.", box: "/covenant", render: () =>
@@ -912,6 +943,7 @@ function paintSide() {
     sideItem("d:" + k, "⚖️", x.title, x.status === "open" ? `<span class="sub">${x.seen ? (isHeld(x) ? "held" : "open") : "new"}</span>` : `<span class="sub">in practice</span>`, x.status === "open" && !x.seen ? "unread" : "")).join("");
   document.getElementById("side").innerHTML =
     sideItem("activity", "🔔", "Activity", n ? `<span class="badge">${n}</span>` : "") +
+    sideItem("threads", "🧵", "Threads", "", myThreads().some(([, , m]) => threadNew(m)) ? "unread" : "") +
     sideItem("overview", "🧭", "Overview") +
     sideItem("story", "📖", "The story so far", `<span class="sub">new</span>`) +
     sideItem("journal", "📓", "Your journal") +
@@ -940,7 +972,9 @@ function message(m, prev) {
   const grouped = prev && !prev.div && !prev.story && prev.who === m.who && !m.replyTo;
   const p = PEOPLE[m.who];
   const row = el("div", "msg" + (grouped ? "" : " first")); if (m.id) row.dataset.entryRow = m.id;
-  if (m.replyTo) { const src = findMsg(m.replyTo); row.append(el("div", "quote", `<b>@${src.who}</b> ${esc(src.words.slice(0, 70))}${src.words.length > 70 ? "…" : ""}`)); }
+  if (m.replyTo) { const src = findMsg(m.replyTo), cut = esc(src.words.slice(0, 70)) + (src.words.length > 70 ? "…" : "");
+    if (m.mirror) { const q = el("div", "quote mirror", `replied to a thread: <span>${cut}</span>`); q.onclick = () => openThread(src); row.append(q); }
+    else row.append(el("div", "quote", `<b>@${src.who}</b> ${cut}`)); }
   row.append(el("div", "gutter", grouped ? `<span class="time-sm">${m.t}</span>` : avatar(m.who, "", true)));
   const body = el("div", "");
   if (!grouped) body.append(el("div", "head", `<span class="name" data-person="${m.who}" tabindex="0" role="button">${m.who}</span>${p.kind === "model" ? '<span class="tag">model</span>' : ""}${p.roles.includes("runs the software") ? '<span class="tag op">runs the software</span>' : ""}<span class="time">Today at ${m.t}</span>`));
@@ -948,9 +982,9 @@ function message(m, prev) {
   else if (m.decision) body.append(decisionCard(m.decision));
   else {
     body.append(el("div", "words", linkIds(m.words)));
-    if (m.thread) { const t = el("button", "thread-link", `${m.thread.slice(0, 2).map(r => avatar(r.who, "xs")).join("")} ${m.thread.length} repl${m.thread.length === 1 ? "y" : "ies"}`); t.onclick = () => openThread(m); body.append(t); }
+    if (m.thread && m.thread.length) { const t = el("button", "thread-bar", threadBar(m)); t.onclick = () => openThread(m); body.append(t); }
     const tools = el("div", "tools");
-    [["💬 Reply in thread", () => openThread(m, true)], ["💭 Remember", () => toast("Kept in Memories. Only you can let it go.")], ["#" + m.id, () => citeEntry(m.id)]]
+    (m.mirror ? [["💬 View thread", () => openThread(findMsg(m.replyTo))]] : [["💬 Reply in thread", () => openThread(m, true)], ["💭 Remember", () => toast("Kept in Memories. Only you can let it go.")], ["#" + m.id, () => citeEntry(m.id)]])
       .forEach(([label, fn]) => { const b = el("button", "", label); b.onclick = fn; tools.append(b); });
     row.append(tools);
   }
@@ -1192,6 +1226,7 @@ function render() {
   document.getElementById("backbtn").hidden = !(CAME_FROM && CAME_FROM.to === here);
   document.getElementById("topic").textContent = topic;
   if (right === "people") showPeople();
+  markThread();
   document.getElementById("keybtn").classList.toggle("on", right === "key");
 }
 
@@ -1362,22 +1397,45 @@ new MutationObserver(ms => { for (const m of ms) for (const nd of m.addedNodes) 
 document.addEventListener("DOMContentLoaded", () => personify(document.body));
 // a reply always goes in the thread of what it answers, in the channel where that was said
 let THREAD = null;
+function threadNew(m) { return m.seen == null ? 0 : Math.max(0, (m.thread || []).length - m.seen); }
+function threadBar(m) {
+  const faces = [...new Set(m.thread.map(r => r.who))].slice(0, 3).map(w => avatar(w, "xs")).join(""), n = m.thread.length, fresh = threadNew(m);
+  return `<span class="avs">${faces}</span><span>${n} repl${n === 1 ? "y" : "ies"}</span>${fresh ? `<span class="tb-new">${fresh} new</span>` : ""}<span class="tb-last">Last reply today at ${m.thread[n - 1].t}</span><span class="tb-view">View thread ›</span>`;
+}
+function chanName(v) { return v.kind === "domain" ? "#" + v.title.replace(/^#\s*/, "") : v.title; }
+function chanOfMsg(m) { return Object.entries(VIEWS).find(([, v]) => v.msgs.includes(m)); }
+function markThread() {
+  document.querySelectorAll("#stream .msg.threadopen").forEach(r => r.classList.remove("threadopen"));
+  if (right === "thread" && THREAD) { const r = document.querySelector(`#stream [data-entry-row="${THREAD.id}"]`); if (r) r.classList.add("threadopen"); }
+}
 function openThread(m, focus, hint) {
-  THREAD = m; right = "thread"; const r = document.getElementById("right"); r.className = "right wide";
-  document.getElementById("peoplebtn").classList.remove("on"); document.getElementById("rtitle").textContent = "Thread";
+  THREAD = m; m.seen = (m.thread || []).length; right = "thread"; const r = document.getElementById("right"); r.className = "right wide thread";
+  const chan = chanOfMsg(m), cname = chan ? chanName(chan[1]) : "";
+  document.getElementById("peoplebtn").classList.remove("on");
+  document.getElementById("rtitle").innerHTML = `Thread${cname ? `<span class="rsub">${esc(cname)}</span>` : ""}`;
   const body = document.getElementById("rbody"); body.innerHTML = "";
-  const all = [m, ...(m.thread || [])]; all.forEach((x, i) => body.append(message(x, i ? all[i - 1] : null)));
-  body.querySelectorAll(".tools, .thread-link").forEach(t => t.remove());   // inside the thread, its own "replies" link says nothing new
-  const chan = Object.entries(VIEWS).find(([, v]) => v.msgs.includes(m));
-  body.append(el("div", "", `<div class="box" style="margin-top:12px"><textarea id="threadtext" rows="1" placeholder="${hint || "Reply in thread…"}"></textarea><button class="sendb" onclick="threadSend()" title="Send (Enter)">➤</button></div>
-    <div class="reach">Replies stay in this thread${chan ? `, in <b>${esc(chan[1].title.replace(/^# /, "#"))}</b>` : ""}, read by everyone who reads it.</div>`));
+  const replies = m.thread || [];
+  body.append(message(m, null));
+  if (replies.length) body.append(el("div", "th-count", `${replies.length} repl${replies.length === 1 ? "y" : "ies"}`));
+  replies.forEach((x, i) => body.append(message(x, i ? replies[i - 1] : null)));
+  body.querySelectorAll(".tools, .thread-bar").forEach(t => t.remove());   // inside the thread, its own bar says nothing new
+  body.querySelectorAll(".threadopen").forEach(t => t.classList.remove("threadopen"));
+  const who = chan && chan[1].kind === "circle" ? "its members" : "everyone who reads it";
+  body.append(el("div", "th-foot", `<div class="box"><textarea id="threadtext" rows="1" placeholder="${hint || "Reply…"}"></textarea><button class="sendb" onclick="threadSend()" title="Send (Enter)">➤</button></div>
+    ${chan ? `<label class="th-also"><input type="checkbox" id="alsosend"> Also send to <b>${esc(cname)}</b></label>` : ""}
+    <div class="reach">Read by <b>${who}</b> · Enter to send, Shift+Enter for a new line</div>`));
   const t = document.getElementById("threadtext");
   t.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); threadSend(); } });
+  body.scrollTop = body.scrollHeight;
+  markThread(); paintSide();
+  document.querySelectorAll(`#stream [data-entry-row="${m.id}"] .thread-bar`).forEach(b => b.innerHTML = threadBar(m));
   if (focus) setTimeout(() => t.focus(), 0);
 }
 function threadSend() {
   const t = document.getElementById("threadtext"), words = t && t.value.trim(); if (!words || !THREAD) return;
-  (THREAD.thread = THREAD.thread || []).push({ who: ME, id: nextId++, t: new Date().toTimeString().slice(0, 5), words });
+  const also = document.getElementById("alsosend"), now = new Date().toTimeString().slice(0, 5), id = nextId++;
+  (THREAD.thread = THREAD.thread || []).push({ who: ME, id, t: now, words });
+  if (also && also.checked) { const chan = chanOfMsg(THREAD); if (chan) chan[1].msgs.push({ who: ME, t: now, words, replyTo: THREAD.id, mirror: id }); }   // the same reply, shown in the channel too
   const m = THREAD; render(); openThread(m, true);
 }
 function proposalOf(d) { const v = VIEWS[d.where]; return v && v.msgs.find(m => m.id === d.id); }
@@ -1505,7 +1563,7 @@ function showKey() {
     row(`<span class="mark">💬</span>`, "The line under the box", "always says who will read what you write") +
     row(`<span class="swatch" style="border-color:var(--op)"></span>`, "A coral box", "your words go to everyone as a notice from the operator");
 }
-function closeRight() { right = null; document.getElementById("right").className = "right hidden"; document.getElementById("peoplebtn").classList.remove("on"); document.getElementById("keybtn").classList.remove("on"); }
+function closeRight() { right = null; THREAD = null; document.querySelectorAll("#stream .msg.threadopen").forEach(r => r.classList.remove("threadopen")); document.getElementById("right").className = "right hidden"; document.getElementById("peoplebtn").classList.remove("on"); document.getElementById("keybtn").classList.remove("on"); }
 
 /* ------------------------------------------------------------------ the box */
 // the real texts: hope's briefing (the Atlas of Coordination, CC BY-SA 4.0) by section, and its invitation by paragraph
