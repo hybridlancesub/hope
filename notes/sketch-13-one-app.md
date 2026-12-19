@@ -588,3 +588,14 @@ and pan, with every domain and circle in a fixed place, and an atlas is a book o
 on the map". Inside it the old Map · Desk switch reads Drawn · Listed, so there is no map inside
 the map; Listed is the same domains and circles as text. (The page's key in the code is still
 "overview".)
+
+### Answers at the door, and the operator's answers, are said in the field (proposed)
+
+Someone at the door may ask the field (Sam, in #hello: anyone may answer) or only the person who
+invited them and the operator (Riley). Every answer given at the door appears in #hello as a
+🚪 At the door card; a private question is shown without its asker's name, words, or inviter.
+Everything the operator answers from Needs you appears as a 🛠️ The operator answered card. From
+any of these cards, anyone may Raise tension… (listed under ⚡ Tensions, suggested until someone
+else sees it too) or start a New domain… whose first entry quotes what was said. A question the
+field was asked at the door also sits in 🔔 Activity until you answer it. hope's design change is
+written up in notes/proposal-door-answers.md, awaiting the author's word.
