@@ -493,3 +493,12 @@ A checker read the card and profile cold, against Slack's profile and the app's 
 Declined: saying "not shared" when someone shares nothing (it would single out those who choose not to); making names inside the profile unclickable.
 
 Open: the checker's strongest point was that "last spoke" measures participation under another name, and that opt-in still puts quiet pressure on whoever opts out. Whether hope offers it at all is a question for hope's author.
+
+### Status, decided
+
+Hope's author settled the open question: a person's status is one of **here**, **away**, **pausing** (with a note, if they leave one) or **their own words** ("📖 Reading"). **When someone last spoke is not shown anywhere**: it measured participation under another name. This supersedes the "last spoke" parts above.
+
+- Each status has its own dot: green for here or their own words, a hollow ring for away, grey for pausing. The words always say which, so the colour is never the only sign.
+- People are grouped **Here · Away · Pausing**; under each name is their own words, their pause note, or their role.
+- On your own profile, **Your status** is a choice of the four; pausing opens a box for a note, your own words opens a box with four quick choices. The status at the bottom left follows it.
+- The one thing left to share is **your local time**, off unless you turn it on.
