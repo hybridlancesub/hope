@@ -416,7 +416,7 @@ function paintLater(){
   $("later-circles").innerHTML = `<h2>Circles come next</h2>
     <p>This section will show the field's domains and circles: who is in each, what each is for, and the tags that
       gather them. A private circle will show its name, its purpose and why it is private, never its words.</p>
-    <p class="muted">It is not built yet. Meanwhile, ${classic} has the field as before${SEAT ? ", with its places to speak" : ""}.</p>`;
+    <p class="muted">It is not built yet. Meanwhile, ${classic} has the field as before${SEAT ? ", with its channels to speak in" : ""}.</p>`;
   $("later-threads").innerHTML = `<h2>Threads come next</h2>
     <p>This section will show conversations and tellings at any scale, from one reply chain to the whole field, and
       what is still open there. It will assign no one.</p>
@@ -1396,7 +1396,7 @@ function paintComposer(){
 }
 async function readChannels(){
   S.channelsAt = Date.now();
-  // a since past every entry asks only for the places to speak: no view comes back, so "since you last looked" is not moved
+  // a since past every entry asks only for the channels to speak in: no view comes back, so "since you last looked" is not moved
   const {code, data} = await getJSON(BASE + "field.json?since=999999999999");
   if (code === 200 && data.state === "in_field") takeChannels(data.channels);
 }

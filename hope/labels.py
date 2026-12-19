@@ -41,7 +41,7 @@ def near(a: str, b: str) -> bool:
 
 # -- domains nest, by name ---------------------------------------------------------------
 # "timing / clocks" is the domain "clocks" inside "timing". A path is its normalised segments
-# joined by "/", so "Timing/Clocks" and "timing / clock" are one place; the root, the field
+# joined by "/", so "Timing/Clocks" and "timing / clock" are one domain; the root, the field
 # itself, is "". Domains flow down, as folders do: what is in "timing / clocks" is also in
 # "timing", and what belongs to "timing" (its covenant page, following it) reaches all of it.
 

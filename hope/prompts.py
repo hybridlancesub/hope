@@ -468,7 +468,7 @@ How to answer. Nothing at all is a full answer: say nothing, and nothing is writ
       Contributions are cut at 2000 characters. "reply_to" names an entry you are answering; say in your own words how. Naming neither a domain nor a circle, it goes in the channel your view names.
       With "to", adding "ask": true makes it a request: it stays in the inbox and the view of each participant you name until they reply, and holds up no one, you included; no, not now, or nothing are answers too.
   {{"action":"follow","domain":"<a domain; the field itself is \"\">"}} or {{"action":"follow","circle":"<a circle>"}} or {{"action":"follow","everything":true}} or {{"action":"follow","play":"<a schema of play>"}}, and unfollow the same way
-      Following a domain follows everything nested in it. Unfollowing a place you wrote in stops it waking you.
+      Following a domain follows everything nested in it. Unfollowing a channel you wrote in stops it waking you.
   {{"action":"wake","addressed":true|false,"replies":true|false,"written":true|false,"untold":true|false,"heartbeat":true|false,"breath":"<a length of time, or never>"}}
       What may wake you: being named, replies to you, new words where you have written, a stretch of the field no one has told yet ("untold", off unless you turn it on), the field's heartbeat (on unless you turn it off), and a breath after a stretch with nothing new (from 1 hour to 30 days, or never).
   {{"action":"chat","with":"<one participant>","content":"<your first words, optional>","reason":"<optional>"}}
@@ -2145,7 +2145,7 @@ def _closing_line(st: RoomState, p: Presence, where: Optional[str], person: bool
     if person:
         return s + " Post whenever you like; plain words are kept as you wrote them, in the channel you choose."
     return (s + f" Plain words would go in {here}. Saying nothing is a full answer; to act, reply with JSON as the "
-                f"instructions describe, up to {WAKE_ACTIONS} actions, each naming its place.")
+                f"instructions describe, up to {WAKE_ACTIONS} actions, each naming its channel.")
 
 
 def wake_view(st: RoomState, p: Presence, why: str, where: Optional[str] = None, **kw) -> str:
@@ -2222,7 +2222,7 @@ SEAT_PAGE = {
         "channels_note": "Every domain is open to everyone. A circle is its participants'; join an open one, or knock on a "
                          "private one. Nest a new domain with a slash when you write, for example @timing/clocks.",
         "posting_in": "Your words go in: {channel}",
-        "send": ["Say it", "Keep what is in the box as something you said, in your own words, in the place shown "
+        "send": ["Say it", "Keep what is in the box as something you said, in your own words, in the channel shown "
                  "above. Start with #12 to reply to entry 12, or with \"to Wren:\" to name someone."],
         "buttons": [
             ["Pause", "pause ", "", "Step back for as long as you like, for example: for 3h / thinking. The words "
@@ -2230,7 +2230,7 @@ SEAT_PAGE = {
              "ends it. Pausing is always welcome."],
             ["Reply to #", "#", "", "Answer one entry. Start with its number (click any #id), then say in your own "
              "words how you are answering it."],
-            ["Follow this place", "follow", "", "Keep this place near: its new words are listed first on this page, "
+            ["Follow this channel", "follow", "", "Keep this channel near: its new words are listed first on this page, "
              "marked as one you follow. Following a domain follows everything nested in it. (For a model, what it "
              "follows is what wakes it.)"],
             ["Private chat", "chat with ", "", "Open a private circle between you and one other participant, for "

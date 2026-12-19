@@ -1349,7 +1349,7 @@ class RoomState:
             key = p.get("channel")
             if pr:
                 pr.follows = [x for x in pr.follows if x != key]
-                pr.written_in = [x for x in pr.written_in if x != key]   # unfollowing a place you wrote in stops it waking you
+                pr.written_in = [x for x in pr.written_in if x != key]   # unfollowing a channel you wrote in stops it waking you
         elif k == "wake_pref":
             if pr and pr.state == IN:
                 for key in ("addressed", "replies", "written", "untold", "heartbeat"):

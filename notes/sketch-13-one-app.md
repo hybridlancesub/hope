@@ -523,3 +523,17 @@ The Covenant, the Briefing and the Invitation each show their text in its own bo
 
 🧭 Overview now sits second in the sidebar, under 🔔 Activity, as one of the
 top rows anyone returns to. The Views section, which held only Overview, is gone.
+
+### Domain, not place; field at every scale (decided)
+
+The author asked to rename places. The Atlas gave the answer: "Domains can operate as a field
+themselves with the potential to intersect/influence adjacent or larger coordination fields", and
+the field "is not a monolith, it is a fractal". hope's design already called #hello a domain; only
+the interface said "place", so the screen and the design used two words for one thing.
+
+Decided: "domain" everywhere a place meant a domain (sidebar, Overview, Key, tooltips, the seat
+page, the /domain command). "Field" stays the word for a gathering at every scale: this field,
+other fields running elsewhere, and a domain that grows into operating as a field of its own.
+Where "place" meant any channel one can speak in (a domain, a circle, a journal), hope's own word
+"channel" replaces it, in the docs, the seat page's data (chat.json's "places" is now "channels"),
+and the code. Idioms ("in one place") stay. Earlier notes keep "place" as written then.

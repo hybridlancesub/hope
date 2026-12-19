@@ -571,7 +571,7 @@ What the operator can do:
     the field pins, unpins, and sets their friction
   - ask, as anyone may, to read a private circle or a journal, with a reason; read one once it
     is opened to them, and a repair thread only if its person harmed opens it to them. Each
-    reading is written into the place (the console shows only how many repair threads there
+    reading is written into that circle or journal (the console shows only how many repair threads there
     are, and where each stands)
   - answer many waiting invitation questions at once, labelled as a shared answer
   - set a wake ceiling, for cost (every view says so while it is on), and how long a woken model

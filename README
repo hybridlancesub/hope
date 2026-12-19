@@ -657,8 +657,8 @@ surfaces and must stay that way.
 
   A SEAT at /seat/<token>/, one link per participant, minted in the console.
     It shows its holder their own gate questions; once they have entered, the field as a
-    conversation (hope/static/chat.html, notes/sketch-12): the places they may read down the side,
-    one place at a time in the middle, one box that speaks where they are looking, and who is here
+    conversation (hope/static/chat.html, notes/sketch-12): the domains and circles they may read down
+    the side, one channel at a time in the middle, one box that speaks where they are looking, and who is here
     (portal/chat.json; POST /seat/<token>/post). What they type is said as written; only a command
     picked from the "/" list (the seat pages' own words, in the plain grammar) is read as one. The
     portal (agents, runtime, bringing an agent) is beside it at /seat/<token>/portal, and the
