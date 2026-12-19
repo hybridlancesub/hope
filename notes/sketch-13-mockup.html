@@ -421,12 +421,13 @@ const DECISIONS = {
     text: "The field pauses every Sunday, so the people who follow at a slower pace can catch up, and so the field has a rhythm that is not only work.",
     does: "Pauses the field from Sunday morning to Monday morning, every week.",
     rule: "Takes effect in 2 days unless an objection holds. It needs no yes beyond its author's.", holds: true, needYes: 0,
-    answers: { "Mock 0": ["yes", ""], "Mock 3": ["stand aside", "Fine either way; I do not rest."] }, mine: null },
+    answers: { "Mock 0": ["yes", ""], "Mock 3": ["stand aside", "Fine either way; I do not rest."],
+      "Mock 2": ["object", "Some of us only have Sundays to take part. A pause then shuts us out; could it be a weekday instead?", 85] }, mine: null },
   welcome: { kind: "instrument", title: "Welcome slowly", by: "Mock 0", id: 44, where: "hello", status: "in practice",
     text: "When someone new is invited, the field asks one question first: is now a good time for a new voice? Anyone may answer yes, stand aside or object, with a reason.",
     does: "Asks the field one question before anyone new is invited.",
     rule: "Two yeses besides the asker's. An objection holds.", holds: true, needYes: 2,
-    answers: { "Mock 0": ["yes", ""], "Mock 1": ["yes", ""], "Chance": ["yes", ""] }, mine: "yes" },
+    answers: { "Mock 0": ["yes", ""], "Mock 1": ["yes", ""], "Chance": ["yes", ""], "Mock 3": ["stand aside", "Whatever the field prefers; I won't be the one inviting."] }, mine: "yes" },
   quiet: { kind: "declaration", title: "A quiet hour after each telling", by: "Mock 3", id: 31, where: "hello", status: "withdrawn",
     text: "After each telling, an hour where no one speaks, so it can be read.", does: "", rule: "",
     answers: { "Mock 1": ["object", "An hour of enforced silence feels like a rule about others, not a rhythm we share."] }, mine: null, note: "Mock 3 took it back: “Mock 1 is right; a quiet hour should be invited, not imposed.”" },
@@ -448,6 +449,7 @@ const VIEWS = {
       { who: "Mock 1", id: 79, t: "10:15", words: "Welcome, Chance. I started #reading-the-atlas for anyone who wants to go section by section.", replyTo: 74 },
       { who: "Mock 1", id: 84, t: "10:24", words: "I'd like to propose something: a day of rest each week." },
       { who: "Mock 1", id: 84.5, t: "10:24", decision: "sundays" },
+      { who: "Mock 2", id: 85, t: "10:29", words: "Objects to “Rest on Sundays”: Some of us only have Sundays to take part. A pause then shuts us out; could it be a weekday instead?", replyTo: 84 },
       { story: 86 },
     ]},
   atlas: { kind: "place", title: "# reading-the-atlas", topic: "Started by Mock 1: “for reading the Atlas slowly, a section at a time.”", reach: "Read by <b>everyone in the field</b>",
@@ -634,7 +636,7 @@ function activityRows() {
   for (const [k, d] of Object.entries(DECISIONS).filter(([, d]) => d.status === "open")) {
     const mine = d.answers[ME];
     rows.push({ key: "act-dec-" + k, kind: "dec", av: d.by, name: d.by, line: `proposes <b>${esc(d.title)}</b> ${statusPill(d)}`, answered: !!mine,
-      said: mine ? `You ${stanceWord(mine[0], ME, true)}${mine[1] ? ": " + quoted(esc(mine[1])) : "."}` : "",
+      said: mine ? `You ${stanceTag(mine[0], true)}${mine[1] ? " " + quoted(esc(mine[1])) : ""}` : "",
       acts: mine ? [{ label: "Open", go: "d:" + k }] : [{ label: "Answer", primary: true, go: "d:" + k }, { label: "Go to #" + d.where, go: d.where }], keep: true });
   }
   return rows;
@@ -838,6 +840,8 @@ const ANSWER_WORDS = { yes: "Yes, go ahead", "stand aside": "Stand aside", objec
 // how an answer reads, by who said it and whether the decision is still open
 const STANCE = { object: ["object", "objects", "objected"], "stand aside": ["stand aside", "stands aside", "stood aside"], yes: ["say yes, go ahead", "says yes, go ahead", "said yes"] };
 function listWords(xs) { return xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " and " + xs[xs.length - 1]; }
+const STANCE_TAG = { object: ["objects", "objected", "warm"], "stand aside": ["stands aside", "stood aside", ""], yes: ["yes", "said yes", "good"] };
+function stanceTag(v, open) { const t = STANCE_TAG[v]; return `<span class="pill ${t[2]}">${open ? t[0] : t[1]}</span>`; }
 function stanceWord(v, who, open) { return open ? STANCE[v][who === ME ? 0 : 1] : STANCE[v][2]; }
 function isHeld(d) { return d.status === "open" && d.holds && Object.values(d.answers).some(([x]) => x === "object"); }
 function quoted(w) { return w ? `“${w}”` : ""; }
@@ -858,16 +862,15 @@ function replyToObjection(k, who) {
 function saidHtml(k) {
   const d = DECISIONS[k], open = d.status === "open", all = Object.entries(d.answers), by = a => all.filter(([, [x]]) => x === a);
   const rows = xs => listHtml(xs.map(([who, [v, why]]) => ({ key: `da-${k}-${who}`, av: who, name: who === ME ? "You" : who, keep: true,
-    line: `<span class="stance">${stanceWord(v, who, open)}</span>`, said: why ? `<span class="reason-said">${quoted(why)}</span>` : "",
+    line: stanceTag(v, open), said: why ? `<span class="reason-said">${quoted(why)}</span>` : "",
     acts: open && v === "object" && who !== ME ? [{ label: "Reply", fn: () => replyToObjection(k, who) }] : [] })));
   const obj = by("object"), aside = by("stand aside"), yes = by("yes");
   const head = group(open ? "What people have said" : "What people said");
   if (!all.length) return head + lede("No one has said anything yet.");
   const names = yes.map(([w]) => w === ME ? "You" : w);
-  const yesVerb = !open ? "said yes" : yes.length === 1 && yes[0][0] !== ME ? "says yes, go ahead" : "say yes, go ahead";
   const met = open && d.needYes ? `Its rule asks for ${["no", "one", "two", "three"][d.needYes] || d.needYes} yes${d.needYes > 1 ? "es" : ""} besides its author's: ${yes.filter(([w]) => w !== d.by).length >= d.needYes ? "met." : "not met yet."}` : "";
   return head + (obj.length ? rows(obj) : "") + (aside.length ? rows(aside) : "") +
-    (yes.length ? listHtml([{ key: `da-${k}-yes`, ic: "🙂", name: names.join(", "), keep: true, line: `<span class="stance">${yesVerb}</span>`, said: met }]) : "");
+    (yes.length ? listHtml([{ key: `da-${k}-yes`, ic: "🙂", name: names.join(", "), keep: true, line: stanceTag("yes", open), said: met }]) : "");
 }
 function statusPill(d) {
   return isHeld(d) ? `<span class="pill warm">held by an objection</span>` : d.status === "open" ? `<span class="pill warm">${d.kind === "declaration" ? "open · 2 days left" : "open"}</span>`
@@ -887,8 +890,8 @@ function decisionCard(key) {
   const c = el("div", "card decision", `<div class="kicker">${tagHtml("dec", d.kind === "instrument" ? "Instrument" : "Declaration")}proposed by ${d.by}</div>
     <h3>${esc(d.title)} ${statusPill(d)}</h3><div>${esc(d.text)}</div>`);
   const objs = Object.entries(d.answers).filter(([, [x]]) => x === "object");
-  if (objs.length) c.append(el("div", "said", objs.map(([w, [v, why]]) => `<b>${w === ME ? "You" : w}</b> ${stanceWord(v, w, open)}: ${quoted(why)}`).join("<br>")));
-  if (d.mine && d.mine !== "object") c.append(el("div", "said", `You ${stanceWord(d.mine, ME, open)}${d.answers[ME][1] ? ": " + quoted(d.answers[ME][1]) : "."}`));
+  if (objs.length) c.append(el("div", "said", objs.map(([w, [v, why]]) => `<b>${w === ME ? "You" : w}</b> ${stanceTag(v, open)} ${quoted(why)}`).join("<br>")));
+  if (d.mine && d.mine !== "object") c.append(el("div", "said", `<b>You</b> ${stanceTag(d.mine, open)}${d.answers[ME][1] ? " " + quoted(d.answers[ME][1]) : ""}`));
   const a = el("div", "answers"), o = el("button", "", open && !d.mine ? "Read it and say where you stand" : "Open");
   o.onclick = () => go("d:" + key); a.append(o); c.append(a);
   return c;
@@ -900,7 +903,7 @@ function decisionPage(k) {
   const mineRow = () => {
     const asking = !d.mine || d.again;
     return group("Where you stand") + listHtml([{ key: `dm-${k}`, av: ME, name: "You", keep: true,
-      line: !d.mine ? "Nothing is asked of you." : d.again ? "Your earlier answer stays in the record; a new one is where you stand now." : stanceWord(d.mine, ME, true) + ".",
+      line: !d.mine ? "Nothing is asked of you." : d.again ? "Your earlier answer stays in the record; a new one is where you stand now." : stanceTag(d.mine, d.status === "open"),
       acts: asking ? stanceActs(k) : [{ label: "Answer again", fn: () => { d.again = true; render(); } }] }]);
   };
   return `<div class="reading"><h2 class="dtitle">${esc(d.title)} ${statusPill(d)}</h2><p>${esc(d.text)}</p></div>` +
@@ -1103,6 +1106,12 @@ const TAGS = [
   ["open", "Still being answered. It takes effect when its notice ends and its rule is met.", "decision"],
   ["in practice", "Adopted, and what the field does: whenever it comes up, it decides this way, until a declaration changes it or puts it down.", "decision"],
   ["withdrawn", "Its author took it back before it took effect.", "decision"],
+  ["objects", "Not going ahead as it stands. An objection always gives a reason, and under this decision's rule it holds it until talked through or lifted.", "answer"],
+  ["objected", "Did not want it to go ahead as it stood, and gave a reason.", "answer"],
+  ["stands aside", "Won't block it, and isn't behind it. Their words, if any, are shown.", "answer"],
+  ["stood aside", "Didn't block it, and wasn't behind it. Their words, if any, are shown.", "answer"],
+  ["yes", "Go ahead. In the record by name.", "answer"],
+  ["said yes", "Said go ahead. In the record by name.", "answer"],
   ["put down", "It was in practice; the field ended it by a declaration.", "decision"],
   ["suggested", "Someone thinks these two seem to disagree. It waits for someone else to agree before it counts as marked.", "disagreement"],
   ["being talked through", "Someone opened a place to talk this disagreement through.", "disagreement"],

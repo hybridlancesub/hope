@@ -442,3 +442,9 @@ Kept: **A**, because it is the app's own pattern for an action that asks before 
 - A list's action column now has as many slots as its busiest row, so a lone button sits at the right edge, as on every other list.
 
 Declined: a second Knock entry in the bottom bar (B), since two ways to the same action is more to learn; and C's always-open form, which asks before the reader has seen why the circle is private.
+
+## Answers as tags
+
+Each answer on a decision now shows as a tag beside the name, not plain words: **objects** (gold), **stands aside** (grey), **yes** (green), or objected / stood aside / said yes once a decision has settled. The words still carry the meaning; colour only helps the eye, and each tag explains itself on hover and in the Key. Reasons stay first and in full under the name, and objections still come first, then stand-asides, then the yeses on one line. The same tags appear on the decision's card in the conversation, on Activity, and under Where you stand.
+
+The samples now show every kind: Mock 2 objects to Rest on Sundays with a reason (so it is held, and the objection is said in #hello as entry #85), Mock 3 stands aside on it and on Welcome slowly with words, and A quiet hour shows a settled objection.
