@@ -579,3 +579,12 @@ Every domain and circle has 🧭 Map in its header. It opens the Overview in the
 that domain or circle chosen, and the Overview's header then offers the way back ("← #hello",
 "← 🔒 garden"). Opening anything else from the map gives "← Overview" as before, so the two
 can be walked back and forth. Decisions keep their own "Where it reaches · Show on the map".
+
+### Map, not Overview (decided)
+
+The page was called Overview while every way to it said "map". It is a map: a drawing to zoom
+and pan, with every domain and circle in a fixed place, and an atlas is a book of maps. Now
+🗺️ Map in the sidebar, its title, "← Map", the 🗺️ Map button on domains and circles, and "Show
+on the map". Inside it the old Map · Desk switch reads Drawn · Listed, so there is no map inside
+the map; Listed is the same domains and circles as text. (The page's key in the code is still
+"overview".)
