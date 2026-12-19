@@ -518,3 +518,8 @@ Hope's author answered the open question about unnamed yeses: consent needs the 
 ### The field's documents read like .md files
 
 The Covenant, the Briefing and the Invitation each show their text in its own box, the way GitHub shows a README: a header bar with the file's name (📄 covenant.md, atlas-of-coordination.md, invitation.md), which version it is and by whom, and on the right the edition switch (the field's edition / the original; as it is sent now / as first sent). Below it the text as an editor shows a .md file: a monospace font, numbered lines in a gutter, a blank line between paragraphs, headings marked `##` in blue, long lines wrapped under their own number, and the line under the pointer lit. The briefing's contents sit in a strip between the header and the text; revised words stay marked in place. The Covenant page now opens with a **Revise the page** row, like the other two, and keeps its earlier versions below the box.
+
+### Overview at the top
+
+🧭 Overview now sits second in the sidebar, under 🔔 Activity, as one of the
+top rows anyone returns to. The Views section, which held only Overview, is gone.
