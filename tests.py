@@ -2677,6 +2677,15 @@ class ChannelTest(unittest.TestCase):
         self.assertFalse(st.in_channel(inner, "d:"), "the root holds only what was written without a domain")
         self.assertTrue(st.in_channel(root, "d:"))
 
+    def test_the_commons_is_the_root_by_name_and_never_a_domain_of_its_own(self):
+        here = self.say(self.a, "Said in the commons, by name.", domain="Commons")
+        under = self.say(self.b, "Timing, reached through the commons.", domain="#commons / timing")
+        st = self.st()
+        self.assertTrue(st.in_channel(here, "d:"), "writing under commons is writing in the root")
+        self.assertTrue(st.in_channel(under, "d:timing"), "commons / timing is timing")
+        self.assertNotIn("common", st.tree(), "no domain called commons beside the root")
+        self.assertNotIn("commons", st.tree())
+
     def test_the_tree_keeps_each_domain_as_it_was_first_written(self):
         self.say(self.a, "One.", domain="Timing / Clocks")
         self.say(self.b, "Two.", domain="timing / clock / patience")
@@ -8071,7 +8080,7 @@ class PortalTest(unittest.TestCase):
         self.assertEqual([(x["entry"], x["by"], x["new"]) for x in mine], [(rq, "mock-0", True)])
         self.assertEqual(mine[0]["answer"]["template"], {"action": "contribute", "reply_to": rq, "content": "", "channel": "d:"},
                          "answered where it was asked")
-        self.assertEqual(mine[0]["answer"]["where"], "the field")
+        self.assertEqual(mine[0]["answer"]["where"], "the commons")
         self.assertEqual(self.inbox("mock-0")["items"], [], "nothing waits on whoever asked")
         self.assertEqual(self.inbox("mock-2")["items"], [], "nor on anyone it does not name")
         self.post("mock-0", action="contribute", content="Model 0, would you look too?", to=["model-0"], ask=True)

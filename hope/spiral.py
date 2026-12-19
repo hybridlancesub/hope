@@ -61,7 +61,7 @@ def tree_data(st: RoomState, pid: Optional[str]) -> Dict[str, Any]:
                 kind = "circle"
             else:
                 pth = key[2:]
-                title = st.domain_display(pth) if pth else "the field itself"
+                title = st.domain_display(pth) if pth else "the commons"
                 parent = ("d:" + "/".join(pth.split("/")[:-1])) if pth else None
                 kind = "domain" if pth else "root"
             branches[key] = {"key": key, "title": title, "kind": kind, "parent": parent, "entries": 0, "voices": {},

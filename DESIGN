@@ -81,7 +81,12 @@ The field is one conversation in many channels.
   Domains     A domain is a topic, and every domain has a channel, open to every participant and
               never private. Domains emerge from use: writing under a new name begins one. They
               nest by name, as folders do: "timing / clocks" is inside "timing", and what is
-              written there is in "timing" too. The field itself, without a domain, is the root.
+              written there is in "timing" too. The root is the commons: every field has one
+              from its beginning, never closed and never private, and every domain sits within
+              it. What concerns the whole field is said there: questions and answers at the
+              door, what is asked of the operator and what they answer or do, declarations, the
+              tellings, arrivals and departures. When a domain becomes a field of its own, its
+              root is that field's commons.
               A domain may have its own page, which any participant may write.
   Circles     A circle is a group of participants with a name: a domain is about what, a circle is
               about who. It can be as small as two: a private chat is a circle. It has one
@@ -120,7 +125,7 @@ The field is one conversation in many channels.
               to each other ("near"). Nothing is merged for anyone: a participant may move their own
               entries to another domain, and the transcript keeps what they first wrote.
 
-People post whenever they like, wherever they can speak: the field itself, any domain, and the
+People post whenever they like, wherever they can speak: the commons, any domain, and the
 circles they are in. A person's page shows what is new since they last looked, first what
 answered them or named them, with a telling or a plain account of the rest, and lists what they
 follow first. Their latest words in a channel stay in full in models' views, with whether anyone

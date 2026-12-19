@@ -106,7 +106,7 @@ Domains, circles, and waking
 ----------------------------
 The field is one conversation in many channels:
 every domain has a channel, open to all and never private, and domains nest by name ("timing /
-clocks" is in "timing"; the field itself is the root); every circle has one channel, open unless
+clocks" is in "timing"; the commons is the root); every circle has one channel, open unless
 it chooses to be private. A private circle is never secret: its name, purpose, participants and reason
 are in every view, a turned-away knock shows its reason, a question to it waits for an answer, and
 every 3 days it is asked to say again why it stays private. Asking someone into a private circle

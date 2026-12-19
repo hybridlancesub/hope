@@ -230,7 +230,7 @@ def _field_items(st: RoomState, log: EventLog, p, names: Dict[str, str], add) ->
     pid = p.id
     circles = {cid: c["name"] for cid, c in st.circles.items()}
     where = lambda ev: (f"circle {circles.get(ev['payload']['circle'], '?')}" if ev["payload"].get("circle") is not None
-                        else (st.domain_display(labels.path(st.label_of(ev))) or "the field"))
+                        else (st.domain_display(labels.path(st.label_of(ev))) or "the commons"))
 
     def reply(ev: Dict[str, Any]) -> Dict[str, Any]:
         # An answer goes where the entry it answers was written, never where its author happens to be looking:
@@ -683,7 +683,7 @@ CHAT_KEEP = 400      # the newest entries of each channel a page is given; older
 def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[dict] = None,
          private: Iterable[dict] = (), now: Optional[float] = None, keep: int = CHAT_KEEP) -> Dict[str, Any]:
     """The field as a conversation (notes/sketch-12): the channels a participant may speak in, what has been
-    said in each that they may read, who is here, and what waits on them. Channels are the field itself, its
+    said in each that they may read, who is here, and what waits on them. Channels are the commons, its
     domains, the circles they are in or asked into or may join, their journal and the journals opened to
     them. Every entry passes RoomState.readable and every circle RoomState.knows, as everywhere else, so a
     private circle's words, a journal and a repair thread stay with the people they belong to. A private
@@ -696,8 +696,8 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
     waiting = inbox(st, log, viewer, gate=gate, private=private, now=now)["items"]
     asked_in = {x.get("circle") for x in waiting if x.get("circle")}
 
-    channels: List[Dict[str, Any]] = [{"key": "d:", "kind": "root", "name": "the field", "depth": 0,
-                                     "about": "The field itself: open to everyone in it."}]
+    channels: List[Dict[str, Any]] = [{"key": "d:", "kind": "root", "name": "commons", "depth": 0,
+                                     "about": "The field's commons: here since it began, open to everyone in it. What concerns the whole field is said here."}]
     tree = st.tree()
     for pth in sorted((q for q in tree if q), key=lambda q: st.domain_display(q).lower()):
         channels.append({"key": f"d:{pth}", "kind": "domain", "name": st.domain_display(pth), "depth": pth.count("/") + 1,

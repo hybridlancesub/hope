@@ -6,7 +6,7 @@ shows what is new since they last looked.
 
 The format is plain text, translated to the same JSON actions models send:
 
-    <text>                          say something (in the domain you last wrote in, or the field itself)
+    <text>                          say something (in the domain you last wrote in, or the commons)
     @domain <text>                  say it in a domain; nest with /, as in @timing/clocks
     in <circle>: <text>             say it in a circle you are in
     to <name>: <text>               name someone (it wakes them, if they allow it)
@@ -315,7 +315,7 @@ def translate(line: str, *, gate: bool = False, entry: bool = False, delivery: b
                 return {"action": verb, "play": rest[5:].strip()}
             if rest.lower().startswith("circle "):
                 return {"action": verb, "circle": rest[7:].strip()}
-            return {"action": verb, "domain": "" if rest.lower() in ("the field", "field") else rest}
+            return {"action": verb, "domain": "" if rest.lower().lstrip("#").strip() in ("the field", "field", "commons", "the commons") else rest}
     if low.startswith("wake "):
         d = {"action": "wake"}
         words = s[5:].split()

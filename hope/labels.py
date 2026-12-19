@@ -41,8 +41,8 @@ def near(a: str, b: str) -> bool:
 
 # -- domains nest, by name ---------------------------------------------------------------
 # "timing / clocks" is the domain "clocks" inside "timing". A path is its normalised segments
-# joined by "/", so "Timing/Clocks" and "timing / clock" are one domain; the root, the field
-# itself, is "". Domains flow down, as folders do: what is in "timing / clocks" is also in
+# joined by "/", so "Timing/Clocks" and "timing / clock" are one domain; the root, the
+# commons, is "", and "commons" names it, so "commons / timing" is "timing". Domains flow down, as folders do: what is in "timing / clocks" is also in
 # "timing", and what belongs to "timing" (its covenant page, following it) reaches all of it.
 
 def segments(label: str) -> List[str]:
@@ -54,8 +54,14 @@ def display(label: str) -> str:
     return " / ".join(segments(label))
 
 
+ROOT_NAME = "commons"   # the root's name: every field's commons, which begins with it
+
+
 def path(label: str) -> str:
-    return "/".join(normalize(s) for s in segments(label))
+    parts = [normalize(s) for s in segments(label)]
+    while parts and parts[0] == normalize(ROOT_NAME):
+        parts = parts[1:]
+    return "/".join(parts)
 
 
 def parents(p: str) -> List[str]:
