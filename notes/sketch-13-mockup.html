@@ -634,7 +634,8 @@ function rowHtml(x) {
   let conf = "";
   if (confirmAt && confirmAt[0] === x.key) {
     const a = x.acts[confirmAt[1]];
-    conf = `<div class="li-confirm"><span class="li-ask">${a.ask}</span>${a.choose ? `<span class="li-pick"><select id="reasonsel" aria-label="Where">${a.choose.map(([v, l]) => `<option value="${v}"${v === a.pick ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>` : ""}${a.input ? `<input class="reason" id="reason" placeholder="${a.input}">` : ""}${a.choose ? "</span>" : ""}
+    conf = `<div class="li-confirm"><span class="li-ask">${a.ask}</span>${a.choose ? `<span class="li-pick"><select id="reasonsel" aria-label="Where">${(() => { const opt = ([v, l, off]) => `<option value="${v}"${v === a.pick ? " selected" : ""}${off ? " disabled" : ""}>${esc(l)}</option>`;
+      return a.choose.map(c => c.group ? `<optgroup label="${c.group}">${c.opts.map(opt).join("")}</optgroup>` : opt(c)).join(""); })()}</select>` : ""}${a.input ? `<input class="reason" id="reason" placeholder="${a.input}">` : ""}${a.choose ? "</span>" : ""}
       <span class="li-acts"><button class="btn ${x.op === true ? "opb" : "yes"}" onclick="rowConfirm()">${a.yes || "Yes"}</button><button class="btn" onclick="confirmAt = null; render()">Cancel</button></span>${a.check ? `<label class="li-check"><input type="checkbox" id="reasoncheck">${a.check}</label>` : ""}</div>`;
   }
   const lead = x.lead === false ? "" : x.av ? avatar(x.av, "sm") : x.avHtml || `<span class="li-ic">${x.ic || ""}</span>`;
@@ -851,7 +852,10 @@ function memRow(m) {
   return { key: m.key, ic: "💭", name: `“${esc(m.words)}”`, line: `kept by ${m.by === ME ? "you" : m.by}, from #${m.id} in ${esc(chanName(src))}.`, said: shared, keep: true, op: 3,
     acts: [
       { label: "Share…", primary: true, ask: closed ? `It was kept in a private circle, so it can be shared only there.` : "Everyone who reads that domain or circle sees it, as a quote that links back to where it was said.",
-        choose: where.map(k => [k, chanName(VIEWS[k])]), pick: where.find(k => k !== m.from) || where[0], input: "a note, if you like", yes: "Share",
+        choose: closed ? where.map(k => [k, chanName(VIEWS[k])]) : [
+          { group: "Domains", opts: DOMAINS.filter(d => VIEWS[d[0]]).map(d => [d[0], chanName(VIEWS[d[0]])]) },
+          { group: "Circles", opts: CIRCLES.filter(c => VIEWS[c[0]]).map(c => MEMBER[c[0]] ? [c[0], chanName(VIEWS[c[0]])]
+              : [c[0], chanName(VIEWS[c[0]]) + (c[2] && !c[3] ? " · only its members" : " · join it to share"), true]) } ], pick: where.find(k => k !== m.from) || where[0], input: "a note, if you like", yes: "Share",
         then: (note, _c, to) => { VIEWS[to].msgs.push({ who: ME, id: nextId++, t: nowT(), words: `Sharing a memory, kept by ${m.by === ME ? "me" : m.by} from #${m.id} in ${chanName(src)}: “${m.words}”${note ? " " + note : ""}` });
           (MEM_SHARED[m.key] = MEM_SHARED[m.key] || []).push(to); saidN++; paintSide(); } },
       { label: "See where", fn: () => openEntry(m.id) },
