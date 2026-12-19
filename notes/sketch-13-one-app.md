@@ -386,3 +386,19 @@ and Views holds only 🧭 Overview.
   no one circle, so it has none.
 - The sky's "Around this, 1 or 2 steps" moved into Connections (see sketch 14).
 - The app's Key lost its "In the sky" rows. Overview's own key covers the map.
+
+Activity takes the shape of Needs you
+-------------------------------------
+The operator's Needs you read clearly; Activity, a column of cards with coloured side bars, did not. Activity
+now has the same shape:
+
+- One row per thing that asks something of you: who, a label, what they ask, and its answers in a fixed column
+  on the right (main answer first, in the participant's gold; the operator's coral stays the operator's).
+- Filters across the top (All · 🙋 Asks you · ⚖️ Decision), each with its count, and an "Answered" list below,
+  where each row says what you answered and who was told, with a way to go where it was asked.
+- Answering here is answering where it was asked: joining garden from Activity is joining garden.
+
+No coloured side bars anywhere. A card's kind was carried by a stripe of colour you had to learn; it is now a
+label at the card's top, the same labels as Needs you (🙋 Asks you, ⚖️ Declaration or Instrument, 📖 The story so
+far). Every label explains itself on hover or focus, and the Key lists them all under "Labels" in place of
+"The stripe on a card".
