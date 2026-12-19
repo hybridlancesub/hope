@@ -273,3 +273,17 @@ randomness, so a field always draws the same way, and circles never move, so swi
 In a crowded field (twenty-three domains and circles at full zoom-out) there is no full-size gap between circles,
 so where strict spacing would send a held thing far from what it touches, it takes a tighter spot beside them and
 its name gives way until you zoom in. A new check: held things keep clear of every circle and of each other.
+
+## A decision's standing shows on the map
+
+In Connections a decision's ring says where it stands, never by colour alone:
+
+- **Open** (it wants answers): a dashed ring.
+- **Held by an objection**: a dashed ring with a ✋ badge; the mark on each
+  circle it reaches says "is held by an objection".
+- **In practice**: a solid, filled ring with a ✓ badge.
+
+The badge takes whichever corner of the ring is farthest from the lines
+leaving it, so it never sits on a line or on a tension's ⚡. Withdrawn and
+put-down decisions are settled and aren't drawn. The Key has a Decisions
+group with all three.

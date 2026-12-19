@@ -41,7 +41,8 @@
   .seg.lens button { padding: 5px 12px; font-size: 13.5px; } .seg.lens button[aria-pressed="true"] { font-weight: 600; }
   .grow { display: flex; align-items: center; gap: 10px; } .grow input { width: 220px; accent-color: var(--soft); } .grow span { color: var(--soft); font-size: 12.5px; min-width: 90px; }
   .grow .ctl { border: 1px solid var(--line); border-radius: 8px; background: none; color: var(--soft); padding: 4px 10px; font-size: 12.5px; cursor: pointer; }
-  .hdot { fill: var(--raise); stroke-width: 2; } .hnode { cursor: pointer; } .hnode.sel .hdot { stroke-width: 3.5; fill: #2d3240; } .hnode:focus-visible { outline: none; } .hnode:focus-visible .hdot { stroke: var(--text); }
+  .hdot { fill: var(--raise); stroke-width: 2; } .hdot.st-open, .hdot.st-held { stroke-dasharray: 4.5 3.2; } .hdot.st-practice { fill: #1f2b44; stroke-width: 2.5; }
+  .stbadge circle { fill: var(--raise); stroke: var(--decide); stroke-width: 1.5; } .stbadge.st-practice circle { fill: var(--decide); } .stbadge.st-practice text { fill: #0f1524; font-weight: 800; } .hnode { cursor: pointer; } .hnode.sel .hdot { stroke-width: 3.5; fill: #2d3240; } .hnode:focus-visible { outline: none; } .hnode:focus-visible .hdot { stroke: var(--text); }
   .far { opacity: .13; transition: opacity .2s; }
   .hline { fill: none; stroke-opacity: .55; } .hline.on, .dline.on, .gline.on { stroke-opacity: 1; } .hline.fade, .gline.fade { stroke-opacity: .12; } .dline.fade { stroke-opacity: .25; }
   .dline { fill: none; stroke: var(--ten); } .gline { fill: none; stroke: #8a93a6; stroke-opacity: .7; } .root { fill: #17201a; stroke: var(--soft); stroke-width: 1.5; }
@@ -327,7 +328,7 @@ function baseApp() {
       { id: "workbench", from: "hello", kind: "private", name: "workbench", own: "To draft the welcome letter together", why: "Drafts they would rather finish before the field reads them", members: ["M1","M2"], rate: 0.3, born: 20, skills: [], tools: [], made: [] },
     ],
     privateRate: 0, upkeepRate: 0.3,
-    decisions: { sundays: { title: "Rest on Sundays", state: "wants answers", where: "hello", note: "held by an objection from Mock 2, until it is talked through", go: "d:sundays" },
+    decisions: { sundays: { title: "Rest on Sundays", state: "wants answers", where: "hello", held: true, note: "held by an objection from Mock 2, until it is talked through", go: "d:sundays" },
                  slowly: { title: "Welcome slowly", state: "in practice", go: "d:welcome" } },
     ten: { d1: { a: "the skill reading-slowly", b: "Rest on Sundays", why: "the skill reads a section every day; the decision rests on Sundays", ha: "s:reading-slowly", hb: "d:sundays", app: "holding#ten-1" } },
     needs: [
@@ -457,17 +458,22 @@ function marks(c) {
   for (const h of c.helpers || []) out.push({ ic: "🙌", col: "var(--need)", what: P(h).name + " is helping", line: c.helpFrom ? "came from #" + (S.circles.find(x => x.id === c.helpFrom) || {}).name : "", map: false });
   for (const d of c.decisions || []) if (S.decisions[d] && S.decisions[d].state === "wants answers")
   { const D = S.decisions[d], w = D.where && D.where !== c.id && S.circles.find(x => x.id === D.where);
-    out.push({ ic: "⚖️", col: "var(--decide)", what: D.title + " wants answers", line: (w ? `It reaches here too; it is talked through in ${nm(w)}, where it was proposed. ` : "") + (D.note ? D.note[0].toUpperCase() + D.note.slice(1) + "." : ""), act: "Answer", app: D.go || "decisions" }); }
+    out.push({ ic: "⚖️", col: "var(--decide)", what: D.title + (D.held ? " is held by an objection" : " wants answers"), line: (w ? `It reaches here too; it is talked through in ${nm(w)}, where it was proposed. ` : "") + (D.note ? D.note[0].toUpperCase() + D.note.slice(1) + "." : ""), act: "Answer", app: D.go || "decisions" }); }
   for (const d of c.ten || []) out.push({ ic: "⚡", col: "var(--ten)", what: S.ten[d].a + " is in tension with " + S.ten[d].b, line: S.ten[d].why, act: "Look", held: S.ten[d].ha });
   if (c.care) out.push({ ic: "🫶", col: "var(--soft)", what: "Care is being given here", line: "shown because everyone in it chose to show it" });
   return out;
 }
 
 // ---------- what we all hold: decisions, skills, pages and tools, and the circles each touches ----------
+// a decision's standing, drawn on the map: open (a dashed ring), held by an objection (dashed, with ✋), in practice (solid, with ✓)
+const standing = d => d.state === "wants answers" ? (d.held ? "held" : "open") : "practice";
+const STAND_BADGE = { held: "✋", practice: "✓" };
 function holdings() {
   const out = [], add = (id, ic, name, col, line, go, touches) => { if (touches.length) out.push({ id: id.replace(/[^\w:-]+/g, "-"), ic, name, col, line, go, touches }); };   // ids without spaces, so a line can name both its ends
   const uniq = f => [...new Set(S.circles.flatMap(f))];
-  for (const [k, d] of Object.entries(S.decisions)) add("d:" + k, "⚖️", d.title, "var(--decide)", d.state === "wants answers" ? "a decision that wants answers" : "a decision in practice", d.go || "decisions", S.circles.filter(c => (c.decisions || []).includes(k)).map(c => c.id));
+  for (const [k, d] of Object.entries(S.decisions)) { const st = standing(d);
+    add("d:" + k, "⚖️", d.title, "var(--decide)", { open: "a decision, open: it wants answers", held: "a decision, held by an objection until it is talked through", practice: "a decision in practice" }[st], d.go || "decisions", S.circles.filter(c => (c.decisions || []).includes(k)).map(c => c.id));
+    if (out.length && out[out.length - 1].id === ("d:" + k).replace(/[^\w:-]+/g, "-")) out[out.length - 1].st = st; }
   for (const n of uniq(c => c.skills.map(x => x.name))) add("s:" + n, "🧩", n, "var(--soft)", S.circles.some(c => c.skills.some(x => x.name === n && x.lit)) ? "a skill, in use now" : "a skill the field keeps", "skills", S.circles.filter(c => c.skills.some(x => x.name === n)).map(c => c.id));
   for (const n of uniq(c => c.pages || [])) add("p:" + n, "🗺️", n, "var(--soft)", "a page being read", "briefing", S.circles.filter(c => (c.pages || []).includes(n)).map(c => c.id));
   for (const n of uniq(c => c.tools.map(x => x.name))) add("t:" + n, "🌐", n, "var(--soft)", "a tool that reaches outside the field", "tools", S.circles.filter(c => c.tools.some(x => x.name === n)).map(c => c.id));
@@ -910,9 +916,15 @@ function renderMap(shares, priv, up, total, hl) {
       Object.values(S.ten).filter(d => hat[d.ha] && hat[d.hb]).map(d => { const g = cut(hat[d.ha], hat[d.hb], 17, 17, HBOX[d.ha].name, HBOX[d.hb].name); if (!g) return ""; const [A, B] = g, M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
       return `<path class="dline" data-to="${d.ha} ${d.hb}" d="M${f1(A[0])} ${f1(A[1])} L${f1(B[0])} ${f1(B[1])}" stroke-width="${2 * u}" stroke-dasharray="${5 * u} ${4 * u}"><title>${esc(d.a)} is in tension with ${esc(d.b)}: ${esc(d.why)}</title></path>
         <g class="onwire dgo" data-to="${d.ha} ${d.hb}" data-ten="${Object.keys(S.ten).find(k => S.ten[k] === d)}" tabindex="0" role="button" aria-label="${esc(d.a)} is in tension with ${esc(d.b)}. ${EMBED && d.app ? "Open it in What we're all holding." : "Show both."}" transform="translate(${f1(M[0])} ${f1(M[1])}) scale(${u})"><circle r="11" class="badge" stroke="var(--ten)"/><text text-anchor="middle" y="4" font-size="11">⚡</text><title>${esc(d.a)} is in tension with ${esc(d.b)}: ${esc(d.why)}${EMBED && d.app ? " · Click to open it" : " · Click to show both"}</title></g>`; }).join("");
+    // a decision's standing badge takes the corner of its ring farthest from every line leaving it (to what it touches, and to a tension)
+    const badgeCorner = (h, x, y) => { const dirs = [...h.touches.filter(id => at[id]).map(id => at[id]), ...Object.values(S.ten).filter(d => d.ha === h.id || d.hb === h.id).map(d => hat[d.ha === h.id ? d.hb : d.ha]).filter(Boolean)].map(([px, py]) => Math.atan2(py - y, px - x));
+      let best = [12, -12], bestGap = -1;
+      for (const [cx, cy] of [[12, -12], [-12, -12], [12, 12], [-12, 12]]) { const a = Math.atan2(cy, cx), gap = Math.min(9, ...dirs.map(d => { const g = Math.abs(((a - d) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI); return g; }));
+        if (gap > bestGap + 1e-6) { best = [cx, cy]; bestGap = gap; } }
+      return best; };
     lensTop = HS.map(h => { const [x, y] = hat[h.id];
       return `<g class="hnode${SEL === h.id ? " sel" : ""}" data-sel="${h.id}" tabindex="0" role="button" aria-label="${esc(h.name)}: ${esc(h.line)}. Touches ${h.touches.length} circle${h.touches.length > 1 ? "s" : ""}." transform="translate(${f1(x)} ${f1(y)}) scale(${u.toFixed(4)})">
-        <title>${esc(h.name)} · ${esc(h.line)}</title>${SEL === h.id ? `<circle r="44" fill="url(#selglow)"/>` : ""}<circle r="15" class="hdot" stroke="${h.col}"/><text text-anchor="middle" y="5" font-size="14">${h.ic}</text>
+        <title>${esc(h.name)} · ${esc(h.line)}</title>${SEL === h.id ? `<circle r="44" fill="url(#selglow)"/>` : ""}<circle r="15" class="hdot${h.st ? " st-" + h.st : ""}" stroke="${h.col}"/><text text-anchor="middle" y="5" font-size="14">${h.ic}</text>${STAND_BADGE[h.st] ? `<g class="stbadge st-${h.st}" transform="translate(${badgeCorner(h, x, y).join(" ")})"><circle r="7.5"/><text text-anchor="middle" y="3.5" font-size="${h.st === "held" ? 8 : 10}">${STAND_BADGE[h.st]}</text></g>` : ""}
         ${HBOX[h.id].nm ? `<text class="sub hname" text-anchor="middle" y="32">${esc(HBOX[h.id].nm)}</text>` : ""}</g>`; }).join("");
   }
   if (LENS === "growth") {
@@ -957,7 +969,11 @@ function keyHtml() {
   if (LENS === "links") return lens + group("The field", [
       row(G(`<circle r="14" fill="#15262a" stroke="#2a5a60" stroke-width="3"/><text text-anchor="middle" y="4.5" font-size="12" fill="var(--dom)" font-weight="700">#</text>`), "A domain", "Cyan: a topic the field gathers around, open to everyone. Every one is drawn the same size."),
       row(G(`<circle r="14" fill="#1f1b2e" stroke="#4a3d72" stroke-width="3"/><circle r="5" fill="none" stroke="var(--cir)" stroke-width="2"/>`), "A circle", "Violet: a group with a name, open or private. Drawn the same size as a domain."),
-      row(G(`<circle r="11" fill="var(--raise)" stroke="var(--decide)" stroke-width="2"/><text text-anchor="middle" y="4.5" font-size="11">⚖️</text>`), "A held thing", "A decision, skill, page or tool, on the small ring in the middle. Choose one to see everything it touches."),
+      row(G(`<circle r="11" fill="var(--raise)" stroke="var(--decide)" stroke-width="2"/><text text-anchor="middle" y="4.5" font-size="11">⚖️</text>`), "A held thing", "A decision, skill, page or tool, beside what it touches. Choose one to see everything it touches."),
+    ]) + group("Decisions", [
+      row(G(`<circle r="11" fill="var(--raise)" stroke="var(--decide)" stroke-width="2" stroke-dasharray="4 2.6"/><text text-anchor="middle" y="4.5" font-size="11">⚖️</text>`), "Open", "A dashed ring: it wants answers, and is not yet in practice."),
+      row(G(`<circle r="11" fill="var(--raise)" stroke="var(--decide)" stroke-width="2" stroke-dasharray="4 2.6"/><text text-anchor="middle" y="4.5" font-size="11">⚖️</text><g transform="translate(10 -9)"><circle r="6.5" fill="var(--raise)" stroke="var(--decide)" stroke-width="1.3"/><text text-anchor="middle" y="3" font-size="7">✋</text></g>`), "Held by an objection", "Dashed, with ✋: it waits until the objection is talked through."),
+      row(G(`<circle r="11" fill="#1f2b44" stroke="var(--decide)" stroke-width="2.5"/><text text-anchor="middle" y="4.5" font-size="11">⚖️</text><g transform="translate(10 -9)"><circle r="6.5" fill="var(--decide)"/><text text-anchor="middle" y="3.2" font-size="8.5" fill="#0f1524" font-weight="800">✓</text></g>`), "In practice", "A solid ring, with ✓: the field decides this way whenever it comes up."),
     ]) + group("Lines", [
       row(G(`<path d="M-20 8 L18 -8" stroke="var(--decide)" stroke-opacity=".7" stroke-width="1.6"/>`), "Touches", "From a held thing to each domain or circle it touches, in its own colour."),
       row(G(`<path d="M-20 8 L20 -8" stroke="var(--ten)" stroke-width="2" stroke-dasharray="5 4"/><text x="0" y="4" text-anchor="middle" font-size="10">⚡</text>`), "A tension", "Two held things that pull against each other. Nothing settles itself: the field talks it through."),
@@ -984,7 +1000,7 @@ function keyHtml() {
     ]) +
     group("Marks", [
       row(badge("🙋", "var(--need)"), "Asks for help", "Someone there raised a request."),
-      row(badge("⚖️", "var(--decide)"), "A decision wants answers", "It reaches here and is still open."),
+      row(badge("⚖️", "var(--decide)"), "A decision, not yet in practice", "It reaches here, and is open or held by an objection."),
       row(badge("⚡", "var(--ten)"), "A tension", "Something here pulls against something standing."),
       row(badge("🫶", "var(--soft)"), "Care is being given", "Shown only because everyone in it chose to show it."),
     ], "Each mark is also a row under Now in its panel.") +
