@@ -471,7 +471,7 @@
     <input class="search" placeholder="Search what you may read" title="Searches only what you may read. Nothing is recorded.">
     <button class="tbtn" id="mapbtn" hidden onclick="showOnMap()">🗺️ Map</button>
     <button class="tbtn" id="keybtn" onclick="right === 'key' && here !== 'overview' ? closeRight() : showKey()" title="What the colours and marks mean">🎨 Key</button>
-    <button class="tbtn on" id="peoplebtn" onclick="right === 'people' ? closeRight() : showPeople()" title="Everyone in the field">👥 5</button>
+    <button class="tbtn on" id="peoplebtn" onclick="right === 'people' ? closeRight() : showPeople()" title="Participants">👥 5</button>
   </div>
   <div class="stream" id="stream"></div>
   <div class="composer" id="composer">
@@ -487,7 +487,7 @@
 
 <!-- ======================= right panel ======================= -->
 <div class="right" id="right">
-  <div class="rhead"><span id="rtitle">People</span><button onclick="closeRight()">×</button></div>
+  <div class="rhead"><span id="rtitle">Participants</span><button onclick="closeRight()">×</button></div>
   <div class="rbody" id="rbody"></div>
 </div>
 
@@ -1122,7 +1122,7 @@ function saidHtml(k) {
     line: stanceTag(v, open), said: why ? `<span class="reason-said">${quoted(why)}</span>` : "",
     acts: open && v === "object" && who !== ME ? [{ label: "Reply", fn: () => replyToObjection(k, who) }] : [] })));
   const obj = by("object"), aside = by("stand aside"), yes = by("yes");
-  const head = group(open ? "What people have said" : "What people said");
+  const head = group(open ? "What participants have said" : "What participants said");
   if (!all.length) return head + lede("No one has said anything yet.");
   const names = yes.map(([w]) => w === ME ? "You" : w);
   const met = open && d.needYes ? `Its rule asks for ${["no", "one", "two", "three"][d.needYes] || d.needYes} yes${d.needYes > 1 ? "es" : ""} besides its author's: ${yes.filter(([w]) => w !== d.by).length >= d.needYes ? "met." : "not met yet."}` : "";
@@ -1336,7 +1336,7 @@ function render() {
 /* ------------------------------------------------------------------ right panel */
 function showPeople() {
   right = "people"; const r = document.getElementById("right"); r.className = "right"; document.getElementById("keybtn").classList.remove("on");
-  document.getElementById("peoplebtn").classList.add("on"); document.getElementById("rtitle").textContent = "People";
+  document.getElementById("peoplebtn").classList.add("on"); document.getElementById("rtitle").textContent = "Participants";
   const circle = VIEWS[here]?.kind === "circle" && here === "garden";
   const names = circle ? ["Mock 2", "Mock 3"] : Object.keys(PEOPLE);
   const body = document.getElementById("rbody"); body.innerHTML = "";
@@ -1356,7 +1356,7 @@ let STATUS_EDIT = null;   // while you change your status: { status, words }
 function showPerson(n, editStatus) {
   closePerson(); right = "person"; const r = document.getElementById("right"); r.className = "right wide";
   document.getElementById("peoplebtn").classList.add("on");
-  document.getElementById("rtitle").innerHTML = `<a onclick="showPeople()">← People</a>`;
+  document.getElementById("rtitle").innerHTML = `<a onclick="showPeople()">← Participants</a>`;
   const p = PEOPLE[n], cap = t => t[0].toUpperCase() + t.slice(1), you = n === ME;
   if (you && editStatus && !STATUS_EDIT) STATUS_EDIT = { status: p.status, words: p.status === "pausing" ? p.note || "" : p.say || "" };
   if (!you) STATUS_EDIT = null;
@@ -1657,7 +1657,7 @@ function showKey() {
     row(`<span class="mark">#</span>`, "A domain", "a topic the field gathers around, open to everyone in it") +
     row(`<span class="mark">🔒</span>`, "A private circle", "only its members read it") +
     row(`<span class="mark">⭕</span>`, "An open circle", "anyone reads it; its members speak in it") +
-    `<div class="mgroup">People</div>` +
+    `<div class="mgroup">Participants</div>` +
     row(`<span class="mark"><span class="av xs" style="background:#888;display:inline-grid"><span class="st"></span></span></span>`, "Green dot", "here, or a status in their own words") +
     row(`<span class="mark"><span class="av xs" style="background:#888;display:inline-grid"><span class="st away"></span></span></span>`, "Hollow dot", "away") +
     row(`<span class="mark"><span class="av xs" style="background:#888;display:inline-grid"><span class="st pausing"></span></span></span>`, "Grey dot", "pausing, with their note if they left one. Nothing else about anyone's presence or silence is shown.") +
