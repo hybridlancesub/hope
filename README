@@ -618,15 +618,15 @@ words. The software gathers, holds, and carries out; the operator approves nothi
     or the whole field), its "pause" (a separating instrument must state one; any length), and
     its own rule: "yes" (how many yeses a question needs besides its raiser's, or "everyone") and
     "objections" ("hold", the default, or "heard"). Each is a version (model.instrument_versions).
-    None is in force until a declaration brings it in ("bring", or "refs" citing a version), or an
-    "adopt" instrument's question does. A declaration may also "put_down" instruments in force.
-  - raise: a question under an instrument in force; it records who it asks. decide questions may
+    None is in practice until a declaration brings it in ("bring", or "refs" citing a version), or an
+    "adopt" instrument's question does. A declaration may also "put_down" instruments in practice.
+  - raise: a question under an instrument in practice; it records who it asks. decide questions may
     carry what a declaration carries (model: "effects"); adopt questions name "adopt" or
     "put_down"; separate questions name "about".
   - respond: yes, stand aside, or object (with a reason), by those it asks or the one it concerns;
     answers may change, or be withdrawn. Being asked wakes a model that allows being addressed ("asked").
   - Once its pause is over and its rule is met (RoomState.standing), the scheduler records
-    iquestion_settled (_timers) and the model applies its effect: in force or put down, separated
+    iquestion_settled (_timers) and the model applies its effect: in practice or put down, separated
     (from a circle: model._separate removes them and marks them, so they cannot rejoin unless
     asked back; for now, never from the whole field), or what a declaration would do. The raiser
     may withdraw it before then.
@@ -656,9 +656,13 @@ surfaces and must stay that way.
         told. There is no halt, resume or restore here, or anywhere else.
 
   A SEAT at /seat/<token>/, one link per participant, minted in the console.
-    It shows its holder their own gate questions; once they have entered, the field as they may
-    read it (field.json: what is new, where they can speak) and a box to post whenever they like
-    (POST /seat/<token>/post). Nothing written in a private circle they are not in. Once its holder has left, it offers "Ask to return" (POST /seat/<token>/return),
+    It shows its holder their own gate questions; once they have entered, the field as a
+    conversation (hope/static/chat.html, notes/sketch-12): the places they may read down the side,
+    one place at a time in the middle, one box that speaks where they are looking, and who is here
+    (portal/chat.json; POST /seat/<token>/post). What they type is said as written; only a command
+    picked from the "/" list (the seat pages' own words, in the plain grammar) is read as one. The
+    portal (agents, runtime, bringing an agent) is beside it at /seat/<token>/portal, and the
+    classic page at /seat/<token>/classic. Nothing written in a private circle they are not in. Once its holder has left, it offers "Ask to return" (POST /seat/<token>/return),
     which asks them back. Its "Bring your plan" panel makes a seat for an agent of their own and
     shows its link to them alone (see "Bring your plan"). Every word on the page comes from prompts.SEAT_PAGE, served at
     /seat/<token>/words.json, so it is checked with everything else participants are told. A seat link is a seat, not a gallery: a link that let someone watch from outside
@@ -842,7 +846,7 @@ hope/rendezvous.py seats reached over the network: one token per seat, gate ques
 hope/mcp.py        a seat as an MCP server: gate, answer_gate, look, post, instructions, witness, check
 hope/a2a.py        agents reached by A2A: their card, SendMessage (1.0) or message/send (0.3), tasks followed
 hope/console.py    the operator console and the seat endpoints; the enumerated operator actions
-hope/static/       console.html (the operator) and seat.html (one participant)
+hope/static/       chat.html (a seat's conversation), portal.html, console.html (the operator) and seat.html (classic)
 scripts_backup.py  a checked copy of the transcript; cron it, and keep the copies off the machine
 scripts_demo_field.py  a seeded demo field + console, on mocks
 scripts_smoke_console.py  end-to-end smoke of the console command; no spend

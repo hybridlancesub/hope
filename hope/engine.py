@@ -2163,7 +2163,7 @@ class Room:
 
     # -- the field's instruments (notes/sketch-7-instruments.md) ------------------------------------------
     def _instrument_action(self, st: RoomState, pid: str, a: str, act: dict) -> Optional[str]:
-        """Write an instrument, raise a question under one in force, answer one (or a declaration, or
+        """Write an instrument, raise a question under one in practice, answer one (or a declaration, or
         a revision to a pinned section), or withdraw one you raised. A question settles by its
         instrument's own rule once its pause is over, and the software carries it out (_timers)."""
         names = prompts.names_of(st)
@@ -2223,8 +2223,8 @@ class Room:
             i = st.instruments.get(labels.normalize(str(act.get("instrument") or "")))
             if not i:
                 return "there is no instrument by that name; your view lists the field's instruments"
-            if i["status"] != "in force":
-                return (f"{i['name']!r} is not in force; an instrument comes into force when a declaration brings it "
+            if i["status"] != "in practice":
+                return (f"{i['name']!r} is not in practice; an instrument is put into practice when a declaration brings it "
                         f"in (\"bring\"), or a question under an instrument for adopting")
             question = _clean(act.get("question", act.get("text")), 2000)
             if not question:
@@ -2251,15 +2251,15 @@ class Room:
                 if act.get("adopt") not in (None, ""):
                     other = st.instruments.get(labels.normalize(str(act["adopt"])))
                     if not other:
-                        return "there is no instrument by that name to bring into force"
+                        return "there is no instrument by that name to bring into practice"
                     payload["adopt"] = other["latest"]
                 elif act.get("put_down") not in (None, ""):
                     key = labels.normalize(str(act["put_down"]))
-                    if key not in st.instruments or st.instruments[key]["status"] != "in force":
-                        return "there is no instrument in force by that name to put down"
+                    if key not in st.instruments or st.instruments[key]["status"] != "in practice":
+                        return "there is no instrument in practice by that name to put down"
                     payload["put_down"] = key
                 else:
-                    return "a question under an instrument for adopting names one to bring into force (\"adopt\") or to put down (\"put_down\")"
+                    return "a question under an instrument for adopting names one to bring into practice (\"adopt\") or to put down (\"put_down\")"
             else:
                 subject, unknown = _presences_ref(st, act.get("about", act.get("subject")))
                 if not subject:
@@ -3274,7 +3274,7 @@ def _effects(st: RoomState, act: dict, body: str, floor: float):
     for x in _as_list(act.get("bring")):
         i = st.instruments.get(labels.normalize(str(x)))
         if not i:
-            return None, f"there is no instrument called {x!r} to bring into force"
+            return None, f"there is no instrument called {x!r} to bring into practice"
         bring.append(i["latest"])
     for r in [_int(x) for x in _as_list(act.get("refs"))]:
         if r in st.instrument_versions:
@@ -3285,9 +3285,9 @@ def _effects(st: RoomState, act: dict, body: str, floor: float):
     if bring:
         fx["bring"] = sorted(set(bring))
     down = [labels.normalize(str(x)) for x in _as_list(act.get("put_down"))]
-    unknown = [x for x in down if x not in st.instruments or st.instruments[x]["status"] != "in force"]
+    unknown = [x for x in down if x not in st.instruments or st.instruments[x]["status"] != "in practice"]
     if unknown:
-        return None, f"there is no instrument in force called {', '.join(unknown)} to put down"
+        return None, f"there is no instrument in practice called {', '.join(unknown)} to put down"
     if down:
         fx["put_down"] = down
     for key in ("pin", "unpin"):

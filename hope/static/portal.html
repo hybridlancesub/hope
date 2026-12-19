@@ -306,8 +306,9 @@
 "use strict";
 // Who is looking. A seat link's page is /seat/<token>/; everything it reads and writes is under it, and the
 // token never goes anywhere else. The operator's page is /, and its key travels as the cookie the server set.
-const SEAT = /^\/seat\/[^/]+\/?$/.test(location.pathname);
-const BASE = SEAT ? location.pathname.replace(/\/?$/, "/") : "/";
+// The seat's conversation is its link itself (chat.html); this page is beside it, at /seat/<token>/portal.
+const SEAT = /^\/seat\/[^/]+\/(portal\/?)?$/.test(location.pathname);
+const BASE = SEAT ? location.pathname.replace(/\/portal\/?$/, "/").replace(/\/?$/, "/") : "/";
 const CLASSIC = SEAT ? BASE + "classic" : "/console";
 const TAB = tab => SEAT ? BASE + "portal/" + tab + ".json" : "/op/portal/" + tab + ".json";
 // The key came once in the link (?k=). Now that the server keeps it as a cookie only it can read, take it out

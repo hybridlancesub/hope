@@ -4906,7 +4906,7 @@ class StepFiveTest(unittest.TestCase):
 
 class StepSixTest(unittest.TestCase):
     """Step 6 (notes/sketch-7-instruments.md), with the operator as bridge (sketch 8): the field's
-    own instruments. One comes into force when a declaration brings it in. A question under one
+    own instruments. One is put into practice when a declaration brings it in. A question under one
     gathers answers and holds its pause, then settles by the instrument's own rule, carried out by
     the software: unless it says otherwise, unless an objection stands. Separation comes with
     repair first."""
@@ -4950,7 +4950,7 @@ class StepSixTest(unittest.TestCase):
         from hope import labels
         return self.st().instruments[labels.normalize(name)]
 
-    def into_force(self, vid):
+    def into_practice(self, vid):
         self.act(self.b, action="declare", text=f"We talked it over and chose #{vid}.", refs=[vid])
         self.due(later=181)
         self.assertEqual(self.st().declarations[self.last("declare")["id"]]["status"], "in effect")
@@ -4962,21 +4962,21 @@ class StepSixTest(unittest.TestCase):
     def raised(self):
         return self.last("iquestion")["id"]
 
-    # coming into force -------------------------------------------------------------------------------
-    def test_an_instrument_comes_into_force_when_a_declaration_brings_it_in_after_its_notice(self):
+    # put into practice -------------------------------------------------------------------------------
+    def test_an_instrument_comes_into_practice_when_a_declaration_brings_it_in_after_its_notice(self):
         self.write("a slow yes")
         self.assertEqual(self.inst("a slow yes")["status"], "draft")
         self.act(self.c, action="raise", instrument="a slow yes", question="Shall we meet at dawn?")
-        self.assertIn("not in force", self.rejected(), "one participant writing it binds no one")
+        self.assertIn("not in practice", self.rejected(), "one participant writing it binds no one")
         self.act(self.b, action="declare", text="We chose it.", bring=["a slow yes"])
         self.assertEqual(self.inst("a slow yes")["status"], "draft", "announced, not yet in effect")
         self.due(later=181)
-        self.assertEqual(self.inst("a slow yes")["status"], "in force", "the software brought it in")
+        self.assertEqual(self.inst("a slow yes")["status"], "in practice", "the software brought it in")
         entry = prompts.instruments_fact(self.st())
-        self.assertIn("In force now: a slow yes (for decide)", entry, "and the entry question names it")
+        self.assertIn("In practice now: a slow yes (for decide)", entry, "and the entry question names it")
 
     def test_a_question_asks_everyone_its_instrument_asks_and_silence_is_never_a_yes(self):
-        self.into_force(self.write("a slow yes"))
+        self.into_practice(self.write("a slow yes"))
         self.act(self.c, action="raise", instrument="a slow yes", question="Shall we meet at dawn?")
         q = self.st().iquestions[self.raised()]
         self.assertEqual(sorted(q["asked"]), sorted([self.a, self.b, self.c, self.d]))
@@ -4994,7 +4994,7 @@ class StepSixTest(unittest.TestCase):
 
     def test_a_question_settles_by_its_instruments_rule_carried_out_by_the_software_unless_an_objection_stands(self):
         import time
-        self.into_force(self.write("a slow yes", pause="1h"))
+        self.into_practice(self.write("a slow yes", pause="1h"))
         self.act(self.c, action="raise", instrument="a slow yes", question="Pause for the night?", pause="8h")
         qid = self.raised()
         self.assertEqual(self.st().iquestions[qid]["effects"], {"pause": 28800.0})
@@ -5020,7 +5020,7 @@ class StepSixTest(unittest.TestCase):
     def test_an_instrument_may_ask_for_more_yeses_or_let_objections_be_heard_without_holding(self):
         self.act(self.a, action="instrument", name="all of us", **{"for": "decide"}, pause="0", yes="everyone",
                  text="We act only when everyone says yes.")
-        self.into_force(self.last("instrument")["id"])
+        self.into_practice(self.last("instrument")["id"])
         self.assertIn("with every other participant's yes", self.view(self.a))
         self.act(self.c, action="raise", instrument="all of us", question="Beat every half hour?", rhythm="30m")
         qid = self.raised()
@@ -5033,19 +5033,19 @@ class StepSixTest(unittest.TestCase):
         self.assertEqual((self.st().iquestions[qid]["status"], self.st().rhythm), ("settled", 1800.0))
         self.act(self.a, action="instrument", name="heard", **{"for": "decide"}, pause="0", objections="heard",
                  text="An objection is heard, and holds nothing.")
-        self.into_force(self.last("instrument")["id"])
+        self.into_practice(self.last("instrument")["id"])
         self.act(self.c, action="raise", instrument="heard", question="Beat hourly?", rhythm="1h")
         qid = self.raised()
         self.act(self.d, action="respond", question=qid, answer="object", reason="too slow")
         self.due()
         self.assertEqual((self.st().iquestions[qid]["status"], self.st().rhythm), ("settled", 3600.0))
 
-    def test_an_instrument_for_adopting_brings_another_into_force_or_puts_one_down(self):
-        self.into_force(self.write("how we adopt", purpose="adopt"))
+    def test_an_instrument_for_adopting_brings_another_into_practice_or_puts_one_down(self):
+        self.into_practice(self.write("how we adopt", purpose="adopt"))
         other = self.write("a quiet no")
         self.act(self.c, action="raise", instrument="how we adopt", question="Adopt a quiet no?", adopt="a quiet no")
         self.due()
-        self.assertEqual(self.inst("a quiet no")["status"], "in force", "settled, and carried out by the software")
+        self.assertEqual(self.inst("a quiet no")["status"], "in practice", "settled, and carried out by the software")
         self.assertEqual(self.inst("a quiet no")["current"], other)
         self.act(self.c, action="raise", instrument="how we adopt", question="Put it down?", put_down="a quiet no")
         self.due()
@@ -5063,7 +5063,7 @@ class StepSixTest(unittest.TestCase):
         cid = self.circle_with_d()
         self.act(self.a, action="instrument", name="parting", **{"for": "separate"}, circle=cid, pause="3d",
                  text="We part only after we have tried to repair, and waited.")
-        self.into_force(self.last("instrument")["id"])
+        self.into_practice(self.last("instrument")["id"])
         self.act(self.b, action="raise", instrument="parting", question="Mock 3 has harmed us repeatedly.", about="Mock 3")
         qid = self.raised()
         self.room.emit("room", "wake", {"presence": self.d, "upto": qid - 1, "why": "news"})
@@ -5079,7 +5079,7 @@ class StepSixTest(unittest.TestCase):
         self.act(self.d, action="contribute", circle=cid, content="WORDS-THAT-STAY")
         self.act(self.a, action="instrument", name="parting", **{"for": "separate"}, circle=cid, pause="0",
                  text="We part only after repair was tried.")
-        self.into_force(self.last("instrument")["id"])
+        self.into_practice(self.last("instrument")["id"])
         self.act(self.b, action="raise", instrument="parting", question="Repair did not work.", about="Mock 3")
         self.due()
         st = self.st()
@@ -5104,7 +5104,7 @@ class StepSixTest(unittest.TestCase):
         cid = self.circle_with_d()
         self.act(self.a, action="instrument", name="parting", **{"for": "separate"}, circle=cid, text="words")
         self.assertIn("says how long", self.rejected(), "a separating instrument says its pause, whatever it is")
-        self.into_force(self.write("two days", pause="2d"))
+        self.into_practice(self.write("two days", pause="2d"))
         self.act(self.c, action="raise", instrument="two days", question="?")
         qid = self.raised()
         self.due(later=86400)
@@ -7859,6 +7859,32 @@ class PortalTest(unittest.TestCase):
         return slot.seat.id, slot.token
 
     # -- each tab shows a participant only what they may read ----------------------------------------------------
+    def test_the_conversation_shows_a_participant_only_what_they_may_read(self):
+        self.field()
+        cid = self.private_circle()
+        rid = self.repair()
+        self.post("mock-0", action="journal", text="JOURNAL-WORDS, naming Mock 2")
+        self.post("mock-1", action="contribute", domain="hello", content="OPEN-WORDS for everyone", to=["mock-2"], ask=True)
+        chat = lambda who: portal.chat(self.room.state(), self.room.log, who)
+        theirs = chat("mock-2")
+        raw = json.dumps(theirs)
+        for words in ("INSIDE-WORDS", "HARM-WORDS", "JOURNAL-WORDS", "quiet"):
+            self.assertNotIn(words, raw, "a private circle, a repair thread and a journal stay with their own")
+        hello = next(p for p in theirs["places"] if p["name"] == "hello")
+        said = theirs["messages"][hello["key"]]
+        self.assertEqual([m["text"] for m in said], ["OPEN-WORDS for everyone"], "what is said in the open, where it was said")
+        self.assertTrue(said[0]["ask"] and said[0]["for_me"], "and a request names whom it asks")
+        self.assertIn(f"j:mock-2", [p["key"] for p in theirs["places"]], "everyone has a journal of their own to write in")
+        mine = chat("mock-0")
+        self.assertIn("INSIDE-WORDS for the circle", [m["text"] for m in mine["messages"][f"c:{cid}"]])
+        self.assertIn("JOURNAL-WORDS, naming Mock 2", [m["text"] for m in mine["messages"]["j:mock-0"]])
+        asked = chat("mock-1")
+        row = next(p for p in asked["places"] if p["key"] == f"c:{rid}")
+        self.assertTrue(row["repair"] and not row["member"], "a repair thread is shown to whoever it asks in")
+        self.assertNotIn("members", row, "but not who is in it")
+        self.assertNotIn("HARM-WORDS", json.dumps(asked["messages"].get(f"c:{rid}", [])), "nor its words, until they say yes")
+        self.assertTrue(any(x.get("circle") == f"c:{rid}" for x in asked["waiting"]), "the ask is there, beside it")
+
     def test_the_inbox_shows_a_participant_only_what_they_may_read(self):
         self.field()
         self.private_circle()
@@ -8365,13 +8391,22 @@ class PortalTest(unittest.TestCase):
         with open(os.path.join(os.path.dirname(portal.__file__), "static", name), encoding="utf-8") as f:
             return f.read()
 
-    def test_a_participants_seat_link_opens_the_portal_and_its_classic_page_is_still_there(self):
+    def test_a_participants_seat_link_opens_the_conversation_with_the_portal_and_classic_page_beside_it(self):
         self.field(serve=True)
         pid, token = self.person()
-        status, headers, page = self.page(f"/seat/{token}/")
+        status, headers, chat = self.page(f"/seat/{token}/")
         self.assertEqual(status, 200)
-        self.assertEqual(page, self.static("portal.html"), "the seat link opens the portal")
-        self.assertNotIn(token, page, "the page carries no key of its own; it reads its address")
+        self.assertEqual(chat, self.static("chat.html"), "the seat link opens the field as a conversation")
+        self.assertNotIn(token, chat, "the page carries no key of its own; it reads its address")
+        for door in ('BASE + "portal/chat.json"', 'BASE + "post"', 'BASE + "action"', 'BASE + "return"', 'BASE + "turn.json"'):
+            self.assertIn(door, chat, "it reads and writes only through the seat's own doors")
+        self.assertIn('{action: "contribute", content: words', chat,
+                      "words typed in the box are said as written: only a command from the list is read as one")
+        self.assertIn('href="${BASE}portal"', chat, "and links to the portal")
+        self.assertIn('href="${BASE}classic"', chat, "and to the classic page")
+        status, headers, page = self.page(f"/seat/{token}/portal")
+        self.assertEqual(status, 200)
+        self.assertEqual(page, self.static("portal.html"), "the portal is beside it")
         for section in ("inbox", "agents", "runtime", "circles", "threads", "skills", "firmament"):
             self.assertIn(f'data-sec="{section}"', page)
         status, _, classic = self.page(f"/seat/{token}/classic")
@@ -8421,11 +8456,12 @@ class PortalTest(unittest.TestCase):
     def test_the_portal_page_loads_no_code_from_other_sites(self):
         self.field(serve=True)
         pid, token = self.person()
-        page = self.static("portal.html")
-        self.assertNotRegex(page, r"(?i)https?://", "no address on another site, for code, styles, fonts or anything else")
-        self.assertNotRegex(page, r"""(?i)(src|href)\s*=\s*["']?//""", "nor one without its scheme")
-        self.assertNotRegex(page, r"(?i)<script[^>]*\ssrc=|<link[^>]*stylesheet|@import", "everything it runs is in it")
-        for path in (f"/seat/{token}/", "/?k=OPKEY"):
+        for name in ("portal.html", "chat.html"):
+            page = self.static(name)
+            self.assertNotRegex(page, r"(?i)https?://", f"{name}: no address on another site, for code, styles, fonts or anything else")
+            self.assertNotRegex(page, r"""(?i)(src|href)\s*=\s*["']?//""", "nor one without its scheme")
+            self.assertNotRegex(page, r"(?i)<script[^>]*\ssrc=|<link[^>]*stylesheet|@import", "everything it runs is in it")
+        for path in (f"/seat/{token}/", f"/seat/{token}/portal", "/?k=OPKEY"):
             status, headers, _ = self.page(path)
             policy = headers.get("Content-Security-Policy", "")
             self.assertIn("default-src 'self'", policy, f"{path}: the browser is told to refuse code from elsewhere")
