@@ -49,6 +49,10 @@
 
   .body { display: grid; grid-template-columns: 320px 1fr; min-height: 0; }
   .embed .side, .embed .title, .embed .needsbtn, .embed .opbtn, .embed .keybtn { display: none; }
+  /* inside the app, the app's colours: its page behind the map, its side colour for the panel, its words' greys */
+  body.embed { --bg: #1e2027; --side: #17191f; --raise: #262933; --soft: #a4abba; --faint: #737b8c; }
+  .embed .strip { background: var(--bg); } .embed .mapbox { background: radial-gradient(ellipse at 50% 55%, #222a27 0, var(--bg) 70%); }
+  .embed .node .dot { fill: var(--raise); } .embed .root { fill: #223027; }
   .embed .body, .embed.narrow .body { grid-template-columns: 1fr; }
   .body { position: relative; overflow: hidden; }
 
