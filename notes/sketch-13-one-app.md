@@ -428,3 +428,17 @@ Sundays, come back.
 ## Private circles on the Overview (uncertain; may change)
 
 The Overview now draws every private circle (🔒 garden, 🔒 workbench in this mockup) with its name, purpose, members, why it is private, and its own energy from the pool, and nothing from inside. Showing each private circle's energy is a choice we are unsure of; the reasons, and what might change it, are in C:\Users\chanc\hope-recall-privacy\notes\sketch-14-pulse.md under "Private circles on the map". The map does not yet know when you join a circle in the app; in hope it would.
+
+## The knock, reviewed (builder and checker)
+
+Three versions were built and compared: **A**, a row with Knock… that opens in place, as "No…" does on Activity; **B**, a bar where the message box would be, like Join on an open circle; **C**, a knock card that is always open. A checker read them cold against Nielsen's heuristics, Gestalt, Fitts, WCAG 2.2 and precedent, and ranked A, B, C.
+
+Kept: **A**, because it is the app's own pattern for an action that asks before it acts. From the checker:
+- The row is **first** in the circle's list, so the one action on the page is where the eye starts: 🚪 Membership · You are not in it · **Knock…** (the devil's-advocate point: Drive's "Request access" is the page's main action, not row four).
+- One explanation, each rule once: "Mock 1 and Mock 2 will read this. Each must say yes; a no comes with a reason, and the field sees the reason."
+- The name choice says what ticking it does: "Show my name with their reason if it is turned away". Unticked by default, as hope's rule says. The whole label is the hit area, at least 28px tall.
+- The receipt says what is still pending: "Waiting on Mock 1 and Mock 2."
+- Typing no longer draws the browser's dark ring: the field's own border turns the accent blue, which is visible enough for WCAG's focus rules and matches everywhere a reason is typed (Activity, Needs you, decisions).
+- A list's action column now has as many slots as its busiest row, so a lone button sits at the right edge, as on every other list.
+
+Declined: a second Knock entry in the bottom bar (B), since two ways to the same action is more to learn; and C's always-open form, which asks before the reader has seen why the circle is private.
