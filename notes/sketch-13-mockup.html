@@ -239,10 +239,11 @@
   .pf-list .li-what b { display: block; margin: 0 0 1px; font-size: 12.5px; font-weight: 600; color: var(--faint); }
   .pf-list .li-what span { color: var(--text); }
   .pf-list .li.dim { opacity: 1; }
-  .pf-edit { padding: 10px 12px 12px; }
-  .pf-edit .docseg { grid-column: 1 / -1; margin: 0; }
+  .li-confirm.pf-edit { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px; }
+  .pf-edit .docseg { margin: 0; }
+  .pf-editrow { display: flex; gap: 8px; width: 100%; max-width: 320px; }
+  .pf-editrow input.reason { flex: 1; width: 0; }
   .pf-edit .docseg button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; }
-  .pf-edit .pf-chips { grid-column: 1 / -1; margin: 0; }
   .pf-edit input.reason { min-width: 0; }
   .pf-say { margin-top: 6px; font-size: 14px; }
   .profile .pf-rows + .pf-acts { margin-top: 14px; }
@@ -258,9 +259,6 @@
   .pa-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 21; background: var(--side); border: 1px solid var(--line); border-radius: 8px; padding: 4px; box-shadow: 0 10px 28px rgba(0,0,0,.5); white-space: nowrap; }
   .pa-menu button { display: block; width: 100%; text-align: left; padding: 6px 10px; border-radius: 5px; font-size: 14px; }
   .pa-menu button:hover, .pa-menu button:focus-visible { background: var(--hover); outline: none; }
-  .pf-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
-  .chip { font-size: 12.5px; padding: 3px 9px; border: 1px solid var(--line); border-radius: 12px; color: var(--soft); }
-  .chip:hover, .chip:focus-visible { color: var(--text); border-color: var(--soft); }
   #saytext::placeholder { color: var(--soft); }
   .personcard { position: fixed; z-index: 20; width: 300px; padding: 16px; background: var(--side); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 16px 40px rgba(0,0,0,.5); }
   .personcard .av.lg { width: 56px; height: 56px; font-size: 20px; }
@@ -1216,20 +1214,26 @@ function showPerson(n, editStatus) {
 // changing your status: the same inline area as any other row that asks something first
 const STATUS_KINDS = [["here", "Here"], ["away", "Away"], ["pausing", "Pausing"], ["custom", "Custom"]];
 function statusEditor() {
-  const e = STATUS_EDIT, needsWords = e.status === "pausing" || e.status === "custom";
+  const e = STATUS_EDIT, pausing = e.status === "pausing";
   return `<div class="li-confirm pf-edit">
     <div class="docseg" role="radiogroup" aria-label="Your status">${STATUS_KINDS.map(([v, t]) => `<button role="radio" aria-checked="${e.status === v}" class="${e.status === v ? "on" : ""}" data-kind="${v}"><span class="pdot ${v === "custom" ? "here" : v}"></span>${t}</button>`).join("")}</div>
-    ${needsWords ? `<input class="reason" id="statuswords" maxlength="60" value="${esc(e.words)}" placeholder="${e.status === "pausing" ? "A note, if you like" : "What are you doing?"}" aria-label="${e.status === "pausing" ? "Your pause note" : "Your status, in your words"}">` : ""}
-    <span class="li-acts"><button class="btn yes" data-status="set">Set</button></span>
-    ${e.status === "custom" ? `<div class="pf-chips">${SAY_SUGGEST.map(x => `<button class="chip" data-chip="${x}">${x}</button>`).join("")}</div>` : ""}
+    <div class="pf-editrow"><input class="reason" id="statuswords" maxlength="60" value="${esc(e.words)}" placeholder="${pausing ? "A note, if you like" : "Custom: what are you doing?"}" aria-label="${pausing ? "Your pause note" : "Your custom status"}"><button class="btn yes" data-status="set">Set</button></div>
   </div>`;
 }
+// the box is always there: while pausing it holds your note; otherwise typing in it makes your status custom
 function wireStatusEditor() {
-  const box = document.querySelector(".pf-edit"), e = STATUS_EDIT;
-  box.querySelectorAll("[data-kind]").forEach(b => b.onclick = () => { e.status = b.dataset.kind; if (e.status !== "pausing" && e.status !== "custom") e.words = ""; showPerson(ME); focusStatus(); });
-  const w = document.getElementById("statuswords"); if (w) { w.oninput = () => e.words = w.value; w.addEventListener("keydown", k => { if (k.key === "Enter") { k.preventDefault(); setStatus(); } }); }
+  const box = document.querySelector(".pf-edit"), e = STATUS_EDIT, w = document.getElementById("statuswords");
+  const mark = () => box.querySelectorAll("[data-kind]").forEach(b => { const on = b.dataset.kind === e.status; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });
+  box.querySelectorAll("[data-kind]").forEach(b => b.onclick = () => {
+    const was = e.status; e.status = b.dataset.kind;
+    if ((was === "pausing") !== (e.status === "pausing")) { e.words = ""; w.value = ""; }
+    w.placeholder = e.status === "pausing" ? "A note, if you like" : "Custom: what are you doing?";
+    w.setAttribute("aria-label", e.status === "pausing" ? "Your pause note" : "Your custom status");
+    mark(); w.classList.remove("wanted"); (e.status === "custom" || e.status === "pausing" ? w : b).focus();
+  });
+  w.oninput = () => { e.words = w.value; if (w.value.trim() && (e.status === "here" || e.status === "away")) { e.status = "custom"; mark(); } };
+  w.addEventListener("keydown", k => { if (k.key === "Enter") { k.preventDefault(); setStatus(); } });
   box.querySelector("[data-status=set]").onclick = setStatus;
-  box.querySelectorAll("[data-chip]").forEach(b => b.onclick = () => { e.words = b.dataset.chip; showPerson(ME); focusStatus(); });
 }
 function setStatus() {
   const p = PEOPLE[ME], e = STATUS_EDIT; if (!e) return;
@@ -1262,7 +1266,6 @@ function personFacts(n) {
     ${p.status === "pausing" && p.note ? `<div class="pf-say">“${esc(p.note)}”</div>` : ""}
     ${rows.length ? `<div class="pf-rows">${rows.map(([k, v]) => `<div><span>${k}</span>${v}</div>`).join("")}</div>` : ""}`;
 }
-const SAY_SUGGEST = ["📖 Reading", "✍️ Writing", "🍵 On a break", "🌙 Resting"];
 function syncMe() { const p = PEOPLE[ME], me = document.querySelector(".me"); me.querySelector(".who span").innerHTML = presenceWords(p); me.querySelector(".who span").className = dotOf(p); me.querySelector(".av .st").className = "st " + dotOf(p); }
 
 // a small card beside a name, like Slack's: who they are, at a glance
