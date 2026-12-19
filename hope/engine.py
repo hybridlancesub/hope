@@ -1335,7 +1335,7 @@ class Room:
         self._apply_action(pid, json.dumps(act))
 
     def _where(self, st: RoomState, pid: str, key: Optional[str]) -> Dict[str, Any]:
-        """Where plain words, or a contribution naming no place, go: the channel the participant was woken
+        """Where plain words, or a contribution naming no channel, go: the channel the participant was woken
         for or is looking at, if they may speak there, else their current domain."""
         pr = st.presences.get(pid)
         if key and key.startswith("c:"):
@@ -1379,7 +1379,7 @@ class Room:
             payload = {"domain": labels.display(_label(act.get("domain"), DOMAIN_LIMIT)),
                        "content": _clean(act.get("content"), CONTRIBUTION_LIMIT)}
             if not payload["domain"] and act.get("circle") in (None, ""):
-                payload.update(self._where(st, pid, where))     # no place named: where it was woken, or is looking
+                payload.update(self._where(st, pid, where))     # no channel named: where it was woken, or is looking
             said = _clean(act.get("said"), CONTRIBUTION_LIMIT) if act.get("plain") else ""
             if act.get("circle") not in (None, "") and said and _circle_ref(st, act.get("circle"), pid)[0] is None:
                 act = {k: v for k, v in act.items() if k != "circle"}       # "In short: ..." names no circle: words as written
@@ -1818,17 +1818,17 @@ class Room:
                     return why
                 if pid not in c["members"] or c["dispersed_at"] is not None:
                     return f"you are not in the circle {c['name']!r}"
-                place = {"circle": c["id"], "domain": ""}
+                chan = {"circle": c["id"], "domain": ""}
             elif _label(act.get("domain"), DOMAIN_LIMIT):
-                place = {"domain": labels.display(_label(act.get("domain"), DOMAIN_LIMIT))}
+                chan = {"domain": labels.display(_label(act.get("domain"), DOMAIN_LIMIT))}
             else:
-                place = self._where(st, pid, where)
-            private = place.get("circle") is not None and st.circles[place["circle"]]["private"]
+                chan = self._where(st, pid, where)
+            private = chan.get("circle") is not None and st.circles[chan["circle"]]["private"]
             args = act.get("arguments", act.get("args", act.get("input")))
             args = {} if args is None else args
             if ctx is not None:
                 ctx["steps"] += 1
-            call = self.emit(pid, "tool_call", {**place, "tool": name, "arguments": args, "runner": s["runner"],
+            call = self.emit(pid, "tool_call", {**chan, "tool": name, "arguments": args, "runner": s["runner"],
                                                 "sends_to": s["sends_to"],
                                                 **({"despite_flag": [f["id"] for f in flags]} if flags else {})})
             try:
@@ -1839,11 +1839,11 @@ class Room:
                 text, is_err = f"the tool failed: {e}", True
             if price:
                 self._charge_raw(pid, f"tool:{s['server']}", 0, 0, price)
-            there = place if private else {"domain": f"tools / {name}"}
+            there = chan if private else {"domain": f"tools / {name}"}
             res = self.emit(pid, "tool_result", {**there, "call": call["id"], "tool": name, "text": text,
                                                  "error": bool(is_err), "chars": len(text), "cost": price,
                                                  "runner": s["runner"], "sends_to": s["sends_to"], "arguments": args,
-                                                 "used_in": st.channel_key({"id": call["id"], "payload": place})})
+                                                 "used_in": st.channel_key({"id": call["id"], "payload": chan})})
             self._out(pid, prompts.result_block(res, names, self.tool_view))
         elif a == "read":
             if ctx is not None:

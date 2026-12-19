@@ -8,7 +8,7 @@
 <title>hope</title>
 <style>
   /* The field as a conversation (notes/sketch-12): the shapes people already know from chat apps
-     (places down the side, one place at a time in the middle, one box at the bottom, who is here on the
+     (domains and circles down the side, one channel at a time in the middle, one box at the bottom, who is here on the
      right), in hope's own colours. It only reads what the seat may read (portal/chat.json) and writes
      through the seat's own doors (/post, /action, /return), as every other page does. */
   :root {
@@ -310,7 +310,7 @@ function linkify(text){
   // (only a # that starts a word: the escaping above writes an apostrophe as &#39;, which is not a citation)
   return esc(text).replace(/(^|[^&\w])#(\d+)/g, (m, pre, n) => `${pre}<span class="ref" data-ref="${n}">#${n}</span>`);
 }
-function place(key){ return (S.data && S.data.places.find(p => p.key === key)) || S.drafts.find(p => p.key === key); }
+function chanOf(key){ return (S.data && S.data.channels.find(p => p.key === key)) || S.drafts.find(p => p.key === key); }
 function messages(key){ return (S.data && S.data.messages[key]) || []; }
 function findMsg(id){ for (const rows of Object.values((S.data || {}).messages || {})) { const m = rows.find(r => r.id === id); if (m) return m; } return null; }
 function whereOf(id){ for (const [k, rows] of Object.entries((S.data || {}).messages || {})) if (rows.some(r => r.id === id)) return k; return null; }
@@ -332,7 +332,7 @@ const waitingIn = key => ((S.data && S.data.waiting) || []).filter(x => x.circle
 
 /* ------------------------------------------------------------------ the sidebar */
 function paintSide(){
-  const d = S.data, side = $("side"), places = d.places;
+  const d = S.data, side = $("side"), chans = d.channels;
   const sec = (id, title, rows, add) => {
     const closed = S.closed[id] ? " closed" : "";
     return `<div class="section${closed}" data-sec="${id}"><button class="section-head" type="button" data-toggle="${id}"><span class="chev">▾</span>${esc(title)}</button>
@@ -345,18 +345,18 @@ function paintSide(){
     return `<button class="${cls}" type="button" data-go="${esc(p.key)}"${indent}><span class="ico">${iconOf(p)}</span><span class="label">${esc(p.name)}</span>${n ? `<span class="badge">${n}</span>` : ""}</button>`;
   };
   const acts = d.waiting.filter(x => x.kind !== "gate").length;
-  const mine = places.find(p => p.kind === "journal" && p.mine);
+  const mine = chans.find(p => p.kind === "journal" && p.mine);
   const top = [
     `<button class="item ${S.here === "activity" ? "on" : ""}" type="button" data-go="activity"><span class="ico">◔</span><span class="label">Activity</span>${acts ? `<span class="badge">${acts}</span>` : ""}</button>`,
     mine ? row({...mine, name: "Your journal"}) : "",
     `<button class="item ${S.here === "memories" ? "on" : ""}" type="button" data-go="memories"><span class="ico">◇</span><span class="label">Memories</span></button>`,
     `<button class="item ${S.here === "covenant" ? "on" : ""}" type="button" data-go="covenant"><span class="ico">§</span><span class="label">Covenant page</span></button>`,
   ];
-  const domains = places.filter(p => p.kind === "root" || p.kind === "domain").concat(S.drafts.filter(p => !places.some(q => q.name.toLowerCase() === p.name.toLowerCase())));
-  const circles = places.filter(p => p.kind === "circle").sort((a, b) => (b.member - a.member) || a.name.localeCompare(b.name));
-  const journals = places.filter(p => p.kind === "journal" && !p.mine);
+  const domains = chans.filter(p => p.kind === "root" || p.kind === "domain").concat(S.drafts.filter(p => !chans.some(q => q.name.toLowerCase() === p.name.toLowerCase())));
+  const circles = chans.filter(p => p.kind === "circle").sort((a, b) => (b.member - a.member) || a.name.localeCompare(b.name));
+  const journals = chans.filter(p => p.kind === "journal" && !p.mine);
   side.innerHTML = top.join("")
-    + sec("places", "Places", domains.map(row), `<button class="item add" type="button" data-add="place"><span class="ico">+</span>Start a place</button><div class="addform" id="addplace" hidden><input placeholder="A name for the place, then Enter" maxlength="80"></div>`)
+    + sec("domains", "Domains", domains.map(row), `<button class="item add" type="button" data-add="domain"><span class="ico">+</span>Start a domain</button><div class="addform" id="adddomain" hidden><input placeholder="A name for the domain, then Enter" maxlength="80"></div>`)
     + sec("circles", "Circles", circles.map(row), `<button class="item add" type="button" data-add="circle"><span class="ico">+</span>Form a circle</button>`)
     + (journals.length ? sec("journals", "Journals opened to you", journals.map(row)) : "");
 }
@@ -398,7 +398,7 @@ function intro(p){
   const big = k === "root" || k === "domain" ? "#" : iconOf(p);
   const head = k === "root" ? "Welcome to the field" : k === "domain" ? `Welcome to #${p.name}` : k === "journal" ? (p.mine ? "Your journal" : p.name) : p.name;
   let body = p.about || "";
-  if (p.draft) body = "This place starts with the first thing said in it. Anyone in the field will be able to read and speak here.";
+  if (p.draft) body = "This domain starts with the first thing said in it. Anyone in the field will be able to read and speak here.";
   if (k === "circle"){
     body = (p.repair ? "A repair thread: known only to those in it, and whoever it asks in. " : p.private ? "A private circle: only its members read what is said here. " : "An open circle: anyone may join. ")
       + (p.about ? "Its purpose: " + p.about + " " : "") + (p.private && p.reason ? "Why it is private: " + p.reason + " " : "")
@@ -454,7 +454,7 @@ function paintMain(keepScroll){
         ? `<div class="covedit"><textarea id="covtext">${esc(c.text)}</textarea><div class="answers" style="display:flex;gap:8px;margin-top:8px"><button class="btn go" type="button" id="covsave">Save this version</button><button class="btn" type="button" id="covcancel">Cancel</button></div><p class="reach">Everyone sees who changed it; earlier versions stay reachable.</p></div>`
         : `${c.text ? `<pre>${linkify(c.text)}</pre>` : ""}<button class="btn go" type="button" id="covedit">${c.text ? "Revise it" : "Write the first version"}</button>`}</div>`;
   } else {
-    const p = place(key);
+    const p = chanOf(key);
     if (!p){ S.here = "d:"; return paintAll(); }
     title = titleOf(p); topic = p.kind === "circle" ? (p.about || (p.private ? "A private circle" : "An open circle")) : p.about;
     html = intro(p);
@@ -501,7 +501,7 @@ function paintRight(){
   foot.innerHTML = "";
   if (!S.right) return;
   if (S.right === "people"){
-    const p = place(S.here), people = S.data.people || [];
+    const p = chanOf(S.here), people = S.data.people || [];
     const inCircle = p && p.kind === "circle" && p.members ? new Set(p.members) : null;
     const list = inCircle ? people.filter(x => inCircle.has(x.name)) : people;
     $("rtitle").textContent = inCircle ? "In this circle" : "Who is here";
@@ -518,7 +518,7 @@ function paintRight(){
     const all = [root], walk = id => (S.children[id] || []).forEach(k => { all.push(k); walk(k.id); });
     walk(root.id);
     body.innerHTML = all.map((m, i) => msgRow(m, null, {inThread: true, noTools: true, flat: true})).join("");
-    const k = whereOf(root.id), pl = place(k);
+    const k = whereOf(root.id), pl = chanOf(k);
     const can = pl && (pl.kind === "root" || pl.kind === "domain" || (pl.kind === "circle" && pl.member));
     foot.innerHTML = can ? `<div class="box"><textarea id="threadtext" rows="1" placeholder="Reply in this thread"></textarea><button class="sendb ready" type="button" id="threadsend">➤</button></div>
       <div class="reach">Goes in ${esc(titleOf(pl))}, as a reply to ${esc(all[all.length - 1].name)}</div>` : "";
@@ -530,7 +530,7 @@ function paintRight(){
       if ((m.text + " " + m.name).toLowerCase().includes(q)) hits.push([k, m]);
     hits.sort((a, b) => b[1].id - a[1].id);
     body.innerHTML = `<p class="reach" style="padding:0 16px">${hits.length} found in what you can read. Searching here is not recorded.</p>`
-      + hits.slice(0, 200).map(([k, m]) => `<div class="hit" data-goto="${m.id}"><small>${esc(titleOf(place(k)))} · ${esc(m.name)} · #${m.id}</small>${esc(m.text.slice(0, 160))}</div>`).join("");
+      + hits.slice(0, 200).map(([k, m]) => `<div class="hit" data-goto="${m.id}"><small>${esc(titleOf(chanOf(k)))} · ${esc(m.name)} · #${m.id}</small>${esc(m.text.slice(0, 160))}</div>`).join("");
   }
 }
 
@@ -586,9 +586,9 @@ async function send(){
     } else if (key === "memories") out = await act({action: "remember", text: words}, "Kept for the field.");
     else if (key.startsWith("j:")) out = await act({action: "journal", text: words});
     else if (key.startsWith("draft:")){
-      const p = place(key);
+      const p = chanOf(key);
       out = await act({action: "contribute", content: words, domain: p.name, ...(S.replyTo ? {reply_to: S.replyTo} : {})});
-      if (out.ok) S.pendingPlace = p.name.toLowerCase();
+      if (out.ok) S.pendingDomain = p.name.toLowerCase();
     } else out = await act({action: "contribute", content: words, ...(S.replyTo ? {reply_to: S.replyTo} : {})});
     if (out.ok){ t.value = ""; S.replyTo = null; S.command = null; grow(t); syncSend(); paintMain(); }
   } finally { sending = false; }
@@ -688,7 +688,7 @@ document.addEventListener("click", e => {
   const ds = t.dataset;
   if (ds.go) return go(ds.go);
   if (ds.toggle){ S.closed[ds.toggle] = !S.closed[ds.toggle]; localStorage.setItem("hope-closed:" + BASE, JSON.stringify(S.closed)); return paintSide(); }
-  if (ds.add === "place"){ const f = $("addplace"); f.hidden = false; f.querySelector("input").focus(); return; }
+  if (ds.add === "domain"){ const f = $("adddomain"); f.hidden = false; f.querySelector("input").focus(); return; }
   if (ds.add === "circle") return circleForm();
   if (ds.reply){ const k = whereOf(+ds.reply); if (k && k !== S.here) go(k); S.replyTo = +ds.reply; paintReplying(); $("text").focus(); return; }
   if (ds.notnow){ S.replyTo = +ds.notnow; const k = whereOf(+ds.notnow); if (k) S.here = k; return act({action: "contribute", content: "Not now.", reply_to: +ds.notnow, channel: k}, "Answered: not now.").then(() => { S.replyTo = null; }); }
@@ -723,9 +723,9 @@ document.addEventListener("click", e => {
   }
 });
 document.addEventListener("keydown", e => {
-  if (e.target.closest && e.target.closest("#addplace") && e.key === "Enter"){
+  if (e.target.closest && e.target.closest("#adddomain") && e.key === "Enter"){
     const name = e.target.value.trim(); if (!name) return;
-    const existing = S.data.places.find(p => p.name.toLowerCase() === name.toLowerCase());
+    const existing = S.data.channels.find(p => p.name.toLowerCase() === name.toLowerCase());
     if (existing) return go(existing.key);
     const key = "draft:" + name; S.drafts.push({key, kind: "domain", name, depth: 1, draft: true, about: ""});
     e.target.value = ""; return go(key);
@@ -821,14 +821,14 @@ async function loop(){
         const first = S.mode !== "chat";
         S.data = data; S.upto = data.upto; S.mode = "chat"; S.readUpto = 0;
         if (first){
-          // where to open: the place in the address, or else the liveliest place there is
+          // where to open: the channel in the address, or else the liveliest channel there is
           const asked = decodeURIComponent(location.hash.slice(1));
-          const open = data.places.filter(p => p.kind !== "journal" && p.last).sort((a, b) => b.last - a.last)[0];
-          S.here = asked && (["activity", "memories", "covenant"].includes(asked) || data.places.some(p => p.key === asked)) ? asked
+          const open = data.channels.filter(p => p.kind !== "journal" && p.last).sort((a, b) => b.last - a.last)[0];
+          S.here = asked && (["activity", "memories", "covenant"].includes(asked) || data.channels.some(p => p.key === asked)) ? asked
                  : open ? open.key : "d:";
         }
-        if (S.pendingPlace){ const p = data.places.find(x => x.name.toLowerCase() === S.pendingPlace); if (p){ S.here = p.key; S.drafts = S.drafts.filter(x => x.name.toLowerCase() !== S.pendingPlace); S.pendingPlace = null; } }
-        if (S.pendingCircle){ const p = data.places.find(x => x.kind === "circle" && x.name.toLowerCase() === S.pendingCircle); if (p){ S.here = p.key; S.pendingCircle = null; } }
+        if (S.pendingDomain){ const p = data.channels.find(x => x.name.toLowerCase() === S.pendingDomain); if (p){ S.here = p.key; S.drafts = S.drafts.filter(x => x.name.toLowerCase() !== S.pendingDomain); S.pendingDomain = null; } }
+        if (S.pendingCircle){ const p = data.channels.find(x => x.kind === "circle" && x.name.toLowerCase() === S.pendingCircle); if (p){ S.here = p.key; S.pendingCircle = null; } }
         $("door").hidden = true; $("app").hidden = false;
         const typing = document.activeElement && ["text", "threadtext", "covtext"].includes(document.activeElement.id) || document.querySelector(".card input, .menu");
         if (first || !typing) paintAll(!first); else { paintSide(); paintMe(); paintRight(); }

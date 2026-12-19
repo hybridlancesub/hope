@@ -753,7 +753,7 @@ def make_console_handler(console: Console):
                 tail = route.split(token, 1)[1]
                 rv.saw(token)                       # the link was used, by a person, a page or a program: never "active"
                 if tail in ("", "/"):
-                    # the field as a conversation (notes/sketch-12): places, what is said in each, one box to speak
+                    # the field as a conversation (notes/sketch-12): channels, what is said in each, one box to speak
                     return self._static("chat.html")
                 if tail in ("/portal", "/portal/"):
                     # the portal: agents, runtime and bringing an agent of one's own, kept beside the conversation

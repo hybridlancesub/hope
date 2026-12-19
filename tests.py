@@ -7870,16 +7870,16 @@ class PortalTest(unittest.TestCase):
         raw = json.dumps(theirs)
         for words in ("INSIDE-WORDS", "HARM-WORDS", "JOURNAL-WORDS", "quiet"):
             self.assertNotIn(words, raw, "a private circle, a repair thread and a journal stay with their own")
-        hello = next(p for p in theirs["places"] if p["name"] == "hello")
+        hello = next(p for p in theirs["channels"] if p["name"] == "hello")
         said = theirs["messages"][hello["key"]]
         self.assertEqual([m["text"] for m in said], ["OPEN-WORDS for everyone"], "what is said in the open, where it was said")
         self.assertTrue(said[0]["ask"] and said[0]["for_me"], "and a request names whom it asks")
-        self.assertIn(f"j:mock-2", [p["key"] for p in theirs["places"]], "everyone has a journal of their own to write in")
+        self.assertIn(f"j:mock-2", [p["key"] for p in theirs["channels"]], "everyone has a journal of their own to write in")
         mine = chat("mock-0")
         self.assertIn("INSIDE-WORDS for the circle", [m["text"] for m in mine["messages"][f"c:{cid}"]])
         self.assertIn("JOURNAL-WORDS, naming Mock 2", [m["text"] for m in mine["messages"]["j:mock-0"]])
         asked = chat("mock-1")
-        row = next(p for p in asked["places"] if p["key"] == f"c:{rid}")
+        row = next(p for p in asked["channels"] if p["key"] == f"c:{rid}")
         self.assertTrue(row["repair"] and not row["member"], "a repair thread is shown to whoever it asks in")
         self.assertNotIn("members", row, "but not who is in it")
         self.assertNotIn("HARM-WORDS", json.dumps(asked["messages"].get(f"c:{rid}", [])), "nor its words, until they say yes")
@@ -8154,7 +8154,7 @@ class PortalTest(unittest.TestCase):
         row = lambda now=None, polled=None: {r["id"]: r for r in _flat(portal.agents(
             self.room.state(), self.room.log, portal.OPERATOR, polled=polled or self.rv.polled(), now=now)["agents"])}[pid]
         # the page's own reads, as it makes them in the background: its inbox, its question at the gates, its
-        # words and the places to speak
+        # words and the channels to speak in
         before = self.room.log.last_id()
         for path in ("portal/inbox.json?wait=0", "portal/agents.json", "turn.json", "words.json",
                      "field.json?since=999999999999"):

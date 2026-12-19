@@ -218,7 +218,7 @@
 <body>
 <header class="strip">
   <div class="title">🧭 Overview<small>prototype · <select id="scen" aria-label="Which made-up field" style="background:none;border:none;color:var(--faint);font:inherit;padding:0">
-      <option value="today">today: six places and circles</option><option value="burst">a busy burst</option><option value="big">twenty-three places and circles</option></select></small></div>
+      <option value="today">today: six domains and circles</option><option value="burst">a busy burst</option><option value="big">twenty-three domains and circles</option></select></small></div>
   <div class="energy" id="energy"></div>
   <div class="energy money" id="money"></div>
   <button class="needsbtn" id="needsbtn"></button>
@@ -305,13 +305,13 @@ function baseToday() {
     ops: [["added energy to the pool", "the pool", 60], ["read a private circle; its members were told", "a private circle", 1300], ["invited Riley", "the doorway", 1440]],
   };
 }
-// the field in sketch 13's whole-app mockup: the same places, circles and people, keyed as that app keys its pages
+// the field in sketch 13's whole-app mockup: the same domains, circles and people, keyed as that app keys its pages
 function baseApp() {
   PEOPLE = { C: { name: "Chance", ini: "C" }, M0: { name: "Mock 0", ini: "M0" }, M1: { name: "Mock 1", ini: "M1" }, M2: { name: "Mock 2", ini: "M2" }, M3: { name: "Mock 3", ini: "M3" } };
   return {
     seed: 13, ageDays: 1, ageMin: 250, runwayH: 210, tok: 420, privateNames: ["garden"],   // scaled to sketch 13's Spending page: about $4 a day, about 9 days left
     circles: [
-      { id: "hello", name: "hello", own: "The first place, started by Mock 0", members: ["C","M0","M1","M2","M3"], rate: 0.9, born: 240,
+      { id: "hello", name: "hello", own: "The first domain, started by Mock 0", members: ["C","M0","M1","M2","M3"], rate: 0.9, born: 240,
         skills: [], tools: [], made: [{ what: "a covenant, now version 2", ago: 40 }], decisions: ["sundays","slowly"] },
       { id: "atlas", from: "hello", name: "reading-the-atlas", own: "Going through the Atlas section by section", members: ["M1","C","M3"], rate: 1.6, born: 50,
         skills: [{ name: "reading-slowly", lit: true }], pages: ["briefing § 9"], tools: [{ name: "web search", outside: true }],
@@ -345,7 +345,7 @@ function baseBig() {
     ["glossary","Words the field uses, defined",0.4],["questions","Anything anyone wants to ask",0.9],["field-notes","What we noticed this week",0.3],
     ["music","Sounds for the field's tellings",0],["art","Pictures for the sky",0],["tests","Checking hope's promises",0.8],["budget","How the field spends",0.5],
     ["onboarding","Helping newcomers find their feet",0],["translations-fr","Atlas §1 into French",0],["maths","The Atlas, mathematically",0.2],["rest","Doing less, on purpose",0]];
-  const FROM = [null, 0, 0, 1, 0, null, 1, 1, 1, 1, 0, 0, null, 12, 5, null, 4, 3, 9, 2];   // the place each grew from; null: from the field itself
+  const FROM = [null, 0, 0, 1, 0, null, 1, 1, 1, 1, 0, 0, null, 12, 5, null, 4, 3, 9, 2];   // the domain or circle each grew from; null: from the field itself
   const circles = names.map(([n, own, rate], i) => {
     const k = 2 + Math.floor(r() * 14), mem = new Set(i < 2 ? ["C"] : []); while (mem.size < k) mem.add(ids[Math.floor(r() * ids.length)]);
     return { id: "c" + i, from: FROM[i] == null ? null : "c" + FROM[i], name: n, own, members: [...mem], rate, skills: rate > 1 ? [{ name: "reading-slowly", lit: true }] : [], tools: i === 1 ? [{ name: "web search", outside: true }] : [],
@@ -438,11 +438,11 @@ function words(h) {
 function ago(m) { m = Math.max(0, m); if (m < 1) return "just now"; if (m < 60) return m + " min ago"; if (m < DAY) return Math.round(m / 60) + "h ago"; return Math.round(m / DAY) === 1 ? "yesterday" : Math.round(m / DAY) + " days ago"; }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const winWord = () => ({ m15: "in the last 15 minutes", hour: "in the last hour", today: "today", all: "since the start" })[WIN];
-const CKIND = { place: ["#", "Place", "Everyone in the field reads it and speaks in it."], open: ["⭕ ", "Open circle", "Anyone reads it; its members speak in it."] };
+const CKIND = { domain: ["#", "Domain", "Everyone in the field reads it and speaks in it."], open: ["⭕ ", "Open circle", "Anyone reads it; its members speak in it."] };
 CKIND.private = ["🔒 ", "Private circle", "Only its members read it."];
 // a private circle you are not in: known, not seen. Its energy shows (the pool is shared); nothing from inside does.
 const closed = c => c.kind === "private" && !c.members.includes("C");
-const kindOf = c => CKIND[c.kind || "place"], nm = c => kindOf(c)[0] + c.name;   // "#hello", "⭕ stillness": as in the app's sidebar
+const kindOf = c => CKIND[c.kind || "domain"], nm = c => kindOf(c)[0] + c.name;   // "#hello", "⭕ stillness": as in the app's sidebar
 const KCOL = { decide: "var(--decide)", need: "var(--need)", dis: "var(--dis)", soft: "var(--soft)" };
 
 // ---------- a circle's marks: the same list draws the badges on the map and the rows in its panel ----------
@@ -638,8 +638,8 @@ function drawer() {
 
 
 // ---------- the map ----------
-// Places hold still (Beck's Underground map; "mental-map preservation" in dynamic graph drawing).
-// Each circle is placed once, when it begins, beside the place it grew from, on the side away from the pool,
+// Positions hold still (Beck's Underground map; "mental-map preservation" in dynamic graph drawing).
+// Each circle is placed once, when it begins, beside the domain or circle it grew from, on the side away from the pool,
 // leaning a little to one side (so a line of circles fans out rather than stacking), in the first spot with room; a circle that grew from the field itself goes on the ring round the pool, where there is most room.
 // Only circles that began earlier decide where a circle goes, so a new circle never moves an old one. The sky uses the same rule.
 // The view scales to fit, but marks and words stay one readable size (as web maps keep labels upright and legible).
@@ -801,7 +801,7 @@ function renderMap(shares, priv, up, total, hl) {
   let links = "", hub = "";
   if (LENS === "pulse" && hl && hl.touches.length) {
     const tp = hl.touches.map(id => at[id]).filter(Boolean), col = KCOL[hl.k];
-    const full = hl.ic + " " + hl.name + (tp.length > 4 ? ` · ${tp.length} places and circles, outlined` : ""), hubT = full.length > 52 ? full.slice(0, 51) + "…" : full, hubW = Math.max(120, hubT.length * 6.6 + 24);
+    const full = hl.ic + " " + hl.name + (tp.length > 4 ? ` · ${tp.length} domains and circles, outlined` : ""), hubT = full.length > 52 ? full.slice(0, 51) + "…" : full, hubW = Math.max(120, hubT.length * 6.6 + 24);
     let hx = sum(tp.map(p => p[0])) / tp.length, hy = sum(tp.map(p => p[1])) / tp.length;
     if (tp.length === 1) { const [x, y] = tp[0], L = LAB[S.circles.findIndex(c => c.id === hl.touches[0])]; hx = x; hy = L && L.pos === "below" ? y - 62 * u : y + 62 * u + (L ? 0 : 0); }   // just beside the circle, on the side its name is not
     else { hx = (12 + hubW / 2 - tx) / s; hy = (24 - ty) / s; }   // a thing touching several circles is named once, in the empty top corner, with a line to each
@@ -817,7 +817,7 @@ function renderMap(shares, priv, up, total, hl) {
     const badges = shownMarks(c).map(m => [m.ic, m.col, m.what]);
     const name = c.name.length > 18 ? c.name.slice(0, 17) + "…" : c.name;
     return `<g class="node${cls}" style="--k:${KCOL[hl ? hl.k : "soft"]}" data-sel="${c.id}" tabindex="0" role="button" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${u.toFixed(4)})"
-        aria-label="${c.kind ? "" : "#"}${esc(c.name)}, ${c.kind === "open" ? "an open circle" : c.kind === "private" ? "a private circle" : "a place"}: ${esc(c.own)}. ${LENS === "growth" ? "Began " + ago(c.born) + "." : LENS === "links" ? "" : quiet ? "Quiet for now." : pc(o.e) + " percent of the energy " + winWord() + "."}${c.ask && LENS === "pulse" ? " Asks for help." : ""}">
+        aria-label="${c.kind ? "" : "#"}${esc(c.name)}, ${c.kind === "open" ? "an open circle" : c.kind === "private" ? "a private circle" : "a domain"}: ${esc(c.own)}. ${LENS === "growth" ? "Began " + ago(c.born) + "." : LENS === "links" ? "" : quiet ? "Quiet for now." : pc(o.e) + " percent of the energy " + winWord() + "."}${c.ask && LENS === "pulse" ? " Asks for help." : ""}">
       <title>${esc(nm(c))} · ${kindOf(c)[1].toLowerCase()} · “${esc(c.own)}” · ${c.members.length} in it${shut ? " · activity not shown, a private circle" : small ? " · activity not shown, fewer than three in it" : ""}</title>
       ${SEL === c.id ? `<circle r="64" class="selglow" fill="url(#selglow)"/>` : ""}
       <circle r="27" class="dot${quiet ? " quiet" : ""}"${SEL === c.id ? ` style="fill:url(#selfill)"` : ""}/>
@@ -888,32 +888,32 @@ function keyHtml() {
   const lens = group("Lenses", [
       row(G(`<text text-anchor="middle" y="5" font-size="15">💓</text>`), "Pulse", "Where energy and effort are going now."),
       row(G(`<text text-anchor="middle" y="5" font-size="15">🌌</text>`), "Connections", "What touches what: decisions, skills, pages and tools, and where they seem to disagree."),
-      row(G(`<text text-anchor="middle" y="5" font-size="15">🌀</text>`), "Growth", "How the field grew, from its first place to now."),
-    ], "Every lens draws each place and circle in the same spot.");
+      row(G(`<text text-anchor="middle" y="5" font-size="15">🌀</text>`), "Growth", "How the field grew, from its first domain to now."),
+    ], "Every lens draws each domain and circle in the same spot.");
   const plain = G(`<circle r="14" fill="var(--side)" stroke="#2c303b" stroke-width="3"/>`);
   if (LENS === "links") return lens + group("The field", [
-      row(plain, "A place or circle", "Every one is drawn the same size."),
+      row(plain, "A domain or circle", "Every one is drawn the same size."),
       row(G(`<circle r="11" fill="var(--raise)" stroke="var(--decide)" stroke-width="2"/><text text-anchor="middle" y="4.5" font-size="11">⚖️</text>`), "A held thing", "A decision, skill, page or tool, on the small ring in the middle. Choose one to see everything it touches."),
     ]) + group("Lines", [
-      row(G(`<path d="M-20 8 L18 -8" stroke="var(--decide)" stroke-opacity=".7" stroke-width="1.6"/>`), "Touches", "From a held thing to each place or circle it touches, in its own colour."),
+      row(G(`<path d="M-20 8 L18 -8" stroke="var(--decide)" stroke-opacity=".7" stroke-width="1.6"/>`), "Touches", "From a held thing to each domain or circle it touches, in its own colour."),
       row(G(`<path d="M-20 8 L20 -8" stroke="var(--dis)" stroke-width="2" stroke-dasharray="5 4"/><text x="0" y="4" text-anchor="middle" font-size="10">⚡</text>`), "Seem to disagree", "Two held things that seem to conflict. Nothing settles itself: the field talks it through."),
     ]) + group("Colours", [row(sw("var(--decide)"), "Blue", "A decision."), row(sw("var(--soft)"), "Grey", "A skill, page or tool."), row(sw("var(--dis)", true), "Pink, dashed", "Two things seem to disagree.")]);
   if (LENS === "growth") return lens + group("The field", [
-      row(plain, "A place or circle", "Every one is drawn the same size. Under its name: when it began."),
+      row(plain, "A domain or circle", "Every one is drawn the same size. Under its name: when it began."),
       row(G(`<circle r="13" fill="#17201a" stroke="var(--soft)" stroke-width="1.5"/><text text-anchor="middle" y="5" font-size="13">🌱</text>`), "The field", "Where it all began. Circles that grew from the field itself start here."),
     ]) + group("Lines", [
-      row(G(`<circle cx="-13" cy="7" r="6" fill="var(--side)" stroke="var(--edge)" stroke-width="1.5"/><circle cx="13" cy="-7" r="6" fill="var(--side)" stroke="var(--edge)" stroke-width="1.5"/><path d="M-7 4 L7 -4" stroke="#8a93a6" stroke-width="2"/>`), "Grew from", "From the place a circle grew from to the circle."),
-      row(G(`<text text-anchor="middle" y="5" font-size="14">▶</text>`), "Replay", "Builds the field from its first place to now. The slider holds any moment."),
+      row(G(`<circle cx="-13" cy="7" r="6" fill="var(--side)" stroke="var(--edge)" stroke-width="1.5"/><circle cx="13" cy="-7" r="6" fill="var(--side)" stroke="var(--edge)" stroke-width="1.5"/><path d="M-7 4 L7 -4" stroke="#8a93a6" stroke-width="2"/>`), "Grew from", "From the domain or circle a circle grew from, to that circle."),
+      row(G(`<text text-anchor="middle" y="5" font-size="14">▶</text>`), "Replay", "Builds the field from its first domain to now. The slider holds any moment."),
     ]);
   return lens + group("The field", [
       row(G(`<circle r="14" fill="var(--side)" stroke="#2c303b" stroke-width="3"/><circle r="14" fill="none" stroke="var(--act)" stroke-width="3" stroke-linecap="round" stroke-dasharray="52 99" transform="rotate(-90)"/>${dot}`), "A circle", "Every circle is drawn the same size. The grey arc is how much has been said there lately."),
       row(G(`<circle r="14" fill="none" stroke="var(--edge)" stroke-width="1.5" stroke-dasharray="3 3"/>`), "Quiet for now", "Nothing said in this time window."),
       row(G(`<circle r="14" fill="var(--side)" stroke="#7d8494" stroke-width="1.5" stroke-dasharray="2 4"/>${dot}`), "Fewer than three in it", "Activity is not shown, since it would measure a person."),
       row(G(`<circle r="17" fill="#dfe5f5" fill-opacity=".14"/><circle r="11" fill="#353b4a" stroke="#4a5163" stroke-width="3"/><circle r="11" fill="none" stroke="var(--act)" stroke-width="3" stroke-linecap="round" stroke-dasharray="30 99" transform="rotate(-90)"/><path d="M-15 -9 V-15 H-9 M9 -15 H15 V-9 M15 9 V15 H9 M-9 15 H-15 V9" fill="none" stroke="var(--text)" stroke-width="2" stroke-linecap="round"/>`), "Chosen", "A soft glow, a lit centre, and a frame around it and its name. Its panel opens on the right; ▶ Hide tucks it away to a tab."),
-      row(G(`<circle cx="-11" cy="6" r="6" fill="var(--side)" stroke="var(--edge)" stroke-width="1.5"/><circle cx="11" cy="-6" r="6" fill="var(--side)" stroke="var(--edge)" stroke-width="1.5"/><path d="M-6 3 L6 -3" stroke="var(--faint)" stroke-dasharray="1 3"/>`), "Where a circle sits", "Beside the place it grew from. Placed once, never moved."),
+      row(G(`<circle cx="-11" cy="6" r="6" fill="var(--side)" stroke="var(--edge)" stroke-width="1.5"/><circle cx="11" cy="-6" r="6" fill="var(--side)" stroke="var(--edge)" stroke-width="1.5"/><path d="M-6 3 L6 -3" stroke="var(--faint)" stroke-dasharray="1 3"/>`), "Where a circle sits", "Beside the domain or circle it grew from. Placed once, never moved."),
     ]) +
     group("Lines", [
-      row(G(`<path d="M-20 12 Q0 10 18 -10" stroke="var(--energy)" stroke-opacity=".6" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M-20 14 Q-4 14 6 4" stroke="var(--energy)" stroke-opacity=".6" stroke-width="2" fill="none" stroke-linecap="round"/>`), "Energy", "Flows from the pool to each place or circle spending it. Wider means faster than the field's usual pace. It shows cost, not attention. Point at or choose one to brighten its wires."),
+      row(G(`<path d="M-20 12 Q0 10 18 -10" stroke="var(--energy)" stroke-opacity=".6" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M-20 14 Q-4 14 6 4" stroke="var(--energy)" stroke-opacity=".6" stroke-width="2" fill="none" stroke-linecap="round"/>`), "Energy", "Flows from the pool to each domain or circle spending it. Wider means faster than the field's usual pace. It shows cost, not attention. Point at or choose one to brighten its wires."),
       row(G(`<path d="M-20 10 Q0 -14 20 8" stroke="var(--need)" stroke-width="2" stroke-dasharray="5 4" fill="none"/><text x="0" y="-1" text-anchor="middle" font-size="10">🙌</text>`), "Help being given", "From where the helper came from to where help was asked."),
       row(G(`<rect x="-21" y="-14" width="20" height="10" rx="5" fill="var(--raise)" stroke="var(--decide)"/><path d="M-1 -9 Q12 -9 15 8" stroke="var(--decide)" stroke-width="2" fill="none"/><circle cx="15" cy="10" r="5" fill="var(--side)" stroke="var(--decide)" stroke-width="2"/>`), "What a chosen thing touches", "Drawn only while it is chosen, when it reaches four or fewer."),
     ]) +
@@ -927,7 +927,7 @@ function keyHtml() {
       row(G(`<circle r="14" fill="#16201b" stroke="var(--energy)" stroke-width="1.5"/><circle r="14" fill="none" stroke="var(--energy)" stroke-width="4" stroke-opacity=".35" stroke-dasharray="36 99" transform="rotate(-90)"/>`), "The pool", "Energy left. The arc is the share remaining."),
       row(G(`<text text-anchor="middle" y="5" font-size="15">🔒</text>`), "A private circle", "Drawn and named, with what it spends, its members and its purpose. Nothing from inside: no activity, no marks, no words."),
       row(G(`<text text-anchor="middle" y="5" font-size="15">⚙️</text>`), "Upkeep", "What the field spends running itself."),
-      row(G(`<text text-anchor="middle" y="5" font-size="15">💵</text>`), "Dollars", "Energy at the provider's prices. For the field and each place or circle, never a person."),
+      row(G(`<text text-anchor="middle" y="5" font-size="15">💵</text>`), "Dollars", "Energy at the provider's prices. For the field and each domain or circle, never a person."),
     ]) +
     group("Colours", [
       row(sw("var(--energy)"), "Green", "Energy."), row(sw("var(--act)"), "Grey", "Activity."),
@@ -940,7 +940,7 @@ function syncGrow() {
   document.getElementById("gtl").textContent = GT == null ? "now" : GT < 1 ? "the start" : ago(S.ageMin - GT);
   const r = document.getElementById("replay"); r.textContent = RP ? "⏹ Stop" : "▶ Replay"; r.setAttribute("aria-pressed", String(!!RP));
 }
-// the replay builds the field from its first place to now, in eight seconds; Pause or Stop holds it where it is
+// the replay builds the field from its first domain to now, in eight seconds; Pause or Stop holds it where it is
 function replay() {
   if (RP) { cancelAnimationFrame(RP); RP = 0; syncGrow(); return; }
   const D = 8000, from = GT == null || GT >= S.ageMin - 1 ? 0 : GT, t0 = performance.now() - D * from / S.ageMin;
@@ -1053,7 +1053,7 @@ function selftest() {
     const extra = [0, 1, 2].map(k => ({ id: "new" + k, from: S.circles[k % S.circles.length].id })), a = place(S.circles.slice(0, -2)), b = place([...S.circles, ...extra]);
     ok("adding circles moves none of the others", Object.keys(a).every(k => a[k][0] === b[k][0] && a[k][1] === b[k][1]));
     const w = place(S.circles), far = S.circles.filter(c => c.from && Math.hypot((w[c.id][0] - w[c.from][0]) / GAP.sx, w[c.id][1] - w[c.from][1]) > GAP.step + 2 * GAP.ring + 1).map(c => c.name);
-    ok("each circle sits beside the place it grew from (within its first three rings)", !far.length, far.join(", "));
+    ok("each circle sits beside the domain or circle it grew from (within its first three rings)", !far.length, far.join(", "));
     const mis = S.circles.filter(visible).filter(c => { const node = document.querySelector(`.node[data-sel="${c.id}"]`); return [...node.querySelectorAll(":scope > g:not(.names) > text")].map(t => t.textContent).join("") !== shownMarks(c).map(m => m.ic).join(""); }).map(c => c.name);
     ok("every mark on a circle is one of its rows under Now", !mis.length, mis.join(", "));
     const lbls = [...document.querySelectorAll(".node .lbl")].map(t => parseFloat(getComputedStyle(t).fontSize) * t.getScreenCTM().a);

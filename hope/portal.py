@@ -236,9 +236,9 @@ def _field_items(st: RoomState, log: EventLog, p, names: Dict[str, str], add) ->
         # An answer goes where the entry it answers was written, never where its author happens to be looking:
         # words answering a private circle stay in it (and if they have left it, the field refuses the answer
         # rather than moving it into the open).
-        place = ({"circle": ev["payload"]["circle"]} if ev["payload"].get("circle") is not None
+        chan = ({"circle": ev["payload"]["circle"]} if ev["payload"].get("circle") is not None
                  else {"channel": "d:" + labels.path(st.label_of(ev))})
-        return {**_post("contribute", reply_to=ev["id"], content="", **place), "where": where(ev)}
+        return {**_post("contribute", reply_to=ev["id"], content="", **chan), "where": where(ev)}
     # Requests, and entries that name them or answer them, until they reply. A request holds up no one.
     requests = st.requests_for(pid)
     for ev in requests:
@@ -677,13 +677,13 @@ def _runway_words(runway: Dict[str, Any]) -> str:
 
 
 # --------------------------------------------------------------------------- activity
-CHAT_KEEP = 400      # the newest entries of each place a page is given; older ones stay reachable by #id (read)
+CHAT_KEEP = 400      # the newest entries of each channel a page is given; older ones stay reachable by #id (read)
 
 
 def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[dict] = None,
          private: Iterable[dict] = (), now: Optional[float] = None, keep: int = CHAT_KEEP) -> Dict[str, Any]:
-    """The field as a conversation (notes/sketch-12): the places a participant may speak in, what has been
-    said in each that they may read, who is here, and what waits on them. Places are the field itself, its
+    """The field as a conversation (notes/sketch-12): the channels a participant may speak in, what has been
+    said in each that they may read, who is here, and what waits on them. Channels are the field itself, its
     domains, the circles they are in or asked into or may join, their journal and the journals opened to
     them. Every entry passes RoomState.readable and every circle RoomState.knows, as everywhere else, so a
     private circle's words, a journal and a repair thread stay with the people they belong to. A private
@@ -696,12 +696,12 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
     waiting = inbox(st, log, viewer, gate=gate, private=private, now=now)["items"]
     asked_in = {x.get("circle") for x in waiting if x.get("circle")}
 
-    places: List[Dict[str, Any]] = [{"key": "d:", "kind": "root", "name": "the field", "depth": 0,
+    channels: List[Dict[str, Any]] = [{"key": "d:", "kind": "root", "name": "the field", "depth": 0,
                                      "about": "The field itself: open to everyone in it."}]
     tree = st.tree()
     for pth in sorted((q for q in tree if q), key=lambda q: st.domain_display(q).lower()):
-        places.append({"key": f"d:{pth}", "kind": "domain", "name": st.domain_display(pth), "depth": pth.count("/") + 1,
-                       "about": "An open place: anyone in the field can read and speak here."})
+        channels.append({"key": f"d:{pth}", "kind": "domain", "name": st.domain_display(pth), "depth": pth.count("/") + 1,
+                       "about": "An open domain: anyone in the field can read and speak here."})
     for c in st.live_circles():
         key = f"c:{c['id']}"
         if not st.knows(c, pid):
@@ -714,18 +714,18 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
                "about": _line(c.get("purpose") or "", 300), "reason": _line(c.get("reason") or "", 300)}
         if member or not c["private"]:
             row["members"] = [names.get(m, m) for m in c["members"]]
-        places.append(row)
+        channels.append(row)
     for owner, j in sorted(st.journals.items()):
         if owner == pid or j.get("everyone") or (pid is not None and pid in (j.get("open_to") or [])):
-            places.append({"key": f"j:{owner}", "kind": "journal", "mine": owner == pid,
+            channels.append({"key": f"j:{owner}", "kind": "journal", "mine": owner == pid,
                            "name": "your journal" if owner == pid else f"{names.get(owner, owner)}'s journal",
                            "about": "Only you read this, unless you open it to someone." if owner == pid
                                     else f"{names.get(owner, owner)} opened their journal to you."})
-    if pid is not None and pid in st.presences and not any(x["key"] == f"j:{pid}" for x in places):
-        places.append({"key": f"j:{pid}", "kind": "journal", "mine": True, "name": "your journal",
+    if pid is not None and pid in st.presences and not any(x["key"] == f"j:{pid}" for x in channels):
+        channels.append({"key": f"j:{pid}", "kind": "journal", "mine": True, "name": "your journal",
                        "about": "Only you read this, unless you open it to someone."})
 
-    known = {x["key"] for x in places}
+    known = {x["key"] for x in channels}
     by_place: Dict[str, List[Dict[str, Any]]] = {}
     for eid, ev in sorted(st.contributions.items()):
         if not st.readable(ev, pid):
@@ -754,7 +754,7 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
     for key, rows in by_place.items():
         rows.sort(key=lambda r: r["id"])
         by_place[key] = rows[-keep:]
-    for x in places:
+    for x in channels:
         rows = by_place.get(x["key"], [])
         x["last"] = rows[-1]["id"] if rows else 0
         x["last_by"] = rows[-1]["by"] if rows else None
@@ -769,7 +769,7 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
             if x["joined"]:
                 people.append({k: x.get(k) for k in ("id", "name", "kind", "presence", "pause_note", "roles",
                                                      "runs_the_software", "brought_by_name", "hails_from")})
-    return {"tab": "chat", "viewer": _viewer_json(st, pid, op), "upto": st.last_event, "places": places,
+    return {"tab": "chat", "viewer": _viewer_json(st, pid, op), "upto": st.last_event, "channels": channels,
             "messages": by_place, "waiting": waiting, "memories": memories, "people": people,
             "covenant": {"text": st.covenant or "", "by": names.get(st.covenant_by, st.covenant_by) if st.covenant_by else None,
                          "versions": len(st.covenant_history)}}
