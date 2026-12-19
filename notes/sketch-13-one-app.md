@@ -629,7 +629,10 @@ Every item in 📥 Needs you that the field already reads in #commons has a
 third button, **Ask the field…**: the operator says what would help, and it
 is posted under the item in #commons ("asked the field's help, as
 operator"), where anyone may help. The item stays open; asking for help is
-not answering it. An item asked privately at the door has no such button,
+not answering it. The ask is a message of its own in #commons, so help
+comes in its thread: an operator who doesn't code can be walked through
+installing a tool, step by step, by whoever offers. On the item, the third
+button becomes **Open thread**, and the item says how many have replied. An item asked privately at the door has no such button,
 because the field may not read its question.
 
 Vocabulary: what waits on someone, anything that might elsewhere be called a
