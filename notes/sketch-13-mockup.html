@@ -320,6 +320,9 @@
   .li-acts.slots.one { grid-template-columns: 124px; } .li-acts.slots.two { grid-template-columns: repeat(2, 124px); }
   .li-what .tag2 { margin-right: 8px; }
   .lede.in-card { margin: 8px 0 0; font-size: 12.5px; }
+  .inmsg { margin-top: 4px; max-width: 900px; } .inmsg .list { margin: 0; }
+  .btn[aria-expanded="true"] { background: linear-gradient(#262a35, #2e3240); box-shadow: inset 0 1px 3px #000a; border-color: #7d8494; }
+  .btn.yes[aria-expanded="true"] { background: #d9ab62; border-color: #d9ab62; }
   .card .said, .said { color: var(--faint); font-size: 13px; margin-top: 6px; }
   input.reason.wanted { border-color: var(--warm); } input.reason.wanted::placeholder { color: var(--warm); }
   .li-what .reason-said { display: block; color: var(--text); font-size: 14px; margin-top: 3px; }
@@ -498,20 +501,21 @@ function rowHtml(x) {
   const tipOf = a => { const t = a.tip || a.ask; return t ? ` data-tip="${String(t).replace(/<[^>]+>/g, "").replace(/"/g, "&quot;")}" data-tip-title=""` : ""; };
   // the operator's rows keep a fixed action column: the main action always in the first slot, the alternative in the second
   const slot = (a, i) => x.op ? ` style="grid-column:${acts.length === 1 ? (a.primary ? 1 : 2) : i + 1}"` : "";
-  const btns = acts.map((a, i) => `<button class="btn ${a.primary ? (x.op === true ? "opb" : "yes") : ""}"${slot(a, i)}${tipOf(a)} onclick="rowAct('${x.key}', ${i}, ${done ? 1 : 0})">${a.label}</button>`).join("");
+  const btns = acts.map((a, i) => `<button class="btn ${a.primary ? (x.op === true ? "opb" : "yes") : ""}"${slot(a, i)}${tipOf(a)} ${a.ask ? ` aria-expanded="${!done && !!confirmAt && confirmAt[0] === x.key && confirmAt[1] === i}"` : ""} onclick="rowAct('${x.key}', ${i}, ${done ? 1 : 0})">${a.label}</button>`).join("");
   let conf = "";
   if (confirmAt && confirmAt[0] === x.key) {
     const a = x.acts[confirmAt[1]];
     conf = `<div class="li-confirm"><span class="li-ask">${a.ask}</span>${a.input ? `<input class="reason" id="reason" placeholder="${a.input}">` : ""}
       <span class="li-acts"><button class="btn ${x.op === true ? "opb" : "yes"}" onclick="rowConfirm()">${a.yes || "Yes"}</button><button class="btn" onclick="confirmAt = null; render()">Cancel</button></span>${a.check ? `<label class="li-check"><input type="checkbox" id="reasoncheck">${a.check}</label>` : ""}</div>`;
   }
-  const lead = x.av ? avatar(x.av, "sm") : x.avHtml || `<span class="li-ic">${x.ic || ""}</span>`;
+  const lead = x.lead === false ? "" : x.av ? avatar(x.av, "sm") : x.avHtml || `<span class="li-ic">${x.ic || ""}</span>`;
   return `<div class="li${x.dim || (!btns && !x.keep) ? " dim" : ""}">${lead}<div class="li-what">${x.tag || ""}<b>${x.name}</b> <span>${x.line || ""}</span>${said ? `<span class="said">${said}</span>` : ""}</div>${x.pill ? `<span class="pill ${x.pillCls || ""}">${x.pill}</span>` : ""}<span class="li-acts${x.op ? " slots" : ""}${x.op === 3 ? " " + ["one", "two", "three"][Math.min(3, LIST_SLOTS) - 1] : ""}">${btns}</span></div>${conf}`;
 }
 function rowAct(key, i, after) {
   const x = ROWS[key], a = (after ? x.after : x.acts)[i];
   if (a.go) return go(a.go);
   if (a.fn) return a.fn();
+  if (a.ask && !after && confirmAt && confirmAt[0] === key && confirmAt[1] === i) { confirmAt = null; render(); return; }
   if (a.ask) { confirmAt = [key, i]; render(); setTimeout(() => { const r = document.getElementById("reason"); if (r) r.focus(); }, 0); return; }
   DONE[key] = a.done; if (a.then) a.then(); render();
 }
@@ -613,18 +617,20 @@ const NEEDS = [
 let needsFilter = "all", privTab = "circles", actFilter = "all";
 const ACT_KINDS = ["ask", "dec"];
 // what asks something of you, one row each; answering here is answering where it was asked
-function activityRows() {
-  const rows = [];
-  for (const [vk, v] of Object.entries(VIEWS)) for (const m of v.msgs.filter(m => m.ask)) {
-    const text = m.ask.text.startsWith(m.who + " ") ? m.ask.text.slice(m.who.length + 1) : m.ask.text, key = "act-ask-" + m.id;
+const ASK_TIPS = { "Join": "You read its words from here on.", "Not now": "Nothing changes; the invitation stays." };
+function askRow(vk, v, m, key) {
+    const text = m.ask.text.startsWith(m.who + " ") ? m.ask.text.slice(m.who.length + 1) : m.ask.text;
     const answer = (ans, i) => ans.endsWith("…")
       ? { label: ans, ask: `${m.who} reads your answer, and your reason if you give one.`, input: "a reason, if you like", yes: "Say " + ans.replace("…", "").toLowerCase(),
           done: `You answered: ${ans.replace("…", "")}. ${m.who} was told.`,
           then: why => { m.ask.done = ans.replace("…", ""); DONE[key] = `You answered: ${m.ask.done}${why ? ", " + quoted(why) : ""}. ${m.who} was told.`; paintSide(); } }
-      : { label: ans, primary: i === 0, done: `You answered: ${ans}. ${m.who} was told.`, then: () => { m.ask.done = ans; if (ans === "Join") MEMBER[vk] = true; paintSide(); } };
-    rows.push({ key, kind: "ask", av: m.who, name: m.who, line: esc(text), answered: !!m.ask.done,
-      said: m.ask.done && !DONE[key] ? `You answered: ${esc(m.ask.done)}.` : "", acts: m.ask.done ? [] : m.ask.answers.map(answer), after: [{ label: "Go to " + v.title.replace(/^\S+ /, ""), go: vk }], keep: true });
-  }
+      : { label: ans, primary: i === 0, tip: ASK_TIPS[ans], done: `You answered: ${ans}. ${m.who} was told.`, then: () => { m.ask.done = ans; if (ans === "Join") MEMBER[vk] = true; paintSide(); } };
+    return { key, kind: "ask", av: m.who, name: m.who, line: esc(text), answered: !!m.ask.done,
+      said: m.ask.done && !DONE[key] ? `You answered: ${esc(m.ask.done)}.` : "", acts: m.ask.done ? [] : m.ask.answers.map(answer), after: [{ label: "Go to " + v.title.replace(/^\S+ /, ""), go: vk }], keep: true };
+}
+function activityRows() {
+  const rows = [];
+  for (const [vk, v] of Object.entries(VIEWS)) for (const m of v.msgs.filter(m => m.ask)) rows.push(askRow(vk, v, m, "act-ask-" + m.id));
   for (const [k, d] of Object.entries(DECISIONS).filter(([, d]) => d.status === "open")) {
     const mine = d.answers[ME];
     rows.push({ key: "act-dec-" + k, kind: "dec", av: d.by, name: d.by, line: `proposes <b>${esc(d.title)}</b> ${statusPill(d)}`, answered: !!mine,
@@ -820,14 +826,8 @@ function message(m, prev) {
 }
 function findMsg(id) { for (const v of Object.values(VIEWS)) for (const m of v.msgs) if (m.id === id) return m; }
 function askCard(m) {
-  const c = el("div", "card" + (m.ask.done ? " done" : ""), `<div class="kicker">${tagHtml("ask")}</div><div>${esc(m.ask.text)}</div>`);
-  if (m.ask.done) c.append(el("div", "said", `You answered: ${esc(m.ask.done)}.`));
-  else {
-    const a = el("div", "answers");
-    m.ask.answers.forEach((ans, i) => { const b = el("button", i === 0 ? "yes" : "", ans); b.onclick = () => { m.ask.done = ans.replace("…", ""); if (ans === "Join") MEMBER[here] = true; paintSide(); render(); }; a.append(b); });
-    c.append(a); c.append(el("p", "lede in-card", esc(m.ask.hint)));
-  }
-  return c;
+  const x = askRow(here, VIEWS[here], m, "msg-ask-" + m.id);
+  return el("div", "inmsg", listHtml([{ ...x, av: null, lead: false, name: "", tag: tagHtml("ask"), line: esc(m.ask.text), after: [], op: 3 }]));
 }
 function storyCard(t, inline) {
   const c = el("div", "card story", `<div class="kicker">${tagHtml("story")}told by ${t.by}${t.kind === "mechanical" ? " (the software)" : ""} · ${t.t.toLowerCase()} · entries #${t.from}–#${t.to}</div><div class="story-body">${linkIds(t.story)}</div>`);
