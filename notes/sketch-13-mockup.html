@@ -162,7 +162,8 @@
   [data-tip] { cursor: help; }
   a[data-entry] { cursor: pointer; }
   a[data-entry].noentry { cursor: help; color: inherit; text-decoration: none; }
-  .msg.flash, .li.flash { animation: flash 2.2s ease-out; }
+  .msg.flash { animation: flash 2.2s ease-out; }
+  .li.lit { background: #6d8cff2e; box-shadow: inset 0 0 0 1px #6d8cff99; }   /* the row you were sent to, lit until you click */
   @keyframes flash { 0%, 35% { background: #6d8cff2e; box-shadow: inset 3px 0 0 #6d8cff; } 100% { background: transparent; box-shadow: inset 3px 0 0 transparent; } }
   [data-tip]:focus-visible { outline: 2px solid #6d8cff; outline-offset: 2px; border-radius: 9px; }
   #tip { position: fixed; z-index: 50; max-width: 280px; padding: 7px 10px; border-radius: 7px; background: #0e1015; border: 1px solid #3a4050;
@@ -599,8 +600,11 @@ function threadsPage() {
   return rows.length ? listHtml(rows) : lede("Nothing here yet. Reply in a thread, or start one, and it appears here.");
 }
 // light one row of a list briefly and bring it into view, as an entry link does for a message
+// it stays lit until the next click anywhere, or until the page changes (which redraws it)
 function flashRow(key) { const r = document.querySelector(`#stream [data-row="${key}"]`); if (!r) return;
-  r.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); r.classList.remove("flash"); void r.offsetWidth; r.classList.add("flash"); }
+  r.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  document.querySelectorAll("#stream .li.lit").forEach(x => x.classList.remove("lit")); r.classList.add("lit");
+  setTimeout(() => document.addEventListener("pointerdown", () => r.classList.remove("lit"), { once: true, capture: true }), 0); }
 function lede(t) { return `<p class="lede"><span>${t}</span></p>`; }
 function group(label) { return `<h3>${label}</h3>`; }
 let LIST_SLOTS = 3;
