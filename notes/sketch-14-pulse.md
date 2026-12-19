@@ -248,3 +248,11 @@ The top of a chosen place's or circle's panel felt scrunched. It is now two grou
 From the checker: the link is underlined, so it is not colour alone; it is the same size as its sentence; the private circle's line is cut to "Only its members read it." (the rest repeated the sections below); the embedded map's faint text is brighter, to pass contrast at 12px; and the panel keeps a thin 8px scrollbar lane, so content sits 16px from both edges whether it scrolls or not.
 
 Declined: italics (harder to read at 12px; smaller was enough); moving the origin into the header as a subtitle (the header stays one line, like every page header); dropping the kind tag (the icon alone would be a symbol to learn).
+
+### Domains cyan, circles violet
+
+On the map a domain's ring, disc and name are cyan (#6cd4dc) and a circle's violet (#b69cf7):
+the two hues left between the meanings already taken (gold asks, green energy, blue decisions,
+pink disagreement, coral the operator). Colour never stands alone: the # and ⭕/🔒 before each
+name still say which. The activity arc stays grey on either ring, and a chosen circle's ring
+lightens within its own hue. The Key shows both, in every lens.

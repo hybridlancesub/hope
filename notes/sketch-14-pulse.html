@@ -10,6 +10,7 @@
     --bg: #0f1015; --side: #16171d; --raise: #1d1f27; --line: #2c303b; --edge: #5b6273;
     --text: #e8eaf0; --soft: #c3c8d3; --faint: #9aa1b0;
     --energy: #7fd1a0; --need: #f0c27a; --decide: #8fb3ff; --dis: #e46fd0; --op: #ff7b5c; --act: #c9ced8;
+    --dom: #6cd4dc; --cir: #b69cf7;   /* a domain cyan, a circle violet: the two hues no other meaning uses */
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -140,17 +141,20 @@
   .paused .rib { animation-play-state: paused; }
   @keyframes flow { to { stroke-dashoffset: -28; } }
   .node { cursor: pointer; }
-  .node .dot { fill: var(--side); stroke: none; }   /* the disc under the ring: no outline of its own */
-  .node .dot.quiet { fill: var(--bg); stroke: var(--edge); stroke-width: 1.5; stroke-dasharray: 3 3; }
-  .node .track { fill: none; stroke: #2c303b; stroke-width: 4; }
-  .node .track.small { stroke: #7d8494; stroke-width: 1.5; stroke-dasharray: 2 4; }
+  .node.k-dom { --kf: #15262a; --kfs: #1f3a3f; --kt: #2a5a60; --kl: #3f8790; --kq: #4a9097; }
+  .node.k-cir { --kf: #1f1b2e; --kfs: #2d2645; --kt: #4a3d72; --kl: #6a58a6; --kq: #8574bf; }
+  .node .dot { fill: var(--kf, var(--side)); stroke: none; }   /* the disc under the ring: no outline of its own */
+  .node .dot.quiet { fill: var(--bg); stroke: var(--kq, var(--edge)); stroke-width: 1.5; stroke-dasharray: 3 3; }
+  .node .track { fill: none; stroke: var(--kt, #2c303b); stroke-width: 4; }
+  .node .track.small { stroke: var(--kq, #7d8494); stroke-width: 1.5; stroke-dasharray: 2 4; }
   .node .arc { fill: none; stroke: var(--act); stroke-width: 4; stroke-linecap: round; }
-  .node.sel .track { stroke: #4a5163; } .node.sel .dot.quiet, .node.sel .track.small { stroke: var(--text); }   /* chosen: the ring lightens a little, so its activity arc still reads; the glow and frame do the rest */
+  .node.sel .dot { fill: var(--kfs, #353b4a); } .node.sel .track { stroke: var(--kl, #4a5163); } .node.sel .dot.quiet, .node.sel .track.small { stroke: var(--text); }   /* chosen: the ring lightens a little, so its activity arc still reads; the glow and frame do the rest */
   .selframe { fill: none; stroke: var(--text); stroke-width: 2.5; stroke-linecap: round; }
   .node.hl .track, .node.hl .dot.quiet { stroke: var(--k); }
   .node.dim { opacity: .55; }
   .node:focus-visible { outline: none; } .node:focus-visible .track, .node:focus-visible .dot.quiet { stroke: var(--decide); }
   .lbl { fill: var(--text); font-size: 13px; font-weight: 600; paint-order: stroke; stroke: var(--bg); stroke-width: 6px; stroke-linejoin: round; }
+  .lbl.k-dom { fill: var(--dom); } .lbl.k-cir { fill: var(--cir); }
   .sub { fill: var(--soft); font-size: 12px; paint-order: stroke; stroke: var(--bg); stroke-width: 6px; stroke-linejoin: round; }
   .sub.e { fill: var(--energy); }
   .badge { stroke-width: 1.5; fill: var(--bg); }
@@ -764,8 +768,9 @@ function renderMap(shares, priv, up, total, hl) {
     if (!visible(c)) { LAB[i] = null; continue; }
     const said = closed(c) ? "a private circle" : "“" + (c.own.length > 30 ? c.own.slice(0, 29) + "…" : c.own) + "”";
     // the second line answers the lens's question: energy now, what it holds, or when it began
-    const full = LENS === "pulse" ? [["lbl", kindOf(c)[0] + name, 7.2], ["sub" + (quiet ? "" : " e"), quiet ? "quiet for now" : "🔋 " + (pc(o.e) ? pc(o.e) + "%" : "under 1%"), 6.2]]
-      : LENS === "links" ? [["lbl", kindOf(c)[0] + name, 7.2], ["sub", said, 6.4]] : [["lbl", kindOf(c)[0] + name, 7.2], ["sub", "began " + ago(c.born), 6.2]];
+    const kl = "lbl " + (c.kind ? "k-cir" : "k-dom");
+    const full = LENS === "pulse" ? [[kl, kindOf(c)[0] + name, 7.2], ["sub" + (quiet ? "" : " e"), quiet ? "quiet for now" : "🔋 " + (pc(o.e) ? pc(o.e) + "%" : "under 1%"), 6.2]]
+      : LENS === "links" ? [[kl, kindOf(c)[0] + name, 7.2], ["sub", said, 6.4]] : [[kl, kindOf(c)[0] + name, 7.2], ["sub", "began " + ago(c.born), 6.2]];
     if (LENS === "pulse" && roomy && !quiet && !closed(c)) full.push(["sub", said, 6.4]);
     let got = null;
     // every name sits in one standard place, centred under its circle, shortened if it must be (zooming in gives it room
@@ -816,11 +821,11 @@ function renderMap(shares, priv, up, total, hl) {
     const C = 2 * Math.PI * 27, frac = small || quiet || shut || LENS !== "pulse" ? 0 : o.a / maxA;
     const badges = shownMarks(c).map(m => [m.ic, m.col, m.what]);
     const name = c.name.length > 18 ? c.name.slice(0, 17) + "…" : c.name;
-    return `<g class="node${cls}" style="--k:${KCOL[hl ? hl.k : "soft"]}" data-sel="${c.id}" tabindex="0" role="button" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${u.toFixed(4)})"
+    return `<g class="node ${c.kind ? "k-cir" : "k-dom"}${cls}" style="--k:${KCOL[hl ? hl.k : "soft"]}" data-sel="${c.id}" tabindex="0" role="button" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${u.toFixed(4)})"
         aria-label="${c.kind ? "" : "#"}${esc(c.name)}, ${c.kind === "open" ? "an open circle" : c.kind === "private" ? "a private circle" : "a domain"}: ${esc(c.own)}. ${LENS === "growth" ? "Began " + ago(c.born) + "." : LENS === "links" ? "" : quiet ? "Quiet for now." : pc(o.e) + " percent of the energy " + winWord() + "."}${c.ask && LENS === "pulse" ? " Asks for help." : ""}">
       <title>${esc(nm(c))} · ${kindOf(c)[1].toLowerCase()} · “${esc(c.own)}” · ${c.members.length} in it${shut ? " · activity not shown, a private circle" : small ? " · activity not shown, fewer than three in it" : ""}</title>
       ${SEL === c.id ? `<circle r="64" class="selglow" fill="url(#selglow)"/>` : ""}
-      <circle r="27" class="dot${quiet ? " quiet" : ""}"${SEL === c.id ? ` style="fill:url(#selfill)"` : ""}/>
+      <circle r="27" class="dot${quiet ? " quiet" : ""}"/>
       ${quiet ? "" : shut ? `<circle r="27" class="track"><title>activity not shown: a private circle</title></circle>` : small ? `<circle r="27" class="track small"><title>activity not shown: fewer than three in it</title></circle>` : `<circle r="27" class="track"/>${frac ? `<circle r="27" class="arc" transform="rotate(-90)" stroke-dasharray="${(C * frac).toFixed(1)} ${C.toFixed(1)}"/>` : ""}`}
       ${SEL === c.id && FRAME ? (() => { const { x0, x1, y0, y1 } = FRAME, a = 14, f = v => v.toFixed(1);
           return `<path class="selframe" d="M${f(x0)} ${f(y0 + a)} V${f(y0)} H${f(x0 + a)} M${f(x1 - a)} ${f(y0)} H${f(x1)} V${f(y0 + a)} M${f(x1)} ${f(y1 - a)} V${f(y1)} H${f(x1 - a)} M${f(x0 + a)} ${f(y1)} H${f(x0)} V${f(y1 - a)}"/>`; })() : ""}
@@ -892,14 +897,16 @@ function keyHtml() {
     ], "Every lens draws each domain and circle in the same spot.");
   const plain = G(`<circle r="14" fill="var(--side)" stroke="#2c303b" stroke-width="3"/>`);
   if (LENS === "links") return lens + group("The field", [
-      row(plain, "A domain or circle", "Every one is drawn the same size."),
+      row(G(`<circle r="14" fill="#15262a" stroke="#2a5a60" stroke-width="3"/><text text-anchor="middle" y="4.5" font-size="12" fill="var(--dom)" font-weight="700">#</text>`), "A domain", "Cyan: a topic the field gathers around, open to everyone. Every one is drawn the same size."),
+      row(G(`<circle r="14" fill="#1f1b2e" stroke="#4a3d72" stroke-width="3"/><circle r="5" fill="none" stroke="var(--cir)" stroke-width="2"/>`), "A circle", "Violet: a group with a name, open or private. Drawn the same size as a domain."),
       row(G(`<circle r="11" fill="var(--raise)" stroke="var(--decide)" stroke-width="2"/><text text-anchor="middle" y="4.5" font-size="11">⚖️</text>`), "A held thing", "A decision, skill, page or tool, on the small ring in the middle. Choose one to see everything it touches."),
     ]) + group("Lines", [
       row(G(`<path d="M-20 8 L18 -8" stroke="var(--decide)" stroke-opacity=".7" stroke-width="1.6"/>`), "Touches", "From a held thing to each domain or circle it touches, in its own colour."),
       row(G(`<path d="M-20 8 L20 -8" stroke="var(--dis)" stroke-width="2" stroke-dasharray="5 4"/><text x="0" y="4" text-anchor="middle" font-size="10">⚡</text>`), "Seem to disagree", "Two held things that seem to conflict. Nothing settles itself: the field talks it through."),
-    ]) + group("Colours", [row(sw("var(--decide)"), "Blue", "A decision."), row(sw("var(--soft)"), "Grey", "A skill, page or tool."), row(sw("var(--dis)", true), "Pink, dashed", "Two things seem to disagree.")]);
+    ]) + group("Colours", [row(sw("var(--dom)"), "Cyan", "A domain."), row(sw("var(--cir)"), "Violet", "A circle."), row(sw("var(--decide)"), "Blue", "A decision."), row(sw("var(--soft)"), "Grey", "A skill, page or tool."), row(sw("var(--dis)", true), "Pink, dashed", "Two things seem to disagree.")]);
   if (LENS === "growth") return lens + group("The field", [
-      row(plain, "A domain or circle", "Every one is drawn the same size. Under its name: when it began."),
+      row(G(`<circle r="14" fill="#15262a" stroke="#2a5a60" stroke-width="3"/><text text-anchor="middle" y="4.5" font-size="12" fill="var(--dom)" font-weight="700">#</text>`), "A domain", "Cyan. Under its name: when it began."),
+      row(G(`<circle r="14" fill="#1f1b2e" stroke="#4a3d72" stroke-width="3"/><circle r="5" fill="none" stroke="var(--cir)" stroke-width="2"/>`), "A circle", "Violet. Under its name: when it began."),
       row(G(`<circle r="13" fill="#17201a" stroke="var(--soft)" stroke-width="1.5"/><text text-anchor="middle" y="5" font-size="13">🌱</text>`), "The field", "Where it all began. Circles that grew from the field itself start here."),
     ]) + group("Lines", [
       row(G(`<circle cx="-13" cy="7" r="6" fill="var(--side)" stroke="var(--edge)" stroke-width="1.5"/><circle cx="13" cy="-7" r="6" fill="var(--side)" stroke="var(--edge)" stroke-width="1.5"/><path d="M-7 4 L7 -4" stroke="#8a93a6" stroke-width="2"/>`), "Grew from", "From the domain or circle a circle grew from, to that circle."),
@@ -930,6 +937,7 @@ function keyHtml() {
       row(G(`<text text-anchor="middle" y="5" font-size="15">💵</text>`), "Dollars", "Energy at the provider's prices. For the field and each domain or circle, never a person."),
     ]) +
     group("Colours", [
+      row(sw("var(--dom)"), "Cyan", "A domain: its ring and its name."), row(sw("var(--cir)"), "Violet", "A circle: its ring and its name."),
       row(sw("var(--energy)"), "Green", "Energy."), row(sw("var(--act)"), "Grey", "Activity."),
       row(sw("var(--need)"), "Gold", "Someone is needed: help asked or given."), row(sw("var(--decide)"), "Blue", "A decision and what it touches."),
       row(sw("var(--dis)", true), "Pink, dashed", "Two things seem to disagree."), row(sw("var(--op)"), "Coral", "What the operator did, shown to everyone."),
