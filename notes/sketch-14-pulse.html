@@ -169,6 +169,7 @@
   .drawer h3 { font-size: 18px; margin: 0; }
   .drawer .own { color: var(--soft); margin: 4px 0 8px; }
   .btns { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+  .lensseg { margin: 8px 0 10px; } .lensseg button { flex: 1 1 0; padding: 6px 4px; white-space: nowrap; }
   .btn { border: 1px solid #4a5163; background: linear-gradient(#2e3240, #262a35); color: var(--text); border-radius: 7px; padding: 5px 12px; cursor: pointer; font-size: 13px; font-weight: 500;
          box-shadow: inset 0 1px 0 #ffffff14, 0 1px 2px #0008; transition: background .12s, border-color .12s, transform .06s; }
   .btn:hover { background: linear-gradient(#3a3f50, #313645); border-color: #7d8494; }
@@ -594,7 +595,8 @@ function drawer() {
   const e = cost(c) * inWin(c.mins, c.days), rows = (items, cls = "") => `<div class="list${cls}">${items.join("")}</div>`;
   const row = (ic, what, line, act) => `<div class="li"><span class="li-ic">${ic}</span><div class="li-what">${esc(what)}${line ? `<span>${esc(line)}</span>` : ""}</div>${act ? `<span class="li-acts"><button class="btn" data-mark="${act[1]}">${act[0]}</button></span>` : ""}</div>`;
   document.getElementById("dbody").innerHTML = `<button class="x" data-close aria-label="Close">×</button><h3># ${esc(c.name)}</h3><p class="own">“${esc(c.own)}”</p>
-    <div class="btns">${EMBED ? `<button class="btn primary" data-appgo="${c.id}">Open</button>` : ""}${LENS !== "pulse" ? `<button class="btn" data-lens="pulse">Show its pulse</button>` : ""}${LENS !== "links" ? `<button class="btn" data-lens="links">Show connections</button>` : ""}${LENS !== "growth" ? `<button class="btn" data-lens="growth">Show how it grew</button>` : ""}</div>
+    ${EMBED ? `<div class="btns"><button class="btn primary" data-appgo="${c.id}">Open</button></div>` : ""}
+    <div class="seg lensseg" role="group" aria-label="See this circle in a lens">${LENSES.map(([k, w, t]) => `<button aria-pressed="${k === LENS}" data-lens="${k}" title="${t}">${w}</button>`).join("")}</div>
     <p class="note">${c.from ? `Grew from #${esc((S.circles.find(x => x.id === c.from) || {}).name)}, ` : "Grew from the field itself, "}${ago(c.born).replace("yesterday", "a day ago")}.</p>
     ${mk.length ? `<h2>Now</h2>` + rows(mk.map((m, j) => row(m.ic, m.what, m.line, m.act && (m.held || (EMBED && m.app)) ? [m.act, j] : null)), " now") : ""}
     <h2>Energy ${winWord()}</h2>${rows([row("🔋", e ? Math.round(100 * e / totalWin()) + "% of the field's energy" : "None", e ? toks(e * TOK / winSpan() * 60) + " tokens, " + usd(e * TOK * PRICE / winSpan() * 60) + " an hour" : "")], " history")}
