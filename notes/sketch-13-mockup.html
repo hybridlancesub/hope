@@ -69,7 +69,7 @@
   .av .st.away { background: var(--side); box-shadow: inset 0 0 0 2px var(--faint); }
 
   /* ---------- main ---------- */
-  main { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; min-height: 0; min-width: 0; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; min-height: 0; min-width: 0; position: relative; }
   .top { display: flex; align-items: center; gap: 12px; padding: 0 16px; height: 52px; border-bottom: 1px solid var(--line); }
   .top h1 { font-size: 16px; margin: 0; white-space: nowrap; }
   .backbtn { flex: none; font-size: 13px; color: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 3px 9px; background: var(--raise); } .backbtn:hover { color: var(--text); background: #2d3240; }
@@ -78,7 +78,7 @@
   .tbtn { white-space: nowrap; color: var(--soft); padding: 6px; border-radius: 6px; font-size: 13px; display: flex; gap: 6px; align-items: center; }
   .tbtn:hover, .tbtn.on { color: var(--text); background: var(--hover); }
   .mocknote { font-size: 11px; color: var(--warm); border: 1px dashed var(--warm); border-radius: 6px; padding: 1px 7px; white-space: nowrap; }
-  .opbar { height: 0; background: var(--op); }
+  .opbar { position: absolute; top: 0; left: 0; right: 0; height: 0; background: var(--op); z-index: 2; pointer-events: none; }   /* laid over the top edge, so nothing below it moves */
   main.opmode .opbar { height: 3px; }
 
   .stream { overflow-y: auto; overflow-x: hidden; padding: 8px 0 16px; min-width: 0; }
