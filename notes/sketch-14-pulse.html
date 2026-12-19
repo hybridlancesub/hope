@@ -475,15 +475,67 @@ function holdings() {
     if (a >= 0 && b >= 0 && Math.abs(a - b) > 1) { const moved = out.splice(b, 1)[0]; out.splice(out.findIndex(h => h.id === d.ha) + 1, 0, moved); } }
   return out;
 }
-// held things sit on a small ring round the middle of the field, inside every circle, evenly spaced and
-// turned to keep as clear of the circles as it can (in the field's own units, so it never shifts with zoom)
-const HOLD_R = 100;
-function holdPos(hs, where) {
-  const n = hs.length, cs = Object.values(where || {}), at = (k, o) => { const a = -Math.PI / 2 + o + 2 * Math.PI * k / n; return [Math.round(GAP.sx * HOLD_R * Math.cos(a) * 10) / 10, Math.round(HOLD_R * Math.sin(a) * 10) / 10]; };
-  let best = 0, room = -1;
-  for (let j = 0; n && j < 24; j++) { const o = 2 * Math.PI / n * j / 24, r = Math.min(...hs.map((h, k) => { const [x, y] = at(k, o); return Math.min(1e6, ...cs.map(([cx, cy]) => Math.hypot((x - cx) / GAP.sx, y - cy))); }));
-    if (r > room + 1e-6) { room = r; best = o; } }
-  return Object.fromEntries(hs.map((h, k) => [h.id, at(k, best)]));
+// held things: each takes the open spot nearest the domains and circles it touches. A spot is open when it is clear
+// of every circle, of the whole width of every name, and of the held things already placed; a line through a circle
+// it does not touch, through another held thing, or along another's line costs dearly; things touching the most
+// choose first, and the two sides of a tension sit near each other with their dashed line clear of every circle.
+// Dots and names keep one size on screen whatever the zoom, so the spacing is in screen pixels at the zoom that fits
+// the field (k); there is no randomness, so the same field always draws the same way.
+const HOLD = { own: 60, ownY: 28, circle: 80, name: 30, nameW: 85, nameY: 44, apart: 96, through: 36, clear: 32, step: 12, far: 200 };
+// where a crowded field has no such room within HOLD.far of what a thing touches, it takes a tighter spot instead: its
+// own name may give way there, but it stays beside what it touches rather than out at the edge with long lines
+const HOLD_TIGHT = { circle: 54, name: 16, own: false, apart: 52 };
+const HOLD_MEMO = new Map();   // the search is a grid, so the same field at the same zoom is worked out once
+function holdPos(hs, where, k) {
+  k = Math.round((k || 1) * 100) / 100;
+  const key = k + "|" + JSON.stringify(where) + "|" + hs.map(h => h.id + ":" + h.touches.join("/")).join(",") + "|" + JSON.stringify(S.ten || {});
+  if (!HOLD_MEMO.has(key)) { if (HOLD_MEMO.size > 40) HOLD_MEMO.clear(); HOLD_MEMO.set(key, holdSearch(hs, where, k)); }
+  return HOLD_MEMO.get(key);
+}
+function holdSearch(hs, where, k) {
+  const C = Object.entries(where || {}).map(([id, [x, y]]) => ({ id, u: x * k, v: y * k }));
+  if (!hs.length) return {};
+  const us = C.map(c => c.u), vs = C.map(c => c.v);
+  const U0 = Math.min(0, ...us) - 150, U1 = Math.max(0, ...us) + 150, V0 = Math.min(0, ...vs) - 120, V1 = Math.max(0, ...vs) + 140;
+  const segD = (pu, pv, au, av, bu, bv) => { const du = bu - au, dv = bv - av, L = du * du + dv * dv || 1, t = Math.max(0, Math.min(1, ((pu - au) * du + (pv - av) * dv) / L)); return Math.hypot(pu - au - t * du, pv - av - t * dv); };
+  const nameHit = (au, av, bu, bv, skip) => {   // does the line from a to b run through any name but those of skip?
+    const L = Math.hypot(bu - au, bv - av), n = Math.max(1, Math.ceil(L / 8));
+    for (const c of C) { if (skip.includes(c.id)) continue;
+      for (let i = 0; i <= n; i++) { const pu = au + (bu - au) * i / n, pv = av + (bv - av) * i / n;
+        if (Math.abs(pv - c.v - HOLD.nameY) < 12 && Math.abs(pu - c.u) < HOLD.nameW) return true; } }
+    return false;
+  };
+  // a held thing's own name sits under it, about 2 × own wide: it needs room as much as the dot does
+  const open = (u, v, placed, R) => C.every(c => Math.hypot(u - c.u, v - c.v) >= R.circle && segD(u, v, c.u - HOLD.nameW, c.v + HOLD.nameY, c.u + HOLD.nameW, c.v + HOLD.nameY) >= R.name
+      && (!R.own || segD(c.u, c.v, u - HOLD.own, v + HOLD.ownY, u + HOLD.own, v + HOLD.ownY) >= 46
+      && !(Math.abs(v + HOLD.ownY - c.v - HOLD.nameY) < 34 && Math.abs(u - c.u) < HOLD.nameW + HOLD.own)))
+    && placed.every(q => Math.hypot(u - q[0], v - q[1]) >= R.apart && (!R.own || !(Math.abs(v - q[1]) < 30 && Math.abs(u - q[0]) < 2 * HOLD.own + 10)));
+  const partner = {}; for (const d of Object.values(S.ten || {})) { partner[d.ha] = d.hb; partner[d.hb] = d.ha; }
+  const order = hs.map((h, n) => n).sort((a, b) => hs[b].touches.length - hs[a].touches.length || a - b);
+  const at = {}, placed = [], lines = [];   // lines already drawn from held things, each [u1, v1, u2, v2]
+  for (const n of order) {
+    const h = hs[n], T = C.filter(c => h.touches.includes(c.id)), mate = at[partner[h.id]];
+    const search = R => { let best = null, score = Infinity;
+    for (let u = U0; u <= U1; u += HOLD.step) for (let v = V0; v <= V1; v += HOLD.step) {
+      if (!open(u, v, placed, R)) continue;
+      let sc = T.reduce((a, c) => a + Math.hypot(u - c.u, v - c.v), 0) || Math.hypot(u, v);
+      for (const t of T) for (const c of C) if (!h.touches.includes(c.id) && segD(c.u, c.v, u, v, t.u, t.v) < HOLD.through) sc += 2000;   // a line through someone else
+      for (const t of T) for (const q of placed) if (segD(q[0], q[1], u, v, t.u, t.v) < HOLD.clear) sc += 300;   // its line through a held thing
+      for (const t of T) { if (nameHit(u, v, t.u, t.v, [t.id])) sc += 250; else if (nameHit(u, v, t.u, t.v, C.filter(c => c.id !== t.id).map(c => c.id))) sc += 60; }   // or through a name, even its own
+      for (const l of lines) if (segD(u, v, ...l) < HOLD.clear) sc += 300;   // or itself on another's line
+      if (mate) { sc += .6 * Math.hypot(u - mate[0], v - mate[1]);
+        for (const c of C) if (segD(c.u, c.v, u, v, mate[0], mate[1]) < HOLD.through + 16) sc += 600;
+        if (nameHit(u, v, mate[0], mate[1], [])) sc += 600; }   // the tension's dashed line, and its ⚡, clear of every circle
+      if (sc < score - 1e-9) { score = sc; best = [u, v]; }
+    }
+      return best; };
+    let best = search({ ...HOLD, own: true });
+    const near = q => q && (T.length ? Math.min(...T.map(c => Math.hypot(q[0] - c.u, q[1] - c.v))) : Math.hypot(q[0], q[1]));
+    if (!best || near(best) > HOLD.far) { const b2 = search(HOLD_TIGHT); if (b2 && (!best || near(b2) < near(best))) best = b2; }
+    if (!best) best = [0, V1 + HOLD.apart * placed.length];   // no room anywhere: below the field, one under another
+    at[h.id] = best; placed.push(best); for (const t of T) lines.push([best[0], best[1], t.u, t.v]);
+  }
+  return Object.fromEntries(hs.map(h => [h.id, [Math.round(at[h.id][0] / k * 10) / 10, Math.round(at[h.id][1] / k * 10) / 10]]));
 }
 const visible = c => LENS !== "growth" || GT == null || S.ageMin - c.born <= GT;   // in Growth's replay, only circles begun by then
 const shownMarks = c => LENS === "pulse" && !closed(c) ? marks(c).filter(m => m.map !== false) : [];   // marks belong to the pulse: what is happening now
@@ -672,8 +724,13 @@ function place(circles) {
 function renderMap(shares, priv, up, total, hl) {
   const box = document.getElementById("map"), W = box.clientWidth || 1000, H = box.clientHeight || 700;
   const where = place(S.circles), pts = S.circles.map(c => where[c.id]), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
-  const HS = LENS === "links" ? holdings() : [], hat = holdPos(HS, where), selP = (SEL && (where[SEL] || hat[SEL])) || null;
-  const minX = Math.min(...xs, -GAP.sx * HOLD_R - 20), maxX = Math.max(...xs, GAP.sx * HOLD_R + 20), minY = Math.min(...ys, -130), maxY = Math.max(...ys, 130);
+  // the zoom that fits the circles alone: held things are spaced for it, in screen pixels
+  const k0 = Math.min(1.25, (W - 240) / (Math.max(...xs, 130) - Math.min(...xs, -130)), (H - 150) / (Math.max(...ys, 130) - Math.min(...ys, -130)));
+  const kH = k0 * .92;   // held things widen the fit a little, so they are spaced for a slightly smaller zoom
+  const HS = LENS === "links" ? holdings() : [], hat = holdPos(HS, where, kH), selP = (SEL && (where[SEL] || hat[SEL])) || null;
+  // the fit counts where held things would sit in every lens, so switching lens never moves a circle
+  const hp = Object.values(holdPos(holdings(), where, kH)), hx = hp.map(q => q[0]), hy = hp.map(q => q[1]);
+  const minX = Math.min(...xs, ...hx, -130), maxX = Math.max(...xs, ...hx, 130), minY = Math.min(...ys, ...hy, -130), maxY = Math.max(...ys, ...hy, 130);
   // margins in screen pixels, since names keep one size on screen whatever the zoom
   let s = Math.min(1.25, (W - 240) / (maxX - minX), (H - 150) / (maxY - minY)), u;
   const seen = SEL && !document.getElementById("drawer").hidden ? (TUCKED ? W - 40 : W - 360) : W;   // the zoom never changes; with the panel open, the whole map slides left as one
@@ -1131,6 +1188,8 @@ function selftest() {
       const hn = [...document.querySelectorAll(".hname")].map(t => t.getBoundingClientRect()), cn = [...document.querySelectorAll(".node .names, .node .dot, .hdot")].map(t => t.getBoundingClientRect());
       const ov = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
       ok("held things' names overlap nothing", !hn.some((a, i) => hn.some((b, j) => j > i && ov(a, b)) || cn.some(b => ov(a, b))));
+      const hd = [...document.querySelectorAll(".hdot")].map(t => t.getBoundingClientRect()), cd = [...document.querySelectorAll(".node .dot")].map(t => t.getBoundingClientRect());
+      ok("held things keep clear of every circle and of each other", Z.k < 1 || !hd.some((a, i) => hd.some((b, j) => j > i && ov(a, b)) || cd.some(b => ov(a, b))));
       if (SEL && AROUND) { const keep = nearSet(SEL, AROUND), wrong = [...document.querySelectorAll(".node[data-sel], .hnode[data-sel]")].filter(n => n.classList.contains("far") === keep.has(n.dataset.sel)).map(n => n.dataset.sel);
         ok(`around what you chose, only what is within ${AROUND} step${AROUND > 1 ? "s" : ""} stays lit`, !wrong.length, wrong.join(", ")); }
       ok("where held things are in tension, a dashed line joins them", Object.values(S.ten).every(d => !HS.find(h => h.id === d.ha) || !HS.find(h => h.id === d.hb) || document.querySelector(`.dline[data-to="${d.ha} ${d.hb}"]`)));
