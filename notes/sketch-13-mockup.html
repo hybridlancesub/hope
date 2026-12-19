@@ -626,7 +626,7 @@ function rowHtml(x) {
   const acts = done ? (x.after || []) : (x.acts || []);
   const tipOf = a => { const t = a.tip || a.ask; return t ? ` data-tip="${String(t).replace(/<[^>]+>/g, "").replace(/"/g, "&quot;")}" data-tip-title=""` : ""; };
   // the operator's rows keep a fixed action column: the main action always in the first slot, the alternative in the second
-  const slot = (a, i) => x.op ? ` style="grid-column:${acts.length === 1 ? (a.primary ? 1 : 2) : i + 1}"` : "";
+  const slot = (a, i) => x.op ? ` style="grid-column:${x.op === true && LIST_SLOTS === 1 ? 1 : acts.length === 1 ? (a.primary ? 1 : 2) : i + 1}"` : "";   // a list of one-button rows: one column, at the right
   const btns = acts.map((a, i) => `<button class="btn ${a.primary ? (x.op === true ? "opb" : "yes") : ""}"${slot(a, i)}${tipOf(a)} ${a.ask ? ` aria-expanded="${!done && !!confirmAt && confirmAt[0] === x.key && confirmAt[1] === i}"` : ""} onclick="rowAct('${x.key}', ${i}, ${done ? 1 : 0})">${a.label}</button>`).join("");
   let conf = "";
   if (confirmAt && confirmAt[0] === x.key) {
@@ -635,7 +635,7 @@ function rowHtml(x) {
       <span class="li-acts"><button class="btn ${x.op === true ? "opb" : "yes"}" onclick="rowConfirm()">${a.yes || "Yes"}</button><button class="btn" onclick="confirmAt = null; render()">Cancel</button></span>${a.check ? `<label class="li-check"><input type="checkbox" id="reasoncheck">${a.check}</label>` : ""}</div>`;
   }
   const lead = x.lead === false ? "" : x.av ? avatar(x.av, "sm") : x.avHtml || `<span class="li-ic">${x.ic || ""}</span>`;
-  return `<div class="li${x.dim || (!btns && !x.keep) ? " dim" : ""}"${x.key ? ` data-row="${x.key}"` : ""}>${lead}<div class="li-what">${x.tag || ""}<b>${x.name}</b> <span>${x.line || ""}</span>${said ? `<span class="said">${said}</span>` : ""}</div>${x.pill ? `<span class="pill ${x.pillCls || ""}">${x.pill}</span>` : ""}<span class="li-acts${x.op ? " slots" : ""}${x.op === 3 ? " " + ["one", "two", "three"][Math.min(3, LIST_SLOTS) - 1] : x.op && LIST_SLOTS >= 3 ? " three wide" : ""}">${btns}</span></div>${conf}`;
+  return `<div class="li${x.dim || (!btns && !x.keep) ? " dim" : ""}"${x.key ? ` data-row="${x.key}"` : ""}>${lead}<div class="li-what">${x.tag || ""}<b>${x.name}</b> <span>${x.line || ""}</span>${said ? `<span class="said">${said}</span>` : ""}</div>${x.pill ? `<span class="pill ${x.pillCls || ""}">${x.pill}</span>` : ""}<span class="li-acts${x.op ? " slots" : ""}${x.op === 3 ? " " + ["one", "two", "three"][Math.min(3, LIST_SLOTS) - 1] : x.op && LIST_SLOTS >= 3 ? " three wide" : x.op && LIST_SLOTS === 1 ? " one" : ""}">${btns}</span></div>${conf}`;
 }
 function rowAct(key, i, after) {
   const x = ROWS[key], a = (after ? x.after : x.acts)[i];
