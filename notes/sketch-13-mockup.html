@@ -345,6 +345,7 @@
   .t-ask { color: var(--warm); background: #f0c27a1a; } .t-dec { color: var(--accent); background: #8fb3ff1a; } .t-story { color: var(--story); background: #c9b8ff14; }
   .chip.t-door, .chip.t-help, .chip.t-offer, .chip.t-decide { background: var(--side); }
   .li-acts.slots.three { grid-template-columns: repeat(3, 134px); }
+  .li-acts.slots.three.wide { grid-template-columns: repeat(3, 146px); }
   .need { display: flex; gap: 10px; border: 1px solid var(--line); background: var(--side); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; align-items: flex-start; }
   .need.done { opacity: .6; align-items: center; font-size: 14px; }
   .need-body { flex: 1; min-width: 0; } .need-head { display: flex; align-items: baseline; gap: 4px; flex-wrap: wrap; }
@@ -633,7 +634,7 @@ function rowHtml(x) {
       <span class="li-acts"><button class="btn ${x.op === true ? "opb" : "yes"}" onclick="rowConfirm()">${a.yes || "Yes"}</button><button class="btn" onclick="confirmAt = null; render()">Cancel</button></span>${a.check ? `<label class="li-check"><input type="checkbox" id="reasoncheck">${a.check}</label>` : ""}</div>`;
   }
   const lead = x.lead === false ? "" : x.av ? avatar(x.av, "sm") : x.avHtml || `<span class="li-ic">${x.ic || ""}</span>`;
-  return `<div class="li${x.dim || (!btns && !x.keep) ? " dim" : ""}"${x.key ? ` data-row="${x.key}"` : ""}>${lead}<div class="li-what">${x.tag || ""}<b>${x.name}</b> <span>${x.line || ""}</span>${said ? `<span class="said">${said}</span>` : ""}</div>${x.pill ? `<span class="pill ${x.pillCls || ""}">${x.pill}</span>` : ""}<span class="li-acts${x.op ? " slots" : ""}${x.op === 3 ? " " + ["one", "two", "three"][Math.min(3, LIST_SLOTS) - 1] : ""}">${btns}</span></div>${conf}`;
+  return `<div class="li${x.dim || (!btns && !x.keep) ? " dim" : ""}"${x.key ? ` data-row="${x.key}"` : ""}>${lead}<div class="li-what">${x.tag || ""}<b>${x.name}</b> <span>${x.line || ""}</span>${said ? `<span class="said">${said}</span>` : ""}</div>${x.pill ? `<span class="pill ${x.pillCls || ""}">${x.pill}</span>` : ""}<span class="li-acts${x.op ? " slots" : ""}${x.op === 3 ? " " + ["one", "two", "three"][Math.min(3, LIST_SLOTS) - 1] : x.op && LIST_SLOTS >= 3 ? " three wide" : ""}">${btns}</span></div>${conf}`;
 }
 function rowAct(key, i, after) {
   const x = ROWS[key], a = (after ? x.after : x.acts)[i];
@@ -765,7 +766,10 @@ const ASKED = {
   pause: { t: "10:26", line: "The field decided to pause from tonight until Monday morning (#41). Carrying it out was asked of the operator.", what: "The field's pause from tonight until Monday",
     answers: [{ who: "Mock 2", t: "10:27", text: "I'll post the notice in each domain before nine, so no one is surprised." }] },
 };
-function fieldSaidLine(k) { const a = ASKED[k].answers.filter(a => !a.op); return a.length ? a.map(a => `<b>${a.who}</b> said in #commons: “${a.text}”`).join("<br>") : ""; }
+function fieldSaidLine(k) { const a = ASKED[k].answers.filter(a => !a.op || a.help); return a.length ? a.map(a => a.help ? `You asked the field's help in #commons: “${a.text}”` : `<b>${a.who}</b> said in #commons: “${a.text}”`).join("<br>") : ""; }
+// on any item waiting on the operator: ask everyone's help with it, in #commons, where it already is
+function askFieldAct(k) { return { label: "Ask the field…", ask: "Everyone reads it in #commons, under the item, and anyone may help.", input: "what would help", need: "what would help", yes: "Ask",
+  then: why => { ASKED[k].answers.push({ who: ME, t: nowT(), text: why, op: true, help: true }); saidN++; paintSide(); } }; }
 function answerAsked(k, text, op) { ASKED[k].answers.push({ who: ME, t: nowT(), text, op: !!op }); saidN++; paintSide(); }
 const NOTES = {};    // on a card: what you raised or started from it
 let saidN = 0;
@@ -810,7 +814,7 @@ function doorRow(k) {
 }
 function askedRow(k) {
   const d = ASKED[k], key = "asked-" + k, mine = d.answers.some(a => a.who === ME && !a.op);
-  const said = [...d.answers.map(a => `<b>${a.who}</b> ${a.op ? "answered, as operator" : "said"}: ${a.op ? a.text : `“${a.text}”`}`), ...(NOTES[key] || [])].join("<br>");
+  const said = [...d.answers.map(a => `<b>${a.who}</b> ${a.help ? "asked the field's help, as operator" : a.op ? "answered, as operator" : "said"}: ${a.op && !a.help ? a.text : `“${a.text}”`}`), ...(NOTES[key] || [])].join("<br>");
   const answer = { label: "Answer…", primary: true, ask: "The field reads your answer here, with your name. If you can do it, or part of it, say how.", input: "your answer, or how you'd help", need: "your answer", yes: "Send", then: why => answerAsked(k, why) };
   return { key, tag: tagHtml("opask"), line: d.line, said, acts: [...(mine ? [] : [answer]), ...fromSaid(key, d.what)] };
 }
@@ -961,7 +965,7 @@ const OP = {
       <div class="tl done"><div class="tl-ico">✅</div><div class="tl-body"><div class="tl-head"><b>Doorway</b><span class="tl-time">09:41 – 10:00</span></div>
         All five came in, each by their own yes. Riley was invited since, and asked you a question. <a onclick="go('op:doorway')">Open the Doorway</a></div></div>
       <div class="tl now"><div class="tl-ico">🟢</div><div class="tl-body"><div class="tl-head"><b>Live</b><span class="tl-time">since 10:00</span></div>
-        The field runs itself, and you are in it like anyone else. ${NEEDS.filter(x => !DONE[x.key]).length} things wait for you in <a onclick="go('op:needs')">Needs you</a>; the funding lasts about 9 days (<a onclick="go('op:spending')">Spending</a>).</div></div>
+        The field runs itself, and you are in it like anyone else. ${NEEDS.filter(x => !DONE[x.key]).length} items wait for you in <a onclick="go('op:needs')">Needs you</a>; the funding lasts about 9 days (<a onclick="go('op:spending')">Spending</a>).</div></div>
       <div class="tl"><div class="tl-ico">⚪</div><div class="tl-body"><div class="tl-head"><b>Close</b><span class="tl-time">when you choose</span></div>
         ${listHtml([{ key: "run-close", ic: "🔚", name: "Close the field", line: "you write what the field is told; then everyone chooses to share all, some or none of what they said.", op: true,
           acts: [{ label: "Close…", primary: true, ask: "The field reads this before anything changes. An unannounced change reads as a breach of trust.", input: "what the field is told, in your words", yes: "Close, and tell the field", done: "Closed. The field was told: {reason}." }] }], "inset")}
@@ -987,7 +991,7 @@ const OP = {
   needs: { title: "📥 Needs you", topic: "Everything waiting on you as operator.", render: () => {
     const open = NEEDS.filter(x => !DONE[x.key] && (needsFilter === "all" || x.kind === needsFilter)), answered = NEEDS.filter(x => DONE[x.key]);
     const count = k => NEEDS.filter(x => !DONE[x.key] && (k === "all" || x.kind === k)).length;
-    const rows = xs => xs.map(x => ({ ...x, op: true, tag: tagHtml(x.kind), said: x.fieldSaid ? fieldSaidLine(x.fieldSaid) : x.said }));
+    const rows = xs => xs.map(x => ({ ...x, op: true, tag: tagHtml(x.kind), said: x.fieldSaid ? fieldSaidLine(x.fieldSaid) : x.said, acts: x.fieldSaid ? [...x.acts, askFieldAct(x.fieldSaid)] : x.acts }));
     return lede("Everything waiting on you as operator. Each is also in #commons, where anyone may answer or help, and your answers are read there.") +
       `<div class="chips">${[["all", "All", "everything"], ...Object.entries(NEED_KINDS).map(([k, [e, l, m]]) => [k, `${e} ${l}`, m])].map(([k, l, m]) =>
         `<button class="chip ${needsFilter === k ? "on" : ""}" title="${m}" onclick="setNeeds('${k}')">${l} <span>${count(k)}</span></button>`).join("")}</div>` +
@@ -1610,7 +1614,7 @@ function markTags(root) {
     const t = ICON_TIPS[e.textContent.trim()]; if (!t) return; e.dataset.tipTitle = t[0]; e.dataset.tip = t[1];
   });
   root.querySelectorAll("#side .badge:not([data-tip])").forEach(e => {
-    const n = +e.textContent, go = e.closest("[data-go]")?.dataset.go || "", things = `${n} thing${n > 1 ? "s" : ""}`;
+    const n = +e.textContent, go = e.closest("[data-go]")?.dataset.go || "", things = `${n} item${n > 1 ? "s" : ""}`;
     e.dataset.tipTitle = ""; e.dataset.tip = go === "activity" ? `${things} for you: someone asking you something, or a decision you haven't opened.`
       : go.startsWith("op:") ? `${things} waiting on the person who runs the software.`
       : `${things} here ask${n > 1 ? "" : "s"} you something. No, not now and saying nothing are answers too.`;
@@ -1652,7 +1656,7 @@ function showKey() {
     `<div class="mgroup">Tags</div>` +
     TAGS.filter(t => !t[3]).map(([w, m]) => row(`<span class="tagmark"><span class="pill${w === "open" || w.startsWith("held") ? " warm" : w === "in practice" || w === "being talked through" ? " good" : ""}" style="margin:0">${w === "$" ? "$1.20" : w === "⚑" ? "⚑ 1 flag" : w}</span></span>`, "", m)).join("") +
     `<div class="mgroup">In the sidebar</div>` +
-    row(`<span class="mark"><span class="badge" style="margin:0">1</span></span>`, "A gold number", "how many things there ask you something") +
+    row(`<span class="mark"><span class="badge" style="margin:0">1</span></span>`, "A gold number", "how many items there ask you something") +
     row(`<span class="mark" style="font-weight:700">Aa</span>`, "Bold", "something new since you last looked; only you know what you have read") +
     row(`<span class="mark" style="color:var(--op)">▾</span>`, "Coral section", "Operator: seen only by the person who runs the software") +
     row(`<span class="mark">#</span>`, "A domain", "a topic the field gathers around, open to everyone in it") +

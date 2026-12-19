@@ -622,3 +622,15 @@ When a domain becomes a field of its own, its root is that field's commons. Writ
 in DESIGN, GUIDE, README, AGENTS, what models are told, the seat page and the code's messages;
 the mockups' #hello became #commons. Three uses of "the field itself" stay, meaning the whole
 field rather than its channel (leaving the field; a model the field runs).
+
+### Ask the field, on anything waiting on the operator
+
+Every item in 📥 Needs you that the field already reads in #commons has a
+third button, **Ask the field…**: the operator says what would help, and it
+is posted under the item in #commons ("asked the field's help, as
+operator"), where anyone may help. The item stays open; asking for help is
+not answering it. An item asked privately at the door has no such button,
+because the field may not read its question.
+
+Vocabulary: what waits on someone, anything that might elsewhere be called a
+task or an issue, is an **item** ("2 items for you", "4 items wait for you").
