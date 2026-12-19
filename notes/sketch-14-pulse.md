@@ -220,3 +220,21 @@ goes to that place; "Show in the sky" goes to the sky.
 2. Settled: the runway bar shows both, the pace now and the busiest pace so far.
 3. The frame shows everything at once. If it feels crowded, which few things
    matter most, with the rest behind a click?
+
+## Private circles on the map: known, not seen (uncertain; may change)
+
+Private circles used to be left off the map entirely, their spending pooled as one unnamed "🔒 private work" share. That hid more than hope does: hope's design says a circle is never secret, and its name, purpose, members and reason for being private are in every view. So the map now draws every private circle.
+
+- **Drawn and named,** as 🔒 garden, in its place like any other, with a plain closed ring.
+- **What the field sees:** its purpose, its members, why it is private, when it began, and **its own energy ribbon from the pool**, because the pool is shared and circles broadcast what they use.
+- **What it does not see:** no activity arc, no marks (asks, help, decisions, skills in use), no "what we're on" line, nothing made there. On the Desk, its activity shows as a dash and it has no chips.
+- **Choosing it** opens its public face, with a "Why it is private" row. In the app, Open leads to its page: an invitation, or a knock.
+- Pooled "private work" is gone from the top strip and the pool; it shows again only if some private spending belongs to no circle.
+
+**This is uncertain, and is written down so it can be revisited.** Its own energy ribbon tells the field something about a private circle's inner life: a thick ribbon says a lot is happening inside, and its rise and fall over time hints at when. We chose this (option a) because spending from a shared pool is the field's business. The other choice (option b) kept private spending pooled, so no one private circle's activity could be read from it. Things that might change the answer:
+
+- a field that finds the ribbons are read as surveillance of private circles;
+- a private circle asking not to be shown this way, which would make it a field decision rather than a default;
+- a middle way, such as showing each private circle's energy only over a day or more, so its timing can't be read.
+
+Until the field decides otherwise, the map follows option (a).

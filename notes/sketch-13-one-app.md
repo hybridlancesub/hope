@@ -424,3 +424,7 @@ Sundays, come back.
 - An open circle you are not in shows **Join** where the message box would be: you can read it, and only its members speak in it. Joining is one action.
 - A private circle you were not asked into shows its public face, never its words: purpose, members, why it is private, and **Knock…** with a reason if you like. Every member must say yes; a no always comes with a reason, and a knock turned away shows that reason to the field, without your name. The sample is 🔒 workbench.
 - Answering **Join** to an invitation (🔒 garden) makes you a member, and the page says so.
+
+## Private circles on the Overview (uncertain; may change)
+
+The Overview now draws every private circle (🔒 garden, 🔒 workbench in this mockup) with its name, purpose, members, why it is private, and its own energy from the pool, and nothing from inside. Showing each private circle's energy is a choice we are unsure of; the reasons, and what might change it, are in C:\Users\chanc\hope-recall-privacy\notes\sketch-14-pulse.md under "Private circles on the map". The map does not yet know when you join a circle in the app; in hope it would.
