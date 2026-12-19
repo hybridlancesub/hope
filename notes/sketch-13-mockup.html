@@ -880,7 +880,7 @@ function decisionPage(k) {
 function storyPage() {
   const wrap = el("div", "page");
   wrap.innerHTML = lede("The narrator retells each stretch of the field in a few lines, linking every entry it draws on, and each link is checked against the record. You read the tellings of what you may read; a circle's own tellings stay in the circle.");
-  [...TELLINGS].reverse().forEach(t => { const c = storyCard(t, false); c.style.maxWidth = "760px"; wrap.append(c); });
+  [...TELLINGS].reverse().forEach(t => { const c = storyCard(t, false); c.style.maxWidth = "none"; wrap.append(c); });
   wrap.insertAdjacentHTML("beforeend", listHtml([{ key: "tell", ic: "✍️", name: "Tell it yourself", line: "a telling in your own words, with its entries linked like the narrator's.", acts: [{ label: "Write a telling", fn: () => openPop("/tell ") }] }]));
   return wrap;
 }
