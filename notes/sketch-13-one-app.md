@@ -572,3 +572,10 @@ standing aside), and sounded like a fight with sides. The author chose "tension"
 a tension is the gap someone senses between how things are and how they could fit, raw
 material, not blame. Both mockups now say "⚡ Tensions", "in tension with", "Not a tension…",
 and the code names follow (TENSIONS, ten-1, --ten). The ⚡ on the map opens its tension.
+
+### A domain or circle, and the map, one click apart
+
+Every domain and circle has 🧭 Map in its header. It opens the Overview in the Pulse lens with
+that domain or circle chosen, and the Overview's header then offers the way back ("← #hello",
+"← 🔒 garden"). Opening anything else from the map gives "← Overview" as before, so the two
+can be walked back and forth. Decisions keep their own "Where it reaches · Show on the map".
