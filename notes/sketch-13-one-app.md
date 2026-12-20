@@ -715,3 +715,11 @@ Right-click a domain or circle in the sidebar, or use the ⋯ that appears on ho
 Left out on purpose: Delete and Duplicate (no domain is ever closed), and Move to… (moving a domain changes it for everyone, so the field decides it). Favourites, mutes and what you have read are yours alone, never shown or counted. Arrow keys move through the menu, → opens a submenu, ← or Escape closes it.
 
 The IDs shown are a circle's number or the number of the entry that began a domain. In hope's engine, domains are still known by their names: stable domain IDs are recorded as later work in notes/roadmap-2026-09.md, waiting on the author's word.
+
+### Sketch 15, folded in: the field's texts in git, and secrets
+
+- 🗃️ Repository, under The field's own: where the field's texts are published (GitHub, chosen by a declaration, pushed with a field secret; "Propose a place…" for anywhere else), their history (one entry credited by an ID, one suggestion from outside waiting like any other), and every file, each opening its page. Download .zip and Copy clone link, never counted. What is never in it is said once at the top.
+- Your profile: "Credited where the field's texts are published": by your name, by an ID, or not published, chosen from the same menu as a channel's.
+- 🔐 Secrets, a header button on every domain and circle, opens a panel: the circle's secrets (members only), then the field's. Each is behind a spoiler. Members may reveal it by default (its provider is told who and when); ask me each time; tools only. Anyone who cannot see one may ask for it; a no comes with a reason. Its provider can change it or withdraw it. ＋ Provide a secret asks where, who may see it, who may say yes while you are away, and where it is kept. Never shown to a model.
+- In a conversation a secret appears as a chip (🔐 TRANSLATE_KEY ████ · tools only); clicking it opens the panel at that secret. A key pasted into a message is caught before it is posted: keep it as a secret (the message then carries the chip), remove it, or post anyway.
+- Skills: a circle's shared skill (soldering-safely, kept by 🔒 workbench, shared on its yes, #97) sits with the field's; "Kept by circles" shows what a circle keeps, with "Ask garden to share…".
