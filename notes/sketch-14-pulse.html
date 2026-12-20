@@ -470,6 +470,8 @@ function marks(c) {
 // a decision's standing, drawn on the map: open (a dashed ring), held by an objection (dashed, with ✋), in practice (solid, with ✓)
 const standing = d => d.state === "wants answers" ? (d.held ? "held" : "open") : "practice";
 const STAND_BADGE = { held: "✋", practice: "✓" };
+const hid = (pre, name) => (pre + name).replace(/[^\w:-]+/g, "-");   // a held thing's id, as holdings() makes it
+const itemLink = (id, name) => `<button class="inlink" data-item="${id}" title="${EMBED ? "Open " + esc(name) : "Show " + esc(name) + " on the map"}">${esc(name)}</button>`;
 function holdings() {
   const out = [], add = (id, ic, name, col, line, go, touches) => { if (touches.length) out.push({ id: id.replace(/[^\w:-]+/g, "-"), ic, name, col, line, go, touches }); };   // ids without spaces, so a line can name both its ends
   const uniq = f => [...new Set(S.circles.flatMap(f))];
@@ -673,19 +675,19 @@ function drawer() {
   tab.innerHTML = TUCKED ? `<span class="arr">◀</span>${esc(title)}` : `<span class="arr">▶</span>Hide`; tab.setAttribute("aria-label", TUCKED ? "Pull out the panel for " + title : "Tuck the panel away");
   tab.setAttribute("aria-expanded", String(!TUCKED));
   if (h) {   // a held thing: what it is, every circle it touches, and anything it is in tension with
-    const row = (ic, what, line, btn) => `<div class="li"><span class="li-ic">${ic}</span><div class="li-what">${esc(what)}${line ? `<span>${esc(line)}</span>` : ""}</div>${btn ? `<span class="li-acts">${btn}</span>` : ""}</div>`;
+    const row = (ic, what, line, btn, link) => `<div class="li"><span class="li-ic">${ic}</span><div class="li-what">${link || esc(what)}${line ? `<span>${esc(line)}</span>` : ""}</div>${btn ? `<span class="li-acts">${btn}</span>` : ""}</div>`;
     const ten = Object.values(S.ten).filter(x => x.ha === h.id || x.hb === h.id);
     document.getElementById("dbody").innerHTML = `<div class="dhead"><h3>${h.ic} ${esc(h.name)}</h3><button class="x" data-close aria-label="Close">×</button></div><p class="own">${h.st ? `<span class="chip st-${h.st}">${{ open: "open", held: "held", practice: "in practice" }[h.st]}</span> ` : ""}${esc(h.line[0].toUpperCase() + h.line.slice(1))}</p>
-      ${EMBED ? `<div class="dacts"><div class="btns"><button class="btn primary" data-appgo="${h.go}">Open</button></div></div>` : ""}
-      ${ten.length ? `<h2>In tension with</h2><div class="list now">` + ten.map(x => row("⚡", (x.ha === h.id ? x.b : x.a), x.why)).join("") + `</div>` : ""}
+      ${EMBED ? `<div class="dacts"><div class="btns"><button class="btn primary" data-appgo="${h.go}" data-open="${h.id}">Open</button></div></div>` : ""}
+      ${ten.length ? `<h2>In tension with</h2><div class="list now">` + ten.map(x => row("⚡", (x.ha === h.id ? x.b : x.a), x.why, null, itemLink(x.ha === h.id ? x.hb : x.ha, x.ha === h.id ? x.b : x.a))).join("") + `</div>` : ""}
       <h2>Touches · ${h.touches.length}</h2><div class="list history">${h.touches.map(id => { const k = S.circles.find(x => x.id === id); return row("#", k.name, k.own, `<button class="btn" data-sel="${k.id}">Show</button>`); }).join("")}</div>`;
     return;
   }
   const mk = marks(c), named = EVERYONE ? c.members : c.members.slice(0, 6);
   const inForce = (c.decisions || []).filter(k => S.decisions[k] && S.decisions[k].state !== "wants answers");
-  const using = [...c.skills.map(s => ["🧩", s.name, s.lit ? "in use now" : "kept here"]), ...(c.pages || []).map(p => ["🌍", p, "being read"]), ...c.tools.map(t => ["🛠️", t.name, "reaches outside the field"])];
+  const using = [...c.skills.map(s => ["🧩", s.name, s.lit ? "in use now" : "kept here", hid("s:", s.name)]), ...(c.pages || []).map(p => ["🌍", p, "being read", hid("p:", p)]), ...c.tools.map(t => ["🛠️", t.name, "reaches outside the field", hid("t:", t.name)])];
   const e = cost(c) * inWin(c.mins, c.days), rows = (items, cls = "") => `<div class="list${cls}">${items.join("")}</div>`;
-  const row = (ic, what, line, act) => `<div class="li"><span class="li-ic">${ic}</span><div class="li-what">${esc(what)}${line ? `<span>${esc(line)}</span>` : ""}</div>${act ? `<span class="li-acts"><button class="btn" data-mark="${act[1]}">${act[0]}</button></span>` : ""}</div>`;
+  const row = (ic, what, line, act, link) => `<div class="li"><span class="li-ic">${ic}</span><div class="li-what">${link || esc(what)}${line ? `<span>${esc(line)}</span>` : ""}</div>${act ? `<span class="li-acts"><button class="btn" data-mark="${act[1]}">${act[0]}</button></span>` : ""}</div>`;
   document.getElementById("dbody").innerHTML = `<div class="dhead"><h3>${esc(nm(c))}</h3><button class="x" data-close aria-label="Close">×</button></div><p class="kindline"><span class="ktag">${kindOf(c)[0].trim()} ${kindOf(c)[1]}</span>${kindOf(c)[2]}</p><p class="own">“${esc(c.own)}”</p>
     <p class="origin">${(() => { const f = c.from && S.circles.find(x => x.id === c.from);
       return (f ? `Grew from <button class="inlink" data-sel="${f.id}">${esc(nm(f))}</button>` : "Grew from the field itself") + ` · ${ago(c.born).replace("yesterday", "a day ago")}`; })()}</p>
@@ -695,9 +697,9 @@ function drawer() {
     ${mk.length ? `<h2>Now</h2>` + rows(mk.map((m, j) => row(m.ic, m.what, m.line, m.act && (m.held || (EMBED && m.app)) ? [m.act, j] : null)), " now") : ""}
     <h2>Energy ${winWord()}</h2>${rows([row("🔋", e ? Math.round(100 * e / totalWin()) + "% of the field's energy" : "None", e ? toks(e * TOK / winSpan() * 60) + " tokens, " + usd(e * TOK * PRICE / winSpan() * 60) + " an hour" : "")], " history")}
     <h2>In it · ${c.members.length} ${c.members.length > 6 ? `<button class="linkbtn" data-everyone>${EVERYONE ? "Show fewer" : "Show everyone"}</button>` : ""}</h2>${rows(named.map(m => row(`<span class="av">${esc(P(m).ini)}</span>`, P(m).name + (m === "C" ? " (you)" : ""), (c.helpers || []).includes(m) ? "came to help" : "")), " history")}
-    ${using.length ? `<h2>Using</h2>` + rows(using.map(([i, w, l]) => row(i, w, l)), " history") : ""}
+    ${using.length ? `<h2>Using</h2>` + rows(using.map(([i, w, l, id]) => row(i, w, l, null, itemLink(id, w))), " history") : ""}
     ${c.made.length ? `<h2>Made here</h2>` + rows(c.made.map(m => row("✓", m.what, ago(m.ago + TICKS))), " history") : ""}
-    ${inForce.length ? `<h2>Decisions in practice here</h2>` + rows(inForce.map(k => row("⚖️", S.decisions[k].title, "in practice")), " history") : ""}
+    ${inForce.length ? `<h2>Decisions in practice here</h2>` + rows(inForce.map(k => row("⚖️", S.decisions[k].title, "in practice", null, itemLink(hid("d:", k), S.decisions[k].title))), " history") : ""}
 `;
 }
 
@@ -1084,7 +1086,9 @@ document.addEventListener("click", e => {
   const t = e.target.closest("[data-need], button, .node, .hnode"); if (!t) return;
   if (t.id === "zin" || t.id === "zout") { const r = MAPEL.getBoundingClientRect(); zoomAt(t.id === "zin" ? 1.3 : 1 / 1.3, r.width / 2, r.height / 2); return; }
   if (t.id === "zfit") { Z.k = 1; Z.x = 0; Z.y = 0; mapRedraw(); return; }
-  if (t.dataset.appgo) { appGo(t.dataset.appgo); return; }
+  if (t.dataset.appgo) { appGo(t.dataset.appgo, t.dataset.open); return; }
+  if (t.dataset.item) { const h = holdings().find(x => x.id === t.dataset.item); if (!h) return;
+    if (EMBED) appGo(h.go, h.id); else { setLens("links"); SEL = h.id; FOCUS = true; TUCKED = false; render(); } return; }
   if (t.dataset.mark != null) { const c = S.circles.find(x => x.id === SEL), m = c && marks(c)[+t.dataset.mark]; if (!m) return;
     if (m.held) { setLens("links"); SEL = m.held; FOCUS = true; TUCKED = false; render(); } else if (m.app) appGo(m.app); return; }
   // a button inside a Needs you row does what the row does: shows where it is on the map
@@ -1251,7 +1255,7 @@ window.addEventListener("message", e => { const m = e.data || {}; if (m.pulseSho
 const appKeyState = () => { if (EMBED) try { parent.postMessage({ pulseKeyOpen: document.getElementById("legend").classList.contains("show") }, "*"); } catch (e) {} };
 // the ⚡ between two held things: in the app, straight to that tension; on its own, choose one so its panel shows both
 const goTension = k => { const d = S.ten[k]; if (!d) return; if (EMBED && d.app) return appGo(d.app); setLens("links"); SEL = d.ha; FOCUS = true; TUCKED = false; render(); };
-const appGo = key => { try { parent.postMessage({ pulseGo: key, sel: SEL, lens: LENS }, "*"); } catch (e) {} };
+const appGo = (key, open) => { try { parent.postMessage({ pulseGo: key, open, sel: SEL, lens: LENS }, "*"); } catch (e) {} };
 build(Q.get("field") || (EMBED ? "app" : "today"));
 if (Q.get("field")) document.getElementById("scen").value = Q.get("field");
 if (Q.get("win") && WINS[Q.get("win")]) WIN = Q.get("win");

@@ -1456,7 +1456,7 @@ function pulsePage() {
   return wrap;
 }
 // what the map draws in Connections, by the names it knows them by
-const ON_MAP = { sundays: "d:sundays", welcome: "d:slowly", "sk-reading": "s:reading-slowly", briefing: "p:atlas" };
+const ON_MAP = { sundays: "d:sundays", welcome: "d:slowly", "sk-reading": "s:reading-slowly", briefing: "p:Atlas" };
 let PULSE_PENDING = null;
 function showConnections(id) {
   const m = { pulseShow: id, lens: "links" }, f = document.getElementById("pulseframe");
@@ -1469,10 +1469,29 @@ document.addEventListener("keydown", e => { const a = e.target.closest && e.targ
 let RETURN_TO = null;
 // a decision opens the map in Connections, chosen there; a domain or circle opens it in Pulse
 const decOf = key => key && key.startsWith("d:") && DECISIONS[key.slice(2)] ? key.slice(2) : null;
-const returnName = key => decOf(key) ? DECISIONS[decOf(key)].title : VIEWS[key] ? chanName(VIEWS[key]) : "";
-function showOnMap() { const from = here, dk = decOf(from); PULSE_PENDING = dk ? { pulseShow: ON_MAP[dk], lens: "links" } : { pulseShow: from, lens: "pulse" }; go("overview"); RETURN_TO = from; render(); }
+const returnName = key => decOf(key) ? DECISIONS[decOf(key)].title : VIEWS[key] ? chanName(VIEWS[key]) : mapTarget(key) ? mapTarget(key).name : "";
+// what the page you are on is on the map: a domain or circle, or a held thing (a decision, the skill or tool open, the Atlas)
+function mapTarget(at) {
+  const dk = decOf(at); if (dk) return ON_MAP[dk] ? { id: ON_MAP[dk], name: DECISIONS[dk].title } : null;
+  if (at === "skills") { const k = Object.keys(docOpen).find(x => x.startsWith("skill:") && docOpen[x]) || "skill:reading-slowly"; return { id: "s:" + k.slice(6), name: k.slice(6) }; }
+  if (at === "tools") { const k = Object.keys(docOpen).find(x => x.startsWith("tool:") && docOpen[x]) || "tool:web-search"; return { id: "t:" + k.slice(5), name: k.slice(5).replace(/-/g, " ") }; }
+  if (at === "briefing") return { id: "p:Atlas", name: "the Atlas" };
+  return null;
+}
+function showOnMap() { const from = here, t = mapTarget(from); PULSE_PENDING = t ? { pulseShow: t.id, lens: "links" } : { pulseShow: from, lens: "pulse" }; go("overview"); RETURN_TO = from; render(); }
+function openFromMap(id) {
+  if (!id) return;
+  if (id.startsWith("s:")) docOpen["skill:" + id.slice(2)] = true;
+  if (id.startsWith("t:")) docOpen["tool:" + id.slice(2)] = true;
+  if (id.startsWith("p:")) { docTab.briefing = "read"; docVer.briefing = 0; }
+}
+function afterOpenFromMap(id) {   // an Atlas section is shown at its heading; a skill or tool, at its file
+  const sec = id && id.startsWith("p:") && (id.match(/(\d+)$/) || [])[1];
+  const x = sec ? document.getElementById("sec-" + sec) : id && /^[st]:/.test(id) ? document.querySelector(".mdfile[data-doc]") : null;
+  if (x) x.scrollIntoView({ block: "start" });
+}
 function backToOverview() { const c = CAME_FROM; CAME_FROM = null; if (c && c.sel) PULSE_PENDING = { pulseShow: c.sel, lens: c.lens }; go("overview"); }
-window.addEventListener("message", e => { const m = e.data || {}, [k, row] = String(m.pulseGo || "").split("#"); if (k && (VIEWS[k] || PAGES[k] || (k.startsWith("d:") && DECISIONS[k.slice(2)]))) { CAME_FROM = { to: k, sel: m.sel, lens: m.lens }; go(k); if (row) flashRow(row); }
+window.addEventListener("message", e => { const m = e.data || {}, [k, row] = String(m.pulseGo || "").split("#"); if (k && (VIEWS[k] || PAGES[k] || (k.startsWith("d:") && DECISIONS[k.slice(2)]))) { CAME_FROM = { to: k, sel: m.sel, lens: m.lens }; openFromMap(m.open); go(k); if (row) flashRow(row); afterOpenFromMap(m.open); }
   if ("pulseKeyOpen" in m && here === "overview") document.getElementById("keybtn").classList.toggle("on", m.pulseKeyOpen); });
 
 /* ------------------------------------------------------------------ painting the middle */
@@ -1522,8 +1541,10 @@ function render() {
   else if (here === "overview" && RETURN_TO && returnName(RETURN_TO)) { bb.hidden = false; bb.textContent = "← " + returnName(RETURN_TO); bb.onclick = () => go(RETURN_TO); }
   else bb.hidden = true;
   const dk = decOf(here);
-  mb.hidden = !((v && (v.kind === "domain" || v.kind === "circle")) || (dk && ON_MAP[dk]));
-  mb.title = mb.hidden ? "" : dk ? `See what ${DECISIONS[dk].title} touches, on the map` : `See ${chanName(v)} on the map`;
+  const mt = mapTarget(here);
+  mb.hidden = !((v && (v.kind === "domain" || v.kind === "circle")) || mt);
+  mb.removeAttribute("title"); mb.dataset.tipTitle = "";   // the tooltip reads data-tip on every hover; a title is read only once
+  mb.dataset.tip = mb.hidden ? "" : mt ? `See what ${mt.name} touches, on the map` : `See ${chanName(v)} on the map`;
   document.getElementById("topic").textContent = topic;
   if (right === "people") showPeople();
   markThread();
