@@ -699,3 +699,7 @@ Skills and Tools show as a grid of cards by default, with a "🔲 Grid | 📋 Li
 ### Rule: rounded corners
 
 Anything inside a rounded box (a list, the Key's lists, a card) takes the box's inner corners, first and last child alike, so a shade or outline on it (hover, lit, open, chosen) follows the curve. Clipping the box's overflow is not enough on its own: an inset outline is cut off at the curve rather than bent round it, which is the corner glitch seen three times now (What we all hold, a skill card on hover, a skill row in List). The styles carry this as one rule for every `.list` and `.klist`, in both mockups, with a comment marking it; any new rounded box with rows inside it gets the same two lines.
+
+### Filters on Skills, Tools and Everything decided
+
+The same filter chips as Needs you and Activity: All, then each tag the items carry, then each domain they are used in (after a thin divider, in the sidebar's order), each with how many; one chosen at a time. Skills filter by in use now, ⚡ in tension and domain; Tools by ⚑ flagged and domain; Everything decided by standing (open, held, in practice, withdrawn or put down), showing its groups only under All. Chips are built from what the items actually carry, so a filter with nothing in it never appears. The skills' "in use now" and "⚡ in tension with …" tags now have meanings in the Key and on hover, like every other tag.
