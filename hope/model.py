@@ -287,7 +287,7 @@ CONTRIBUTION_KINDS = ("contribute", "affirm", "challenge")
 VISIBLE_KINDS = CONTRIBUTION_KINDS + ("remember", "let_go", "covenant", "rest", "declare", "offer",
                                       "note", "move", "withdraw", "rejected", "recall", "clock", "relabel",
                                       "unparsed")   # a turn's reply outside the format is shown as written; a gate's is not
-CHANNEL_KINDS = ("follow", "unfollow", "wake_pref", "pause", "domain_covenant", "circle_form", "circle_join",
+CHANNEL_KINDS = ("follow", "unfollow", "wake_pref", "pause", "domain_covenant", "domain_join", "domain_away", "circle_form", "circle_join",
                  "circle_leave", "circle_ask", "circle_knock", "circle_answer", "circle_question", "circle_reply",
                  "circle_privacy", "circle_covenant", "circle_quiet", "harvest")
 VISIBLE_KINDS = VISIBLE_KINDS + tuple(k for k in CHANNEL_KINDS if k not in ("follow", "unfollow", "wake_pref"))
@@ -420,6 +420,7 @@ class RoomState:
     scoped: Dict[int, Dict[str, Any]] = field(default_factory=dict)       # entries written inside a private circle: who may read them
     domain_pages: Dict[str, Dict[str, Any]] = field(default_factory=dict)  # a domain's own covenant page, by path
     domain_names: Dict[str, str] = field(default_factory=dict)            # path -> how it was first written
+    domain_in: Dict[str, List[str]] = field(default_factory=dict)         # path -> who said they are in it (join, step away)
     now_ts: float = 0.0                      # when the latest entry was written
     tools: Dict[str, Dict[str, Any]] = field(default_factory=dict)        # tool servers by name: who attached, who runs, flags
     skills: Dict[str, Dict[str, Any]] = field(default_factory=dict)       # the field's skills by name, every revision attributed
@@ -750,7 +751,20 @@ class RoomState:
             return (members if c and c["private"] else []) + [prop["subject"]]
         return members
 
-    def tree(self) -> Dict[str, Dict[str, Any]]:
+    QUIET_AFTER = 86400.0   # seconds: a domain with people in it and nothing written for a day is quiet
+
+    def in_domain(self, pth: str) -> List[str]:
+        """Who said they are in a domain and has not stepped away, among those still in the field."""
+        return [x for x in self.domain_in.get(pth, []) if x in self.presences and self.presences[x].state != OUT]
+
+    def domain_state(self, n: Dict[str, Any], now: float) -> str:
+        """A domain's state, read from who is in it: active (written in, it or anything inside it,
+        within the last day), quiet (people in it, nothing written for a day), resting (no one in it)."""
+        if not n.get("in"):
+            return "resting"
+        return "active" if n.get("last_ts") and now - n["last_ts"] < self.QUIET_AFTER else "quiet"
+
+    def tree(self, now: Optional[float] = None) -> Dict[str, Dict[str, Any]]:
         """The field's domains, nested, with how active each branch is and the circles that touch
         it. The root ("") is the commons; nothing is ever removed, and quiet domains are
         simply quiet."""
@@ -783,8 +797,13 @@ class RoomState:
         for c in self.public_circles():
             for pth in c["domains"] or [""]:
                 node(pth)["circles"].append(c["id"])
+        for pth in self.domain_in:
+            node(pth)
         for n in nodes.values():
             n["children"].sort(key=lambda q: nodes[q]["name"].lower())
+            n["in"] = self.in_domain(n["path"]) if n["path"] else []
+            if now is not None and n["path"]:
+                n["state"] = self.domain_state(n, now)
         return nodes
 
     def _settle(self, cid: int, eid: int) -> None:
@@ -1381,6 +1400,20 @@ class RoomState:
             tgt = self.presences.get(p.get("presence"))
             if tgt:
                 tgt.last_cut = {"at": eid, "steps": int(p.get("steps") or 0), "why": p.get("why") or ""}
+        elif k in ("domain_join", "domain_away"):
+            pth, key = labels.path(p.get("domain") or ""), "d:" + labels.path(p.get("domain") or "")
+            if pr and pr.state == IN and pth:
+                self._name_domain(p["domain"])
+                inn = self.domain_in.setdefault(pth, [])
+                if k == "domain_join":
+                    if a not in inn:
+                        inn.append(a)
+                    if key not in pr.follows:
+                        pr.follows.append(key)        # joining follows it
+                else:
+                    self.domain_in[pth] = [x for x in inn if x != a]
+                    pr.follows = [x for x in pr.follows if x != key]          # stepping away unfollows it
+                    pr.written_in = [x for x in pr.written_in if x != key]
         elif k == "domain_covenant":
             pth = labels.path(p.get("domain") or "")
             if pr and pr.state == IN and pth:

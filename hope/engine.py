@@ -72,7 +72,7 @@ HUMAN_TEMPO = ("human", "remote")   # seats that post for themselves: a person a
 PARTICIPANT_ACTIONS = {"contribute", "remember", "let_go", "covenant", "recall", "rest", "declare", "offer",
                        "clock", "relabel", "pass", "quiet", "withdraw",
                        # channels: domains and circles (notes/sketch-3-channels.md)
-                       "chat", "follow", "unfollow", "pause", "wake", "form_circle", "join_circle", "leave_circle", "ask",
+                       "chat", "follow", "unfollow", "join_domain", "step_away", "pause", "wake", "form_circle", "join_circle", "leave_circle", "ask",
                        "knock", "answer", "ask_circle", "reply_circle", "privacy", "harvest", "quiet_for",
                        # tools and skills (notes/sketch-4-tools.md)
                        "use_tool", "read", "offer_tool", "flag_tool", "unflag_tool", "remove_tool", "skill",
@@ -1591,6 +1591,20 @@ class Room:
                 if key in st.presences[pid].follows:
                     return "you already follow that"
             self.emit(pid, a, {"channel": key})
+        elif a in ("join_domain", "step_away"):
+            # saying you are in a domain, or no longer: shown in it and in the domains above it.
+            # Joining follows it, stepping away unfollows it; following alone stays quiet.
+            d = _label(act.get("domain"), DOMAIN_LIMIT)
+            if d.lower().lstrip("#").strip() in ("", "the field", "field", "root", "/", "commons", "the commons"):
+                return "everyone is in the commons: it cannot be joined or stepped away from. Name a domain."
+            pth = labels.path(d)
+            inside = pid in st.in_domain(pth)
+            if a == "join_domain" and inside:
+                return f"you are already in {st.domain_display(pth) or d!r}"
+            if a == "step_away" and not inside:
+                return f"you are not in {st.domain_display(pth) or d!r}; nothing to step away from"
+            known = st.domain_display(pth) if pth in st.domain_names else labels.display(d)
+            self.emit(pid, "domain_join" if a == "join_domain" else "domain_away", {"domain": known, "note": _clean(act.get("note"), 300)})
         elif a == "pause":
             payload = {"note": _clean(act.get("note"), 600)}
             secs = act.get("for", act.get("seconds"))
@@ -3065,7 +3079,7 @@ def _versions(versions: List[dict], names: Dict[str, str], query: str, limit: in
     return "\n\n".join(out)
 
 
-CHANNEL_ACTIONS = {"chat", "follow", "unfollow", "pause", "wake", "form_circle", "join_circle", "leave_circle", "ask",
+CHANNEL_ACTIONS = {"chat", "follow", "unfollow", "join_domain", "step_away", "pause", "wake", "form_circle", "join_circle", "leave_circle", "ask",
                    "knock", "answer", "ask_circle", "reply_circle", "privacy", "harvest", "quiet_for"}
 TOOL_ACTIONS = {"use_tool", "read", "offer_tool", "flag_tool", "unflag_tool", "remove_tool", "skill"}
 STEP4_ACTIONS = {"journal", "role", "tell", "tag", "untag", "revise_briefing", "withdraw_declaration",

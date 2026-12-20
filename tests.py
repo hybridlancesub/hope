@@ -2733,6 +2733,85 @@ class ChannelTest(unittest.TestCase):
         st = self.st()
         self.assertTrue(st.follows(st.presences[self.d], ev))
 
+    # efforts: saying you are in a domain (notes/proposal-efforts-in-hope.md) ---------------------
+    def test_joining_a_domain_is_shown_there_and_above_and_follows_it(self):
+        self.act(self.a, action="join_domain", domain="Timing / Clocks", note="I keep the clocks")
+        ev = self.last("domain_join")
+        st = self.st()
+        self.assertEqual(ev["payload"], {"domain": "Timing / Clocks", "note": "I keep the clocks"})
+        self.assertTrue(st.in_channel(ev, "d:timing/clock") and st.in_channel(ev, "d:timing"), "in it and in the one above")
+        self.assertFalse(st.in_channel(ev, "d:"), "not in the commons")
+        self.assertIn("d:timing/clock", st.presences[self.a].follows, "joining follows it")
+        self.assertEqual(st.tree()["timing/clock"]["in"], [self.a])
+
+    def test_stepping_away_is_shown_and_unfollows(self):
+        self.act(self.a, action="join_domain", domain="timing")
+        self.act(self.a, action="step_away", domain="timing", note="resting until tomorrow")
+        ev, st = self.last("domain_away"), self.st()
+        self.assertEqual(ev["payload"]["note"], "resting until tomorrow")
+        self.assertTrue(st.in_channel(ev, "d:timing"))
+        self.assertEqual(st.in_domain("timing"), [])
+        self.assertNotIn("d:timing", st.presences[self.a].follows, "stepping away unfollows it")
+
+    def test_following_alone_is_quiet_and_is_not_joining(self):
+        n = len(list(self.room.log.iter(kind="domain_join")))
+        self.act(self.d, action="follow", domain="timing")
+        st = self.st()
+        self.assertEqual(st.in_domain("timing"), [], "a reader is not counted as in it")
+        self.assertEqual(len(list(self.room.log.iter(kind="domain_join"))), n)
+        self.assertNotIn("follow", __import__("hope.model", fromlist=["VISIBLE_KINDS"]).VISIBLE_KINDS, "following is not shown")
+
+    def test_everyone_is_in_the_commons_so_it_cannot_be_joined_or_left(self):
+        for d in ("", "commons", "the field"):
+            self.act(self.a, action="join_domain", domain=d)
+            self.assertIn("everyone is in the commons", self.rejected())
+        self.act(self.a, action="step_away", domain="")
+        self.assertIn("everyone is in the commons", self.rejected())
+
+    def test_joining_twice_or_stepping_away_from_what_you_are_not_in_is_refused(self):
+        self.act(self.a, action="join_domain", domain="timing")
+        self.act(self.a, action="join_domain", domain="Timing")
+        self.assertIn("already in", self.rejected())
+        self.act(self.b, action="step_away", domain="timing")
+        self.assertIn("not in", self.rejected())
+        self.assertEqual(self.st().in_domain("timing"), [self.a])
+
+    def test_a_domains_state_is_read_from_who_is_in_it(self):
+        ev = self.say(self.a, "A first word.", domain="timing")
+        st = self.st()
+        self.assertEqual(st.tree(ev["ts"] + 60)["timing"]["state"], "resting", "no one in it: resting, though written in")
+        self.act(self.a, action="join_domain", domain="timing")
+        st = self.st(); last = st.tree()["timing"]["last_ts"]
+        self.assertEqual(st.tree(last + 60)["timing"]["state"], "active", "written in within the last day")
+        self.assertEqual(st.tree(last + 2 * 86400)["timing"]["state"], "quiet", "people in it, nothing for a day")
+        inner = self.say(self.b, "Deeper.", domain="timing / clocks")
+        self.assertEqual(self.st().tree(inner["ts"] + 2 * 86400 - 60)["timing"]["state"], "quiet")
+        self.assertEqual(self.st().tree(inner["ts"] + 60)["timing"]["state"], "active", "what is written inside it counts")
+        self.act(self.a, action="step_away", domain="timing")
+        self.assertEqual(self.st().tree(inner["ts"] + 60)["timing"]["state"], "resting")
+
+    def test_the_transcript_the_tree_and_the_actions_carry_it(self):
+        self.say(self.b, "A word.", domain="timing")
+        self.act(self.a, action="join_domain", domain="timing", note="here for it")
+        st = self.st(); names = prompts.names_of(st)
+        line = prompts.render_event(self.last("domain_join"), names)
+        self.assertIn(f"{names[self.a]} joined the domain timing: here for it", line)
+        tree = "\n".join(prompts.tree_block(st, st.presences[self.a]))
+        self.assertIn(f"in it: {names[self.a]}; active", tree)
+        self.assertIn("(you are in it)", tree)
+        self.assertIn("resting, no one in it, and anyone may join", tree)
+        self.assertIn('"action":"join_domain"', prompts.SYSTEM_MEMBER)
+        self.assertIn('"action":"step_away"', prompts.SYSTEM_MEMBER)
+        self.assertIn("Following alone stays quiet", prompts.SYSTEM_MEMBER)
+        self.act(self.a, action="step_away", domain="timing")
+        self.assertIn("stepped away from the domain timing", prompts.render_event(self.last("domain_away"), names))
+
+    def test_a_person_types_join_and_step_away(self):
+        from hope.human import translate
+        self.assertEqual(translate("join #reading / glossary: I can help"), {"action": "join_domain", "domain": "reading / glossary", "note": "I can help"})
+        self.assertEqual(translate("step away #reading: resting"), {"action": "step_away", "domain": "reading", "note": "resting"})
+        self.assertEqual(translate("join tempo"), {"action": "join_circle", "circle": "tempo"}, "a circle is joined as before")
+
     # circles ---------------------------------------------------------------------------------
     def test_nobody_is_put_in_a_circle_an_ask_waits_for_their_yes(self):
         cid = self.form(self.a, "tempo", ask=[self.b])

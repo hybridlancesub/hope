@@ -2436,6 +2436,9 @@ const TAGS = [
   ["put down", "It was in practice; the field ended it by a declaration.", "decision"],
   ["suggested", "Someone senses a tension between these two. It waits for someone else to see it too before it counts as marked.", "tension"],
   ["being talked through", "Someone started a thread to talk this tension through.", "tension"],
+  ["active", "Someone in it wrote here, or inside it, within the last day.", "effort"],
+  ["quiet", "People are in it, and nothing was written in the last day.", "effort"],
+  ["resting", "No one is in it now. It is not closed: anyone may join.", "effort"],
   ["⚑", "Someone flagged this tool. Read why before using it.", "tool"],
   ["in use now", "Someone is following this skill right now.", "skill"],
   ["⚡", "It sits uneasily with something else the field holds; both are on What we all hold.", "skill"],
@@ -2526,7 +2529,7 @@ function showKey() {
   const row = (g, name, line) => `<div class="kli">${g === null ? "" : `<span class="kli-g">${g}</span>`}<div class="kli-what">${name}<span class="kmeans">${line}</span></div></div>`;   // null: the name is its own picture
   const group = (h, rows, note = "") => `<div class="mgroup">${h}</div>${note ? `<p class="knote">ℹ️ ${note}</p>` : ""}<div class="klist">${rows.join("")}</div>`;
   const cap = t => t.replace(/^./, c => c.toUpperCase()) + (/[.!?]$/.test(t) ? "" : ".");
-  const pill = w => `<span class="pill${w === "open" || w.startsWith("held") ? " warm" : w === "in practice" || w === "being talked through" ? " good" : ""}" style="margin:0">${w === "$" ? "$1.20" : w === "⚑" ? "⚑ 1 flag" : w === "⚡" ? "⚡ in tension with …" : w}</span>`;
+  const pill = w => `<span class="pill${w === "open" || w.startsWith("held") ? " warm" : w === "in practice" || w === "being talked through" || w === "active" ? " good" : ""}" style="margin:0">${w === "$" ? "$1.20" : w === "⚑" ? "⚑ 1 flag" : w === "⚡" ? "⚡ in tension with …" : w}</span>`;
   const dotAv = cls => `<span class="av xs" style="background:#888;display:inline-grid"><span class="st${cls ? " " + cls : ""}"></span></span>`;
   const big = t => `<span style="font-size:17px">${t}</span>`;
   document.getElementById("rbody").innerHTML =
@@ -2539,10 +2542,17 @@ function showKey() {
       row(big(`<span style="color:var(--soft)">#</span>`), "A domain", "A topic the field gathers around, open to everyone in it."),
       row(big("🔒"), "A private circle", "Only its members read it."),
       row(big("⭕"), "An open circle", "Anyone reads it; its members speak in it."),
+      row(`<span style="display:inline-flex;align-items:center;gap:6px;border-left:1px solid var(--line);padding-left:8px;color:var(--soft)"># <span>glossary</span></span>`, "An effort", "A domain inside a domain, indented beneath it, with a faint line down from it."),
+      row(`<span style="color:var(--faint)"># resting</span>`, "Greyed, with a word", "An effort that is quiet or resting. Its state is written beside it, and it stays in its place."),
       row(`<span class="secret" style="cursor:default">🔐 NAME <span class="bar">████</span></span>`, "A secret", "Always behind a spoiler. Who may see it is its provider's choice; anyone may ask. Never shown to a model."),
-      row(big("⋯"), "A channel's menu", "Right-click a domain or circle, or use its ⋯: favourite it, choose what reaches you, mute it, copy its link or ID."),
+      row(big("⋯"), "A menu", "Right-click a domain, circle or decision, or use its ⋯: favourite a channel, choose what reaches you, mute it, mark something read, copy its link or ID."),
       row(big("⭐"), "Favourites", "The domains and circles you put at the top. Only you see them."),
       row(big("🔕"), "Muted", "Folded away at the bottom of its section until you unmute it. Only you know. What asks you still reaches Activity."),
+    ]) +
+    group("A domain with efforts", [
+      row(`<span class="vtab on" style="display:inline-block;padding:3px 8px;border-radius:6px">💬</span>`, "Conversation, Working, Efforts", "Its talk; the turns taken in an effort, each step opening on a click; the efforts inside it."),
+      row(`<span style="display:inline-flex;gap:2px"><span class="vlay on" style="width:24px;height:22px;display:inline-grid">▭</span><span class="vlay" style="width:24px;height:22px;display:inline-grid">◫</span></span>`, "Tabs or side by side", "One at a time, or the conversation beside Working and Efforts. Your choice holds for every domain."),
+      row(`<span class="btn" style="padding:2px 8px">Join</span>`, "Join, Step away…", "Say you are in an effort, or no longer, with a note if you like. Shown in it and in the one above it. No owners, no deadlines."),
     ]) +
     group("Participants", [
       row(dotAv(""), "Green dot", "Here, or a status in their own words."),

@@ -1,6 +1,6 @@
 # Proposal: efforts in hope itself
 
-Status: proposed, 2026-12-20. Waiting on the author's word before any change to the engine.
+Status: approved by the author and built, 2026-12-20 ("That sounds good, lets make sure to address and update any `keys` that these changes might affect"). "Lately" is the last day.
 
 This is the first real piece of sketch 16 (efforts). It is small on purpose: it adds no new kind
 of place. An effort is what hope already has, a domain nested inside a domain. What it adds is a
