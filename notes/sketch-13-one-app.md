@@ -695,3 +695,7 @@ Then, as prudent additions: a 🗺️ button on the profile card of anyone who s
 ### Skills and tools as a grid, or a list
 
 Skills and Tools show as a grid of cards by default, with a "🔲 Grid | 📋 List" switch; both are the same rows (one set of actions, one Flag… box, which opens inside its card). A card: the name, what it is for, who wrote or attached it and which version, the domains it is used in (links), and "in use now", "⚡ in tension with …" or "⚑ 1 flag" where they apply. The kind icon is left off the cards, since every card on the page is the same kind. Read opens the file under the shelf, one at a time. The sample gained two skills (welcoming, telling-the-story) and a tool (translator), each with its file and on the map.
+
+### Rule: rounded corners
+
+Anything inside a rounded box (a list, the Key's lists, a card) takes the box's inner corners, first and last child alike, so a shade or outline on it (hover, lit, open, chosen) follows the curve. Clipping the box's overflow is not enough on its own: an inset outline is cut off at the curve rather than bent round it, which is the corner glitch seen three times now (What we all hold, a skill card on hover, a skill row in List). The styles carry this as one rule for every `.list` and `.klist`, in both mockups, with a comment marking it; any new rounded box with rows inside it gets the same two lines.
