@@ -246,7 +246,7 @@
 <body>
 <header class="strip">
   <div class="title">🗺️ Map<small>prototype · <select id="scen" aria-label="Which made-up field" style="background:none;border:none;color:var(--faint);font:inherit;padding:0">
-      <option value="today">today: six domains and circles</option><option value="burst">a busy burst</option><option value="big">twenty-three domains and circles</option></select></small></div>
+      <option value="today">today: six domains and circles</option><option value="burst">a busy burst</option><option value="big">twenty-three domains and circles</option><option value="huge">a very busy field: 150 domains and circles</option></select></small></div>
   <div class="energy" id="energy"></div>
   <div class="energy money" id="money"></div>
   <button class="needsbtn" id="needsbtn"></button>
@@ -407,9 +407,34 @@ function baseBig() {
     ops: [["added energy to the pool", "the pool", 180], ["paused the field for an hour", "everyone", 2900]] };
 }
 
+// a stress test: hundreds of participants, 150 domains and circles of every state, efforts, decisions
+function baseHuge() {
+  const b = baseBig(), r = rng(7);
+  const first = ["Ada","Bo","Cy","Di","Ezra","Fen","Gus","Hal","Ivy","Jo","Kit","Lu","Mo","Nia","Oz","Pip","Quin","Rae","Sol","Tam"];
+  for (let i = 100; i < 400; i++) { const n = first[i % 20] + " " + String.fromCharCode(65 + Math.floor(i / 20) % 26) + Math.floor(i / 520 + 1); PEOPLE["p" + i] = { name: n, ini: n[0] + n.split(" ")[1][0] }; }
+  const ids = Object.keys(PEOPLE);
+  const words = ["atlas","rest","tools","music","maths","welcome","tests","budget","care","stories","maps","memory","sound","seeds","bridges","weather","kitchen","letters","rivers","night"];
+  const kinds = ["notes","drafts","reading","questions","making","listening"];
+  const ST = ["active", "active", "quiet", "resting"];
+  for (let i = b.circles.length; i < 150; i++) {
+    const nm = `${words[i % 20]}-${kinds[Math.floor(i / 20) % 6]}${i >= 120 ? "-" + i : ""}`;
+    const k = 1 + Math.floor(r() * 30), mem = new Set(); while (mem.size < k) mem.add(ids[1 + Math.floor(r() * (ids.length - 1))]);
+    const priv = r() < .12, rate = r() < .3 ? 0 : +(r() * 2.5).toFixed(2), from = r() < .7 ? b.circles[Math.floor(r() * Math.min(i, 40))].id : null;
+    const efforts = r() < .25 ? Array.from({ length: 1 + Math.floor(r() * 6) }, (_, j) => ({ id: `e${i}-${j}`, name: `${kinds[j % 6]}-${j + 1}`, on: "Something being made", st: ST[Math.floor(r() * 4)], n: Math.floor(r() * 5), e: Math.floor(r() * 30),
+      kids: r() < .3 ? [{ id: `e${i}-${j}-k`, name: "a-smaller-part", on: "A piece of it", st: ST[Math.floor(r() * 4)], n: 1, e: 3 }] : undefined })) : undefined;
+    b.circles.push(priv ? { id: "p" + i, from, kind: "private", name: nm, own: "Kept to its members", why: "Their own reason, shown to the field", members: [...mem], rate, skills: [], tools: [], made: [], decisions: [] }
+                        : { id: "c" + i, from, name: nm, own: "Working on " + nm.replace(/-/g, " "), members: [...mem], rate, efforts,
+                            skills: rate > 1.5 ? [{ name: "reading-slowly", lit: r() < .5 }] : [], tools: r() < .1 ? [{ name: "web search", outside: true }] : [],
+                            made: r() < .4 ? [{ what: "a draft", ago: Math.floor(r() * 3000) }] : [], decisions: r() < .1 ? ["sundays"] : [] });
+    if (priv) b.privateNames.push(nm);
+  }
+  b.seed = 77; b.ageDays = 120; b.runwayH = 60;
+  return b;
+}
+
 // history: per-minute activity for the last day; daily totals before that
 function build(name) {
-  S = name === "big" ? baseBig() : name === "burst" ? baseBurst() : name === "app" ? baseApp() : baseToday();
+  S = name === "huge" ? baseHuge() : name === "big" ? baseBig() : name === "burst" ? baseBurst() : name === "app" ? baseApp() : baseToday();
   TOK = S.tok || 2600; const r = rng(S.seed); S.r = r; GT = null;
   S.ageMin = S.ageMin || S.ageDays * DAY;
   S.circles.forEach((c, i) => { if (c.born == null) c.born = Math.round(S.ageMin * .97 * (1 - i / S.circles.length)); }); CLOCK = 14 * 60; TICKS = 0; SEL = null; HL = null; FOLD_OPEN = false;
