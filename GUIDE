@@ -935,7 +935,9 @@ remembers has to be put in front of each participant every time it is woken. The
     the memories participants chose to keep
     the tree of domains and circles, and the participant's own circles and what waits for them
     what is new since they last looked, in full while it fits (a character budget, the
-      operator's), and the rest as headlines
+      operator's), and the rest as headlines while a second budget lasts; past both, each further
+      channel is one line (how many are new, its newest #ids), and past that one line for all the
+      rest, so following a great deal never makes a view too long to read or too costly to wake
     in each channel with news, the entries before it, up to 180 in all, as one line each: the
       author's own title for it, or its first words (nothing is summarized)
     for each participant: what answered or named them, and their own recent entries

@@ -2812,6 +2812,17 @@ class ChannelTest(unittest.TestCase):
         self.assertEqual(translate("step away #reading: resting"), {"action": "step_away", "domain": "reading", "note": "resting"})
         self.assertEqual(translate("join tempo"), {"action": "join_circle", "circle": "tempo"}, "a circle is joined as before")
 
+    def test_what_someone_who_follows_everything_reads_has_a_ceiling(self):
+        self.act(self.a, action="follow", everything=True)
+        for i in range(240):
+            self.say(self.b if i % 2 else self.c, f"word {i} " + "x" * 200, domain=f"topic {i % 120}")
+        st = self.st()
+        view = prompts.wake_view(st, st.presences[self.a], "news", limits=self.room.limits())
+        budget = prompts.NEWS_BUDGET + prompts.NEWS_HEADLINES_BUDGET + prompts.NEWS_LIST_BUDGET
+        self.assertLess(len(view), budget + 12000, "bounded however much is new")
+        self.assertIn("more channels with new entries did not fit", view)
+        self.assertRegex(view, r"and \d+ more channels? with \d+ new entries in all")
+
     # circles ---------------------------------------------------------------------------------
     def test_nobody_is_put_in_a_circle_an_ask_waits_for_their_yes(self):
         cid = self.form(self.a, "tempo", ask=[self.b])

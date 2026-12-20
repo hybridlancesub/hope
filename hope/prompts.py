@@ -1027,6 +1027,8 @@ def intent_hint(text: str) -> Optional[str]:
 LINGER_MESSAGES = 200  # messages in a channel for which a person's latest words there stay in full for models
 LINGER_BUDGET = 8000   # characters of those words each view carries, newest first (the operator's; a cost)
 NEWS_BUDGET = 12000    # characters of new entries each view carries in full; the rest by headline and #id
+NEWS_HEADLINES_BUDGET = 8000   # characters of channel headings, pages and headlines past that; a cost
+NEWS_LIST_BUDGET = 3000        # past both, each further channel is one line, until this is spent; then one line for all the rest
 
 
 def topic_groups(st: RoomState) -> Dict[str, dict]:
@@ -1555,11 +1557,18 @@ def news_blocks(st: RoomState, p: Presence, names: Dict[str, str], since: int, c
     is_followed = lambda k: any(st.in_channel(groups[k][-1], f) for f in followed)
     order = sorted(groups, key=lambda k: (not is_followed(k), -groups[k][-1]["id"]))   # what they follow first
     used, per = 0, (max(1, headlines // max(1, len(order))) if headlines else 0)
+    # what someone who follows a great deal reads has a ceiling too: entries in full while NEWS_BUDGET lasts,
+    # then headings and headlines while NEWS_HEADLINES_BUDGET lasts, then one line a channel, then one line for all
+    heads_used, rest = 0, []
     lines.append(f"\nNEW SINCE YOU LAST LOOKED ({len(news)} entr{'y' if len(news) == 1 else 'ies'} in "
                  f"{len(order)} channel{'s' if len(order) != 1 else ''}; what you follow first, then the most recently "
                  f"active):")
     for key in order:
         evs = groups[key]
+        if used >= budget and heads_used >= NEWS_HEADLINES_BUDGET:
+            rest.append(key)
+            continue
+        start = len(lines)
         lines.append(f"\n  == In {_channel_title(st, key)}{' (you follow this)' if is_followed(key) else ''} ==")
         if key.startswith("c:"):
             c = st.circles.get(int(key[2:])) or {}
@@ -1574,7 +1583,8 @@ def news_blocks(st: RoomState, p: Presence, names: Dict[str, str], since: int, c
                 if pb:
                     lines.append(pb.rstrip())
         before = [ev for eid, ev in sorted(st.contributions.items())
-                  if eid < evs[0]["id"] and st.in_channel(ev, key) and st.readable(ev, p.id)]
+                  if eid < evs[0]["id"] and st.in_channel(ev, key) and st.readable(ev, p.id)] \
+            if per and heads_used < NEWS_HEADLINES_BUDGET else []
         if before and per:
             ctx = before[-min(len(before), per):]
             lines.append(f"    Before the news, as headlines ({len(ctx)} of {len(before)}; recall an #id to read one in full):")
@@ -1582,17 +1592,48 @@ def news_blocks(st: RoomState, p: Presence, names: Dict[str, str], since: int, c
         full, heads = [], []
         for ev in evs:
             line = "    " + render_event(ev, names, circles=circles)
-            if used + len(line) > budget and full:
+            if used + len(line) > budget and (full or used >= budget):
                 heads.append(ev)
                 continue
             full.append(line)
             used += len(line)
             shown.add(ev["id"])
+        heads_used += sum(len(x) for x in lines[start:])
         lines += full
         if heads:
+            hl = ["      " + headline(ev, names) for ev in heads[-max(per, 12):]]
+            room = []
+            for x in reversed(hl):                       # the newest first, while the budget lasts
+                if heads_used + len(x) > NEWS_HEADLINES_BUDGET and room:
+                    break
+                room.insert(0, x)
+                heads_used += len(x)
+            unseen = [ev["id"] for ev in heads[:len(heads) - len(room)]]
             lines.append(f"    ({len(heads)} more new entries here did not fit in full; as headlines, recall any by #id):")
-            lines += ["      " + headline(ev, names) for ev in heads[-max(per, 12):]]
+            if unseen:
+                lines.append(f"      ({len(unseen)} earlier: {_ids(unseen)})")
+            lines += room
+    if rest:
+        lines.append(f"\n  {len(rest)} more channel{'s' if len(rest) != 1 else ''} with new entries did not fit; each by its "
+                     f"newest #ids, recall any:")
+        list_used, left = 0, []
+        for key in rest:
+            line = f"    {_channel_title(st, key)}: {len(groups[key])} new, {_ids([ev['id'] for ev in groups[key]])}"
+            if list_used + len(line) > NEWS_LIST_BUDGET:
+                left.append(key)
+                continue
+            lines.append(line)
+            list_used += len(line)
+        if left:
+            lines.append(f"    and {len(left)} more channel{'s' if len(left) != 1 else ''} with "
+                         f"{sum(len(groups[k]) for k in left)} new entries in all.")
     return lines, shown, elsewhere
+
+
+def _ids(ids: List[int], keep: int = 5) -> str:
+    """The newest few #ids, and how many more there are."""
+    newest = ids[-keep:]
+    return ", ".join(f"#{i}" for i in newest) + (f" and {len(ids) - len(newest)} earlier" if len(ids) > len(newest) else "")
 
 
 def _also_new(st: RoomState, p: Presence, names: Dict[str, str], since: int) -> List[str]:
