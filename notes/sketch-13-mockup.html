@@ -34,6 +34,23 @@
   .item.unread { color: var(--text); font-weight: 650; }
   .item.quiet { color: var(--faint); font-size: 14px; }
   .item.nested { padding-left: 26px; }
+
+  /* a channel's menu: right-click a domain or circle in the sidebar, or its ⋯ (which also works from the keyboard and on touch) */
+  .chrow { position: relative; }
+  .chrow .more { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: none; width: 26px; height: 24px; place-items: center; border-radius: 5px; color: var(--text); background: #343846; font-size: 15px; line-height: 1; }
+  .chrow:hover .more, .chrow:focus-within .more, .chrow .more[aria-expanded="true"] { display: grid; }
+  .chrow .more:hover { background: #3e4352; }
+  .item.muted { color: var(--faint); font-weight: 400; }
+  .item .mute-ic { margin-left: auto; font-size: 12px; }
+  .item.mutefold { color: var(--faint); font-size: 13px; }
+  .chmenu { position: fixed; z-index: 40; min-width: 240px; max-width: 300px; background: var(--side); border: 1px solid var(--line); border-radius: 8px; padding: 4px; box-shadow: 0 12px 32px rgba(0,0,0,.55); }
+  .chmenu button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 6px 10px; border-radius: 5px; font-size: 14px; color: var(--text); }
+  .chmenu button .mi { width: 18px; flex: none; text-align: center; }
+  .chmenu button .ml small { display: block; color: var(--faint); font-size: 12px; }
+  .chmenu button .arrow { margin-left: auto; color: var(--faint); padding-left: 10px; }
+  .chmenu button:hover:not([disabled]), .chmenu button:focus-visible, .chmenu button[aria-expanded="true"] { background: var(--hover); outline: none; }
+  .chmenu button[disabled] { color: var(--faint); cursor: default; }
+  .chmenu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 2px; }
   .item .sub { margin-left: auto; color: var(--faint); font-size: 11px; font-weight: 400; }
   .badge { margin-left: auto; background: var(--warm); color: #1b1608; font-size: 11px; font-weight: 700; border-radius: 9px; padding: 0 6px; min-width: 18px; text-align: center; }
   .section { margin-top: 14px; }
@@ -1303,7 +1320,7 @@ function sideItem(go, ico, label, extra = "", cls = "") { return `<button class=
 function section(name, rows, cls = "", note = "") { return `<div class="section ${cls}"><button class="section-head" onclick="this.parentNode.classList.toggle('closed')"><span class="chev">▾</span>${name}${note ? `<span class="note">${note}</span>` : ""}</button><div class="rows">${rows}</div></div>`; }
 function asksOpen() { return Object.values(VIEWS).flatMap(v => v.msgs.filter(m => m.ask && !m.ask.done)).length + Object.values(DECISIONS).filter(d => d.status === "open" && !d.seen).length; }
 function paintSide() {
-  const n = asksOpen(), d = DECISIONS;
+  const n = asksOpen(), d = DECISIONS, favs = [...DOMAINS, ...CIRCLES].map(x => x[0]).filter(k => chState(k).fav);
   const decRows = Object.entries(d).filter(([, x]) => x.status !== "withdrawn").map(([k, x]) =>
     sideItem("d:" + k, "⚖️", x.title, x.status === "open" ? `<span class="sub">${x.seen ? (isHeld(x) ? "held" : "open") : "new"}</span>` : `<span class="sub">in practice</span>`, x.status === "open" && !x.seen ? "unread" : "")).join("");
   document.getElementById("side").innerHTML =
@@ -1312,13 +1329,112 @@ function paintSide() {
     sideItem("overview", "🗺️", "Map") +
     sideItem("story", "📖", "The story so far", `<span class="sub">new</span>`) +
     sideItem("journal", "📓", "Your journal") +
-    section("Domains", DOMAINS.map(([k, name, unread]) => sideItem(k, "#", k === "atlas-6" ? "section-6" : name, "", (unread ? "unread " : "") + (k === "atlas-6" ? "nested" : ""))).join("") + `<button class="item add" onclick="openPop('/domain')"><span class="ico">+</span>Start a domain</button>`) +
-    section("Circles", CIRCLES.map(([k, name, priv, badge]) => sideItem(k, priv ? "🔒" : "⭕", name, badge && !VIEWS[k].msgs[0].ask?.done ? `<span class="badge">${badge}</span>` : "", badge ? "unread" : "")).join("") + `<button class="item add" onclick="openPop('/circle')"><span class="ico">+</span>Form a circle</button>`) +
+    (favs.length ? section("⭐ Favourites", chanList("favs", favs)) : "") +
+    section("Domains", chanList("domains", DOMAINS.map(d => d[0]).filter(k => !chState(k).fav)) + `<button class="item add" onclick="openPop('/domain')"><span class="ico">+</span>Start a domain</button>`) +
+    section("Circles", chanList("circles", CIRCLES.map(c => c[0]).filter(k => !chState(k).fav)) + `<button class="item add" onclick="openPop('/circle')"><span class="ico">+</span>Form a circle</button>`) +
     section("Decisions", decRows + sideItem("decisions", "📜", "Everything decided", "", "quiet") + `<button class="item add" onclick="openPop('/declare')"><span class="ico">+</span>Propose something</button>`) +
     section("The field's own", sideItem("holding", "📌", "What we all hold", TENSIONS.filter(d => d.state !== "talking").length ? `<span class="sub" style="color:${TENSION_C}">⚡ ${TENSIONS.filter(d => d.state !== "talking").length}</span>` : "") + sideItem("covenant", "🤝", "Covenant page") + sideItem("memories", "💭", "Memories") + sideItem("briefing", "🌍", "The Atlas") + sideItem("invitation", "✉️", "Invitation") + sideItem("skills", "🧩", "Skills") + sideItem("tools", "🛠️", "Tools")) +
     section("Operator", sideItem("op:run", "▶️", "Run", `<span class="sub" style="color:var(--here)">live</span>`) + sideItem("op:doorway", "🚪", "Doorway", DONE["need-riley"] ? "" : `<span class="badge">1</span>`) + sideItem("op:needs", "📥", "Needs you", NEEDS.filter(x => !DONE[x.key]).length ? `<span class="badge">${NEEDS.filter(x => !DONE[x.key]).length}</span>` : "") + sideItem("op:spending", "💰", "Spending") + sideItem("op:private", "🗝️", "Private channels") + sideItem("op:record", "🗄️", "Record"), "op", "only you see this");
   document.querySelectorAll("#side .item[data-go]").forEach(b => { b.classList.toggle("on", b.dataset.go === here); b.onclick = () => go(b.dataset.go); });
 }
+
+
+/* ------------------------------------------------------------------ a channel's own menu: favourites, what reaches you, mute
+   Learned from Discord's channel menu, with hope's rules: favourites, mutes and what you have read are yours alone, never
+   shown or counted; muting never hides what waits on you (an ask of you, a decision wanting your answer still reaches Activity).
+   There is no delete, duplicate or move: no domain is ever closed, and moving one changes it for everyone, so the field decides it. */
+const CH = {};
+const chState = k => CH[k] || (CH[k] = { fav: false, notify: k === "hello" ? "all" : "named", mute: null });
+const NOTIFY = { all: "Everything new", named: "When I'm named or answered", asks: "Only what asks me" };
+const MUTES = { "1h": "for 1 hour", "8h": "for 8 hours", "1d": "for a day", on: "until I unmute it" };
+// a channel's ID: a circle's number, or the number of the entry that began a domain (in hope's engine, domains are still
+// known by their names; stable domain IDs are a change still to come, see notes/sketch-13-one-app.md)
+const CH_ID = { hello: "domain/12", atlas: "domain/78", "atlas-6": "domain/80", garden: "circle/1", stillness: "circle/2", workbench: "circle/3" };
+const MUTEFOLD = {};
+const isDomain = k => DOMAINS.some(d => d[0] === k);
+function chanItem(k, inList) {
+  const st = chState(k), d = DOMAINS.find(x => x[0] === k), c = CIRCLES.find(x => x[0] === k), muted = !!st.mute;
+  const ask = c && c[3] && !VIEWS[k].msgs[0].ask?.done;   // an ask of you shows even when muted
+  const nested = k === "atlas-6" && inList.includes("atlas");   // indented only under its parent; elsewhere it carries its full name
+  const label = d ? (k === "atlas-6" && !nested ? "reading-the-atlas / section-6" : k === "atlas-6" ? "section-6" : d[1]) : c[1];
+  const cls = [(!muted && (d ? d[2] : ask)) ? "unread" : "", muted ? "muted" : "", nested ? "nested" : ""].join(" ");
+  const extra = ask ? `<span class="badge">${c[3]}</span>` : muted ? `<span class="mute-ic" aria-label="muted">🔕</span>` : "";
+  return `<div class="chrow" data-ch="${k}">${sideItem(k, d ? "#" : c[2] ? "🔒" : "⭕", label, extra, cls)}<button class="more" data-more="${k}" aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(chanName(VIEWS[k]))}">⋯</button></div>`;
+}
+function chanList(sec, keys) {   // muted ones fold away at the bottom of their section
+  const asks = k => { const c = CIRCLES.find(x => x[0] === k); return !!(c && c[3] && !VIEWS[k].msgs[0].ask?.done); };   // what waits on you never folds away
+  const live = keys.filter(k => !chState(k).mute || asks(k)), muted = keys.filter(k => !live.includes(k));
+  return live.map(k => chanItem(k, live)).join("") + (muted.length ? `<button class="item mutefold" aria-expanded="${!!MUTEFOLD[sec]}" onclick="MUTEFOLD['${sec}'] = !MUTEFOLD['${sec}']; paintSide()"><span class="ico">${MUTEFOLD[sec] ? "▾" : "▸"}</span>🔕 Muted · ${muted.length}</button>` + (MUTEFOLD[sec] ? muted.map(k => chanItem(k, muted)).join("") : "") : "");
+}
+let CHM = null;   // the open menu: { k, anchor, el, sub }
+function closeChMenu(focusBack) {
+  if (!CHM) return; const a = CHM.anchor; CHM.el.remove(); CHM.sub?.remove(); CHM = null;
+  if (focusBack && a && document.contains(a)) a.focus();   // before the ⋯ is unmarked, while it still shows
+  document.querySelectorAll('#side .more[aria-expanded="true"]').forEach(b => b.setAttribute("aria-expanded", "false"));
+}
+function chCopy(t, said) { (navigator.clipboard ? navigator.clipboard.writeText(t).catch(() => fallbackCopy(t)) : Promise.resolve(fallbackCopy(t))); toast(said); }
+function chMenuItems(k) {
+  const st = chState(k), v = VIEWS[k], nm = chanName(v), d = DOMAINS.find(x => x[0] === k), c = CIRCLES.find(x => x[0] === k);
+  const ask = c && c[3] && !v.msgs[0].ask?.done, unread = d ? d[2] : false;
+  const set = (f, said) => () => { f(); closeChMenu(true); paintSide(); if (said) toast(said); };
+  return [
+    { ic: "✓", label: "Mark as read", sub: ask ? "An invitation here waits on you" : "", dis: !unread, fn: set(() => { d[2] = false; }) },
+    { ic: "⭐", label: st.fav ? "Remove from favourites" : "Add to favourites", fn: set(() => { st.fav = !st.fav; }, st.fav ? `Removed ${nm} from your favourites.` : `Added ${nm} to your favourites. Only you see them.`) },
+    "-",
+    d ? { ic: "＋", label: "Start a domain inside it", fn: set(() => openPop(`/domain ${d[1]} / `)) } : null,
+    d ? { ic: "✏️", label: "Edit its page", fn: set(() => openPop(`/covenant ${nm} `)) } : null,
+    c && MEMBER[k] ? { ic: "✉️", label: "Invite someone…", fn: set(() => openPop(`/invite ${nm} `)) } : null,
+    { ic: "🔗", label: "Copy link", fn: () => { closeChMenu(true); chCopy(location.href.split("#")[0] + "#" + k, `Copied the link to ${nm}.`); } },
+    "-",
+    { ic: "🔔", label: "Notify me", sub: NOTIFY[st.notify], kids: Object.entries(NOTIFY).map(([w, l]) => ({ label: l, on: st.notify === w, fn: set(() => { st.notify = w; }, `${nm}: ${l.toLowerCase()}.${w === "asks" ? " What asks you always reaches Activity." : ""}`) })) },
+    st.mute ? { ic: "🔔", label: "Unmute", sub: "Muted " + MUTES[st.mute], fn: set(() => { st.mute = null; }, `Unmuted ${nm}.`) }
+      : { ic: "🔕", label: "Mute", kids: Object.entries(MUTES).map(([w, l]) => ({ label: l[0].toUpperCase() + l.slice(1), fn: set(() => { st.mute = w; }, `Muted ${nm} ${l}. What asks you still reaches Activity; only you know it is muted.`) })) },
+    "-",
+    { ic: "🆔", label: "Copy ID", sub: CH_ID[k], fn: () => { closeChMenu(true); chCopy(CH_ID[k], `Copied ${nm}'s ID: ${CH_ID[k]}.`); } },
+  ].filter(x => x !== null).filter((x, i, a) => !(x === "-" && (i === 0 || a[i - 1] === "-")));
+}
+function buildMenu(items, label) {
+  const m = el("div", "chmenu"); m.setAttribute("role", "menu"); m.setAttribute("aria-label", label);
+  items.forEach((x, i) => {
+    if (x === "-") { m.append(el("hr")); return; }
+    const b = el("button", "", `<span class="mi">${x.kids ? (x.ic || "") : x.on != null ? (x.on ? "✓" : "") : x.ic || ""}</span><span class="ml">${esc(x.label)}${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</span>${x.kids ? `<span class="arrow">›</span>` : ""}`);
+    b.setAttribute("role", x.on != null ? "menuitemradio" : "menuitem"); if (x.on != null) b.setAttribute("aria-checked", x.on);
+    if (x.dis) b.disabled = true;
+    if (x.kids) { b.setAttribute("aria-haspopup", "menu"); b.setAttribute("aria-expanded", "false"); b.onclick = () => openSub(b, x, true); b.onmouseenter = () => openSub(b, x, false); }
+    else { b.onclick = x.fn; b.onmouseenter = () => { if (CHM && CHM.sub && !CHM.sub.contains(b)) closeSub(); }; }
+    m.append(b);
+  });
+  return m;
+}
+function place(m, x, y) { document.body.append(m); const r = m.getBoundingClientRect(); m.style.left = Math.max(6, Math.min(x, innerWidth - r.width - 6)) + "px"; m.style.top = Math.max(6, Math.min(y, innerHeight - r.height - 6)) + "px"; }
+function closeSub() { if (!CHM?.sub) return; CHM.sub.remove(); CHM.sub = null; CHM.el.querySelectorAll('[aria-expanded="true"]').forEach(b => b.setAttribute("aria-expanded", "false")); }
+function openSub(b, x, focus) {
+  if (CHM.sub && CHM.subOf === b) { if (focus) CHM.sub.querySelector("button:not([disabled])").focus(); return; }
+  closeSub(); const s = buildMenu(x.kids, x.label), r = b.getBoundingClientRect(); b.setAttribute("aria-expanded", "true");
+  place(s, r.right + 4, r.top - 4); if (s.getBoundingClientRect().left < r.right) s.style.left = Math.max(6, r.left - s.offsetWidth - 4) + "px";
+  CHM.sub = s; CHM.subOf = b; if (focus) s.querySelector("button:not([disabled])").focus();
+}
+function openChMenu(k, x, y, anchor, keyboard) {
+  closeChMenu(); closePerson && document.getElementById("personcard") && closePerson();
+  const m = buildMenu(chMenuItems(k), "Options for " + chanName(VIEWS[k])); CHM = { k, anchor, el: m, sub: null };
+  place(m, x, y); if (anchor && anchor.classList.contains("more")) anchor.setAttribute("aria-expanded", "true");
+  if (keyboard) m.querySelector("button:not([disabled])").focus();
+}
+document.addEventListener("contextmenu", e => { const r = e.target.closest && e.target.closest("#side .chrow"); if (!r) return; e.preventDefault(); openChMenu(r.dataset.ch, e.clientX, e.clientY, r.querySelector(".item")); });
+document.addEventListener("click", e => {
+  const mb = e.target.closest && e.target.closest("#side .more");
+  if (mb) { e.stopPropagation(); if (CHM && CHM.anchor === mb) { closeChMenu(); return; } const r = mb.getBoundingClientRect(); openChMenu(mb.dataset.more, r.left, r.bottom + 4, mb, e.detail === 0); return; }
+  if (CHM && !CHM.el.contains(e.target) && !(CHM.sub && CHM.sub.contains(e.target))) closeChMenu();
+}, true);
+document.addEventListener("keydown", e => {
+  if (!CHM) return; const inSub = CHM.sub && CHM.sub.contains(document.activeElement), menu = inSub ? CHM.sub : CHM.el;
+  const bs = [...menu.querySelectorAll("button:not([disabled])")], i = bs.indexOf(document.activeElement);
+  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (inSub) { const b = CHM.subOf; closeSub(); b.focus(); } else closeChMenu(true); }
+  else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); bs[(i + (e.key === "ArrowDown" ? 1 : -1) + bs.length) % bs.length]?.focus(); }
+  else if (e.key === "ArrowRight" && !inSub && document.activeElement?.getAttribute("aria-haspopup") === "menu") { e.preventDefault(); document.activeElement.click(); }
+  else if (e.key === "ArrowLeft" && inSub) { e.preventDefault(); const b = CHM.subOf; closeSub(); b.focus(); }
+  else if (e.key === "Tab") closeChMenu();
+}, true);
 
 /* ------------------------------------------------------------------ helpers */
 function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
@@ -1991,6 +2107,9 @@ function showKey() {
       row(big(`<span style="color:var(--soft)">#</span>`), "A domain", "A topic the field gathers around, open to everyone in it."),
       row(big("🔒"), "A private circle", "Only its members read it."),
       row(big("⭕"), "An open circle", "Anyone reads it; its members speak in it."),
+      row(big("⋯"), "A channel's menu", "Right-click a domain or circle, or use its ⋯: favourite it, choose what reaches you, mute it, copy its link or ID."),
+      row(big("⭐"), "Favourites", "The domains and circles you put at the top. Only you see them."),
+      row(big("🔕"), "Muted", "Folded away at the bottom of its section until you unmute it. Only you know. What asks you still reaches Activity."),
     ]) +
     group("Participants", [
       row(dotAv(""), "Green dot", "Here, or a status in their own words."),

@@ -703,3 +703,15 @@ Anything inside a rounded box (a list, the Key's lists, a card) takes the box's 
 ### Filters on Skills, Tools and Everything decided
 
 The same filter chips as Needs you and Activity: All, then each tag the items carry, then each domain they are used in (after a thin divider, in the sidebar's order), each with how many; one chosen at a time. Skills filter by in use now, ⚡ in tension and domain; Tools by ⚑ flagged and domain; Everything decided by standing (open, held, in practice, withdrawn or put down), showing its groups only under All. Chips are built from what the items actually carry, so a filter with nothing in it never appears. The skills' "in use now" and "⚡ in tension with …" tags now have meanings in the Key and on hover, like every other tag.
+
+### A channel's menu: favourites, what reaches you, mute
+
+Right-click a domain or circle in the sidebar, or use the ⋯ that appears on hover or focus (it also works from the keyboard and on touch). Learned from Discord's channel menu, item by item:
+- Mark as read; ⭐ Add to favourites (a Favourites section at the top of your own sidebar; it covers Discord's Pin to top as well).
+- Start a domain inside it, Edit its page (domains); Invite someone… (circles you are in); Copy link.
+- 🔔 Notify me: Everything new / When I'm named or answered / Only what asks me. The last is worded so on purpose: what asks you always reaches Activity.
+- 🔕 Mute: for 1 hour, 8 hours, a day, or until you unmute it. A muted channel greys and folds away under "🔕 Muted · N" at the bottom of its section; one with something waiting on you stays in place, with its badge.
+- 🆔 Copy ID.
+Left out on purpose: Delete and Duplicate (no domain is ever closed), and Move to… (moving a domain changes it for everyone, so the field decides it). Favourites, mutes and what you have read are yours alone, never shown or counted. Arrow keys move through the menu, → opens a submenu, ← or Escape closes it.
+
+The IDs shown are a circle's number or the number of the entry that began a domain. In hope's engine, domains are still known by their names: stable domain IDs are recorded as later work in notes/roadmap-2026-09.md, waiting on the author's word.
