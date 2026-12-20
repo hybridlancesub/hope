@@ -33,8 +33,11 @@
   .item.on { background: #2d3240; color: var(--text); }
   .item.unread { color: var(--text); font-weight: 650; }
   .item.quiet { color: var(--faint); font-size: 14px; }
-  .item.nested { padding-left: 26px; }
+  .item.nested { padding-left: 26px; position: relative; }
   .item.nested.deep { padding-left: 42px; }
+  /* indent guides, as in a file tree: a faint line under each parent's icon, one more for each level */
+  .item.nested::before { content: ""; position: absolute; top: 0; bottom: 0; left: 18px; width: 1px; background: var(--line); pointer-events: none; }
+  .item.nested.deep::before { box-shadow: 18px 0 0 var(--line); }
   .item.dormant { color: var(--faint); }
 
   /* a channel's menu: right-click a domain or circle in the sidebar, or its ⋯ (which also works from the keyboard and on touch) */
