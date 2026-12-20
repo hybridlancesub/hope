@@ -307,3 +307,16 @@ they would be with nothing chosen and no panel open; the frame is drawn around t
 its name where they already are. In a crowded spot the frame's corner may now cross a
 neighbour's name. A self-check, "choosing a circle moves no name", guards it; every circle and
 held thing was chosen in turn in the app, today and big samples, and none moved a name.
+
+## Efforts on the map (2026-12-20)
+
+Behind a switch, 🧭 Efforts, beside Flow and Pause; off unless turned on, and shown only in a
+field that has efforts. Zoomed out, a domain with efforts shows a count, 🧭 3, which zooms in
+when chosen. Zoomed in (past 1.5×), the count becomes an indented list beside the domain, the
+same tree as the sidebar's: a ring with a lit centre for active, the ring alone for quiet, a
+dashed grey ring and greyed name for resting; the efforts inside an effort appear indented past
+2.5×. Each row opens its effort (in the app, on its Working tab). The domain's panel lists its
+efforts. Efforts are drawn after every circle and name, only where there is room, so they never
+move anything: two self-checks guard it ("showing efforts moves no circle and no name";
+"efforts never sit on a circle, a mark or a name"). #section-6 was a circle before efforts were
+named, and stays one.

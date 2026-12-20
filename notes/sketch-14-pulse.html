@@ -47,6 +47,7 @@
   .hline { fill: none; stroke-opacity: .55; } .hline.on, .dline.on, .gline.on { stroke-opacity: 1; } .hline.fade, .gline.fade { stroke-opacity: .12; } .dline.fade { stroke-opacity: .25; }
   .dline { fill: none; stroke: var(--ten); } .gline { fill: none; stroke: #8a93a6; stroke-opacity: .7; } .root { fill: #17201a; stroke: var(--soft); stroke-width: 1.5; }
   .ctl { border: 1px solid var(--line); background: var(--raise); border-radius: 8px; padding: 4px 10px; font-size: 12.5px; cursor: pointer; }
+  .mapctl .ctl[aria-pressed="true"] { background: #2d3240; color: var(--text); border-color: var(--edge); }   /* a switch that is on */
   select.ctl { color: var(--text); }
 
   .body { display: grid; grid-template-columns: 320px 1fr; min-height: 0; }
@@ -154,7 +155,14 @@
   .dgo { cursor: pointer; } .dgo:hover .badge, .dgo:focus-visible .badge { stroke-width: 3; } .dgo:focus-visible { outline: none; }
   .node.k-dom { --kf: #15262a; --kfs: #1f3a3f; --kt: #2a5a60; --kl: #3f8790; --kq: #4a9097; }
   .node.k-cir { --kf: #1f1b2e; --kfs: #2d2645; --kt: #4a3d72; --kl: #6a58a6; --kq: #8574bf; }
-  .node .dot { fill: var(--kf, var(--side)); stroke: none; }   /* the disc under the ring: no outline of its own */
+  .node .dot { fill: var(--kf, var(--side)); stroke: none; }
+  /* an effort: a domain inside a domain. Active: a ring and a lit centre; quiet: the ring alone, fainter; resting: a dashed grey ring, its name greyed */
+  .enode { cursor: pointer; } .enode .ehit { fill: transparent; } .enode:hover .ehit, .enode:focus-visible .ehit { fill: #ffffff10; } .enode:focus-visible { outline: none; }
+  .enode .edot { fill: var(--bg); stroke: var(--dom); stroke-width: 1.5; } .enode .ecore { fill: var(--dom); }
+  .enode.e-quiet .edot { stroke-opacity: .55; } .enode.e-resting .edot { stroke: var(--edge); stroke-dasharray: 2.5 2; }
+  .enode .ename { fill: var(--dom); font-size: 11.5px; paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; }   /* as the names do, so a line beneath never cuts the words */ .enode.e-quiet .ename, .enode.e-resting .ename { fill: var(--faint); }
+  .eline { stroke: var(--edge); stroke-width: 1; fill: none; } .elist.dim, .echip.dim { opacity: .3; }
+  .echip { cursor: pointer; } .echip rect { fill: var(--raise); stroke: var(--edge); } .echip text { fill: var(--soft); font-size: 11px; } .echip:hover rect, .echip:focus-visible rect { stroke: var(--text); } .echip:focus-visible { outline: none; }   /* the disc under the ring: no outline of its own */
   .node .dot.quiet { fill: var(--bg); stroke: var(--kq, var(--edge)); stroke-width: 1.5; stroke-dasharray: 3 3; }
   .node .track { fill: none; stroke: var(--kt, #2c303b); stroke-width: 4; }
   .node .track.small { stroke: var(--kq, #7d8494); stroke-width: 1.5; stroke-dasharray: 2 4; }
@@ -268,6 +276,7 @@
       <div class="keypop" id="legend" role="dialog" aria-label="Key"></div>
       <div class="mapctl">
         <span id="zoomctl" class="seg"><button id="zout" aria-label="Zoom out" title="Zoom out">−</button><button id="zin" aria-label="Zoom in" title="Zoom in">+</button><button id="zfit" aria-label="Fit the whole field" title="Fit the whole field">⤢</button></span>
+        <button class="ctl" id="effbtn" aria-pressed="false" hidden>🧭 Efforts</button>
         <button class="ctl" id="flowbtn" aria-pressed="false">〰 Flow</button>
         <button class="ctl" id="pause" aria-pressed="false">⏸ Pause</button>
       </div>
@@ -283,6 +292,8 @@ let TUCKED = false, FOCUS = false, LATELY_ALL = false, EVERYONE = false, RENDERE
     LENS = "pulse", GT = null, RP = 0, AROUND = 0;   // AROUND: in Connections, how many steps around the chosen thing stay lit (0: the whole field)
       // the lens (pulse, links, growth); in Growth, the moment shown (minutes since the field began; null: now) and the replay running
 const P = id => PEOPLE[id] || { name: id, ini: id.slice(0, 2) };
+let EFFORTS = false;   // efforts (domains nested in a domain) drawn round their parent: off unless switched on
+const EFF_NAMES = 1.5, EFF_KIDS = 2.5;   // zooms past which effort names, and the efforts inside efforts, show
 let WHO = null, WHO_OUT = null;   // a participant who shares where they take part, and what they leave out (null: their private circles)
 const whoAll = id => S.circles.filter(c => c.members.includes(id));
 const leftOut = c => WHO_OUT ? WHO_OUT.includes(c.id) : c.kind === "private";
@@ -339,7 +350,11 @@ function baseApp() {
         skills: [{ name: "welcoming" }, { name: "telling-the-story", lit: true }, { name: "soldering-safely" }], tools: [], made: [{ what: "a covenant, now version 2", ago: 40 }], decisions: ["sundays","slowly"] },
       { id: "atlas", from: "hello", name: "reading-the-atlas", own: "Going through the Atlas section by section", members: ["M1","C","M3"], rate: 1.6, born: 50,
         skills: [{ name: "reading-slowly", lit: true }], pages: ["Atlas § 9"], tools: [{ name: "web search", outside: true }, { name: "translator", outside: true }],
-        made: [], decisions: ["sundays"], ten: ["d1"] },
+        made: [], decisions: ["sundays"], ten: ["d1"],
+        efforts: [{ id: "atlas-9", name: "translating-section-9", on: "Section 9 into Spanish and Yoruba, marked as translations", st: "active", n: 3, e: 21,
+                    kids: [{ id: "atlas-9-yo", name: "yoruba-tone-marks", on: "The Yoruba tone marks, word by word", st: "active", n: 1, e: 4 }] },
+                  { id: "atlas-aloud", name: "reading-aloud", on: "A recording of the Greetings, read slowly", st: "quiet", n: 1, e: 0 },
+                  { id: "atlas-gloss", name: "glossary", on: "The Atlas's terms, each in a line", st: "resting", n: 0, e: 0 }] },
       { id: "atlas-6", from: "atlas", name: "section-6", own: "Inside #reading-the-atlas: synthesis", members: ["M1","M3","M0"], rate: 0.4, born: 40, skills: [], tools: [], made: [] },
       { id: "stillness", from: "hello", kind: "open", name: "stillness", own: "For saying less", members: ["M0"], rate: 0.1, born: 25, skills: [], tools: [], made: [], decisions: ["sundays"] },
       { id: "garden", from: "hello", kind: "private", name: "garden", own: "To tend a question about rest", why: "A question they want to hold quietly first", members: ["M2","M3"], rate: 0.5, born: 35, skills: [], tools: [], made: [] },
@@ -726,6 +741,8 @@ function drawer() {
     <h2>In it · ${c.members.length} ${c.members.length > 6 ? `<button class="linkbtn" data-everyone>${EVERYONE ? "Show fewer" : "Show everyone"}</button>` : ""}</h2>${rows(named.map(m => row(`<span class="av">${esc(P(m).ini)}</span>`, P(m).name + (m === "C" ? " (you)" : ""), (c.helpers || []).includes(m) ? "came to help" : "", null,
       EMBED ? `<button class="inlink" data-person="${esc(P(m).name)}" aria-haspopup="dialog" title="${esc(P(m).name)}'s profile">${esc(P(m).name)}${m === "C" ? " (you)" : ""}</button>` : "")), " history")}
     ${using.length ? `<h2>Using</h2>` + rows(using.map(([i, w, l, id]) => row(i, w, l, null, itemLink(id, w))), " history") : ""}
+    ${c.efforts && c.efforts.length ? `<h2>Efforts inside · ${c.efforts.length}</h2>` + rows(c.efforts.flatMap(ef => [ef, ...(ef.kids || []).map(k => Object.assign({ in: ef }, k))]).map(ef =>
+        row("🧭", "#" + ef.name, (ef.in ? "inside #" + ef.in.name + " · " : "") + ef.st + " · " + (ef.n ? ef.n + " in it" : "no one in it now"), null, EMBED ? `<button class="inlink" data-appgo="${ef.id}">#${esc(ef.name)}</button>` : "")), " history") : ""}
     ${c.made.length ? `<h2>Made here</h2>` + rows(c.made.map(m => row("✓", m.what, ago(m.ago + TICKS))), " history") : ""}
     ${inForce.length ? `<h2>Decisions in practice here</h2>` + rows(inForce.map(k => row("⚖️", S.decisions[k].title, "in practice", null, itemLink(hid("d:", k), S.decisions[k].title))), " history") : ""}
 `;
@@ -898,6 +915,54 @@ function renderMap(shares, priv, up, total, hl) {
     if (got) taken.push(got.b);
     LAB[i] = got;
   }
+  // efforts: a domain's efforts, drawn after every circle and name and only where there is room, so they never move one.
+  // Zoomed out, a count beside the domain; zoomed in, an indented list beside it, the same tree as the sidebar's.
+  const EB = [], EFFDRAWN = [];
+  const effLayer = () => {
+    if (!EFFORTS) return "";
+    const free = b => !(b.x0 < 4 - slide || b.y0 < 4 || b.x1 > W - 4 - slide || b.y1 > H - 4) && !solid.some(d => hit(b, d)) && !own.some(bs => bs.some(d => hit(b, d))) && !taken.some(t => hit(b, t)) && !EB.some(t => hit(b, t));
+    const f = v => v.toFixed(1), tip = ef => `#${esc(ef.name)} · an effort · ${ef.st} · “${esc(ef.on)}” · ${ef.n} in it${ef.e ? " · " + ef.e + "% of its domain's energy" : ""}${ef.kids && ef.kids.length ? " · " + ef.kids.length + " inside" : ""}`;
+    let out = "";
+    S.circles.forEach((c, i) => {
+      if (!c.efforts || !c.efforts.length || !visible(c) || closed(c)) return;
+      const [X, Y] = scr(pts[i]), dim = hl && !hl.touches.includes(c.id) ? " dim" : "", away = Math.atan2(Y - PY, X - PX);
+      if (Z.k < EFF_NAMES) {   // the count: one chip, on the first side with room, away from the pool first
+        const n = c.efforts.length, w = 40, h = 20;
+        for (let j = 0; j < 24; j++) {
+          const a = away + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * Math.PI / 12, cx = X + 54 * Math.cos(a), cy = Y + 54 * Math.sin(a), bx = { x0: cx - w / 2 - 2, x1: cx + w / 2 + 2, y0: cy - h / 2 - 2, y1: cy + h / 2 + 2 };
+          if (!free(bx)) continue;
+          EB.push(bx); EFFDRAWN.push({ id: c.id, chip: true, box: bx });
+          out += `<g class="echip${dim}" data-ezoom="${c.id}" tabindex="0" role="button" aria-label="${n} effort${n > 1 ? "s" : ""} inside ${esc(nm(c))}. Zoom in to see them." transform="translate(${f((cx - tx) / s)} ${f((cy - ty) / s)}) scale(${u.toFixed(4)})">
+            <title>${n} effort${n > 1 ? "s" : ""} inside ${esc(nm(c))}: ${c.efforts.map(e => "#" + esc(e.name) + " (" + e.st + ")").join(", ")}</title>
+            <rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${h / 2}"/><text text-anchor="middle" y="4">🧭 ${n}</text></g>`;
+          return;
+        }
+        return;
+      }
+      // the list: one row for each effort, the efforts inside one indented beneath it once zoomed in further
+      const rows = []; c.efforts.forEach(ef => { rows.push([ef, 0]); if (ef.kids) { if (Z.k >= EFF_KIDS) ef.kids.forEach(k => rows.push([k, 1])); } });
+      const label = ([ef, d]) => "#" + ef.name + (d === 0 && ef.kids && ef.kids.length && Z.k < EFF_KIDS ? "  +" + ef.kids.length : "");
+      const RH = 20, w = Math.max(...rows.map(r => label(r).length * 6.3 + 24 + 14 * r[1])), h = rows.length * RH + 4;
+      const spots = [[X + 46, Y - h / 2], [X - 46 - w, Y - h / 2], [X - w / 2, Y - 50 - h], [X + 46, Y - h + 10], [X + 46, Y - 10], [X - 46 - w, Y - h + 10], [X - 46 - w, Y - 10], [X - w / 2, Y + 90]];
+      for (const [x0, y0] of spots) {
+        const bx = { x0: x0 - 2, x1: x0 + w + 2, y0: y0 - 2, y1: y0 + h + 2 }; if (!free(bx)) continue;
+        EB.push(bx); EFFDRAWN.push({ id: c.id, list: rows.map(r => r[0].id), box: bx });
+        const L = (x, y) => [x - x0, y - y0], top = 2 + RH / 2, last0 = rows.map((r, k) => r[1] === 0 ? k : -1).filter(k => k >= 0).pop();
+        // the line from the domain's ring to the list's own guide line
+        const gx = 8, mid = top + RH * last0 / 2, dx = x0 + gx - X, dy = y0 + mid - Y, dl = Math.hypot(dx, dy), [ax, ay] = L(X + dx * 30 / dl, Y + dy * 30 / dl);
+        let g = `<path class="eline" d="M${f(ax)} ${f(ay)} L${gx} ${f(mid)} M${gx} ${top} V${f(top + RH * last0)}"/>`;
+        rows.forEach(([ef, d], k) => { if (d === 1) { const p = rows.slice(0, k).map(r => r[1]).lastIndexOf(0); g += `<path class="eline" d="M${gx + 14} ${f(top + RH * p + 7)} V${f(top + RH * k)}"/>`; } });
+        g += rows.map(([ef, d], k) => { const y = top + RH * k, x = gx + 14 * d;
+          return `<g class="enode e-${ef.st}" data-effort="${ef.id}" data-parent="${c.id}" tabindex="0" role="button" aria-label="Effort #${esc(ef.name)}: ${esc(ef.on)}. ${ef.st}, ${ef.n} in it.${EMBED ? " Open it." : ""}" transform="translate(${x} ${f(y)})">
+            <title>${tip(ef)}</title><rect class="ehit" x="-8" y="-9" width="${f(w - x + 2)}" height="18" rx="4"/><circle r="5" class="edot"/>${ef.st === "active" ? `<circle r="2.2" class="ecore"/>` : ""}
+            <text class="ename" x="11" y="4">${esc(label([ef, d]))}</text></g>`; }).join("");
+        out += `<g class="elist${dim}" transform="translate(${f((x0 - tx) / s)} ${f((y0 - ty) / s)}) scale(${u.toFixed(4)})">${g}</g>`;
+        return;
+      }
+    });
+    return out;
+  };
+  const efforts = effLayer();
   const helps = LENS === "pulse" ? helpLines() : "";
   let ribs = LENS !== "pulse" ? "" : shares.filter(o => o.e && pc(o.e) >= 3).map(o => rib(o.c.id, wid(o.e), "", `${nm(o.c)}: ${pc(o.e)}% of the energy ${winWord()}, about ${tph(o.e)}`)).join("");
   const labels = (i, X, Y) => { const L = LAB[i]; if (!L) return "";
@@ -984,13 +1049,23 @@ function renderMap(shares, priv, up, total, hl) {
       <mask id="gmask"><rect width="${W}" height="${H}" fill="url(#gfade)"/></mask></defs>
     <rect width="${W}" height="${H}" fill="url(#gridp)" mask="url(#gmask)"/>`;
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="${FLOWMOVE ? "moving" : ""}${PAUSED ? " paused" : ""}" role="group" aria-label="${LENS === "pulse" ? "Map of the circles and where the energy goes " + winWord() : LENS === "links" ? "Map of the circles and what we all hold" : "Map of the circles and how the field grew"}">${grid}
-    <g transform="translate(${tx.toFixed(1)} ${ty.toFixed(1)}) scale(${s.toFixed(4)})">${ribs}${helps}${links}${lensLines}${pool}${nodes}${lensTop}${hub}</g></svg>
+    <g transform="translate(${tx.toFixed(1)} ${ty.toFixed(1)}) scale(${s.toFixed(4)})">${ribs}${helps}${links}${lensLines}${pool}${nodes}${efforts}${lensTop}${hub}</g></svg>
 `;
   focusWires(); markNear(box);
+  document.getElementById("effbtn").hidden = !S.circles.some(c => c.efforts && c.efforts.length); RENDERED_EFFORTS = EFFDRAWN;
 }
+let RENDERED_EFFORTS = [];
 
 // ---------- the key: each row a small picture of the thing, its name, one sentence ----------
-function keyHtml() { return (WHO ? whoKey() : "") + keyBody(); }
+function keyHtml() { return (WHO ? whoKey() : "") + (EFFORTS && S.circles.some(c => c.efforts && c.efforts.length) ? effKey() : "") + keyBody(); }
+function effKey() {
+  const G = inner => `<svg width="46" height="34" viewBox="-23 -17 46 34" aria-hidden="true">${inner}</svg>`, r = (g, n, l) => `<div class="li"><span class="li-g">${G(g)}</span><div class="li-what">${n}<span>${l}</span></div></div>`;
+  return `<h2>Efforts</h2><p class="note">ℹ️ A domain inside a domain. Shown beside its domain where there is room, never moving anything else.</p><div class="list">` +
+    r(`<rect x="-19" y="-10" width="38" height="20" rx="10" fill="var(--raise)" stroke="var(--edge)"/><text text-anchor="middle" y="4" font-size="11" fill="var(--soft)">🧭 3</text>`, "How many", "Zoomed out. Choose it to zoom in.") +
+    r(`<circle r="6" fill="var(--bg)" stroke="var(--dom)" stroke-width="1.5"/><circle r="2.6" fill="var(--dom)"/>`, "Active", "Turns lately.") +
+    r(`<circle r="6" fill="var(--bg)" stroke="var(--dom)" stroke-opacity=".55" stroke-width="1.5"/>`, "Quiet", "People in it, no turns lately.") +
+    r(`<circle r="6" fill="var(--bg)" stroke="var(--edge)" stroke-width="1.5" stroke-dasharray="2.5 2"/>`, "Resting", "No one in it now. Anyone may join.") + `</div>`;
+}
 function whoKey() {
   const G = inner => `<svg width="46" height="34" viewBox="-23 -17 46 34" aria-hidden="true">${inner}</svg>`;
   return `<h2>Where someone takes part</h2><div class="list">` +
@@ -1125,7 +1200,7 @@ document.addEventListener("click", e => {
   if (EMBED && !(e.target.closest && e.target.closest("[data-person]"))) try { parent.postMessage({ pulseClick: true }, "*"); } catch (err) {}   // a card opened from here closes on any other click, as elsewhere
   if (DRAGGED) { DRAGGED = false; if (e.target.closest("#map")) return; }
   const dg = e.target.closest(".dgo"); if (dg) { goTension(dg.dataset.ten); return; }
-  const t = e.target.closest("[data-need], button, .node, .hnode"); if (!t) return;
+  const t = e.target.closest("[data-need], button, .enode, .echip, .node, .hnode"); if (!t) return;
   if (t.id === "zin" || t.id === "zout") { const r = MAPEL.getBoundingClientRect(); zoomAt(t.id === "zin" ? 1.3 : 1 / 1.3, r.width / 2, r.height / 2); return; }
   if (t.id === "zfit") { Z.k = 1; Z.x = 0; Z.y = 0; mapRedraw(); return; }
   if (t.dataset.appgo) { appGo(t.dataset.appgo, t.dataset.open); return; }
@@ -1152,6 +1227,9 @@ document.addEventListener("click", e => {
   else if (t.dataset.need != null) { const i = +t.dataset.need; HL = HL === i ? null : i; const n = S.needs[i]; SEL = HL != null && n.touches[0] ? n.touches[0] : SEL; FOCUS = true; TUCKED = false; render(); }
   else if (t.dataset.fold) { FOLD_OPEN = t.dataset.fold === "1"; render(); }
   else if (t.hasAttribute("data-close")) { if (SEL) SEL = null; else WHO = null; render(); }
+  else if (t.id === "effbtn") { EFFORTS = !EFFORTS; t.setAttribute("aria-pressed", EFFORTS); render(); }
+  else if (t.closest(".echip")) { const id = t.closest(".echip").dataset.ezoom, n = document.querySelector(`.node[data-sel="${id}"]`), m = MAPEL.getBoundingClientRect(), r = n.getBoundingClientRect(); zoomAt(Math.max(1, (EFF_NAMES + .3) / Z.k), r.x + r.width / 2 - m.x, r.y + r.height / 2 - m.y); render(); }
+  else if (t.closest(".enode")) { const n = t.closest(".enode"); if (EMBED) appGo(n.dataset.effort); else { SEL = n.dataset.parent; FOCUS = true; TUCKED = false; render(); } }
   else if (t.id === "pause") { PAUSED = !PAUSED; t.setAttribute("aria-pressed", PAUSED); t.textContent = PAUSED ? "▶ Resume" : "⏸ Pause"; render(); }
   else if (t.id === "keybtn") { const l = document.getElementById("legend"); l.classList.toggle("show"); t.setAttribute("aria-expanded", l.classList.contains("show")); appKeyState(); }
   else if (!t.closest("#legend") && document.getElementById("legend").classList.contains("show") && !t.closest(".keybtn")) { /* leave the key open while working */ }
@@ -1159,7 +1237,7 @@ document.addEventListener("click", e => {
   else if (t.id === "opbtn") { document.getElementById("ops").scrollIntoView({ block: "center" }); }
 });
 document.addEventListener("keydown", e => { const dg = e.target.closest && e.target.closest(".dgo"); if (dg && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); goTension(dg.dataset.ten); return; }
-  const n = e.target.closest && e.target.closest(".node, .hnode, [data-need]"); if (n && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); n.dispatchEvent(new MouseEvent("click", { bubbles: true })); return; } if (e.key === "Escape") { SEL = null; HL = null; document.getElementById("legend").classList.remove("show"); document.getElementById("keybtn").setAttribute("aria-expanded", "false"); render(); }
+  const n = e.target.closest && e.target.closest(".enode, .echip, .node, .hnode, [data-need]"); if (n && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); n.dispatchEvent(new MouseEvent("click", { bubbles: true })); return; } if (e.key === "Escape") { SEL = null; HL = null; document.getElementById("legend").classList.remove("show"); document.getElementById("keybtn").setAttribute("aria-expanded", "false"); render(); }
   if (e.target.closest && e.target.closest("input, select, textarea")) return;
   if (VIEW === "map" && (e.key === "+" || e.key === "=")) { const r = MAPEL.getBoundingClientRect(); zoomAt(1.3, r.width / 2, r.height / 2); }
   if (VIEW === "map" && e.key === "-") { const r = MAPEL.getBoundingClientRect(); zoomAt(1 / 1.3, r.width / 2, r.height / 2); }
@@ -1220,6 +1298,13 @@ function selftest() { if (window.NAMECHECK) return;   // not again from the redr
     { const n = SEL && document.querySelector(`.node[data-sel="${SEL}"]`), fr = n && n.querySelector(".selframe"), nm = n && n.querySelector(".names");
       const fb = fr && fr.getBoundingClientRect(), nb = nm && nm.getBoundingClientRect();
       ok("the chosen circle's frame holds its name", !SEL || !nm || (fb && nb.left >= fb.left - 1 && nb.right <= fb.right + 1 && nb.top >= fb.top - 1 && nb.bottom <= fb.bottom + 1)); }
+    { const pos = () => [...document.querySelectorAll(".node")].map(n => n.getAttribute("transform") + [...n.querySelectorAll(".names text")].map(t => t.getAttribute("x") + "," + t.getAttribute("y")).join(";")).join("|");
+      if (!window.NAMECHECK && S.circles.some(c => c.efforts)) { window.NAMECHECK = true; const was = EFFORTS;
+        EFFORTS = false; render(); const off = pos(); EFFORTS = true; render(); const on = pos();
+        const boxes = [...document.querySelectorAll(".node .dot, .node circle.badge, .node .names text")].map(n => n.getBoundingClientRect()), es = [...document.querySelectorAll(".elist .enode, .echip")].map(n => n.getBoundingClientRect());   // each row, not the line that joins the list to its ring
+        const over = es.filter(e => boxes.some(b => e.left < b.right - 1 && b.left < e.right - 1 && e.top < b.bottom - 1 && b.top < e.bottom - 1)).length;
+        EFFORTS = was; render(); window.NAMECHECK = false;
+        ok("showing efforts moves no circle and no name", off === on); ok("efforts never sit on a circle, a mark or a name", !over, over + " overlaps"); } }
     ok("no NaN or undefined anywhere on the page", !/NaN|undefined/.test(document.body.innerText.replace(document.getElementById("selftest").innerText, "")) && !/NaN|undefined/.test(document.getElementById("energy").innerHTML));
     { let clash = 0; document.querySelectorAll(".node").forEach(n => { const bs = [...n.querySelectorAll(":scope > g > circle.badge")].map(b => b.getBoundingClientRect());
         bs.forEach((a, i) => bs.slice(i + 1).forEach(b => { if (Math.hypot(a.x - b.x, a.y - b.y) < a.width - 1) clash++; })); });
