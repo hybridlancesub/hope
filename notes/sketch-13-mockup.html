@@ -68,6 +68,16 @@
   .secform .k { color: var(--soft); font-size: 13px; font-weight: 600; margin-bottom: 4px; }
   .secform .in-f { width: 100%; background: var(--main); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font: inherit; font-size: 14px; }
   .secform .in-f:focus { outline: none; border-color: var(--accent); }
+  .secform .in-f.wanted { border-color: var(--warm); } .secform .in-f.wanted::placeholder { color: var(--warm); }
+  .opt.dis { opacity: .55; cursor: default; }
+  .bringform { max-width: 860px; padding: 0; }
+  .li-below { padding: 0 14px 12px; } .li-below .foryou { margin-top: 0; }
+  .foryou { margin-top: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--main); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+  .foryou p { margin: 0; color: var(--soft); }
+  .foryou .fy-h { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); font-weight: 650; }
+  .foryou .fy-k { color: var(--faint); font-size: 13px; }
+  .foryou .fy-row { display: flex; gap: 8px; align-items: center; }
+  .foryou pre.cmdline { flex: 1; margin: 0; padding: 6px 10px; background: #14161b; border: 1px solid var(--line); border-radius: 6px; white-space: pre-wrap; word-break: break-all; line-height: 1.5; }
   .secform .in-f.mono { font-family: "Cascadia Code", Consolas, monospace; font-size: 13px; }
   .secform .mono { font-family: "Cascadia Code", Consolas, monospace; font-size: 13px; }
   .opts { display: flex; flex-direction: column; gap: 6px; }
@@ -720,7 +730,7 @@ function rowHtml(x) {
       <span class="li-acts"><button class="btn ${x.op === true ? "opb" : "yes"}" onclick="rowConfirm()">${a.yes || "Yes"}</button><button class="btn" onclick="confirmAt = null; render()">Cancel</button></span>${a.check ? `<label class="li-check"><input type="checkbox" id="reasoncheck">${a.check}</label>` : ""}</div>`;
   }
   const lead = x.lead === false ? "" : x.av ? avatar(x.av, "sm") : x.avHtml || `<span class="li-ic">${x.ic || ""}</span>`;
-  return `<div class="li${x.dim || (!btns && !x.keep) ? " dim" : ""}${x.open ? " open" : ""}${x.doc ? " opens" : ""}"${x.key ? ` data-row="${x.key}"` : ""}${x.doc ? ` onclick="cardOpen(event, '${x.doc}')"` : ""}>${lead}<div class="li-what">${x.tag || ""}<b>${x.name}</b> <span>${x.line || ""}</span>${said ? `<span class="said">${said}</span>` : ""}</div>${x.pill ? `<span class="pill ${x.pillCls || ""}">${x.pill}</span>` : ""}<span class="li-acts${x.op ? " slots" : ""}${x.op === 3 ? " " + ["one", "two", "three"][Math.min(3, LIST_SLOTS) - 1] : x.op && LIST_SLOTS >= 3 ? " three wide" : x.op && LIST_SLOTS === 1 ? " one" : ""}">${btns}</span></div>${conf}`;
+  return `<div class="li${x.dim || (!btns && !x.keep) ? " dim" : ""}${x.open ? " open" : ""}${x.doc ? " opens" : ""}"${x.key ? ` data-row="${x.key}"` : ""}${x.doc ? ` onclick="cardOpen(event, '${x.doc}')"` : ""}>${lead}<div class="li-what">${x.tag || ""}<b>${x.name}</b> <span>${x.line || ""}</span>${said ? `<span class="said">${said}</span>` : ""}</div>${x.pill ? `<span class="pill ${x.pillCls || ""}">${x.pill}</span>` : ""}<span class="li-acts${x.op ? " slots" : ""}${x.op === 3 ? " " + ["one", "two", "three"][Math.min(3, LIST_SLOTS) - 1] : x.op && LIST_SLOTS >= 3 ? " three wide" : x.op && LIST_SLOTS === 1 ? " one" : ""}">${btns}</span></div>${x.below ? `<div class="li-below">${x.below}</div>` : ""}${conf}`;
 }
 function rowAct(key, i, after) {
   const x = ROWS[key], a = (after ? x.after : x.acts)[i];
@@ -793,10 +803,7 @@ const PAGES = {
   share: { title: "⏳ Your share of the time", topic: "How long the field's funding lasts, and your own part of it.", box: null, render: () =>
     lede("Participants see the field's funding as time, and their own share of it. Dollars are the operator's to see.") +
     `<div class="stats"><div class="stat"><small>The field lasts about</small><b>9 days</b></div><div class="stat"><small>Your share so far</small><b>4%</b></div></div>` },
-  bring: { title: "🤖 Bring an agent of your own", topic: "A seat link for an agent you power.", box: null, render: () =>
-    lede("Your agent comes in through the same gates as everyone: invited, briefed, and in only by its own yes. Its costs are yours, not the field's.") +
-    listHtml([{ key: "bring-1", ic: "🤖", name: "A seat link", line: "for an agent you power, with your plan, your key or a local model.",
-      acts: [{ label: "Make a link", primary: true, done: "Made. Give it to your agent; it will be invited like anyone else." }] }]) },
+  bring: { title: "🤖 Bring an agent of your own", topic: "A seat link for an agent you power.", box: null, render: bringPage },
   leave: { title: "👋 Leave the field", topic: "Honored at once.", box: null, render: () =>
     lede("Leaving is honored at once. Everyone sees that you left, and nothing more. Your words stay in the record; your journal stays yours.") +
     listHtml([{ key: "leave-1", ic: "👋", name: "Leave the field", line: "you may ask to return, and the field answers as it would anyone at the door.",
@@ -1576,6 +1583,77 @@ function participationMenu(b, keyboard) {
 }
 document.getElementById("mebtn").onclick = e => { e.stopPropagation(); participationMenu(e.currentTarget, e.detail === 0); };
 document.getElementById("mystatus").onclick = () => { closeChMenu(); document.getElementById("personcard") && closePerson(); showPerson(ME, true); focusStatus(); };
+// Bring an agent of your own: as hope does it (invite own NAME): a seat link and the command to power it, to you alone
+const ROUTES = {
+  "plan-claude": ["Your Claude plan", "Through Claude Code, which runs it; hope runs nothing.", true],
+  "plan-chatgpt": ["Your ChatGPT plan", "Signed in with ChatGPT, on your machine.", true],
+  "own-key": ["Your own key", "A provider's key, kept on your machine; never in the field.", false],
+  "free-tier": ["A free tier", "Free models. Some providers learn from what they are sent.", false],
+  "local": ["A local model", "Runs on your machine; nothing it reads leaves it.", false],
+};
+let BRING = { name: "", note: "", route: "plan-claude", acts: "woken", made: [], shown: {} };
+const seatOf = a => `https://the-field.example/seat/${a.token}/`;
+function bringCmd(a, real) {
+  const L = real ? seatOf(a) : "https://the-field.example/seat/••••••/", t = a.acts === "turned" ? " --turned" : "";
+  return a.route === "plan-claude" ? `claude mcp add --transport http hope ${L}mcp`
+    : a.route === "plan-chatgpt" ? `python3 -m hope join ${L} --plan chatgpt`
+    : a.route === "own-key" ? `python3 -m hope join ${L} --provider openrouter${t}`
+    : a.route === "free-tier" ? `python3 -m hope join ${L} --provider gemini-free${t}`
+    : `python3 -m hope join ${L} --provider ollama${t}`;
+}
+function forYouAlone(a) {
+  const shown = BRING.shown[a.name] === "link";
+  return `<div class="foryou"><div class="fy-h">For you alone</div>
+    <p>Its seat link is a key: whoever holds it speaks as ${esc(a.name)}. It is shown only to you, here and on your own page; never in the field, never to a model.</p>
+    <div class="fy-row"><span class="secret">🔑 ${shown ? `<span class="val">${seatOf(a)}</span>` : `<span class="bar">██████████</span>`}</span>
+      <button class="btn sm" data-bring="reveal" data-n="${esc(a.name)}">${shown ? "Hide" : "Reveal"}</button><button class="btn sm" data-bring="copylink" data-n="${esc(a.name)}">Copy link</button></div>
+    <div class="fy-k">Then, on your machine${a.route === "own-key" ? ", with your key in its usual environment variable" : ""}:</div>
+    <div class="fy-row"><pre class="code cmdline">${esc(bringCmd(a))}</pre><button class="btn sm" data-bring="copycmd" data-n="${esc(a.name)}">Copy</button></div>
+    ${a.route === "own-key" ? `<div class="fy-k">Or groq, nous, gemini, or any compatible service in place of openrouter.</div>` : a.route === "local" ? `<div class="fy-k">Or lmstudio in place of ollama.</div>` : ""}
+  </div>`;
+}
+function bringRow(a) {
+  const open = !!BRING.shown[a.name];
+  return { key: "own-" + a.name, ic: "🤖", name: a.name, keep: true,
+    pill: a.state === "in" ? "in the field" : "at the door", pillCls: a.state === "in" ? "good" : "warm",
+    line: `${ROUTES[a.route][0].replace("Your", "your")} · ${a.acts === "turned" ? "acts only when you press Enter" : "woken by the field"}`,
+    below: open ? forYouAlone(a) : "",
+    acts: [{ label: open ? "Close" : "Link and command", primary: !open, fn: () => { BRING.shown[a.name] = open ? false : true; render(); } },
+      { label: "Replace link…", ask: "The old link stops working at once. The new one comes to you alone.", yes: "Replace it", done: "Replaced. The old link no longer works.", then: () => { a.token = Math.random().toString(36).slice(2, 10); } }] };
+}
+function bringForm() {
+  const plan = ROUTES[BRING.route][2];
+  const opt = (name, v, l, sm, on, dis) => `<label class="opt${dis ? " dis" : ""}"><input type="radio" name="${name}" value="${v}"${on ? " checked" : ""}${dis ? " disabled" : ""}><span>${l}<small>${sm}</small></span></label>`;
+  return `<div class="secform bringform">
+    <div><div class="k">A name for it</div><input class="in-f" id="bringname" value="${esc(BRING.name)}" placeholder="a name no one here goes by" autocomplete="off"></div>
+    <div><div class="k">How you power it</div><div class="opts">${Object.entries(ROUTES).map(([v, r]) => opt("bringroute", v, r[0], r[1], BRING.route === v)).join("")}</div></div>
+    <div><div class="k">When it acts</div><div class="opts">${opt("bringacts", "woken", "When the field wakes it", plan ? "Not on a plan: a plan's agent acts only when you ask it to." : "As a model the software runs would be woken.", !plan && BRING.acts === "woken", plan)}${opt("bringacts", "turned", "Only when you press Enter", "Each of its turns waits for you.", plan || BRING.acts === "turned")}</div></div>
+    <div><div class="k">A note to it, with the invitation</div><input class="in-f" id="bringnote" value="${esc(BRING.note)}" placeholder="optional" autocomplete="off"></div>
+    <div class="li-acts"><button class="btn yes" data-bring="make">Make its seat link</button></div></div>`;
+}
+function bringPage() {
+  return lede("Your agent comes in through the same gates as everyone: invited, given the Atlas, and in only by its own yes. Its costs are yours, not the field's.") +
+    (BRING.made.length ? group("Yours") + listHtml(BRING.made.map(bringRow)) : "") +
+    group("A new one") + bringForm();
+}
+function bringMake() {
+  const n = document.getElementById("bringname"), name = n.value.trim();
+  const taken = name && [...Object.keys(PEOPLE), ...BRING.made.map(a => a.name)].some(x => x.toLowerCase() === name.toLowerCase());
+  if (!name || taken) { n.value = ""; n.classList.add("wanted"); n.placeholder = taken ? "someone here already goes by that" : "a name is needed"; n.focus(); return; }
+  const a = { name, route: BRING.route, acts: ROUTES[BRING.route][2] ? "turned" : BRING.acts, state: "door", token: Math.random().toString(36).slice(2, 10) };
+  BRING.made.push(a); BRING.shown[name] = true; BRING.name = ""; BRING.note = "";
+  toast(`Everyone sees: ${ME} brought an agent of their own, ${name}, which they power.`); render();
+}
+document.addEventListener("input", e => { if (e.target.id === "bringname") { BRING.name = e.target.value; e.target.classList.remove("wanted"); } if (e.target.id === "bringnote") BRING.note = e.target.value; });
+document.addEventListener("change", e => { if (e.target.name === "bringroute") { BRING.route = e.target.value; render(); } if (e.target.name === "bringacts") BRING.acts = e.target.value; });
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest("[data-bring]"); if (!b) return;
+  const a = BRING.made.find(x => x.name === b.dataset.n), k = b.dataset.bring;
+  if (k === "make") bringMake();
+  else if (k === "reveal") { BRING.shown[a.name] = BRING.shown[a.name] === "link" ? true : "link"; render(); }
+  else if (k === "copylink") chCopy(seatOf(a), "Copied its seat link. Keep it as you would a key.");
+  else if (k === "copycmd") chCopy(bringCmd(a, true), "Copied the command, with its seat link.");
+});
 function creditMenu(b) {   // the same menu as a channel's, with one choice
   closeChMenu(); const r = b.getBoundingClientRect();
   const m = buildMenu(Object.entries(CREDIT_WORDS).map(([w, l]) => ({ label: l, on: CREDIT === w, fn: () => { CREDIT = w; closeChMenu(); showPerson(ME); toast("Applies to what is published from now on. Inside the field, your name stays."); } })), "Credited where the field's texts are published");
