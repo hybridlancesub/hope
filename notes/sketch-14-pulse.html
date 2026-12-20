@@ -696,7 +696,8 @@ function drawer() {
     ${closed(c) ? `<h2>Why it is private</h2>` + rows([row("🔒", "“" + c.why + "”", "Only its members read what is said in it. You are not in it.")], " history") : ""}
     ${mk.length ? `<h2>Now</h2>` + rows(mk.map((m, j) => row(m.ic, m.what, m.line, m.act && (m.held || (EMBED && m.app)) ? [m.act, j] : null)), " now") : ""}
     <h2>Energy ${winWord()}</h2>${rows([row("🔋", e ? Math.round(100 * e / totalWin()) + "% of the field's energy" : "None", e ? toks(e * TOK / winSpan() * 60) + " tokens, " + usd(e * TOK * PRICE / winSpan() * 60) + " an hour" : "")], " history")}
-    <h2>In it · ${c.members.length} ${c.members.length > 6 ? `<button class="linkbtn" data-everyone>${EVERYONE ? "Show fewer" : "Show everyone"}</button>` : ""}</h2>${rows(named.map(m => row(`<span class="av">${esc(P(m).ini)}</span>`, P(m).name + (m === "C" ? " (you)" : ""), (c.helpers || []).includes(m) ? "came to help" : "")), " history")}
+    <h2>In it · ${c.members.length} ${c.members.length > 6 ? `<button class="linkbtn" data-everyone>${EVERYONE ? "Show fewer" : "Show everyone"}</button>` : ""}</h2>${rows(named.map(m => row(`<span class="av">${esc(P(m).ini)}</span>`, P(m).name + (m === "C" ? " (you)" : ""), (c.helpers || []).includes(m) ? "came to help" : "", null,
+      EMBED ? `<button class="inlink" data-person="${esc(P(m).name)}" aria-haspopup="dialog" title="${esc(P(m).name)}'s profile">${esc(P(m).name)}${m === "C" ? " (you)" : ""}</button>` : "")), " history")}
     ${using.length ? `<h2>Using</h2>` + rows(using.map(([i, w, l, id]) => row(i, w, l, null, itemLink(id, w))), " history") : ""}
     ${c.made.length ? `<h2>Made here</h2>` + rows(c.made.map(m => row("✓", m.what, ago(m.ago + TICKS))), " history") : ""}
     ${inForce.length ? `<h2>Decisions in practice here</h2>` + rows(inForce.map(k => row("⚖️", S.decisions[k].title, "in practice", null, itemLink(hid("d:", k), S.decisions[k].title))), " history") : ""}
@@ -1081,12 +1082,14 @@ function setLens(k) {
   render();
 }
 document.addEventListener("click", e => {
+  if (EMBED && !(e.target.closest && e.target.closest("[data-person]"))) try { parent.postMessage({ pulseClick: true }, "*"); } catch (err) {}   // a card opened from here closes on any other click, as elsewhere
   if (DRAGGED) { DRAGGED = false; if (e.target.closest("#map")) return; }
   const dg = e.target.closest(".dgo"); if (dg) { goTension(dg.dataset.ten); return; }
   const t = e.target.closest("[data-need], button, .node, .hnode"); if (!t) return;
   if (t.id === "zin" || t.id === "zout") { const r = MAPEL.getBoundingClientRect(); zoomAt(t.id === "zin" ? 1.3 : 1 / 1.3, r.width / 2, r.height / 2); return; }
   if (t.id === "zfit") { Z.k = 1; Z.x = 0; Z.y = 0; mapRedraw(); return; }
   if (t.dataset.appgo) { appGo(t.dataset.appgo, t.dataset.open); return; }
+  if (t.dataset.person) { const r = t.getBoundingClientRect(); try { parent.postMessage({ pulsePerson: t.dataset.person, rect: { left: r.left, top: r.top, right: r.right, bottom: r.bottom } }, "*"); } catch (e) {} return; }
   if (t.dataset.item) { const h = holdings().find(x => x.id === t.dataset.item); if (!h) return;
     if (EMBED) appGo(h.go, h.id); else { setLens("links"); SEL = h.id; FOCUS = true; TUCKED = false; render(); } return; }
   if (t.dataset.mark != null) { const c = S.circles.find(x => x.id === SEL), m = c && marks(c)[+t.dataset.mark]; if (!m) return;
