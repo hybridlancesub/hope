@@ -1492,7 +1492,16 @@ function afterOpenFromMap(id) {   // an Atlas section is shown at its heading; a
 }
 function backToOverview() { const c = CAME_FROM; CAME_FROM = null; if (c && c.sel) PULSE_PENDING = { pulseShow: c.sel, lens: c.lens }; go("overview"); }
 window.addEventListener("message", e => { const m = e.data || {}, [k, row] = String(m.pulseGo || "").split("#"); if (k && (VIEWS[k] || PAGES[k] || (k.startsWith("d:") && DECISIONS[k.slice(2)]))) { CAME_FROM = { to: k, sel: m.sel, lens: m.lens }; openFromMap(m.open); go(k); if (row) flashRow(row); afterOpenFromMap(m.open); }
-  if ("pulseKeyOpen" in m && here === "overview") document.getElementById("keybtn").classList.toggle("on", m.pulseKeyOpen); });
+  if ("pulseKeyOpen" in m && here === "overview") document.getElementById("keybtn").classList.toggle("on", m.pulseKeyOpen);
+  if (m.pulsePerson) openPersonFromMap(m.pulsePerson, m.rect);
+  if (m.pulseClick && personAt && personAt.classList.contains("mapanchor")) closePerson(); });
+function openPersonFromMap(n, rect) {
+  const f = document.getElementById("pulseframe"); if (!f || !rect) return; const o = f.getBoundingClientRect();
+  document.querySelectorAll(".mapanchor").forEach(a => a.remove());
+  const a = el("div", "mapanchor"); Object.assign(a.style, { position: "fixed", left: o.left + rect.left + "px", top: o.top + rect.top + "px", width: rect.right - rect.left + "px", height: rect.bottom - rect.top + "px", pointerEvents: "none" });
+  document.body.append(a);
+  if (personAt === a) return; openPerson(n, a);
+}
 
 /* ------------------------------------------------------------------ painting the middle */
 function go(key, keep) { if (!keep) confirmAt = null; if (key !== "overview") RETURN_TO = null; if (CAME_FROM && CAME_FROM.to !== key) CAME_FROM = null; if (key.startsWith("d:") && DECISIONS[key.slice(2)]) DECISIONS[key.slice(2)].seen = true; doorAsk = false; here = key; document.getElementById("menu").classList.remove("open"); const p = DOMAINS.find(x => x[0] === key); if (p) p[2] = false; render(); }
