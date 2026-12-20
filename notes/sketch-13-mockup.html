@@ -644,6 +644,7 @@
   <div class="rbody" id="rbody"></div>
 </div>
 
+<script src="busy-field.js"></script>
 <script>
 /* ------------------------------------------------------------------ the sample field */
 const ME = "Chance";
@@ -1460,7 +1461,7 @@ const isDomain = k => DOMAINS.some(d => d[0] === k);
 function chanItem(k, inList) {
   const st = chState(k), d = DOMAINS.find(x => x[0] === k), c = CIRCLES.find(x => x[0] === k), muted = !!st.mute;
   const ask = c && c[3] && !VIEWS[k].msgs[0].ask?.done;   // an ask of you shows even when muted
-  const par = d && d[1].includes(" / ") ? (EFF[k]?.parent || "atlas") : null, nested = !!par && inList.includes(par);   // indented only under its parent; elsewhere it carries its full name
+  const par = d && d[1].includes(" / ") ? (EFF[k]?.parent || PARENT[k] || "atlas") : null, nested = !!par && inList.includes(par);   // indented only under its parent; elsewhere it carries its full name
   const label = d ? (nested ? d[1].split(" / ").pop() : d[1]) : c[1], depth = d ? d[1].split(" / ").length - 1 : 0;
   const rest = EFF[k] && effState(EFF[k])[0] !== "active" ? effState(EFF[k])[0] : "";   // a quiet or resting effort stays in its place, greyed, with its state in words
   const cls = [(!muted && (d ? d[2] : ask)) ? "unread" : "", muted ? "muted" : "", nested ? "nested" : "", nested && depth > 1 ? "deep" : "", rest ? "dormant" : ""].join(" ");
@@ -2075,7 +2076,7 @@ function holdingHtml(compact) {
 
 function pulsePage() {
   const wrap = el("div", "page full pulsefull");
-  wrap.innerHTML = `<iframe id="pulseframe" title="Map" src="sketch-14-pulse.html?embed${location.search.includes("still") ? "&still" : ""}"></iframe>`;
+  wrap.innerHTML = `<iframe id="pulseframe" title="Map" src="sketch-14-pulse.html?embed${location.search.includes("still") ? "&still" : ""}${BUSY ? "&field=huge" : ""}"></iframe>`;
   wrap.firstChild.addEventListener("load", e => { if (PULSE_PENDING) { e.target.contentWindow.postMessage(PULSE_PENDING, "*"); PULSE_PENDING = null; } });
   return wrap;
 }
@@ -2137,6 +2138,36 @@ function openPersonFromMap(n, rect) {
 
 /* ------------------------------------------------------------------ painting the middle */
 function go(key, keep) { if (!keep) confirmAt = null; if (key !== "overview") { RETURN_TO = null; RETURN_PERSON = null; } if (CAME_FROM && CAME_FROM.to !== key) CAME_FROM = null; if (key.startsWith("d:") && DECISIONS[key.slice(2)]) DECISIONS[key.slice(2)].seen = true; doorAsk = false; here = key; const p = DOMAINS.find(x => x[0] === key); if (p) p[2] = false; render(); }
+// ?busy: the same very busy field as the map's (busy-field.js): 400 participants, about 130 more domains and circles
+const BUSY = new URLSearchParams(location.search).has("busy"), PARENT = {};
+if (BUSY) {
+  const F = busyField(), cols = ["#c8b6ff", "#ffd6a5", "#a0d8ef", "#ffadad", "#b9e3c6", "#fdffb6"];
+  F.people.forEach((q, i) => { PEOPLE[q.name] = { c: cols[i % 6], kind: q.kind, status: q.status, roles: [], say: "",
+    powered: q.kind === "model" ? "a model on its own person's key" : "a person, at their own keyboard",
+    brought: q.kind === "model" ? "invited by " + F.people[(i * 7 + 3) % 400].name : "came in through the invitation" }; });
+  const path = k => (DOMAINS.find(d => d[0] === k) || [])[1];
+  let n = 1200;
+  F.circles.forEach((c, i) => {
+    if (c.private) {
+      CIRCLES.push([c.id, c.name, true, 0]); CH_ID[c.id] = "circle/" + (10 + i);
+      VIEWS[c.id] = { kind: "circle", title: "🔒 " + c.name, topic: `A private circle of ${c.members.length}.`, reach: null,
+        intro: ["🔒", c.name + " is a private circle", "Only its members read what is said here. You are not in it."],
+        memberIntro: ["🔒", c.name + " is a private circle", "Only its members read what is said here."], msgs: [] };
+      return;
+    }
+    const pp = c.from && c.from !== "hello" ? path(c.from) : null, entry = [c.id, pp ? pp + " / " + c.name : c.name, false];
+    if (pp) { PARENT[c.id] = c.from; let at = DOMAINS.findIndex(d => d[0] === c.from) + 1;
+      while (at < DOMAINS.length && DOMAINS[at][1].startsWith(pp + " / ")) at++; DOMAINS.splice(at, 0, entry); }
+    else DOMAINS.push(entry);
+    const who = c.members.slice(0, 3).map(j => F.people[j].name);
+    VIEWS[c.id] = { kind: "domain", title: "# " + c.name, topic: c.own + ".", reach: "Read by <b>everyone in the field</b>",
+      intro: ["#", "Welcome to #" + c.name, c.own + "."],
+      msgs: [{ div: "Today" }, ...who.map((w, j) => ({ who: w, id: n++, t: `${9 + j}:${String(10 + i % 50).padStart(2, "0")}`,
+        words: `${["A first note on", "Picking up", "A question about"][j % 3]} ${c.name.replace(/-/g, " ")}.` }))] };
+    CH_ID[c.id] = "domain/" + (200 + i);
+  });
+}
+document.getElementById("peoplebtn").textContent = "👥 " + Object.keys(PEOPLE).length;   // however many there are
 function render() {
   paintSide();
   const main = document.getElementById("main"), s = document.getElementById("stream"), comp = document.getElementById("composer");
