@@ -1044,10 +1044,10 @@ def topic_groups(st: RoomState) -> Dict[str, dict]:
         g["present"] |= set(info["present"])
         g["last"] = max(g["last"], info.get("last", 0))
         g["spellings"].add(d)
+    pairs = labels.near_pairs({d: d for d in groups if d != "(unplaced)"})
     for d, g in groups.items():
         if d != "(unplaced)":
-            g["near"] = sorted((o for o in groups if o != d and o != "(unplaced)" and near(d, o)),
-                               key=lambda o: -groups[o]["contributions"])
+            g["near"] = sorted(pairs[d], key=lambda o: -groups[o]["contributions"])
     return groups
 
 
@@ -1248,6 +1248,7 @@ def tree_block(st: RoomState, p: Presence, limit: int = 40, now: Optional[float]
              "state: active, written in within the last day; quiet, people in it and nothing written for a day; "
              "resting, no one in it, and anyone may join):"]
     by_name = {q: tree[q]["name"] for q in tree if q}
+    near_of = labels.near_pairs(by_name)
     count = [0]
 
     def walk(pth: str, depth: int):
@@ -1259,7 +1260,7 @@ def tree_block(st: RoomState, p: Presence, limit: int = 40, now: Optional[float]
             page = "; it has its own page" if n["page"] else ""
             also = sorted(x for x in n["spellings"] if x != n["name"])
             also = f"; also written: {', '.join(one_line(x) for x in also)}" if also else ""
-            near_ = [q for q, nm in by_name.items() if q != pth and labels.near(nm, n["name"])]
+            near_ = near_of.get(pth, [])
             near_ = (f"; near: {', '.join(one_line(st.domain_display(q)) + ' (' + str(tree[q]['branch']) + ')' for q in near_[:3])}"
                      if near_ else "")
             play = [t["schema"] for t in st.play_tags.values() if t["key"] == f"d:{pth}"]
