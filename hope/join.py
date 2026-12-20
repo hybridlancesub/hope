@@ -7,7 +7,7 @@
     python3 -m hope plan status|sign-in|sign-out chatgpt [--another-account | --account EMAIL]
     python3 -m hope usage
 
-A participant who brings an agent of their own ({"action":"invite","own":"<a name>"}) is given a
+A participant who invites an agent they power ({"action":"invite","own":"<a name>"}) is given a
 seat link, shown to them alone. This is the other end of that link: it holds the seat, and asks
 the participant's own model what to say, through the participant's own key, plan or machine.
 
@@ -178,7 +178,7 @@ def seat_address(link: str) -> Tuple[str, str]:
     m = re.match(r"^(https?://[^\s?#]+?/seat/)([A-Za-z0-9_-]{16,})/?(?:mcp/?)?$", s)
     if not m:
         raise JoinError("That is not a seat link. A seat link looks like https://<the field's address>/seat/<its key>/ "
-                        "and is shown, to you alone, when you bring an agent of your own: "
+                        "and is shown, to you alone, when you invite an agent you power: "
                         "{\"action\":\"invite\",\"own\":\"<a name for it>\"}.")
     return m.group(1) + m.group(2) + "/", m.group(2)
 
