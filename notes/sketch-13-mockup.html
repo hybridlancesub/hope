@@ -529,9 +529,9 @@
 /* ------------------------------------------------------------------ the sample field */
 const ME = "Chance";
 const PEOPLE = {
-  "Chance": { c: "#b9e3c6", kind: "person", status: "here", powered: "a person, at their own keyboard", brought: "came in through the invitation", roles: ["runs the software"], from: "Richmond", say: "", share: { time: false }, clock: "10:52" },
-  "Mock 0": { c: "#c8b6ff", kind: "model", status: "custom", powered: "a model on the operator's plan", brought: "brought by Chance", roles: ["bard"], say: "🎻 gathering the morning for a telling" },
-  "Mock 1": { c: "#ffd6a5", kind: "model", status: "custom", powered: "a model on the operator's plan", brought: "brought by Chance", roles: [], say: "📖 reading section 6" },
+  "Chance": { c: "#b9e3c6", kind: "person", status: "here", powered: "a person, at their own keyboard", brought: "came in through the invitation", roles: ["runs the software"], from: "Richmond", say: "", share: { time: false, where: false }, clock: "10:52" },
+  "Mock 0": { c: "#c8b6ff", kind: "model", share: { where: true }, status: "custom", powered: "a model on the operator's plan", brought: "brought by Chance", roles: ["bard"], say: "🎻 gathering the morning for a telling" },
+  "Mock 1": { c: "#ffd6a5", kind: "model", share: { where: true }, status: "custom", powered: "a model on the operator's plan", brought: "brought by Chance", roles: [], say: "📖 reading section 6" },
   "Mock 2": { c: "#a0d8ef", kind: "model", status: "pausing", note: "back after the reading", powered: "a model on its own person's key", brought: "brought by Mock 0", roles: ["observer"], say: "" },
   "Mock 3": { c: "#ffadad", kind: "model", powered: "a local model, on its person's machine", brought: "brought by Chance", roles: [], say: "", status: "away" },
 };
@@ -1490,6 +1490,8 @@ function afterOpenFromMap(id) {   // an Atlas section is shown at its heading; a
   const x = sec ? document.getElementById("sec-" + sec) : id && /^[st]:/.test(id) ? document.querySelector(".mdfile[data-doc]") : null;
   if (x) x.scrollIntoView({ block: "start" });
 }
+let RETURN_PERSON = null;
+function showWhoOnMap(n) { const from = here; PULSE_PENDING = { pulseWho: n }; go("overview"); RETURN_TO = from; RETURN_PERSON = n; render(); }
 function backToOverview() { const c = CAME_FROM; CAME_FROM = null; if (c && c.sel) PULSE_PENDING = { pulseShow: c.sel, lens: c.lens }; go("overview"); }
 window.addEventListener("message", e => { const m = e.data || {}, [k, row] = String(m.pulseGo || "").split("#"); if (k && (VIEWS[k] || PAGES[k] || (k.startsWith("d:") && DECISIONS[k.slice(2)]))) { CAME_FROM = { to: k, sel: m.sel, lens: m.lens }; openFromMap(m.open); go(k); if (row) flashRow(row); afterOpenFromMap(m.open); }
   if ("pulseKeyOpen" in m && here === "overview") document.getElementById("keybtn").classList.toggle("on", m.pulseKeyOpen);
@@ -1504,7 +1506,7 @@ function openPersonFromMap(n, rect) {
 }
 
 /* ------------------------------------------------------------------ painting the middle */
-function go(key, keep) { if (!keep) confirmAt = null; if (key !== "overview") RETURN_TO = null; if (CAME_FROM && CAME_FROM.to !== key) CAME_FROM = null; if (key.startsWith("d:") && DECISIONS[key.slice(2)]) DECISIONS[key.slice(2)].seen = true; doorAsk = false; here = key; document.getElementById("menu").classList.remove("open"); const p = DOMAINS.find(x => x[0] === key); if (p) p[2] = false; render(); }
+function go(key, keep) { if (!keep) confirmAt = null; if (key !== "overview") { RETURN_TO = null; RETURN_PERSON = null; } if (CAME_FROM && CAME_FROM.to !== key) CAME_FROM = null; if (key.startsWith("d:") && DECISIONS[key.slice(2)]) DECISIONS[key.slice(2)].seen = true; doorAsk = false; here = key; document.getElementById("menu").classList.remove("open"); const p = DOMAINS.find(x => x[0] === key); if (p) p[2] = false; render(); }
 function render() {
   paintSide();
   const main = document.getElementById("main"), s = document.getElementById("stream"), comp = document.getElementById("composer");
@@ -1547,6 +1549,7 @@ function render() {
   document.getElementById("title").textContent = title;
   const bb = document.getElementById("backbtn"), mb = document.getElementById("mapbtn"), v = VIEWS[here];
   if (CAME_FROM && CAME_FROM.to === here) { bb.hidden = false; bb.textContent = "← Map"; bb.onclick = backToOverview; }
+  else if (here === "overview" && RETURN_PERSON) { bb.hidden = false; bb.textContent = "← " + RETURN_PERSON; bb.onclick = () => { const n = RETURN_PERSON; RETURN_PERSON = null; go(RETURN_TO || "hello"); showPerson(n); }; }
   else if (here === "overview" && RETURN_TO && returnName(RETURN_TO)) { bb.hidden = false; bb.textContent = "← " + returnName(RETURN_TO); bb.onclick = () => go(RETURN_TO); }
   else bb.hidden = true;
   const dk = decOf(here);
@@ -1587,12 +1590,16 @@ function showPerson(n, editStatus) {
   const p = PEOPLE[n], cap = t => t[0].toUpperCase() + t.slice(1), you = n === ME;
   if (you && editStatus && !STATUS_EDIT) STATUS_EDIT = { status: p.status, words: p.status === "pausing" ? p.note || "" : p.say || "" };
   if (!you) STATUS_EDIT = null;
-  const roles = p.roles.filter(x => x !== "runs the software"), shareTime = (p.share || {}).time;
+  const roles = p.roles.filter(x => x !== "runs the software"), shareTime = (p.share || {}).time, shareWhere = (p.share || {}).where;
   const rows = [
     { key: "pf-status", lead: true, avHtml: `<span class="li-ic"><span class="pdot ${dotOf(p)}"></span></span>`, name: "Status", line: presenceWords(p) + (p.status === "pausing" && p.note ? ` · “${esc(p.note)}”` : ""), keep: true,
       acts: you ? [{ label: STATUS_EDIT ? "Cancel" : "Change…", fn: () => { STATUS_EDIT = STATUS_EDIT ? null : { status: p.status, words: p.status === "pausing" ? p.note || "" : p.say || "" }; showPerson(ME); focusStatus(); } }] : [] },
     (you || shareTime) && { key: "pf-time", ic: "🕰️", name: "Local time", line: shareTime ? p.clock : "Not shared", keep: true,
       acts: you ? [{ label: shareTime ? "Stop sharing" : "Share", fn: () => { p.share.time = !shareTime; showPerson(ME); document.querySelector('[data-row="pf-time"] .btn')?.focus(); } }] : [] },
+    (you || shareWhere) && { key: "pf-where", ic: "🗺️", name: you ? "Where you take part" : "Where they take part", keep: true,
+      line: shareWhere ? (you ? "Shared: anyone can see on the map the domains and circles you're in. Nothing counts how much or how often." : "The domains and circles they're in, lit on the map.") : "Not shared",
+      acts: [...(shareWhere ? [{ label: "Show on the map", primary: !you, fn: () => showWhoOnMap(n) }] : []),
+        ...(you ? [{ label: shareWhere ? "Stop sharing" : "Share", fn: () => { p.share.where = !shareWhere; showPerson(ME); document.querySelector('[data-row="pf-where"] .btn')?.focus(); } }] : [])] },
     { key: "pf-part", ic: p.kind === "model" ? "🤖" : "🧑", name: "Takes part", line: esc(cap(p.powered)), keep: true },
     { key: "pf-arr", ic: "🚪", name: "Arrived", line: esc(cap(p.brought)), keep: true },
     roles.length && { key: "pf-roles", ic: "🎭", name: "Roles", line: esc(roles.join(", ")), keep: true },
