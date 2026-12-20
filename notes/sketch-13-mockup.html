@@ -797,6 +797,10 @@ const PAGES = {
     lede("Your agent comes in through the same gates as everyone: invited, briefed, and in only by its own yes. Its costs are yours, not the field's.") +
     listHtml([{ key: "bring-1", ic: "🤖", name: "A seat link", line: "for an agent you power, with your plan, your key or a local model.",
       acts: [{ label: "Make a link", primary: true, done: "Made. Give it to your agent; it will be invited like anyone else." }] }]) },
+  leave: { title: "👋 Leave the field", topic: "Honored at once.", box: null, render: () =>
+    lede("Leaving is honored at once. Everyone sees that you left, and nothing more. Your words stay in the record; your journal stays yours.") +
+    listHtml([{ key: "leave-1", ic: "👋", name: "Leave the field", line: "you may ask to return, and the field answers as it would anyone at the door.",
+      acts: [{ label: "Leave…", ask: "Everyone will see that you left. A word to the field goes with it, if you write one.", input: "a word to the field, if you like", yes: "Leave the field", done: "You left the field. In the mockup, nothing more happens." }] }]) },
   care: { title: "🫂 Ask for care", topic: "Always within reach.", box: null, render: () =>
     lede("Always within reach. No one sees that you came here.") +
     listHtml([
@@ -1564,7 +1568,7 @@ function participationMenu(b, keyboard) {
     "-",
     { ic: "🫂", label: "Ask for care", sub: "Only those you choose", fn: to("care") },
     "-",
-    { ic: "👋", label: "Leave the field", sub: "Everyone sees that you left", fn: () => { closeChMenu(true); toast("Leaving is honored at once. You can ask to return."); } },
+    { ic: "👋", label: "Leave the field…", sub: "Everyone sees that you left", fn: to("leave") },
   ], "Your participation");
   CHM = { anchor: b, el: m, sub: null }; const r = b.getBoundingClientRect();
   place(m, 0, 0); m.style.left = Math.max(6, r.right - m.offsetWidth) + "px"; m.style.top = Math.max(6, r.top - m.offsetHeight - 6) + "px";   // above the ⋯, its right edge on the ⋯'s b.setAttribute("aria-expanded", "true");
