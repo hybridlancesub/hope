@@ -165,8 +165,6 @@
   a[data-entry].noentry { cursor: help; color: inherit; text-decoration: none; }
   .msg.flash { animation: flash 2.2s ease-out; }
   .li.lit { background: #6d8cff2e; box-shadow: inset 0 0 0 1px #6d8cff99; }   /* the row you were sent to, lit until you click */
-  .list > .li.lit:first-child { border-top-left-radius: 9px; border-top-right-radius: 9px; }   /* the outline follows the list's rounded corners */
-  .list > .li.lit:last-child { border-bottom-left-radius: 9px; border-bottom-right-radius: 9px; }
   @keyframes flash { 0%, 35% { background: #6d8cff2e; box-shadow: inset 3px 0 0 #6d8cff; } 100% { background: transparent; box-shadow: inset 3px 0 0 transparent; } }
   [data-tip]:focus-visible { outline: 2px solid #6d8cff; outline-offset: 2px; border-radius: 9px; }
   #tip { position: fixed; z-index: 50; max-width: 280px; padding: 7px 10px; border-radius: 7px; background: #0e1015; border: 1px solid #3a4050;
@@ -368,6 +366,12 @@
   .lede::before { content: "ℹ️"; flex: none; }
   .list.history .li { opacity: .8; } .list.history .li:hover { background: none; }
   .list { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--side); max-width: 860px; }
+  /* ROUNDED CORNERS RULE: anything in a rounded box (a list, the Key's lists, a card) takes the box's inner corners,
+     first and last child alike, so a shade or outline on it (hover, lit, open, chosen) follows the curve.
+     Overflow clipping alone is not enough: an inset outline is cut at the curve, not bent round it.
+     Any new rounded box with rows inside it gets the same two lines. */
+  .list > :first-child, .klist > :first-child { border-top-left-radius: 9px; border-top-right-radius: 9px; }
+  .list > :last-child, .klist > :last-child { border-bottom-left-radius: 9px; border-bottom-right-radius: 9px; }
   .li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--line); }
   .li:first-child { border-top: 0; }
   .li:hover { background: var(--hover); }
@@ -429,6 +433,7 @@
   .shelfcard .said { font-size: 13px; }
   .shelfcard .li-acts { margin-top: auto; flex-wrap: wrap; }
   .shelfcard .li-confirm { border-top: 1px solid var(--line); }
+  .shelfcard > :first-child { border-top-left-radius: 9px; border-top-right-radius: 9px; } .shelfcard > :last-child { border-bottom-left-radius: 9px; border-bottom-right-radius: 9px; }   /* the rounded corners rule */
   .li.opens { cursor: pointer; }   /* a skill or tool: the whole card or row opens its file */
   .shelfcard.open { border-color: var(--accent); background: rgba(143,179,255,.08); box-shadow: 0 0 0 1px var(--accent); }   /* the card whose file is open below */
   .list .li.open { background: rgba(143,179,255,.08); box-shadow: inset 0 0 0 1px var(--accent); }
