@@ -318,5 +318,5 @@ dashed grey ring and greyed name for resting; the efforts inside an effort appea
 2.5×. Each row opens its effort (in the app, on its Working tab). The domain's panel lists its
 efforts. Efforts are drawn after every circle and name, only where there is room, so they never
 move anything: two self-checks guard it ("showing efforts moves no circle and no name";
-"efforts never sit on a circle, a mark or a name"). #section-6 was a circle before efforts were
-named, and stays one.
+"efforts never sit on a circle, a mark or a name"). #section-6, once its own circle, is now a row
+in the list (2026-12-20), so the map and the sidebar agree. The count reads "🧭 4 efforts" when there is room.

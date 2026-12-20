@@ -351,11 +351,11 @@ function baseApp() {
       { id: "atlas", from: "hello", name: "reading-the-atlas", own: "Going through the Atlas section by section", members: ["M1","C","M3"], rate: 1.6, born: 50,
         skills: [{ name: "reading-slowly", lit: true }], pages: ["Atlas § 9"], tools: [{ name: "web search", outside: true }, { name: "translator", outside: true }],
         made: [], decisions: ["sundays"], ten: ["d1"],
-        efforts: [{ id: "atlas-9", name: "translating-section-9", on: "Section 9 into Spanish and Yoruba, marked as translations", st: "active", n: 3, e: 21,
+        efforts: [{ id: "atlas-6", name: "section-6", on: "One thing each, said about section 6", st: "active", n: 2, e: 9 },
+                  { id: "atlas-9", name: "translating-section-9", on: "Section 9 into Spanish and Yoruba, marked as translations", st: "active", n: 3, e: 21,
                     kids: [{ id: "atlas-9-yo", name: "yoruba-tone-marks", on: "The Yoruba tone marks, word by word", st: "active", n: 1, e: 4 }] },
                   { id: "atlas-aloud", name: "reading-aloud", on: "A recording of the Greetings, read slowly", st: "quiet", n: 1, e: 0 },
                   { id: "atlas-gloss", name: "glossary", on: "The Atlas's terms, each in a line", st: "resting", n: 0, e: 0 }] },
-      { id: "atlas-6", from: "atlas", name: "section-6", own: "Inside #reading-the-atlas: synthesis", members: ["M1","M3","M0"], rate: 0.4, born: 40, skills: [], tools: [], made: [] },
       { id: "stillness", from: "hello", kind: "open", name: "stillness", own: "For saying less", members: ["M0"], rate: 0.1, born: 25, skills: [], tools: [], made: [], decisions: ["sundays"] },
       { id: "garden", from: "hello", kind: "private", name: "garden", own: "To tend a question about rest", why: "A question they want to hold quietly first", members: ["M2","M3"], rate: 0.5, born: 35, skills: [], tools: [], made: [] },
       { id: "workbench", from: "hello", kind: "private", name: "workbench", own: "To draft the welcome letter together", why: "Drafts they would rather finish before the field reads them", members: ["M1","M2"], rate: 0.3, born: 20, skills: [], tools: [], made: [] },
@@ -927,14 +927,14 @@ function renderMap(shares, priv, up, total, hl) {
       if (!c.efforts || !c.efforts.length || !visible(c) || closed(c)) return;
       const [X, Y] = scr(pts[i]), dim = hl && !hl.touches.includes(c.id) ? " dim" : "", away = Math.atan2(Y - PY, X - PX);
       if (Z.k < EFF_NAMES) {   // the count: one chip, on the first side with room, away from the pool first
-        const n = c.efforts.length, w = 40, h = 20;
-        for (let j = 0; j < 24; j++) {
-          const a = away + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * Math.PI / 12, cx = X + 54 * Math.cos(a), cy = Y + 54 * Math.sin(a), bx = { x0: cx - w / 2 - 2, x1: cx + w / 2 + 2, y0: cy - h / 2 - 2, y1: cy + h / 2 + 2 };
+        const n = c.efforts.length, h = 20, longT = `🧭 ${n} effort${n > 1 ? "s" : ""}`;
+        for (const [txt, w] of [[longT, longT.length * 6.3 + 14], [`🧭 ${n}`, 40]]) for (let j = 0; j < 24; j++) {
+          const a = away + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * Math.PI / 12, R = 38 + w / 2, cx = X + R * Math.cos(a), cy = Y + 54 * Math.sin(a), bx = { x0: cx - w / 2 - 2, x1: cx + w / 2 + 2, y0: cy - h / 2 - 2, y1: cy + h / 2 + 2 };
           if (!free(bx)) continue;
           EB.push(bx); EFFDRAWN.push({ id: c.id, chip: true, box: bx });
           out += `<g class="echip${dim}" data-ezoom="${c.id}" tabindex="0" role="button" aria-label="${n} effort${n > 1 ? "s" : ""} inside ${esc(nm(c))}. Zoom in to see them." transform="translate(${f((cx - tx) / s)} ${f((cy - ty) / s)}) scale(${u.toFixed(4)})">
             <title>${n} effort${n > 1 ? "s" : ""} inside ${esc(nm(c))}: ${c.efforts.map(e => "#" + esc(e.name) + " (" + e.st + ")").join(", ")}</title>
-            <rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${h / 2}"/><text text-anchor="middle" y="4">🧭 ${n}</text></g>`;
+            <rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${h / 2}"/><text text-anchor="middle" y="4">${txt}</text></g>`;
           return;
         }
         return;
@@ -1384,7 +1384,8 @@ function selftest() { if (window.NAMECHECK) return;   // not again from the redr
 
 const Q = new URLSearchParams(location.search);
 const EMBED = Q.has("embed"); if (EMBED) document.body.classList.add("embed");
-window.addEventListener("message", e => { const m = e.data || {}; if (m.pulseShow && !S.circles.some(c => c.id === m.pulseShow)) { const h = holdings().find(x => x.id === m.pulseShow) || holdings().find(x => x.id.startsWith(m.pulseShow)); if (h) m.pulseShow = h.id; }
+window.addEventListener("message", e => { const m = e.data || {}; if (m.pulseShow && !S.circles.some(c => c.id === m.pulseShow)) { const h = holdings().find(x => x.id === m.pulseShow) || holdings().find(x => x.id.startsWith(m.pulseShow)); if (h) m.pulseShow = h.id;
+    else { const inside = (list, id) => (list || []).some(ef => ef.id === id || inside(ef.kids, id)), p = S.circles.find(c => inside(c.efforts, m.pulseShow)); if (p) m.pulseShow = p.id; } }
   if (m.pulseWho) { const id = Object.keys(PEOPLE).find(k => PEOPLE[k].name === m.pulseWho); if (id) { WHO = id; WHO_OUT = m.leaveOut || null; SEL = null; TUCKED = false; render(); } }
   if (m.pulseLens && !m.pulseShow) { if (m.pulseLens !== LENS) { if (RP) { cancelAnimationFrame(RP); RP = 0; } LENS = m.pulseLens; GT = null; VIEW = "map"; } SEL = null; render(); }
   if (m.pulseShow) { if (m.lens && m.lens !== LENS) { if (RP) { cancelAnimationFrame(RP); RP = 0; } LENS = m.lens; GT = null; VIEW = "map"; } SEL = m.pulseShow; FOCUS = true; TUCKED = false; render(); }
