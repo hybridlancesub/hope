@@ -1286,6 +1286,7 @@ const Q = new URLSearchParams(location.search);
 const EMBED = Q.has("embed"); if (EMBED) document.body.classList.add("embed");
 window.addEventListener("message", e => { const m = e.data || {}; if (m.pulseShow && !S.circles.some(c => c.id === m.pulseShow)) { const h = holdings().find(x => x.id === m.pulseShow) || holdings().find(x => x.id.startsWith(m.pulseShow)); if (h) m.pulseShow = h.id; }
   if (m.pulseWho) { const id = Object.keys(PEOPLE).find(k => PEOPLE[k].name === m.pulseWho); if (id) { WHO = id; WHO_OUT = m.leaveOut || null; SEL = null; TUCKED = false; render(); } }
+  if (m.pulseLens && !m.pulseShow) { if (m.pulseLens !== LENS) { if (RP) { cancelAnimationFrame(RP); RP = 0; } LENS = m.pulseLens; GT = null; VIEW = "map"; } SEL = null; render(); }
   if (m.pulseShow) { if (m.lens && m.lens !== LENS) { if (RP) { cancelAnimationFrame(RP); RP = 0; } LENS = m.lens; GT = null; VIEW = "map"; } SEL = m.pulseShow; FOCUS = true; TUCKED = false; render(); }
   if (m.pulseKey) { const l = document.getElementById("legend"); l.classList.toggle("show"); document.getElementById("keybtn").setAttribute("aria-expanded", l.classList.contains("show")); appKeyState(); } });
 const appKeyState = () => { if (EMBED) try { parent.postMessage({ pulseKeyOpen: document.getElementById("legend").classList.contains("show") }, "*"); } catch (e) {} };
