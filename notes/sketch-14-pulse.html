@@ -777,7 +777,9 @@ function renderMap(shares, priv, up, total, hl) {
   // with the panel open the map slides left, as one and never re-zoomed, far enough to clear the panel if it can, never past the map's own left edge
   const s0 = s;
   let tx = W / 2 - s * (minX + maxX) / 2;
-  if (seen < W && selP) { const X = tx + s * selP[0], need = Math.max(0, X - (seen - 150), tx + s * maxX + 110 - seen), room = Math.max(0, tx + s * minX - 110); tx -= Math.min(need, room); }
+  let slide = 0;   // how far the panel slid the map left, so names can be placed as if it had not
+  if (seen < W && selP) { const X = tx + s * selP[0], need = Math.max(0, X - (seen - 150), tx + s * maxX + 110 - seen), room = Math.max(0, tx + s * minX - 110); slide = Math.min(need, room); tx -= slide; }
+  slide *= Z.k;
   let ty = ty0; s = s0 * Z.k; tx = Z.x + Z.k * tx; ty = Z.y + Z.k * ty; u = 1 / s;
   if (FOCUS && selP) {   // a circle just chosen while zoomed or panned is brought into view, once; after that the reader pans freely
     const X = tx + s * selP[0], Y = ty + s * selP[1];
@@ -854,10 +856,13 @@ function renderMap(shares, priv, up, total, hl) {
   const rootCap = { below: { x0: PX - 70, x1: PX + 70, y0: PY + 36, y1: PY + 72 }, above: { x0: PX - 70, x1: PX + 70, y0: PY - 72, y1: PY - 36 },
                     right: { x0: PX + 38, x1: PX + 168, y0: PY - 18, y1: PY + 18 }, left: { x0: PX - 168, x1: PX - 38, y0: PY - 18, y1: PY + 18 } }[rootSide];
   if (LENS === "growth") solid.push({ x0: PX - 34, x1: PX + 34, y0: PY - 34, y1: PY + 34 }, rootCap);
-  solid.push({ x0: 0, x1: 64, y0: H - 64, y1: H }, CTLBOX(seen, H));
+  // names are placed as they would be with nothing chosen and no panel open, so choosing never moves one:
+  // the map's edges and its controls are taken where they would be then, in today's (slid) coordinates
+  const cw = document.querySelector(".mapctl")?.offsetWidth || 248;
+  solid.push({ x0: 0 - slide, x1: 64 - slide, y0: H - 64, y1: H }, { x0: W - 14 - cw - 6 - slide, x1: W - slide, y0: H - 64, y1: H });
   if (hl && hl.touches.length > 1) solid.push({ x0: 0, x1: 380, y0: 0, y1: 40 });
-  { const i = S.circles.findIndex(c => c.id === SEL); if (i >= 0) { const [X, Y] = scr(pts[i]); solid[i] = { x0: X - 46, x1: X + 46, y0: Y - 46, y1: Y + 46 }; } }
-  const prio = i => { const c = S.circles[i]; return (SEL === c.id ? 0 : hl && hl.touches.includes(c.id) ? 1 : shownMarks(c).length ? 2 : 3) * 1000 + i; };
+  // names are placed the same whatever is chosen, so choosing something never moves a name
+  const prio = i => { const c = S.circles[i]; return (shownMarks(c).length ? 2 : 3) * 1000 + i; };
   const LAB = [], taken = []; let FRAME = null;
   for (const i of S.circles.map((c, i) => i).sort((a, b) => prio(a) - prio(b))) {
     const c = S.circles[i], o = shares[i], quiet = !o.e, [X, Y] = scr(pts[i]), name = c.name.length > 18 ? c.name.slice(0, 17) + "…" : c.name;
@@ -871,7 +876,7 @@ function renderMap(shares, priv, up, total, hl) {
     let got = null;
     // every name sits in one standard place, centred under its circle, shortened if it must be (zooming in gives it room
     // to show in full). Only if not even the name fits under does it go above; else it waits for hover and focus.
-    const g = c.id === SEL ? 6 : 0;   // the chosen circle's name sits inside its frame, with room to breathe
+    const g = 0;
     const spots = ["below", "above"].flatMap(pos => [full, full.slice(0, 2), full.slice(0, 1)].map(set => [pos, set])).concat([["below", full.slice(0, 1), "loose"]]);
     for (const [pos, set, loose] of spots) {
       if (got) break;
@@ -879,18 +884,18 @@ function renderMap(shares, priv, up, total, hl) {
         const w = Math.max(...set.map(([, t, k]) => t.length * k)) + 6, h = 16 * set.length + 2;
         const b = pos === "below" ? { x0: X - w / 2, y0: Y + 33 + g } : pos === "above" ? { x0: X - w / 2, y0: Y - 46 - g - h } : pos === "right" ? { x0: X + 54 + g, y0: Y - h / 2 } : { x0: X - 36 - g - w, y0: Y - h / 2 };
         b.x1 = b.x0 + w; b.y1 = b.y0 + h;
-        if (b.x0 < 4 || b.y0 < 4 || b.x1 > seen - 4 || b.y1 > H - 4) continue;
+        if (b.x0 < 4 - slide || b.y0 < 4 || b.x1 > W - 4 - slide || b.y1 > H - 4) continue;
         // last resort before the name waits for hover: under its circle, across a neighbour's small mark (drawn over it), never across a circle or a name
         if (solid.some((d, j) => j !== i && hit(b, d)) || !loose && own.some(bs => bs.some(d => hit(b, d))) || taken.some(t => hit(b, t))) continue;
         got = { pos, b, set, loose: !!loose, tried: spots.findIndex(([q, st, l]) => q === pos && st === set && l === loose) }; break;
       }
     }
-    // the chosen circle's frame holds the circle, its marks and its name; nothing else may sit inside it
+    // the chosen circle's frame is drawn around the circle, its marks and its name, where they already are
     if (c.id === SEL) {
       const d = { x0: X - 46, x1: X + 53, y0: Y - 53, y1: Y + 46 }, b = got ? got.b : d;
       FRAME = { x0: Math.min(d.x0, b.x0) - 8 - X, x1: Math.max(d.x1, b.x1) + 8 - X, y0: Math.min(d.y0, b.y0) - 6 - Y, y1: Math.max(d.y1, b.y1) + 6 - Y };
-      taken.push({ x0: FRAME.x0 + X, x1: FRAME.x1 + X, y0: FRAME.y0 + Y, y1: FRAME.y1 + Y });
-    } else if (got) taken.push(got.b);
+    }
+    if (got) taken.push(got.b);
     LAB[i] = got;
   }
   const helps = LENS === "pulse" ? helpLines() : "";
@@ -1170,7 +1175,7 @@ document.getElementById("scen").addEventListener("change", e => { build(e.target
 // ---------- automatic checks, for what an eye would catch ----------
 function lum(hex) { const c = hex.replace("#", "").match(/../g).map(h => parseInt(h, 16) / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; }
 function ratio(a, b) { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); }
-function selftest() {
+function selftest() { if (window.NAMECHECK) return;   // not again from the redraws of its own name check
   document.getElementById("selftest").textContent = "";
   const v = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), out = [], ok = (name, pass, why = "") => out.push((pass ? "PASS " : "FAIL ") + name + (why ? " — " + why : ""));
   const low = [];
@@ -1208,6 +1213,10 @@ function selftest() {
     ok("zooming in or out keeps words one size on screen", [...big, ...small].every(v => Math.abs(v - 13) < .6), Math.min(...big, ...small).toFixed(1) + "–" + Math.max(...big, ...small).toFixed(1));
     const st = document.getElementById("stage"), mp = document.getElementById("map");
     ok("the map fills its stage, with no scrollbar", Math.abs(mp.clientHeight - st.clientHeight) < 2 && document.querySelector(".desk").scrollHeight <= document.querySelector(".desk").clientHeight + 1);
+    { const pos = () => [...document.querySelectorAll(".node")].map(n => n.dataset.sel + ":" + [...n.querySelectorAll(".names text")].map(t => t.getAttribute("x") + "," + t.getAttribute("y")).join(";")).join("|");
+      if (!window.NAMECHECK) { window.NAMECHECK = true;   // it draws the map again, so it runs once, not from inside itself
+        const was = SEL, before = (SEL = null, render(), pos()), first = S.circles.find(c => visible(c)); SEL = first && first.id; render(); const after = pos(); SEL = was; render();
+        window.NAMECHECK = false; ok("choosing a circle moves no name", before === after); } }
     { const n = SEL && document.querySelector(`.node[data-sel="${SEL}"]`), fr = n && n.querySelector(".selframe"), nm = n && n.querySelector(".names");
       const fb = fr && fr.getBoundingClientRect(), nb = nm && nm.getBoundingClientRect();
       ok("the chosen circle's frame holds its name", !SEL || !nm || (fb && nb.left >= fb.left - 1 && nb.right <= fb.right + 1 && nb.top >= fb.top - 1 && nb.bottom <= fb.bottom + 1)); }

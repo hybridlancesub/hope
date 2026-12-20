@@ -297,3 +297,13 @@ In the app, the participants listed under "In it" are links too: a name opens th
 ### The quiet ones, as a section, not a card
 
 In Listed, the quiet domains and circles were folded behind a card-shaped button ("Fold the 3 quiet ones away"); it read as another circle, and pressing it looked like cards vanishing by mistake. It is now a section heading that spans the row under a thin line, opened and closed like the sidebar's: "▸ 💤 QUIET IN THE LAST HOUR · 1  #stillness" closed, "▾ …" open with their cards below it.
+
+## Names stay put when something is chosen (2026-12-20)
+
+Choosing a circle used to move names: the chosen name dropped 6px into its frame, the chosen
+circle was named first (so others could lose their spot), its frame was kept clear of other
+names, and the open panel narrowed the space names were fitted to. Now names are placed as
+they would be with nothing chosen and no panel open; the frame is drawn around the circle and
+its name where they already are. In a crowded spot the frame's corner may now cross a
+neighbour's name. A self-check, "choosing a circle moves no name", guards it; every circle and
+held thing was chosen in turn in the app, today and big samples, and none moved a name.
