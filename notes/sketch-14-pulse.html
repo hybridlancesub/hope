@@ -330,9 +330,9 @@ function baseApp() {
     seed: 13, ageDays: 1, ageMin: 250, runwayH: 210, tok: 420, privateNames: ["garden"],   // scaled to sketch 13's Spending page: about $4 a day, about 9 days left
     circles: [
       { id: "hello", name: "commons", own: "Here since the field began", members: ["C","M0","M1","M2","M3"], rate: 0.9, born: 240,
-        skills: [], tools: [], made: [{ what: "a covenant, now version 2", ago: 40 }], decisions: ["sundays","slowly"] },
+        skills: [{ name: "welcoming" }, { name: "telling-the-story", lit: true }], tools: [], made: [{ what: "a covenant, now version 2", ago: 40 }], decisions: ["sundays","slowly"] },
       { id: "atlas", from: "hello", name: "reading-the-atlas", own: "Going through the Atlas section by section", members: ["M1","C","M3"], rate: 1.6, born: 50,
-        skills: [{ name: "reading-slowly", lit: true }], pages: ["Atlas § 9"], tools: [{ name: "web search", outside: true }],
+        skills: [{ name: "reading-slowly", lit: true }], pages: ["Atlas § 9"], tools: [{ name: "web search", outside: true }, { name: "translator", outside: true }],
         made: [], decisions: ["sundays"], ten: ["d1"] },
       { id: "atlas-6", from: "atlas", name: "section-6", own: "Inside #reading-the-atlas: synthesis", members: ["M1","M3","M0"], rate: 0.4, born: 40, skills: [], tools: [], made: [] },
       { id: "stillness", from: "hello", kind: "open", name: "stillness", own: "For saying less", members: ["M0"], rate: 0.1, born: 25, skills: [], tools: [], made: [], decisions: ["sundays"] },

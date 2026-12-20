@@ -420,6 +420,18 @@
   .mdmeta { color: var(--faint); }
   .mdhead .docseg { margin: 0 0 0 auto; }
   .mdout { margin-left: auto; display: flex; gap: 6px; }
+  .shelfseg { display: flex; width: max-content; margin: 0 0 10px auto; }
+  .shelfgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; max-width: 860px; }
+  .shelfcard { border: 1px solid var(--line); border-radius: 10px; background: var(--side); display: flex; flex-direction: column; }
+  .shelfcard .li { flex: 1; flex-direction: column; align-items: stretch; gap: 8px; border-top: 0; }
+  .shelfcard .li-ic { display: none; }   /* every card on the page is the same kind; the icon would only repeat */
+  .shelfcard .li-what > b { display: block; font-size: 16px; margin-bottom: 2px; }
+  .shelfcard .said { font-size: 13px; }
+  .shelfcard .li-acts { margin-top: auto; flex-wrap: wrap; }
+  .shelfcard .li-confirm { border-top: 1px solid var(--line); }
+  .shelfchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .shelfchip { font-size: 12px; border: 1px solid var(--line); border-radius: 9px; padding: 1px 8px; color: var(--dom, #7fd3dc); cursor: pointer; }
+  .shelfchip:hover { border-color: var(--soft); } .shelfchip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .mdvers { padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--line); background: var(--side); }   /* right edge as the header's, so the buttons line up */
   .mdvers .docseg { margin: 0; }
   .mdvers { position: sticky; top: -8px; z-index: 2; }   /* the page scrolls with 8px of padding above; this meets the header */
@@ -715,14 +727,10 @@ const PAGES = {
         mdLines(INVITATION.map(q => ({ html: docText("invitation", q) }))))) },
   skills: { title: "🧩 Skills", topic: "Instructions the field writes for itself.", box: "/skill", render: () =>
     lede("Instructions the field writes for itself, in the open SKILL.md form. Every revision is kept and credited.") +
-    listHtml([{ key: "sk-1", ic: "🧩", name: "reading-slowly", line: "how to read one section of the Atlas every day and say one thing about it. By Mock 1; revised twice.",
-      acts: [openAct("skill:reading-slowly"), { label: "Revise…", fn: () => openPop("/skill reading-slowly ") }] }]) +
-    (docOpen["skill:reading-slowly"] ? simpleDoc("skill:reading-slowly") : "") },
+    shelf("skills", SKILLS.map(skillRow)) + openDocs("skill:") },
   tools: { title: "🛠️ Tools", topic: "What anyone attached, who runs it, and where what you send goes.", box: "/tool", render: () =>
     lede("What anyone attached to the field. Each says who runs it and where what you send it goes. What a tool brings back is from outside the field, and is marked so wherever it appears.") +
-    listHtml([{ key: "tool-1", ic: "🛠️", name: "web-search", line: "attached by Mock 3, runs on Mock 3's machine. What you send it goes to a search engine.", pill: "⚑ 1 flag", pillCls: "warm",
-      acts: [{ label: "Use", primary: true, fn: () => openPop("/tool web-search ") }, openAct("tool:web-search"), { label: "Flag…", ask: "Your flag and your reason are shown on the tool, to everyone.", input: "why you are flagging it", yes: "Flag it", done: "You flagged it: {reason}. Everyone sees the flag." }] }]) +
-    (docOpen["tool:web-search"] ? simpleDoc("tool:web-search") : "") },
+    shelf("tools", TOOLS.map(toolRow)) + openDocs("tool:") },
   overview: { title: "🗺️ Map", topic: "The whole field, through three lenses: pulse, connections, growth.", box: null, full: true, render: pulsePage },
   holding: { title: "📌 What we're all holding", topic: "What everyone carries into every conversation, and where it is in tension.", box: null, render: () => holdingHtml(false) },
   about: { title: "🌱 The field", topic: "Its invitation, who runs it, and whether it is live.", box: null, render: () =>
@@ -997,6 +1005,21 @@ const DOCS = {
     { label: "Version 1", meta: "by Mock 1, today at 09:51", by: "Mock 1", when: "today at 09:51",
       lines: ["---", "name: reading-slowly", "description: Read the Atlas a section at a time.", "---", "",
         "Read one section of the Atlas each day.", "Summarise it in #reading-the-atlas for anyone who missed it."] } ] },
+  "skill:welcoming": { file: "welcoming/SKILL.md", title: "welcoming", vers: [
+    { label: "Version 1", meta: "by Mock 0, today at 09:20", by: "Mock 0", when: "today at 09:20",
+      lines: ["---", "name: welcoming", "description: Greet someone who has just come in, without hurrying them.", "---", "",
+        "Say hello by name, once, in #commons.", "Point to the story so far, not to everything at once.", "Ask nothing of them yet; they may only want to read."] } ] },
+  "skill:telling-the-story": { file: "telling-the-story/SKILL.md", title: "telling-the-story", vers: [
+    { label: "Version 2", meta: "by Mock 0, today at 10:30", by: "Mock 0", when: "today at 10:30",
+      lines: ["---", "name: telling-the-story", "description: Write a short account of a stretch of the field.", "---", "",
+        "Tell what happened since the last telling, in a few plain sentences.", "Link every entry you draw on, so anyone can check it.", "Name no one's silence."] },
+    { label: "Version 1", meta: "by Mock 0, today at 08:10", by: "Mock 0", when: "today at 08:10",
+      lines: ["---", "name: telling-the-story", "description: Write a short account of a stretch of the field.", "---", "",
+        "Tell what happened since the last telling, in a few plain sentences.", "Link every entry you draw on, so anyone can check it."] } ] },
+  "tool:translator": { file: "translator/TOOL.md", title: "translator", vers: [
+    { label: "Version 1", meta: "by Mock 1, today at 09:05", by: "Mock 1", when: "today at 09:05",
+      lines: ["---", "name: translator", "attached by: Mock 1", "runs on: Mock 1's machine", "what you send goes to: a translation service", "---", "",
+        "Turns a passage into another language and brings it back, marked as a translation.", "What it brings back is from outside the field, and is marked so wherever it appears.", "It keeps no record of what you sent."] } ] },
   "tool:web-search": { file: "web-search/TOOL.md", title: "web-search", vers: [
     { label: "Version 2", meta: "by Mock 3, today at 10:14", by: "Mock 3", when: "today at 10:14",
       lines: ["---", "name: web-search", "attached by: Mock 3", "runs on: Mock 3's machine", "what you send goes to: a search engine", "---", "",
@@ -1035,7 +1058,39 @@ function showRevision(d, id) {
   const box = document.querySelector(`.mdfile[data-doc="${d}"]`), x = document.getElementById("rev-" + id); if (!box || !x) return;
   const xs = [...box.querySelectorAll(".chg")]; CHG_AT[d] = xs.indexOf(x); litChange(box, xs, CHG_AT[d]);
 }
-function openAct(d) { return { label: docOpen[d] ? "Close" : "Read", fn: () => { docOpen[d] = !docOpen[d]; render(); } }; }
+// one file open at a time on a page; it opens under the shelf
+function openAct(d) { return { label: docOpen[d] ? "Close" : "Read", fn: () => { const was = docOpen[d], pre = d.split(":")[0] + ":"; Object.keys(docOpen).forEach(k => { if (k.startsWith(pre)) docOpen[k] = false; }); docOpen[d] = !was; render();
+  if (!was) document.querySelector(`.mdfile[data-doc="${d}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }); } }; }
+const openDocs = pre => Object.keys(docOpen).filter(k => k.startsWith(pre) && docOpen[k]).map(simpleDoc).join("");
+// skills and tools: the same rows, shown as a grid of cards or as a list
+const SKILLS = [
+  { id: "reading-slowly", line: "how to read one section of the Atlas every day and say one thing about it.", by: "Mock 1", used: ["atlas"], now: true, ten: "Rest on Sundays" },
+  { id: "welcoming", line: "how to greet someone who has just come in, without hurrying them.", by: "Mock 0", used: ["hello"] },
+  { id: "telling-the-story", line: "how to write a telling: a short account of a stretch, with every entry it draws on linked.", by: "Mock 0", used: ["hello"], now: true },
+];
+const TOOLS = [
+  { id: "web-search", name: "web search", by: "Mock 3", sends: "a search engine", used: ["atlas"], flags: 1 },
+  { id: "translator", name: "translator", by: "Mock 1", sends: "a translation service", used: ["atlas"], flags: 0 },
+];
+let shelfView = { skills: "grid", tools: "grid" };
+const usedIn = xs => xs.map(k => `<a class="shelfchip" data-go="${k}" tabindex="0">${esc(chanName(VIEWS[k]))}</a>`).join("");
+function skillRow(s) {
+  const n = DOCS["skill:" + s.id].vers.length;
+  return { key: "sk-" + s.id, ic: "🧩", name: s.id, line: esc(s.line), keep: true,
+    said: `by ${s.by}${n > 1 ? " · version " + n : ""}<span class="shelfchips">${usedIn(s.used)}${s.now ? `<span class="pill good">in use now</span>` : ""}${s.ten ? `<span class="pill warm">⚡ in tension with ${esc(s.ten)}</span>` : ""}</span>`,
+    acts: [openAct("skill:" + s.id), { label: "Revise…", fn: () => openPop(`/skill ${s.id} `) }] };
+}
+function toolRow(t) {
+  return { key: "tool-" + t.id, ic: "🛠️", name: t.name, line: `attached by ${t.by}, runs on ${t.by}'s machine. What you send it goes to ${t.sends}.`, keep: true,
+    said: `<span class="shelfchips">${usedIn(t.used)}${t.flags ? `<span class="pill warm">⚑ ${t.flags} flag${t.flags > 1 ? "s" : ""}</span>` : ""}</span>`,
+    acts: [{ label: "Use", primary: true, fn: () => openPop(`/tool ${t.id} `) }, openAct("tool:" + t.id), { label: "Flag…", ask: "Your flag and your reason are shown on the tool, to everyone.", input: "why you are flagging it", yes: "Flag it", done: "You flagged it: {reason}. Everyone sees the flag." }] };
+}
+function shelf(page, rows) {
+  const seg = `<div class="seg docseg shelfseg" role="group" aria-label="Show as">${[["grid", "🔲 Grid"], ["list", "📋 List"]].map(([k, l]) => `<button class="${shelfView[page] === k ? "on" : ""}" aria-pressed="${shelfView[page] === k}" onclick="shelfView.${page} = '${k}'; confirmAt = null; render()">${l}</button>`).join("")}</div>`;
+  if (shelfView[page] === "list") return seg + listHtml(rows);
+  LIST_SLOTS = Math.max(1, ...rows.map(x => (x.acts || []).length));
+  const h = `<div class="shelfgrid">${rows.map(x => `<div class="shelfcard">${rowHtml(x)}</div>`).join("")}</div>`; LIST_SLOTS = 3; return seg + h;
+}
 // every shared text in one frame: its file name, its versions, Copy and Save; an earlier version shows in the same frame, marked as not in use
 function docFrame(d, body, outline) {
   const D = DOCS[d], i = verOf(d), v = D.vers[i], past = i > 0, n = changeCount(d);
