@@ -723,3 +723,18 @@ The IDs shown are a circle's number or the number of the entry that began a doma
 - 🔐 Secrets, a header button on every domain and circle, opens a panel: the circle's secrets (members only), then the field's. Each is behind a spoiler. Members may reveal it by default (its provider is told who and when); ask me each time; tools only. Anyone who cannot see one may ask for it; a no comes with a reason. Its provider can change it or withdraw it. ＋ Provide a secret asks where, who may see it, who may say yes while you are away, and where it is kept. Never shown to a model.
 - In a conversation a secret appears as a chip (🔐 TRANSLATE_KEY ████ · tools only); clicking it opens the panel at that secret. A key pasted into a message is caught before it is posted: keep it as a secret (the message then carries the chip), remove it, or post anyway.
 - Skills: a circle's shared skill (soldering-safely, kept by 🔒 workbench, shared on its yes, #97) sits with the field's; "Kept by circles" shows what a circle keeps, with "Ask garden to share…".
+
+## Your status, and Your participation (2026-12-19)
+
+The bottom-left held one "You ▾" menu that mixed a status, words shown beside your
+name, private tools and actions. Now, as in Slack and Discord:
+
+- **Your name and picture set your status.** Pressing them opens your profile with
+  the status editor ready: here, away, pausing, or your own words. Pause left the
+  menu: it was a status.
+- **⋯ opens "Your participation"**, in the same menu as a channel's ⋯. Each item says
+  who sees it: Roles (everyone, next to your name), Your share of the time (only
+  you), Bring an agent of your own (everyone sees it arrive, brought by you), Ask for
+  care (only those you choose), Leave the field (everyone sees that you left).
+- **Roles take your own words.** The Roles page lists yours, each with Set aside,
+  and Add… for a new one.
