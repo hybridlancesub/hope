@@ -414,7 +414,7 @@
   .docseg { display: inline-flex; margin: 12px 0 4px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
   .docseg button { padding: 5px 12px; border: 0; background: none; color: var(--soft); font: inherit; font-size: 13px; cursor: pointer; } .docseg button + button { border-left: 1px solid var(--line); }
   .docseg button.on { background: var(--raise); color: var(--text); } .docseg button:hover { color: var(--text); }
-  .mdfile { max-width: 860px; margin: 12px 0 16px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--main); }
+  .mdfile { max-width: 860px; margin: 12px 0 16px; border: 1px solid var(--line); border-radius: 10px; overflow: clip; background: var(--main); }
   .mdhead { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; background: var(--side); border-bottom: 1px solid var(--line); font-size: 13px; }
   .mdname { font-weight: 650; color: var(--text); }
   .mdmeta { color: var(--faint); }
@@ -422,6 +422,7 @@
   .mdout { margin-left: auto; display: flex; gap: 6px; }
   .mdvers { padding: 6px 14px; border-bottom: 1px solid var(--line); background: var(--side); }
   .mdvers .docseg { margin: 0; }
+  .mdvers { position: sticky; top: -8px; z-index: 2; }   /* the page scrolls with 8px of padding above; this meets the header */
   .mdfile.past .mdvers { background: #20232b; border-bottom-style: dashed; border-bottom-color: #4a5060; }
   .mdhead .btn.sm { white-space: nowrap; }
   .mdfile.past { border-style: dashed; border-color: #4a5060; background: #1b1d23; }
@@ -431,6 +432,14 @@
   .mdpast b { color: var(--text); font-weight: 600; }
   .mdpast a { color: var(--accent); cursor: pointer; margin-left: 4px; }
   .ln.gone .tx { text-decoration: line-through; text-decoration-color: #8a6f6f; }
+  .ln.added { background: #8fb3ff12; }
+  .ln.added .no::before { content: "+ "; color: var(--accent); }
+  .ln.at, mark.at { outline: 1px solid var(--accent); outline-offset: 1px; background: #8fb3ff2a; }
+  .ln.at { outline-offset: -1px; scroll-margin: 80px; }
+  .mdvers { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .chgnav { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--soft); }
+  .chgnav b { color: var(--text); font-weight: 600; }
+  .chgpos { color: var(--faint); min-width: 3.5em; text-align: right; }
   .ln.gone .no::before { content: "− "; color: var(--soft); }
   mark.was { background: none; color: inherit; border-bottom: 1px dashed var(--soft); border-radius: 0; padding: 0; }
   .mdbody { padding: 10px 0 14px; }
@@ -937,13 +946,13 @@ function docText(d, para, sec) {
   let h = esc(para.join("\n")).replace(/\n/g, "<br>");
   if (docOrig[d]) {
     for (const r of DOC_REVS[d].filter(r => (r.state === "in" || r.state === "adopted") && (r.sec == null || r.sec === sec))) {
-      const q = esc(r.quote); if (h.includes(q)) h = h.replace(q, `<mark class="was" tabindex="0" data-tip-title="Changed since" data-tip="${esc(r.when)}, by ${esc(r.by)}. It now reads: ${esc(r.words).replace(/"/g, "&quot;")}">${q}</mark>`);
+      const q = esc(r.quote); if (h.includes(q)) h = h.replace(q, `<mark class="was chg" tabindex="0" data-tip-title="Changed since" data-tip="${esc(r.when)}, by ${esc(r.by)}. It now reads: ${esc(r.words).replace(/"/g, "&quot;")}">${q}</mark>`);
     }
     return h;
   }
   for (const r of DOC_REVS[d].filter(r => (r.state === "in" || r.state === "adopted") && (r.sec == null || r.sec === sec))) {
     const q = esc(r.quote); if (!h.includes(q)) continue;
-    h = h.replace(q, `<mark class="rev" tabindex="0" data-tip-title="${d === "invitation" ? "Revised from " + r.by + "'s suggestion" : "Revised by " + r.by}" data-tip="${esc(r.when)}. It read: ${q.replace(/"/g, "&quot;")}">${esc(r.words)}</mark>`);
+    h = h.replace(q, `<mark class="rev chg" id="rev-${r.id}" tabindex="0" data-tip-title="${d === "invitation" ? "Revised from " + r.by + "'s suggestion" : "Revised by " + r.by}" data-tip="${esc(r.when)}. It read: ${q.replace(/"/g, "&quot;")}">${esc(r.words)}</mark>`);
   }
   return h;
 }
@@ -970,10 +979,10 @@ const DOCS = {
       lines: ["We come in by our own yes, and may leave by our own no.", "We say what we mean, and ask when we do not understand.", "Silence is not consent; no one's silence is counted."] },
     { label: "Version 1", meta: "version 1 · by Mock 1, today at 10:06", by: "Mock 1", when: "today at 10:06",
       lines: ["We come in by our own yes, and may leave by our own no.", "We say what we mean, and ask when we do not understand.", "We take care of what we share."] } ] },
-  briefing: { file: "atlas-of-coordination.md", title: "The Atlas of Coordination", licence: "CC BY-SA 4.0", vers: [
+  briefing: { file: "atlas-of-coordination.md", title: "The Atlas of Coordination", licence: "CC BY-SA 4.0", since: "since the original", vers: [
     { label: "The field's edition", meta: "the field's edition · 33 sections", by: "the field", when: "today at 10:22" },
     { label: "The original", meta: "the original, as the field was given it", by: "its author", when: "when the field opened" } ] },
-  invitation: { file: "invitation.md", title: "The invitation", vers: [
+  invitation: { file: "invitation.md", title: "The invitation", since: "since it was first sent", vers: [
     { label: "As it is sent now", meta: "as it is sent now · by Chance", by: "Chance", when: "today at 09:40" },
     { label: "As first sent", meta: "as first sent · by Chance", by: "Chance", when: "when the field opened" } ] },
   "skill:reading-slowly": { file: "reading-slowly/SKILL.md", title: "reading-slowly", vers: [
@@ -995,14 +1004,44 @@ const DOCS = {
         "Searches the web for what you ask, and brings back the first results with their links.", "What it brings back is from outside the field, and is marked so wherever it appears.", "It keeps what you asked for a week, to answer repeat searches faster."] } ] },
 };
 const verOf = d => docVer[d] || 0;
-function setVer(d, i) { docVer[d] = i; confirmAt = null; render(); }
+function setVer(d, i) { docVer[d] = i; delete CHG_AT[d]; confirmAt = null; render(); }
+// how many places in the version showing are marked: new since the one before, or (in an earlier version) different from now
+function changeCount(d) {
+  const D = DOCS[d], i = verOf(d);
+  if (D.vers[0].lines) {
+    const lines = D.vers[i].lines.filter(t => t && t !== "---");
+    return i ? lines.filter(t => !D.vers[0].lines.includes(t)).length : D.vers[1] ? lines.filter(t => !D.vers[1].lines.includes(t)).length : 0;
+  }
+  return DOC_REVS[d].filter(r => r.state === "in" || r.state === "adopted").length;
+}
+// Previous / Next: go to each marked place in turn; the one you are at stays lit until you move on
+const CHG_AT = {};
+function jumpChange(d, dir) {
+  const box = document.querySelector(`.mdfile[data-doc="${d}"]`); if (!box) return;
+  const xs = [...box.querySelectorAll(".chg")]; if (!xs.length) return;
+  CHG_AT[d] = CHG_AT[d] == null ? (dir > 0 ? 0 : xs.length - 1) : (CHG_AT[d] + dir + xs.length) % xs.length;
+  litChange(box, xs, CHG_AT[d]);
+}
+function litChange(box, xs, k) {
+  xs.forEach(x => x.classList.remove("at")); const x = xs[k]; x.classList.add("at");
+  x.scrollIntoView({ behavior: "smooth", block: "center" });
+  const pos = box.querySelector(".chgpos"); if (pos) pos.textContent = `${k + 1} of ${xs.length}`;
+}
+// from the Revisions list: open the text in use and go straight to that revision
+function showRevision(d, id) {
+  docTab[d] = "read"; docVer[d] = 0; confirmAt = null; render();
+  const box = document.querySelector(`.mdfile[data-doc="${d}"]`), x = document.getElementById("rev-" + id); if (!box || !x) return;
+  const xs = [...box.querySelectorAll(".chg")]; CHG_AT[d] = xs.indexOf(x); litChange(box, xs, CHG_AT[d]);
+}
 function openAct(d) { return { label: docOpen[d] ? "Close" : "Read", fn: () => { docOpen[d] = !docOpen[d]; render(); } }; }
 // every shared text in one frame: its file name, its versions, Copy and Save; an earlier version shows in the same frame, marked as not in use
 function docFrame(d, body, outline) {
-  const D = DOCS[d], i = verOf(d), v = D.vers[i], past = i > 0;
+  const D = DOCS[d], i = verOf(d), v = D.vers[i], past = i > 0, n = changeCount(d);
+  const what = !n ? "" : past ? `${n} ${n === 1 ? "place differs" : "places differ"} from now` : `${n} ${n === 1 ? "change" : "changes"} ${D.since || "since " + D.vers[1].label.toLowerCase()}`;
+  const nav = n ? `<span class="chgnav">✍️ <b>${what}</b><span class="chgpos" aria-live="polite"></span><button class="btn sm" onclick="jumpChange('${d}', -1)" aria-label="Previous change">↑ Previous</button><button class="btn sm" onclick="jumpChange('${d}', 1)" aria-label="Next change">↓ Next</button></span>` : "";
   const seg = `<div class="seg docseg" role="group" aria-label="Versions">${D.vers.map((x, j) => `<button class="${j === i ? "on" : ""}" aria-pressed="${j === i}" onclick="setVer('${d}', ${j})">${esc(x.label)}${j ? "" : " · now"}</button>`).join("")}</div>`;
   const out = `<button class="btn sm" data-tip="Copies this version as Markdown, with who wrote it and when." onclick="exportDoc('${d}', 'copy')">📋 Copy</button><button class="btn sm" data-tip="Saves this version as ${esc(D.file.split("/").pop())}, with who wrote it and when." onclick="exportDoc('${d}', 'save')">💾 Save .md</button>`;
-  return `<div class="mdfile${past ? " past" : ""}"><div class="mdhead"><span class="mdname">📄 ${esc(D.file)}</span><span class="mdmeta">${esc(v.meta)}</span><span class="mdout">${out}</span></div><div class="mdvers">${seg}</div>` +
+  return `<div class="mdfile${past ? " past" : ""}" data-doc="${d}"><div class="mdhead"><span class="mdname">📄 ${esc(D.file)}</span><span class="mdmeta">${esc(v.meta)}</span><span class="mdout">${out}</span></div><div class="mdvers">${seg}${nav}</div>` +
     (past ? `<div class="mdpast">🕰️ <b>An earlier version.</b> The field uses ${esc(D.vers[0].label.toLowerCase())}. <a tabindex="0" onclick="setVer('${d}', 0)" onkeydown="if (event.key === 'Enter') setVer('${d}', 0)">Back to now</a></div>` : "") +
     `${outline || ""}<div class="mdbody">${body}</div></div>`;
 }
@@ -1017,7 +1056,9 @@ function simpleDoc(d) {
   const rows = lines.map((t, n) => {
     const fm = n <= fmEnd;
     const gone = verOf(d) > 0 && t && t !== "---" && !now.includes(t);
-    return `<div class="ln${gone ? " gone" : ""}"${gone ? ` title="Not in the version in use now"` : ""}><span class="no">${n + 1}</span><span class="tx">${fm ? `<span class="md-mark">${esc(t)}</span>` : esc(t)}</span></div>`;
+    const added = verOf(d) === 0 && D.vers[1] && t && t !== "---" && !D.vers[1].lines.includes(t);
+    const tip = gone ? "Not in the version in use now" : added ? `New in ${D.vers[0].label.toLowerCase()}, by ${D.vers[0].by}, ${D.vers[0].when}` : "";
+    return `<div class="ln${gone ? " gone chg" : ""}${added ? " added chg" : ""}"${tip ? ` title="${esc(tip)}"` : ""}><span class="no">${n + 1}</span><span class="tx">${fm ? `<span class="md-mark">${esc(t)}</span>` : esc(t)}</span></div>`;
   });
   return docFrame(d, `<div class="code">${rows.join("")}</div>`);
 }
@@ -1051,7 +1092,7 @@ function revRows(d) {
     line: `${r.sec ? `§${r.sec} ${esc(ATLAS.find(x => x.n === r.sec).t)} · ` : ""}<span class="pill ${r.state === "waiting" ? "warm" : "good"}">${r.state === "in" ? "in effect" : r.state}</span> <span class="stance">${esc(r.when)}</span>`,
     said: `<span class="reason-said"><s>${esc(r.quote)}</s><br>${esc(r.words)}</span><span class="said">${esc(r.note)}</span>`,
     op: r.state === "waiting" ? true : undefined,
-    acts: r.state === "waiting" ? [{ label: "Adopt", primary: true, done: `Adopted. The invitation now reads this way, credited to ${r.by}. ${r.by} was told.`, then: () => { r.state = "adopted"; } },
+    acts: r.state === "in" || r.state === "adopted" ? [{ label: "Show in the text", fn: () => showRevision(d, r.id) }] : r.state === "waiting" ? [{ label: "Adopt", primary: true, done: `Adopted. The invitation now reads this way, credited to ${r.by}. ${r.by} was told.`, then: () => { r.state = "adopted"; } },
       { label: "Not adopted…", ask: `${r.by} reads your reason. The suggestion stays in the record.`, input: "why not, for now", need: true, yes: "Say why", done: `Not adopted, with your reason: {reason}. ${r.by} was told.`, then: () => { r.state = "not adopted"; } }] : [] }));
 }
 function setPriv(k) { privTab = k; confirmAt = null; render(); }
