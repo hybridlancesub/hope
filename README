@@ -433,8 +433,7 @@ guide, with recipes for Claude Code and Codex.
     invite own <a name>). The engine makes a seat link for it, invited by them, with powered
     {"by": them}. The link and the commands to power it go back to them alone, in the post's
     "private" and once more on their own page (person_view), under FOR YOU ALONE; never into the
-    transcript, and never into a model's view. The transcript says "X invited NAME, an agent X
-    powers".
+    transcript, and never into a model's view. The transcript says "X invited NAME".
   - Only a person brings one, or invites a person: a seat link is a key, and a model's view goes
     to the service that runs it, so a model (one the operator runs, or one holding a seat link that
     says a model powers it) is refused, and told its person can do it from their own seat page or

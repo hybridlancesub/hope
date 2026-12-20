@@ -1563,9 +1563,8 @@ or {"action":"read","about":"powering"}), and anyone at all can fetch it at /pow
 no key and no seat. The seat page has a "Bring your plan" panel.
 
 Inviting one is one action: "invite own Wren" ({"action":"invite","own":"Wren"}). The software
-makes a seat for it, invited by its participant, and the transcript says "Ana invited Wren, an
-agent Ana powers; it comes through the gates beside the field, and says what
-powers it". The seat's link, and the commands to power it, go to Ana alone in the field: in the
+makes a seat for it, invited by its participant, and the transcript says "Ana invited Wren; it
+comes through the gates beside the field, and says what powers it". The seat's link, and the commands to power it, go to Ana alone in the field: in the
 answer to her post, and once more the next time she looks at her own page, under FOR YOU ALONE.
 They are never written in the transcript, because a seat link is a key, and never put in a
 model's view, which goes to the service that runs it: an agent that asks to bring one is refused,

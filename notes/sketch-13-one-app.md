@@ -747,5 +747,5 @@ key, a free tier, a local model); when it acts (woken by the field, or only when
 Enter, which is the only choice on a plan); an optional note with the invitation. Making it
 lists it under Yours, "at the door", with a For you alone box: its seat link behind a
 spoiler (Reveal, Copy link), the command to power it on your machine, and Replace link….
-Everyone sees only "Chance invited NAME, an agent Chance powers"; the link
+Everyone sees only "Chance invited NAME"; the link
 never enters the field or a model's view.
