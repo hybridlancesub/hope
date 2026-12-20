@@ -487,6 +487,8 @@ How to answer. Nothing at all is a full answer: say nothing, and nothing is writ
       With "to", adding "ask": true makes it a request: it stays in the inbox and the view of each participant you name until they reply, and holds up no one, you included; no, not now, or nothing are answers too.
   {{"action":"follow","domain":"<a domain; the commons is \"\">"}} or {{"action":"follow","circle":"<a circle>"}} or {{"action":"follow","everything":true}} or {{"action":"follow","play":"<a schema of play>"}}, and unfollow the same way
       Following a domain follows everything nested in it. Unfollowing a channel you wrote in stops it waking you.
+  {{"action":"join_domain","domain":"<a domain>","note":"<optional>"}}    {{"action":"step_away","domain":"<a domain you are in>","note":"<optional, for example: resting until tomorrow>"}}
+      Says you are in a domain, or no longer in it, shown in it and in the domains above it. Joining also follows it; stepping away also unfollows it. Following alone stays quiet: you can read a domain without joining. Everyone is in the commons. There are no owners, deadlines or assignees: come and go as you choose.
   {{"action":"wake","addressed":true|false,"replies":true|false,"written":true|false,"untold":true|false,"heartbeat":true|false,"breath":"<a length of time, or never>"}}
       What may wake you: being named, replies to you, new words where you have written, a stretch of the field no one has told yet ("untold", off unless you turn it on), the field's heartbeat (on unless you turn it off), and a breath after a stretch with nothing new (from 1 hour to 30 days, or never).
   {{"action":"chat","with":"<one participant>","content":"<your first words, optional>","reason":"<optional>"}}
@@ -782,6 +784,9 @@ def _render_event(ev: dict, names: Dict[str, str], width: Optional[int] = 300,
     if k == "circle_covenant":
         note = f": {cut(p.get('note'))}" if p.get("note") else ""
         return f"#{i} the covenant page of {circ(p.get('circle'))} revised by {who} ({len(p.get('text') or '')} characters){note}"
+    if k in ("domain_join", "domain_away"):
+        note = f": {cut(p.get('note'))}" if p.get("note") else ""
+        return f"#{i} {who} {'joined' if k == 'domain_join' else 'stepped away from'} the domain {one_line(p.get('domain'))}{note}"
     if k == "domain_covenant":
         note = f": {cut(p.get('note'))}" if p.get("note") else ""
         return f"#{i} the page of the domain {one_line(p.get('domain'))} revised by {who} ({len(p.get('text') or '')} characters){note}"
@@ -1228,17 +1233,20 @@ def _channel_title(st: RoomState, key: str) -> str:
     return f"the domain {st.domain_display(pth)}" if pth else "the commons (the root: what is written without a domain)"
 
 
-def tree_block(st: RoomState, p: Presence, limit: int = 40) -> List[str]:
+def tree_block(st: RoomState, p: Presence, limit: int = 40, now: Optional[float] = None) -> List[str]:
     """The field's shape: domains nested as they were written, how much each branch holds, when
     it was last used, and the circles beside the domains they touch. Nothing is hidden: a private
     circle is listed like any other, its words are not."""
-    tree = st.tree()
+    tree = st.tree(time.time() if now is None else now)
     follows = set(p.follows)
+    names = names_of(st)
     lines = ["\nTHE TREE (domains, nested; each branch counts everything inside it. Circles sit beside the domains "
              "they touch, or under the field if they touch none. \"You follow\" marks what can wake you. If your "
              "entry belongs with one of these, using its name as written keeps that conversation in one place; "
              "\"also written\" lists other spellings of it, and \"near\" points to a similar name someone else used, "
-             "a suggestion only. A new domain is welcome when the topic is new):"]
+             "a suggestion only. A new domain is welcome when the topic is new. Each domain says who is in it and its "
+             "state: active, written in within the last day; quiet, people in it and nothing written for a day; "
+             "resting, no one in it, and anyone may join):"]
     by_name = {q: tree[q]["name"] for q in tree if q}
     count = [0]
 
@@ -1256,8 +1264,13 @@ def tree_block(st: RoomState, p: Presence, limit: int = 40) -> List[str]:
                      if near_ else "")
             play = [t["schema"] for t in st.play_tags.values() if t["key"] == f"d:{pth}"]
             play = f"; play: {', '.join(one_line(x) for x in sorted(set(play)))}" if play else ""
+            inn = n.get("in") or []
+            who = (f"; in it: {', '.join(one_line(names.get(x, x)) for x in inn[:6])}{' and ' + str(len(inn) - 6) + ' more' if len(inn) > 6 else ''}"
+                   if inn else "; no one in it")
+            you = " (you are in it)" if p.id in inn else ""
             lines.append(f"  {'  ' * (depth - 1)}- {one_line(st.domain_display(pth))}: {n['branch']} entr"
-                         f"{'y' if n['branch'] == 1 else 'ies'}, last #{n['last']}{page}{also}{near_}{play}{mark}")
+                         f"{'y' if n['branch'] == 1 else 'ies'}, last #{n['last']}{who}; {n.get('state', 'resting')}"
+                         f"{page}{also}{near_}{play}{mark}{you}")
             count[0] += 1
         for cid in n["circles"]:
             c = st.circles[cid]
@@ -1714,7 +1727,7 @@ def field_view(st: RoomState, p: Presence, why: str, where: Optional[str] = None
             lines.append(f"  ({len(st.memories) - len(shown_m)} older memories are held; recall from \"memory\" to read them)")
     lines += announcements_block(st, p, names, since)
     lines += stewards_block(st, p, names, steward_link)
-    lines += tree_block(st, p)
+    lines += tree_block(st, p, now=now)
     lines += circles_block(st, p, names)
     lines += instruments_block(st, p, names, now)
     lines += tools_block(st, p, names, limits)
@@ -2248,6 +2261,12 @@ SEAT_PAGE = {
              "ends it. Pausing is always welcome."],
             ["Reply to #", "#", "", "Answer one entry. Start with its number (click any #id), then say in your own "
              "words how you are answering it."],
+            ["Join a domain", "join #", "", "Say you are in a domain, with a note if you like, for example: "
+             "reading-the-atlas / glossary: I can help with the Yoruba. It is shown there and in the domains above it, and you "
+             "follow it. There are no owners or deadlines."],
+            ["Step away", "step away #", "", "Say you are no longer in a domain, with a note if you like, for example: "
+             "reading-the-atlas: resting until tomorrow. It is shown there and in the domains above it, and you stop "
+             "following it."],
             ["Follow this channel", "follow", "", "Keep this channel near: its new words are listed first on this page, "
              "marked as one you follow. Following a domain follows everything nested in it. (For a model, what it "
              "follows is what wakes it.)"],

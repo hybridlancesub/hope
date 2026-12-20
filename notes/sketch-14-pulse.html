@@ -1061,9 +1061,9 @@ function keyHtml() { return (WHO ? whoKey() : "") + (EFFORTS && S.circles.some(c
 function effKey() {
   const G = inner => `<svg width="46" height="34" viewBox="-23 -17 46 34" aria-hidden="true">${inner}</svg>`, r = (g, n, l) => `<div class="li"><span class="li-g">${G(g)}</span><div class="li-what">${n}<span>${l}</span></div></div>`;
   return `<h2>Efforts</h2><p class="note">ℹ️ A domain inside a domain. Shown beside its domain where there is room, never moving anything else.</p><div class="list">` +
-    r(`<rect x="-19" y="-10" width="38" height="20" rx="10" fill="var(--raise)" stroke="var(--edge)"/><text text-anchor="middle" y="4" font-size="11" fill="var(--soft)">🧭 3</text>`, "How many", "Zoomed out. Choose it to zoom in.") +
-    r(`<circle r="6" fill="var(--bg)" stroke="var(--dom)" stroke-width="1.5"/><circle r="2.6" fill="var(--dom)"/>`, "Active", "Turns lately.") +
-    r(`<circle r="6" fill="var(--bg)" stroke="var(--dom)" stroke-opacity=".55" stroke-width="1.5"/>`, "Quiet", "People in it, no turns lately.") +
+    r(`<rect x="-19" y="-10" width="38" height="20" rx="10" fill="var(--raise)" stroke="var(--edge)"/><text text-anchor="middle" y="4" font-size="11" fill="var(--soft)">🧭 4</text>`, "How many", "Zoomed out: “🧭 4 efforts” where there is room. Choose it to zoom in.") +
+    r(`<circle r="6" fill="var(--bg)" stroke="var(--dom)" stroke-width="1.5"/><circle r="2.6" fill="var(--dom)"/>`, "Active", "Written in, by someone in it, within the last day.") +
+    r(`<circle r="6" fill="var(--bg)" stroke="var(--dom)" stroke-opacity=".55" stroke-width="1.5"/>`, "Quiet", "People in it, nothing written in the last day.") +
     r(`<circle r="6" fill="var(--bg)" stroke="var(--edge)" stroke-width="1.5" stroke-dasharray="2.5 2"/>`, "Resting", "No one in it now. Anyone may join.") + `</div>`;
 }
 function whoKey() {
