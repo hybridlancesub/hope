@@ -420,7 +420,7 @@
   .mdmeta { color: var(--faint); }
   .mdhead .docseg { margin: 0 0 0 auto; }
   .mdout { margin-left: auto; display: flex; gap: 6px; }
-  .mdvers { padding: 6px 14px; border-bottom: 1px solid var(--line); background: var(--side); }
+  .mdvers { padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--line); background: var(--side); }   /* right edge as the header's, so the buttons line up */
   .mdvers .docseg { margin: 0; }
   .mdvers { position: sticky; top: -8px; z-index: 2; }   /* the page scrolls with 8px of padding above; this meets the header */
   .mdfile.past .mdvers { background: #20232b; border-bottom-style: dashed; border-bottom-color: #4a5060; }
@@ -437,7 +437,7 @@
   .ln.at { outline-offset: -1px; scroll-margin: 80px; }
   .mdvers { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .chgnav { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--soft); }
-  .chgnav b { color: var(--text); font-weight: 600; }
+  .chgnav b { color: var(--text); font-weight: 600; margin-right: 8px; }
   .chgpos { color: var(--faint); }
   .chgpos:empty { display: none; }
   .btn.sm.ico, .mdfile .btn.ico { width: 30px; height: 28px; padding: 0; display: inline-grid; place-items: center; line-height: 1; font-size: 14px; cursor: pointer; }
