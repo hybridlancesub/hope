@@ -7,8 +7,9 @@ face integration? I'm thinking about version control and integration. The caveat
 are to be shared with the field. I think secrets should have some sort of spoiler tag (always) but
 be available depending on the consent of the participant providing the secret."
 
-Not built. This is a sketch for the author to shape. The wireframe is
-notes/sketch-15-wireframe.html; open it in a browser.
+Shaped with the author the same day (see "The author's answers", below), who said of the proposed
+shapes: "Yes those are fantastic." Folded into the whole-app mockup, notes/sketch-13-mockup.html,
+on 2026-12-19. Not built in hope itself. The wireframe is notes/sketch-15-wireframe.html.
 
 
 Why

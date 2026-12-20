@@ -51,6 +51,26 @@
   .chmenu button:hover:not([disabled]), .chmenu button:focus-visible, .chmenu button[aria-expanded="true"] { background: var(--hover); outline: none; }
   .chmenu button[disabled] { color: var(--faint); cursor: default; }
   .chmenu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 2px; }
+  /* sketch 15: a secret is always behind a spoiler */
+  .secret { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #3a3f4d; background: #22252e; border-radius: 6px; padding: 0 8px; font-size: 13px; font-weight: 400; vertical-align: 1px; cursor: pointer; color: var(--soft); }
+  .secret:hover { border-color: var(--soft); } .secret:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .secret .bar { background: #3a3f4d; color: transparent; border-radius: 3px; letter-spacing: 1px; user-select: none; }
+  .secret .val { font-family: "Cascadia Code", Consolas, monospace; color: var(--warm); user-select: all; }
+  .keycatch { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; margin: 0 0 6px; border: 1px solid #5c4a2a; border-radius: 10px; background: rgba(240,194,122,.06); font-size: 14px; }
+  .keycatch .li-acts { margin-left: auto; display: flex; gap: 6px; }
+  .secpanel h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); margin: 16px 0 8px; font-weight: 650; }
+  .secpanel h3:first-child { margin-top: 2px; }
+  .list.secrets .li { flex-wrap: wrap; row-gap: 8px; }   /* a narrow panel: what it is on top, its buttons beneath */
+  .list.secrets .li-what { flex: 1 1 calc(100% - 40px); }
+  .list.secrets .li-acts { margin-left: 30px; }
+  .secform { display: flex; flex-direction: column; gap: 12px; }
+  .secform .k { color: var(--soft); font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+  .secform .in-f { width: 100%; background: var(--side); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; }
+  .secform .mono { font-family: "Cascadia Code", Consolas, monospace; font-size: 13px; }
+  .opts { display: flex; flex-direction: column; gap: 6px; }
+  .opt { display: flex; gap: 10px; align-items: flex-start; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--side); cursor: pointer; font-size: 14px; }
+  .opt input { margin-top: 4px; } .opt small { display: block; color: var(--faint); font-size: 12px; }
+  .opt:has(input:checked) { border-color: var(--accent); background: rgba(143,179,255,.07); }
   .item .sub { margin-left: auto; color: var(--faint); font-size: 11px; font-weight: 400; }
   .badge { margin-left: auto; background: var(--warm); color: #1b1608; font-size: 11px; font-weight: 700; border-radius: 9px; padding: 0 6px; min-width: 18px; text-align: center; }
   .section { margin-top: 14px; }
@@ -545,6 +565,7 @@
     <span class="mocknote" tabindex="0" data-tip="A made-up field, with made-up people and words, to show how the app works." data-tip-title="">mockup · sample words</span>
     <input class="search" placeholder="Search what you may read" title="Searches only what you may read. Nothing is recorded.">
     <button class="tbtn" id="mapbtn" hidden onclick="showOnMap()">🗺️ Map</button>
+    <button class="tbtn" id="secbtn" hidden onclick="right === 'secrets' ? closeRight() : showSecrets()">🔐 Secrets</button>
     <button class="tbtn" id="keybtn" onclick="right === 'key' && here !== 'overview' ? closeRight() : showKey()" title="What the colours and marks mean">🎨 Key</button>
     <button class="tbtn on" id="peoplebtn" onclick="right === 'people' ? closeRight() : showPeople()" title="Participants">👥 5</button>
   </div>
@@ -630,7 +651,8 @@ const VIEWS = {
     ]},
   atlas: { kind: "domain", title: "# reading-the-atlas", topic: "Started by Mock 1: “for reading the Atlas slowly, a section at a time.”", reach: "Read by <b>everyone in the field</b>",
     intro: ["#", "Welcome to #reading-the-atlas", "Started by Mock 1. It has one domain nested inside it: section-6."],
-    msgs: [ { div: "Today" }, { who: "Mock 1", id: 80, t: "10:16", words: "Section 1 begins with what coordination is not. I'll post a line a day." } ] },
+    msgs: [ { div: "Today" }, { who: "Mock 1", id: 80, t: "10:16", words: "Section 1 begins with what coordination is not. I'll post a line a day." },
+      { who: "Mock 1", id: 87, t: "10:40", words: "The translator can use the field's key now: ⟦secret:translate⟧" } ] },
   "atlas-6": { kind: "domain", title: "# section-6", topic: "Inside #reading-the-atlas: synthesis.", reach: "Read by <b>everyone in the field</b>",
     intro: ["#", "Welcome to #section-6", "A domain nested inside #reading-the-atlas."], msgs: [] },
   garden: { kind: "circle", title: "🔒 garden", topic: "A private circle: Mock 2 and Mock 3. “To tend a question about rest.”", reach: null,
@@ -737,6 +759,7 @@ const PAGES = {
     lede("The field's own page. Anyone in it may revise it, and every version is kept, with who wrote it.") +
     listHtml([{ key: "cov-now", ic: "✍️", name: "Revise the page", line: "write the page as you would have it; the version before is kept.", acts: [{ label: "Revise…", primary: true, fn: () => openPop("/covenant ") }] }]) +
     simpleDoc("covenant") },
+  repo: { title: "🗃️ Repository", topic: "Every shared text, with its history.", box: null, render: repoPage },
   memories: { title: "💭 Memories", topic: "Words someone asked the field to keep.", box: null, render: () =>
     lede("Words someone asked the field to keep. Only the person who kept a memory can let it go. To keep something, hover a message and choose 💭.") +
     listHtml(MEMS.map(memRow)) },
@@ -755,7 +778,7 @@ const PAGES = {
         mdLines(INVITATION.map(q => ({ html: docText("invitation", q) }))))) },
   skills: { title: "🧩 Skills", topic: "Instructions the field writes for itself.", box: "/skill", render: () =>
     lede("Instructions the field writes for itself, in the open SKILL.md form. Every revision is kept and credited.") +
-    shelf("skills", SKILLS.map(skillRow)) + openDocs("skill:") },
+    shelf("skills", SKILLS.map(skillRow)) + keptByCircles() + openDocs("skill:") },
   tools: { title: "🛠️ Tools", topic: "What anyone attached, who runs it, and where what you send goes.", box: "/tool", render: () =>
     lede("What anyone attached to the field. Each says who runs it and where what you send it goes. What a tool brings back is from outside the field, and is marked so wherever it appears.") +
     shelf("tools", TOOLS.map(toolRow)) + openDocs("tool:") },
@@ -1038,6 +1061,10 @@ const DOCS = {
     { label: "Version 1", meta: "by Mock 0, today at 09:20", by: "Mock 0", when: "today at 09:20",
       lines: ["---", "name: welcoming", "description: Greet someone who has just come in, without hurrying them.", "---", "",
         "Say hello by name, once, in #commons.", "Point to the story so far, not to everything at once.", "Ask nothing of them yet; they may only want to read."] } ] },
+  "skill:soldering-safely": { file: "soldering-safely/SKILL.md", title: "soldering-safely", vers: [
+    { label: "Version 1", meta: "by Mock 1, today at 09:50", by: "Mock 1", when: "today at 09:50",
+      lines: ["---", "name: soldering-safely", "description: Work at the bench without burning anyone.", "---", "",
+        "Say aloud when the iron is hot, and when it is cold again.", "Keep the stand where the next person expects it.", "Kept by workbench; shared with the field on the circle's yes (#97)."] } ] },
   "skill:telling-the-story": { file: "telling-the-story/SKILL.md", title: "telling-the-story", vers: [
     { label: "Version 2", meta: "by Mock 0, today at 10:30", by: "Mock 0", when: "today at 10:30",
       lines: ["---", "name: telling-the-story", "description: Write a short account of a stretch of the field.", "---", "",
@@ -1098,7 +1125,10 @@ const SKILLS = [
   { id: "reading-slowly", line: "how to read one section of the Atlas every day and say one thing about it.", by: "Mock 1", used: ["atlas"], now: true, ten: "Rest on Sundays" },
   { id: "welcoming", line: "how to greet someone who has just come in, without hurrying them.", by: "Mock 0", used: ["hello"] },
   { id: "telling-the-story", line: "how to write a telling: a short account of a stretch, with every entry it draws on linked.", by: "Mock 0", used: ["hello"], now: true },
+  { id: "soldering-safely", line: "how to work at the bench without burning anyone.", by: "Mock 1", used: ["hello"], circle: "workbench", shared: 97 },
 ];
+// a circle keeps its own skills, read by its members; anyone may ask it to share one, and on the circle's yes it joins the field's
+const KEPT = [{ circle: "garden", n: 1 }];
 const TOOLS = [
   { id: "web-search", name: "web search", by: "Mock 3", sends: "a search engine", used: ["atlas"], flags: 1 },
   { id: "translator", name: "translator", by: "Mock 1", sends: "a translation service", used: ["atlas"], flags: 0 },
@@ -1106,9 +1136,9 @@ const TOOLS = [
 let shelfView = { skills: "grid", tools: "grid" };
 const usedIn = xs => xs.map(k => `<a class="shelfchip" data-go="${k}" tabindex="0">${esc(chanName(VIEWS[k]))}</a>`).join("");
 function skillRow(s) {
-  const n = DOCS["skill:" + s.id].vers.length;
+  const n = DOCS["skill:" + s.id].vers.length, kept = s.circle ? ` · kept by ${chanName(VIEWS[s.circle])}, shared on its yes, <a data-entry="${s.shared}">#${s.shared}</a>` : "";
   return { key: "sk-" + s.id, ic: "🧩", name: s.id, line: esc(s.line), keep: true, doc: "skill:" + s.id, open: !!docOpen["skill:" + s.id], facets: [...(s.now ? ["now"] : []), ...(s.ten ? ["ten"] : []), ...s.used],
-    said: `by ${s.by}${n > 1 ? " · version " + n : ""}<span class="shelfchips">${usedIn(s.used)}${s.now ? `<span class="pill good">in use now</span>` : ""}${s.ten ? `<span class="pill warm">⚡ in tension with ${esc(s.ten)}</span>` : ""}</span>`,
+    said: `by ${s.by}${n > 1 ? " · version " + n : ""}${kept}<span class="shelfchips">${usedIn(s.used)}${s.now ? `<span class="pill good">in use now</span>` : ""}${s.ten ? `<span class="pill warm">⚡ in tension with ${esc(s.ten)}</span>` : ""}</span>`,
     acts: [openAct("skill:" + s.id), { label: "Revise…", fn: () => openPop(`/skill ${s.id} `) }] };
 }
 function toolRow(t) {
@@ -1124,6 +1154,10 @@ function facetChips(page, rows, order) {
   const n = k => rows.filter(x => k === "all" || x.facets.includes(k)).length;
   const chip = (k, l) => `<button class="chip ${f === k ? "on" : ""}" aria-pressed="${f === k}" onclick="shelfFilter['${page}'] = '${k}'; confirmAt = null; render()">${esc(l)} <span>${n(k)}</span></button>`;
   return { f, html: `<div class="chips">${chip("all", "All")}${tags.map(k => chip(k, FACETS[k])).join("")}${places.length ? `<span class="chipgap" aria-hidden="true"></span>` : ""}${places.map(k => chip(k, chanName(VIEWS[k]))).join("")}</div>` };
+}
+function keptByCircles() {
+  return group("Kept by circles") + listHtml(KEPT.map(k => ({ key: "kept-" + k.circle, ic: "🧩", name: `${k.n} skill${k.n > 1 ? "s" : ""}`, line: `kept by ${chanName(VIEWS[k.circle])}`, said: "Only its members read them.", keep: true,
+    acts: [{ label: `Ask ${VIEWS[k.circle].title.replace(/^\S+\s/, "")} to share…`, ask: "Its members answer; a no comes with a reason. If they still disagree with the field, it can become a tension to talk through.", input: "why the field would like it (optional)", yes: "Ask", done: `You asked ${chanName(VIEWS[k.circle])}. Its members answer here.` }] })));
 }
 function shelf(page, rows) {
   const fc = facetChips(page, rows, ["now", "ten", "flag"]);
@@ -1333,7 +1367,7 @@ function paintSide() {
     section("Domains", chanList("domains", DOMAINS.map(d => d[0]).filter(k => !chState(k).fav)) + `<button class="item add" onclick="openPop('/domain')"><span class="ico">+</span>Start a domain</button>`) +
     section("Circles", chanList("circles", CIRCLES.map(c => c[0]).filter(k => !chState(k).fav)) + `<button class="item add" onclick="openPop('/circle')"><span class="ico">+</span>Form a circle</button>`) +
     section("Decisions", decRows + sideItem("decisions", "📜", "Everything decided", "", "quiet") + `<button class="item add" onclick="openPop('/declare')"><span class="ico">+</span>Propose something</button>`) +
-    section("The field's own", sideItem("holding", "📌", "What we all hold", TENSIONS.filter(d => d.state !== "talking").length ? `<span class="sub" style="color:${TENSION_C}">⚡ ${TENSIONS.filter(d => d.state !== "talking").length}</span>` : "") + sideItem("covenant", "🤝", "Covenant page") + sideItem("memories", "💭", "Memories") + sideItem("briefing", "🌍", "The Atlas") + sideItem("invitation", "✉️", "Invitation") + sideItem("skills", "🧩", "Skills") + sideItem("tools", "🛠️", "Tools")) +
+    section("The field's own", sideItem("holding", "📌", "What we all hold", TENSIONS.filter(d => d.state !== "talking").length ? `<span class="sub" style="color:${TENSION_C}">⚡ ${TENSIONS.filter(d => d.state !== "talking").length}</span>` : "") + sideItem("covenant", "🤝", "Covenant page") + sideItem("memories", "💭", "Memories") + sideItem("repo", "🗃️", "Repository") + sideItem("briefing", "🌍", "The Atlas") + sideItem("invitation", "✉️", "Invitation") + sideItem("skills", "🧩", "Skills") + sideItem("tools", "🛠️", "Tools")) +
     section("Operator", sideItem("op:run", "▶️", "Run", `<span class="sub" style="color:var(--here)">live</span>`) + sideItem("op:doorway", "🚪", "Doorway", DONE["need-riley"] ? "" : `<span class="badge">1</span>`) + sideItem("op:needs", "📥", "Needs you", NEEDS.filter(x => !DONE[x.key]).length ? `<span class="badge">${NEEDS.filter(x => !DONE[x.key]).length}</span>` : "") + sideItem("op:spending", "💰", "Spending") + sideItem("op:private", "🗝️", "Private channels") + sideItem("op:record", "🗄️", "Record"), "op", "only you see this");
   document.querySelectorAll("#side .item[data-go]").forEach(b => { b.classList.toggle("on", b.dataset.go === here); b.onclick = () => go(b.dataset.go); });
 }
@@ -1436,6 +1470,118 @@ document.addEventListener("keydown", e => {
   else if (e.key === "Tab") closeChMenu();
 }, true);
 
+
+/* ------------------------------------------------------------------ sketch 15: secrets
+   A circle's secrets are for its members; the field's, for everyone in it. Always behind a spoiler; the value is never in the
+   transcript, a telling, a copy or the repository. Its provider chooses who may see it (members may reveal it, by default, and
+   the provider is told; or ask me each time; or tools only), and nobody is silently locked out: anyone may ask, and a no has
+   a reason. Never shown to a model: models use a secret only through a tool. */
+const SECRETS = [
+  { id: "translate", name: "TRANSLATE_KEY", at: "field", by: "Mock 1", mode: "tools", uses: "the translator", standin: "Mock 3", kept: "field" },
+  { id: "publish", name: "PUBLISH_TOKEN", at: "field", by: ME, mode: "tools", uses: "publishing the repository to GitHub", kept: "mine" },
+  { id: "quiet", name: "QUIET_ROOM_CODE", at: "stillness", by: "Mock 3", mode: "reveal", value: "demo-quiet-7f3a", kept: "field" },
+  { id: "bench", name: "BENCH_PIN", at: "workbench", by: "Mock 1", mode: "ask", value: "demo-0000", kept: "field" },
+];
+const SEC_MODE = { reveal: ["members may reveal", "Anyone it is for may reveal it; its provider is told who did, and when."], ask: ["ask me each time", "It shows only on its provider's yes, to that one person, once."], tools: ["tools only", "No one sees it; the tools its provider chose use it. Anyone may still ask for it."] };
+const SEC_SHOWN = {};
+const secFor = k => k === "field" ? "the field" : chanName(VIEWS[k]);
+const canSee = x => x.at === "field" || MEMBER[x.at];
+function secretChip(x, shown, bare) {   // bare: in its own row, where the name and the choice are already said
+  const v = shown ? `<span class="val">${esc(x.value || "")}</span>` : `<span class="bar">██████████</span>`;
+  return bare ? `<span class="secret" style="cursor:default">${v}</span>` : `<span class="secret" role="button" tabindex="0" data-secret="${x.id}" aria-label="Secret ${x.name}, ${SEC_MODE[x.mode][0]}">🔐 ${x.name} ${v} · ${SEC_MODE[x.mode][0]}</span>`; }
+function secretChips(h) { return h.replace(/⟦secret:([a-z0-9-]+)⟧/g, (m, id) => { const x = SECRETS.find(s => s.id === id); return x && canSee(x) ? secretChip(x, false) : `<span class="secret">🔐 a secret</span>`; }); }
+function secRow(x) {
+  const mine = x.by === ME, shown = SEC_SHOWN[x.id], now = new Date().toTimeString().slice(0, 5);
+  const acts = mine ? [{ label: "Change…", fn: () => { SEC_FORM = { edit: x.id }; showSecrets(); } }, { label: "Withdraw…", ask: "Its value is deleted at once; what used it stops and says why.", yes: "Withdraw it", done: "Withdrawn. What used it now says why it stopped.", then: () => { x.gone = true; } }]
+    : x.mode === "reveal" ? [{ label: shown ? "Hide" : "Reveal", fn: () => { SEC_SHOWN[x.id] = !shown; if (!shown) x.told = now; showSecrets(); } }]
+    : [{ label: x.mode === "ask" ? `Ask ${x.by}…` : "Ask for it…", ask: `${x.by} answers${x.standin ? `, or ${x.standin} while they are away` : ""}. A no comes with a reason.`, input: "what you need it for (optional)", yes: "Ask", done: `You asked ${x.by}. It shows here, to you, on their yes.` }];
+  return { key: "sec-" + x.id, ic: "🔐", name: x.name, keep: true,
+    line: secretChip(x, shown, true),
+    said: `${mine ? "Provided by you" : "Provided by " + x.by}${x.uses ? " · used by " + esc(x.uses) : ""}${x.kept === "mine" ? " · kept on " + (mine ? "your" : x.by + "'s") + " machine" : ""}${shown && x.told ? ` · ${x.by} was told you revealed it, at ${x.told}` : ""}`,
+    tag: `<span class="pill" style="margin:0 6px 0 0">${SEC_MODE[x.mode][0]}</span>`, acts: x.gone ? [] : acts };
+}
+let SEC_FORM = null;   // { edit?: id, value?: string, from?: "catch" }
+function secForm() {
+  const x = SEC_FORM.edit ? SECRETS.find(s => s.id === SEC_FORM.edit) : null, circle = VIEWS[here]?.kind === "circle" && MEMBER[here] ? here : null;
+  const opt = (name, v, l, sm, on) => `<label class="opt"><input type="radio" name="${name}" value="${v}"${on ? " checked" : ""}><span>${l}<small>${sm}</small></span></label>`;
+  const mode = x ? x.mode : "reveal", at = x ? x.at : circle || "field", kept = x ? x.kept : "field";
+  return `<div class="secform">
+    <div><div class="k">Name</div><input class="in-f mono" id="secname" value="${x ? x.name : ""}" placeholder="TRANSLATE_KEY"${x ? " disabled" : ""}></div>
+    ${x ? "" : `<div><div class="k">Value</div><input class="in-f mono" id="secvalue" type="password" value="${esc(SEC_FORM.value || "")}" autocomplete="off"></div>`}
+    <div><div class="k">Where</div><div class="opts">${circle ? opt("secat", circle, chanName(VIEWS[circle]), "Its members and the tools it uses.", at === circle) : ""}${opt("secat", "field", "The whole field", "Everyone in the field and the tools it uses.", at === "field")}</div></div>
+    <div><div class="k">Who may see it</div><div class="opts">${["reveal", "ask", "tools"].map(m => opt("secmode", m, SEC_MODE[m][0][0].toUpperCase() + SEC_MODE[m][0].slice(1), SEC_MODE[m][1], mode === m)).join("")}</div></div>
+    <div><div class="k">Who may say yes while you are away</div><input class="in-f" id="secstandin" value="${x && x.standin ? x.standin : ""}" placeholder="a name, or no one"></div>
+    <div><div class="k">Kept</div><div class="opts">${opt("seckept", "field", "In the field", "Encrypted, apart from the transcript.", kept === "field")}${opt("seckept", "mine", "On my machine only", "Tools can use it only while your machine is on.", kept === "mine")}</div></div>
+    <div class="li-acts"><button class="btn yes" onclick="saveSecret()">${x ? "Save" : "Provide it"}</button><button class="btn" onclick="SEC_FORM = null; showSecrets()">Cancel</button></div></div>`;
+}
+function saveSecret() {
+  const val = n => document.querySelector(`input[name="${n}"]:checked`)?.value, standin = document.getElementById("secstandin").value.trim();
+  if (SEC_FORM.edit) { const x = SECRETS.find(s => s.id === SEC_FORM.edit); Object.assign(x, { mode: val("secmode"), at: val("secat"), kept: val("seckept"), standin }); toast(`Saved ${x.name}.`); }
+  else {
+    const n = document.getElementById("secname"), name = n.value.trim().toUpperCase().replace(/[^A-Z0-9_]+/g, "_");
+    if (!name) { n.placeholder = "a name is needed"; n.focus(); return; }
+    const x = { id: "s" + Date.now(), name, at: val("secat"), by: ME, mode: val("secmode"), kept: val("seckept"), standin, value: document.getElementById("secvalue").value };
+    SECRETS.push(x); toast(`${name} is kept as a secret, behind a spoiler.`);
+    if (SEC_FORM.from === "catch") { const t = document.getElementById("text"); t.value = t.value.replace(KEYLIKE, `[secret ${name}]`); syncSend && syncSend(); t.focus(); }
+  }
+  SEC_FORM = null; showSecrets();
+}
+function showSecrets(focusId) {
+  right = "secrets"; const r = document.getElementById("right"); r.className = "right wide";
+  ["peoplebtn", "keybtn"].forEach(b => document.getElementById(b).classList.remove("on")); document.getElementById("secbtn").classList.add("on");
+  document.getElementById("rtitle").textContent = SEC_FORM ? (SEC_FORM.edit ? "🔐 Change a secret" : "🔐 Provide a secret") : "🔐 Secrets";
+  const body = document.getElementById("rbody");
+  if (SEC_FORM) { body.innerHTML = secForm(); body.querySelector("input:not([disabled])")?.focus(); return; }
+  const v = VIEWS[here], circle = v?.kind === "circle" ? here : null, live = SECRETS.filter(x => !x.gone || DONE["sec-" + x.id]);
+  const mineHere = circle && MEMBER[circle] ? live.filter(x => x.at === circle) : [];
+  body.innerHTML = `<div class="secpanel">` + (circle && MEMBER[circle] ? group(chanName(v) + "'s") + (mineHere.length ? listHtml(mineHere.map(secRow), "secrets") : lede("None yet.")) : circle ? lede(`${chanName(v)}'s secrets are for its members.`) : "") +
+    group("The field's") + listHtml(live.filter(x => x.at === "field").map(secRow), "secrets") +
+    `<div class="li-acts" style="margin:12px 0 4px"><button class="btn" onclick="SEC_FORM = {}; showSecrets()">＋ Provide a secret</button></div>` +
+    lede("Never shown to a model: models use a secret only through a tool.") + `</div>`;
+  if (focusId) { const row = body.querySelector(`[data-row="sec-${focusId}"]`); if (row) { row.scrollIntoView({ block: "nearest" }); row.classList.add("lit"); } }
+}
+document.addEventListener("click", e => { const c = e.target.closest && e.target.closest("#stream .secret[data-secret]"); if (c) showSecrets(c.dataset.secret); });
+document.addEventListener("keydown", e => { const c = (e.key === "Enter" || e.key === " ") && e.target.closest && e.target.closest("#stream .secret[data-secret]"); if (c) { e.preventDefault(); showSecrets(c.dataset.secret); } });
+// a pasted key is caught before it is posted
+const KEYLIKE = /\b(sk-(?:ant-)?[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|hf_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[abprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{30,})\b/;
+function keyCatch() {
+  const comp = document.getElementById("composer"); comp.querySelector(".keycatch")?.remove();
+  const c = el("div", "keycatch", `⚠️ <span>This looks like a key. Messages are kept for good and copied by stewards.</span><span class="li-acts"><button class="btn yes" id="kc-secret">Keep it as a secret…</button><button class="btn" id="kc-remove">Remove it</button><button class="btn" id="kc-post">Post anyway</button></span>`);
+  comp.prepend(c); const t = document.getElementById("text"), done = () => { c.remove(); t.focus(); };
+  c.querySelector("#kc-secret").onclick = () => { SEC_FORM = { value: (t.value.match(KEYLIKE) || [])[0] || "", from: "catch" }; done(); showSecrets(); };
+  c.querySelector("#kc-remove").onclick = () => { t.value = t.value.replace(KEYLIKE, "").replace(/\s{2,}/g, " ").trim(); syncSend && syncSend(); done(); };
+  c.querySelector("#kc-post").onclick = () => { t.dataset.keyok = "1"; done(); send(); };
+  c.querySelector("#kc-secret").focus();
+}
+
+/* ------------------------------------------------------------------ sketch 15: the field's texts in git */
+let CREDIT = "name";   // how you are credited where the field's texts are published: your name, an ID, or not at all
+const CREDIT_WORDS = { name: "By your name, Chance", id: "By an ID: participant 7", none: "Not published: your words stay in the field" };
+function creditMenu(b) {   // the same menu as a channel's, with one choice
+  closeChMenu(); const r = b.getBoundingClientRect();
+  const m = buildMenu(Object.entries(CREDIT_WORDS).map(([w, l]) => ({ label: l, on: CREDIT === w, fn: () => { CREDIT = w; closeChMenu(); showPerson(ME); toast("Applies to what is published from now on. Inside the field, your name stays."); } })), "Credited where the field's texts are published");
+  CHM = { anchor: b, el: m, sub: null }; place(m, r.left, r.bottom + 4); m.querySelector("button").focus();
+}
+function repoPage() {
+  const files = [
+    ["📄", "README.md", "written by hope: the field, this repository, its licences", null],
+    ["📄", "atlas/edition.md", "the field's edition of the Atlas", "briefing"], ["📄", "covenant.md", "the covenant page", "covenant"], ["📄", "invitation.md", "the invitation as it is sent now", "invitation"],
+    ...SKILLS.filter(x => !x.circle || x.shared).map(x => ["🧩", `skills/${x.id}/SKILL.md`, x.line, "skills", "skill:" + x.id]),
+    ...TOOLS.map(x => ["🛠️", `tools/${x.id}/TOOL.md`, "what it says about itself", "tools", "tool:" + x.id]),
+    ["#", "domains/12-commons/page.md", "the commons' page", "hello"], ["#", "domains/78-reading-the-atlas/page.md", "its page", "atlas"],
+    ["⚖️", "decisions/44-welcome-slowly.md", "an instrument, in practice, with every reason given", "d:welcome"] ];
+  return lede("Every text the whole field shares, with its history. Never in it: the conversation, circles' words, journals, repair threads, what anyone has read, spending per person, any secret.") +
+    `<div class="li-acts" style="margin:0 0 12px"><button class="btn" onclick="toast('Downloaded the field\\'s texts as a .zip. Nobody is told or counted.')">💾 Download .zip</button><button class="btn" onclick="chCopy('https://example.invalid/our-field.git', 'Copied the clone link.')">🔗 Copy clone link</button></div>` +
+    group("Published to") + listHtml([
+      { key: "repo-gh", ic: "🐙", name: "GitHub", line: "github.com/…/our-field", said: `Chosen by <a data-entry="95">#95</a> · caught up today at 10:31 · pushed with PUBLISH_TOKEN, a field secret`, pill: "published", pillCls: "good", keep: true },
+      { key: "repo-add", ic: "＋", name: "Somewhere else", line: "Hugging Face, Codeberg, a folder: the field decides by a declaration.", keep: true, acts: [{ label: "Propose a place…", fn: () => openPop("/declare Publish our texts to ") }] } ]) +
+    group("History") + listHtml([
+      { key: "repo-c1", av: "Mock 0", name: "Revise telling-the-story", line: "name no one's silence", said: "Mock 0 · today at 10:30", keep: true, acts: [{ label: "Open", fn: () => { docOpen["skill:telling-the-story"] = true; go("skills"); } }] },
+      { key: "repo-c2", ic: "👤", name: "Revise the covenant", line: "a second paragraph on repair", said: "participant 4, credited by an ID · today at 10:18", keep: true, acts: [{ label: "Open", go: "covenant" }] },
+      { key: "repo-c3", ic: "✉️", name: "Suggested from GitHub", line: "fix a typo in invitation.md", said: "someone outside the field · waiting, like any suggestion, for the field to adopt it or say why not", pill: "waiting", pillCls: "warm", keep: true, acts: [{ label: "Open", fn: () => { docTab.invitation = "revs"; go("invitation"); } }] } ]) +
+    group("Files") + listHtml(files.map(([ic, f, line, g, doc], i) => ({ key: "repo-f" + i, ic, name: `<span class="mono">${f}</span>`, line: esc(line), keep: true, acts: g ? [{ label: "Open", fn: () => { if (doc) docOpen[doc] = true; go(g); } }] : [] })));
+}
+
 /* ------------------------------------------------------------------ helpers */
 function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
 function esc(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
@@ -1464,7 +1610,7 @@ function message(m, prev) {
   if (m.ask) body.append(askCard(m));
   else if (m.decision) body.append(decisionCard(m.decision));
   else {
-    body.append(el("div", "words", linkIds(m.words)));
+    body.append(el("div", "words", secretChips(linkIds(m.words))));
     if (m.thread && m.thread.length) { const t = el("button", "thread-bar", threadBar(m)); t.onclick = () => openThread(m); body.append(t); }
     const tools = el("div", "tools");
     (m.mirror ? [["💬 View thread", () => openThread(findMsg(m.replyTo))]] : [["💬 Reply in thread", () => openThread(m, true)], ["💭 Remember", () => toast("Kept in Memories. Only you can let it go.")], ["#" + m.id, () => citeEntry(m.id)]])
@@ -1767,6 +1913,8 @@ function render() {
   mb.dataset.tip = mb.hidden ? "" : mt ? `See what ${mt.name} touches, on the map` : SHELVES[here] ? "Open the map" : `See ${chanName(v)} on the map`;
   document.getElementById("topic").textContent = topic;
   if (right === "people") showPeople();
+  const sb = document.getElementById("secbtn"); sb.hidden = !(v && (v.kind === "domain" || v.kind === "circle"));
+  if (right === "secrets") { if (sb.hidden) closeRight(); else showSecrets(); }
   markThread();
   document.getElementById("keybtn").classList.toggle("on", right === "key");
 }
@@ -1808,6 +1956,8 @@ function showPerson(n, editStatus) {
       line: shareWhere ? (you ? "Shared: anyone can see on the map the domains and circles you're in, leaving out your private circles unless you include them. Choose on the map." : "The domains and circles they chose to show, lit on the map.") : "Not shared",
       acts: [...(shareWhere ? [{ label: "Show on the map", primary: !you, fn: () => showWhoOnMap(n) }] : []),
         ...(you ? [{ label: shareWhere ? "Stop sharing" : "Share", fn: () => { p.share.where = !shareWhere; showPerson(ME); document.querySelector('[data-row="pf-where"] .btn')?.focus(); } }] : [])] },
+    you && { key: "pf-credit", ic: "🗃️", name: "Credited where the field's texts are published", line: CREDIT_WORDS[CREDIT], keep: true,
+      acts: [{ label: "Change…", fn: () => creditMenu(document.querySelector('[data-row="pf-credit"] .btn')) }] },
     { key: "pf-part", ic: p.kind === "model" ? "🤖" : "🧑", name: "Takes part", line: esc(cap(p.powered)), keep: true },
     { key: "pf-arr", ic: "🚪", name: "Arrived", line: esc(cap(p.brought)), keep: true },
     roles.length && { key: "pf-roles", ic: "🎭", name: "Roles", line: esc(roles.join(", ")), keep: true },
@@ -2107,6 +2257,7 @@ function showKey() {
       row(big(`<span style="color:var(--soft)">#</span>`), "A domain", "A topic the field gathers around, open to everyone in it."),
       row(big("🔒"), "A private circle", "Only its members read it."),
       row(big("⭕"), "An open circle", "Anyone reads it; its members speak in it."),
+      row(`<span class="secret" style="cursor:default">🔐 NAME <span class="bar">████</span></span>`, "A secret", "Always behind a spoiler. Who may see it is its provider's choice; anyone may ask. Never shown to a model."),
       row(big("⋯"), "A channel's menu", "Right-click a domain or circle, or use its ⋯: favourite it, choose what reaches you, mute it, copy its link or ID."),
       row(big("⭐"), "Favourites", "The domains and circles you put at the top. Only you see them."),
       row(big("🔕"), "Muted", "Folded away at the bottom of its section until you unmute it. Only you know. What asks you still reaches Activity."),
@@ -2121,7 +2272,7 @@ function showKey() {
       row(`<span class="swatch" style="border-color:var(--op);margin:0"></span>`, "A coral box", "Your words go to everyone as a notice from the operator."),
     ]);
 }
-function closeRight() { right = null; THREAD = null; document.querySelectorAll("#stream .msg.threadopen").forEach(r => r.classList.remove("threadopen")); document.getElementById("right").className = "right hidden"; document.getElementById("peoplebtn").classList.remove("on"); document.getElementById("keybtn").classList.remove("on"); }
+function closeRight() { right = null; THREAD = null; document.querySelectorAll("#stream .msg.threadopen").forEach(r => r.classList.remove("threadopen")); document.getElementById("right").className = "right hidden"; document.getElementById("peoplebtn").classList.remove("on"); document.getElementById("secbtn")?.classList.remove("on"); document.getElementById("keybtn").classList.remove("on"); }
 
 /* ------------------------------------------------------------------ the box */
 // the real texts: hope's briefing (the Atlas of Coordination, CC BY-SA 4.0) by section, and its invitation by paragraph
@@ -2147,6 +2298,12 @@ function send() {
   if (!words || words.startsWith("/")) return;
   const key = here.startsWith("d:") ? DECISIONS[here.slice(2)].where : here.startsWith("op:") ? "hello" : here;
   const v = VIEWS[key]; if (!v || !v.reach) return;
+  if (KEYLIKE.test(words) && !t.dataset.keyok) return keyCatch();
+  delete t.dataset.keyok;
+  if (/\[secret [A-Z0-9_]+\]/.test(words)) { const w2 = words.replace(/\[secret ([A-Z0-9_]+)\]/g, (m, n) => { const x = SECRETS.find(s => s.name === n); return x ? `⟦secret:${x.id}⟧` : m; }); t.value = w2; return send2(t, w2, key, v); }
+  return send2(t, words, key, v);
+}
+function send2(t, words, key, v) {
   if (here.startsWith("d:")) { const p = proposalOf(DECISIONS[here.slice(2)]); if (p) { t.value = ""; syncSend(); (p.thread = p.thread || []).push({ who: ME, id: nextId++, t: new Date().toTimeString().slice(0, 5), words }); go(key); openThread(p); return; } }
   v.msgs.push({ who: ME, id: nextId++, t: new Date().toTimeString().slice(0, 5), words: here.startsWith("op:") ? "Notice from the operator: " + words : words, replyTo: t.dataset.reply ? +t.dataset.reply : undefined });
   t.value = ""; delete t.dataset.reply; syncSend(); here = key; render();
