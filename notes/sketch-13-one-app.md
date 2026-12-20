@@ -677,3 +677,7 @@ Copy and Save .md take the version showing, headed by front matter: title, versi
 Copying or saving is not logged. The invitation says "You are welcome to share, extend, offer, distribute, disseminate... this invitation at will", and the Atlas's licence gives the same freedom; recording who copied would count what people read, close to counting silences. What travels with a copy instead is where it came from: its version, who wrote it, and when. Private channels are a different question, not settled here.
 
 A tool's file is revised only by whoever attached it (it is their software); anyone may flag it, and every version stays readable, so a change to what a tool keeps or where it sends things is never silent.
+
+### Jumping to what was revised
+
+While reading the version in use, what is new since the version before is marked: revised words in the Atlas and the invitation (as before), and new lines in the Covenant, a skill or a tool, marked + in the margin with a faint tint. The versions row says how many ("1 change since the original") and has ↑ Previous / ↓ Next, which go to each in turn and keep it lit, with "1 of 1" beside them. The row stays pinned under the page header while reading, so Previous / Next are always in reach. In an earlier version the same buttons go through the places that differ from now. In the Atlas's and the invitation's Revisions lists, each revision in effect has "Show in the text", which opens the text in use at that revision, lit.
