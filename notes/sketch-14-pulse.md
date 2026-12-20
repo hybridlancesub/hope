@@ -287,3 +287,7 @@ The badge takes whichever corner of the ring is farthest from the lines
 leaving it, so it never sits on a line or on a tension's ⚡. Withdrawn and
 put-down decisions are settled and aren't drawn. The Key has a Decisions
 group with all three.
+
+### What a panel names, opens
+
+In a domain's or circle's panel, everything it names under Using (skills, Atlas pages, tools) and Decisions in practice here is a link; so is the other side of a tension in a held thing's panel. In the app, a link opens that very thing: the skill's SKILL.md or the tool's TOOL.md open in their page, an Atlas page opens at its section, a decision at its page, with "← Map" to come back to the circle you were on. On the map by itself, the link chooses that thing in Connections. The app's 🗺️ Map button, beside 🎨 Key, now appears on the Skills, Tools and Atlas pages too: it opens Connections with that skill, tool or the Atlas chosen, and the map's back button is named for it ("← reading-slowly").
