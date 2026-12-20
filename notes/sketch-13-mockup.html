@@ -44,6 +44,10 @@
   .chrow { position: relative; }
   .chrow .more { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: none; width: 26px; height: 24px; place-items: center; border-radius: 5px; color: var(--text); background: #343846; font-size: 15px; line-height: 1; }
   .chrow:hover .more, .chrow:focus-within .more, .chrow .more[aria-expanded="true"] { display: grid; }
+  /* while the ⋯ shows, what sits at the row's right (its state, a count, the muted mark) steps out of its way */
+  .chrow:hover .item > .sub, .chrow:focus-within .item > .sub, .chrow:has(.more[aria-expanded="true"]) .item > .sub,
+  .chrow:hover .item > .badge, .chrow:focus-within .item > .badge, .chrow:has(.more[aria-expanded="true"]) .item > .badge,
+  .chrow:hover .item > .mute-ic, .chrow:focus-within .item > .mute-ic, .chrow:has(.more[aria-expanded="true"]) .item > .mute-ic { visibility: hidden; }
   .chrow .more:hover { background: #3e4352; }
   .item.muted { color: var(--faint); font-weight: 400; }
   .item .mute-ic { margin-left: auto; font-size: 12px; }
@@ -1422,7 +1426,8 @@ function asksOpen() { return Object.values(VIEWS).flatMap(v => v.msgs.filter(m =
 function paintSide() {
   const n = asksOpen(), d = DECISIONS, favs = [...DOMAINS, ...CIRCLES].map(x => x[0]).filter(k => chState(k).fav);
   const decRows = Object.entries(d).filter(([, x]) => x.status !== "withdrawn").map(([k, x]) =>
-    sideItem("d:" + k, "⚖️", x.title, x.status === "open" ? `<span class="sub">${x.seen ? (isHeld(x) ? "held" : "open") : "new"}</span>` : `<span class="sub">in practice</span>`, x.status === "open" && !x.seen ? "unread" : "")).join("");
+    `<div class="chrow" data-ch="d:${k}">` + sideItem("d:" + k, "⚖️", x.title, x.status === "open" ? `<span class="sub">${x.seen ? (isHeld(x) ? "held" : "open") : "new"}</span>` : `<span class="sub">in practice</span>`, x.status === "open" && !x.seen ? "unread" : "") +
+    `<button class="more" data-more="d:${k}" aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(x.title)}">⋯</button></div>`).join("");
   document.getElementById("side").innerHTML =
     sideItem("activity", "🔔", "Activity", n ? `<span class="badge">${n}</span>` : "") +
     sideItem("threads", "🧵", "Threads", "", myThreads().some(([, , m]) => threadNew(m)) ? "unread" : "") +
@@ -1494,6 +1499,16 @@ function chMenuItems(k) {
     { ic: "🆔", label: "Copy ID", sub: CH_ID[k], fn: () => { closeChMenu(true); chCopy(CH_ID[k], `Copied ${nm}'s ID: ${CH_ID[k]}.`); } },
   ].filter(x => x !== null).filter((x, i, a) => !(x === "-" && (i === 0 || a[i - 1] === "-")));
 }
+function decMenuItems(k) {   // the same menu as a channel's, for a decision
+  const x = DECISIONS[k], set = (f, said) => () => { f(); closeChMenu(true); paintSide(); if (said) toast(said); };
+  return [
+    { ic: "✓", label: "Mark as read", dis: x.status !== "open" || !!x.seen, fn: set(() => { x.seen = true; }) },
+    { ic: "🗺️", label: "Show on the map", dis: !ON_MAP[k], fn: () => { closeChMenu(); go("d:" + k); showOnMap(); } },
+    { ic: "🔗", label: "Copy link", fn: () => { closeChMenu(true); chCopy(location.href.split("#")[0] + "#d:" + k, `Copied the link to ${x.title}.`); } },
+    "-",
+    { ic: "🆔", label: "Copy entry number", sub: "#" + x.id, fn: () => { closeChMenu(true); chCopy("#" + x.id, `Copied ${x.title}'s entry number: #${x.id}.`); } },
+  ];
+}
 function buildMenu(items, label) {
   const m = el("div", "chmenu"); m.setAttribute("role", "menu"); m.setAttribute("aria-label", label);
   items.forEach((x, i) => {
@@ -1518,7 +1533,8 @@ function openSub(b, x, focus) {
 }
 function openChMenu(k, x, y, anchor, keyboard) {
   closeChMenu(); closePerson && document.getElementById("personcard") && closePerson();
-  const m = buildMenu(chMenuItems(k), "Options for " + chanName(VIEWS[k])); CHM = { k, anchor, el: m, sub: null };
+  const dk = k.startsWith("d:") ? k.slice(2) : null;
+  const m = dk ? buildMenu(decMenuItems(dk), "Options for " + DECISIONS[dk].title) : buildMenu(chMenuItems(k), "Options for " + chanName(VIEWS[k])); CHM = { k, anchor, el: m, sub: null };
   place(m, x, y); if (anchor && anchor.classList.contains("more")) anchor.setAttribute("aria-expanded", "true");
   if (keyboard) m.querySelector("button:not([disabled])").focus();
 }
