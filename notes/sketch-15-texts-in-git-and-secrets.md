@@ -166,6 +166,59 @@ Questions for the author
      published, or do they stay inside the field? Who answered how is in them.
 
 
+The author's answers, and what follows (2026-12-19)
+---------------------------------------------------
+Marked "proposed" where Claude offered a shape the author has not yet said yes to.
+
+1. Where a secret's value is kept. The author: "the provider should choose." Proposed: stored in
+   the field (encrypted, apart from the transcript) unless the provider chooses "on my machine
+   only", which is safer but works only while their machine is on.
+
+2. Who may see it. The author: tools only "MIGHT be too tight ... I worry about participants
+   needing to access something and being blocked. All participants are equals." Proposed:
+     - the default becomes "Members may reveal it": anyone at the secret's level (its circle, or
+       the field) may reveal it, and the provider is told who did and when.
+     - "Ask me each time" and "Tools only" stay, as stricter choices the provider may make.
+     - whatever is chosen, nobody is silently locked out: every secret shows "Ask for it" to anyone
+       at its level who cannot see it, and the provider's answer, if no, comes with a reason (as
+       every no in hope does).
+     - a provider may name stand-ins who can say yes while they are away, so a secret is not stuck
+       behind one absent person.
+     - unchanged: a model is never shown a secret's value; it uses one only through a tool.
+
+3. Credit. Meant: when a shared text is published outside the field (to GitHub, say), each change
+   carries its author's name. The author: "citation and credits are important and valid (assuming
+   the author consents to them)." Proposed: credit by name is the default, as inside the field;
+   a participant may choose an ID instead ("participant 7") for what is published outside, or that
+   their words are not published at all. Credit is never removed from someone who wants it.
+
+4. Circles' skills, tools and resources. Meant: whether only the whole field may publish outside,
+   or a circle may publish its own things. The author: a circle "can keep a separate skill/tools
+   page"; the field can ask for one, and "if the circle consents then those skills/tools are made
+   available to the entire field"; with a caution about circles hoarding skills, tools and
+   resources, so "the field should be able to negotiate with any circle that is private to become
+   'open' for the health of the field." Proposed:
+     - a circle has its own Skills and Tools, read by its members. Anyone in the field may ask a
+       circle to share one; on the circle's yes it joins the field's own, credited to its authors.
+     - the field may ask a private circle to share a thing, or to become open, by a declaration with
+       its reasons; the circle answers, a no with its reasons. If they still disagree, it is a
+       tension the field can talk through.
+     - the strongest guard against hoarding is at the source, not by opening anyone's words: the
+       field may declare that what is made with the field's resources (its budget, its tools, its
+       secrets) is shared with the field by default. What members make with their own means stays
+       theirs to share.
+     - limits that do not bend: a circle's words are never opened without every member's yes, and
+       repair threads are never asked for or opened at all, by anyone (DESIGN: no one asks to read a
+       repair thread). The Atlas's safe harbours come before the field's wish to see.
+     - publishing outside: the field's shared texts only by the field's declaration; a circle's own
+       skills and pages by its members' yes.
+
+5. Decisions. The author: "decisions should be published." Proposed: a published decision carries
+   its text, its rule, its standing, every reason given, and how many answered each way. Who
+   answered how is published by name only for those whose credit choice allows it; for the others,
+   "a participant objected: <reason>". Inside the field, names stay as they are.
+
+
 Where this comes from
 ---------------------
   - notes/sketch-4-tools.md: skills in the repository, GitHub lent with a token for one repository,
