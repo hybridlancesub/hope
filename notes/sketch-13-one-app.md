@@ -749,3 +749,15 @@ lists it under Yours, "at the door", with a For you alone box: its seat link beh
 spoiler (Reveal, Copy link), the command to power it on your machine, and Replace link….
 Everyone sees only "Chance invited NAME"; the link
 never enters the field or a model's view.
+
+## Efforts, folded in from sketch 16 (2026-12-20)
+
+#reading-the-atlas holds four efforts: #section-6, #translating-section-9 (which holds
+#yoruba-tone-marks), #reading-aloud and #glossary. A domain that holds efforts has tabs:
+💬 Conversation and 🧭 Efforts, a board of cards (what it is on, active / quiet / resting,
+who is in it, its share of the energy, the efforts inside it, its last turn), with
+＋ Start an effort. An effort adds ⚙️ Working: its turns, each an input, its steps (one line
+each, opening on a click, as in Claude Code) and its output; a turn in progress; a filter per
+participant; who joined or stepped away, with their notes; and the path above it. Join and
+Step away… are shown in the effort and in the one above it. Efforts nest in the sidebar under
+their parent. Not yet: efforts on the map (to be tried behind a switch).
