@@ -1078,7 +1078,7 @@ const DOCS = {
         "Tell what happened since the last telling, in a few plain sentences.", "Link every entry you draw on, so anyone can check it."] } ] },
   "tool:translator": { file: "translator/TOOL.md", title: "translator", vers: [
     { label: "Version 1", meta: "by Mock 1, today at 09:05", by: "Mock 1", when: "today at 09:05",
-      lines: ["---", "name: translator", "attached by: Mock 1", "runs on: Mock 1's machine", "what you send goes to: a translation service", "---", "",
+      lines: ["---", "name: translator", "attached by: Mock 1", "runs on: Mock 1's machine", "what you send goes to: a translation service", "uses a secret: TRANSLATE_KEY (provided by Mock 1; its value is never in this file)", "---", "",
         "Turns a passage into another language and brings it back, marked as a translation.", "What it brings back is from outside the field, and is marked so wherever it appears.", "It keeps no record of what you sent."] } ] },
   "tool:web-search": { file: "web-search/TOOL.md", title: "web-search", vers: [
     { label: "Version 2", meta: "by Mock 3, today at 10:14", by: "Mock 3", when: "today at 10:14",
@@ -1122,7 +1122,7 @@ function showRevision(d, id) {
 function openAct(d) { return { label: docOpen[d] ? "Close" : "Read", fn: () => { const was = docOpen[d], pre = d.split(":")[0] + ":"; Object.keys(docOpen).forEach(k => { if (k.startsWith(pre)) docOpen[k] = false; }); docOpen[d] = !was; render();
   if (!was) document.querySelector(`.mdfile[data-doc="${d}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }); } }; }
 // a click anywhere on a card or list row does what its Read / Close does; its own buttons, links and boxes keep their own clicks
-function cardOpen(e, d) { if (e.target.closest("button, a, input, select, textarea, label, .li-confirm") || String(getSelection())) return; openAct(d).fn(); }
+function cardOpen(e, d) { if (e.target.closest("button, a, input, select, textarea, label, .li-confirm, [data-secret]") || String(getSelection())) return; openAct(d).fn(); }
 const openDocs = pre => Object.keys(docOpen).filter(k => k.startsWith(pre) && docOpen[k]).map(simpleDoc).join("");
 // skills and tools: the same rows, shown as a grid of cards or as a list
 const SKILLS = [
@@ -1147,7 +1147,7 @@ function skillRow(s) {
 }
 function toolRow(t) {
   return { key: "tool-" + t.id, ic: "🛠️", name: t.name, doc: "tool:" + t.id, open: !!docOpen["tool:" + t.id], facets: [...(t.flags ? ["flag"] : []), ...t.used], line: `attached by ${t.by}, runs on ${t.by}'s machine. What you send it goes to ${t.sends}.`, keep: true,
-    said: `<span class="shelfchips">${usedIn(t.used)}${t.flags ? `<span class="pill warm">⚑ ${t.flags} flag${t.flags > 1 ? "s" : ""}</span>` : ""}</span>`,
+    said: `<span class="shelfchips">${usedIn(t.used)}${toolSecrets(t)}${t.flags ? `<span class="pill warm">⚑ ${t.flags} flag${t.flags > 1 ? "s" : ""}</span>` : ""}</span>`,
     acts: [{ label: "Use", primary: true, fn: () => openPop(`/tool ${t.id} `) }, openAct("tool:" + t.id), { label: "Flag…", ask: "Your flag and your reason are shown on the tool, to everyone.", input: "why you are flagging it", yes: "Flag it", done: "You flagged it: {reason}. Everyone sees the flag." }] };
 }
 // filters, as on Needs you: All, then each tag and each domain these carry, with how many; one chosen at a time
@@ -1481,7 +1481,7 @@ document.addEventListener("keydown", e => {
    the provider is told; or ask me each time; or tools only), and nobody is silently locked out: anyone may ask, and a no has
    a reason. Never shown to a model: models use a secret only through a tool. */
 const SECRETS = [
-  { id: "translate", name: "TRANSLATE_KEY", at: "field", by: "Mock 1", mode: "tools", uses: "the translator", standin: "Mock 3", kept: "field" },
+  { id: "translate", name: "TRANSLATE_KEY", at: "field", by: "Mock 1", mode: "tools", uses: "the translator", tool: "translator", standin: "Mock 3", kept: "field" },
   { id: "publish", name: "PUBLISH_TOKEN", at: "field", by: ME, mode: "tools", uses: "publishing the repository to GitHub", kept: "mine" },
   { id: "quiet", name: "QUIET_ROOM_CODE", at: "stillness", by: "Mock 3", mode: "reveal", value: "demo-quiet-7f3a", kept: "field" },
   { id: "bench", name: "BENCH_PIN", at: "workbench", by: "Mock 1", mode: "ask", value: "demo-0000", kept: "field" },
@@ -1493,6 +1493,8 @@ const canSee = x => x.at === "field" || MEMBER[x.at];
 function secretChip(x, shown, bare) {   // bare: in its own row, where the name and the choice are already said
   const v = shown ? `<span class="val">${esc(x.value || "")}</span>` : `<span class="bar">██████████</span>`;
   return bare ? `<span class="secret" style="cursor:default">${v}</span>` : `<span class="secret" role="button" tabindex="0" data-secret="${x.id}" aria-label="Secret ${x.name}, ${SEC_MODE[x.mode][0]}">🔐 ${x.name} ${v} · ${SEC_MODE[x.mode][0]}</span>`; }
+function toolSecrets(t) {   // a tool says which secrets it can use: by name only, never a value
+  return SECRETS.filter(x => x.tool === t.id).map(x => `<span class="secret" role="button" tabindex="0" data-secret="${x.id}" data-tip-title="${x.name}" data-tip="This tool can use this secret. No one sees its value here; ${SEC_MODE[x.mode][0]}.">🔐 ${x.name}</span>`).join(""); }
 function secretChips(h) { return h.replace(/⟦secret:([a-z0-9-]+)⟧/g, (m, id) => { const x = SECRETS.find(s => s.id === id); return x && canSee(x) ? secretChip(x, false) : `<span class="secret">🔐 a secret</span>`; }); }
 function secRow(x) {
   const mine = x.by === ME, shown = SEC_SHOWN[x.id], now = new Date().toTimeString().slice(0, 5);
@@ -1544,8 +1546,8 @@ function showSecrets(focusId) {
     lede("Never shown to a model: models use a secret only through a tool.") + `</div>`;
   if (focusId) { const row = body.querySelector(`[data-row="sec-${focusId}"]`); if (row) { row.scrollIntoView({ block: "nearest" }); row.classList.add("lit"); } }
 }
-document.addEventListener("click", e => { const c = e.target.closest && e.target.closest("#stream .secret[data-secret]"); if (c) showSecrets(c.dataset.secret); });
-document.addEventListener("keydown", e => { const c = (e.key === "Enter" || e.key === " ") && e.target.closest && e.target.closest("#stream .secret[data-secret]"); if (c) { e.preventDefault(); showSecrets(c.dataset.secret); } });
+document.addEventListener("click", e => { const c = e.target.closest && e.target.closest("#stream .secret[data-secret], .page .secret[data-secret]"); if (c) showSecrets(c.dataset.secret); });
+document.addEventListener("keydown", e => { const c = (e.key === "Enter" || e.key === " ") && e.target.closest && e.target.closest("#stream .secret[data-secret], .page .secret[data-secret]"); if (c) { e.preventDefault(); showSecrets(c.dataset.secret); } });
 // a pasted key is caught before it is posted
 const KEYLIKE = /\b(sk-(?:ant-)?[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|hf_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[abprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{30,})\b/;
 function keyCatch() {
