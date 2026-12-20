@@ -125,7 +125,7 @@
       <div class="body">
         <div class="group">This circle's</div>
         <div class="list">
-          <div class="li"><span class="ic">🔐</span><div class="what"><b>TRANSLATE_KEY</b><span class="secret"><span class="bar">██████████</span></span><small>Provided by Mock 1 · used by the translator</small></div><span class="pill">tools only</span></div>
+          <div class="li"><span class="ic">🔐</span><div class="what"><b>TRANSLATE_KEY</b><span class="secret"><span class="bar">██████████</span></span><small>Provided by Mock 1 · used by the translator</small></div><span class="pill">tools only</span><div class="acts"><button class="btn" onclick="askFor(this, 'Mock 1')">Ask for it…</button></div></div>
           <div class="li" id="rev"><span class="ic">🔐</span><div class="what"><b>WORKSHOP_WIFI</b><span class="secret"><span class="bar">██████████</span></span><small>Provided by Mock 3 · Mock 3 is told who reveals it</small></div><span class="pill">members may reveal</span><div class="acts"><button class="btn" onclick="reveal(this)">Reveal</button></div></div>
           <div class="li"><span class="ic">🔐</span><div class="what"><b>LAB_PASSWORD</b><span class="secret"><span class="bar">██████████</span></span><small>Provided by Chance (you)</small></div><span class="pill">ask me each time</span><div class="acts"><button class="btn">Change…</button><button class="btn">Withdraw…</button></div></div>
         </div>
@@ -153,9 +153,16 @@
         </div>
         <span class="k">Who may see it</span>
         <div class="opts">
-          <label class="opt"><input type="radio" name="s" checked><span>Tools only<small>No one sees it; the tools you choose use it.</small></span></label>
-          <label class="opt"><input type="radio" name="s"><span>Members may reveal it<small>You are told who revealed it, and when.</small></span></label>
+          <label class="opt"><input type="radio" name="s" checked><span>Members may reveal it<small>You are told who revealed it, and when.</small></span></label>
           <label class="opt"><input type="radio" name="s"><span>Ask me each time<small>It shows only on your yes, to that one person, once.</small></span></label>
+          <label class="opt"><input type="radio" name="s"><span>Tools only<small>No one sees it; the tools you choose use it. Anyone may still ask you for it.</small></span></label>
+        </div>
+        <span class="k">Who may say yes while you are away</span>
+        <input class="in-f" value="Mock 3">
+        <span class="k">Kept</span>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="k" checked><span>In the field<small>Encrypted, apart from the transcript.</small></span></label>
+          <label class="opt"><input type="radio" name="k"><span>On my machine only<small>Tools can use it only while your machine is on.</small></span></label>
         </div>
         <span class="k">Tools that may use it</span>
         <div class="opts"><label class="opt"><input type="checkbox" checked><span>🛠️ translator<small>Runs on Mock 1's machine.</small></span></label></div>
@@ -177,9 +184,29 @@
     </div>
   </div>
 
+  <!-- 6 -->
+  <div class="frame">
+    <div class="cap"><b>6</b>A circle's own skills, and asking a circle to share</div>
+    <div class="screen">
+      <div class="head"><span class="t">🧩 Skills</span><span class="topic">Instructions the field writes for itself.</span></div>
+      <div class="body">
+        <div class="group">The field's</div>
+        <div class="list">
+          <div class="li"><span class="ic">🧩</span><div class="what"><b>reading-slowly</b><span>how to read one section of the Atlas every day.</span><small>by Mock 1 · version 3</small></div><div class="acts"><button class="btn">Read</button></div></div>
+        </div>
+        <div class="group">Kept by circles</div>
+        <div class="list">
+          <div class="li"><span class="ic">🧩</span><div class="what"><b>soldering-safely</b><span>kept by 🔒 workbench</span><small>Shared with the field on the circle's yes · <a class="entry" href="#">#97</a></small></div><span class="pill good">shared</span><div class="acts"><button class="btn">Read</button></div></div>
+          <div class="li"><span class="ic">🧩</span><div class="what"><b>a skill</b><span>kept by 🔒 garden</span><small>Only its members read it.</small></div><div class="acts"><button class="btn" onclick="askFor(this, 'garden')">Ask garden to share…</button></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <p class="q"><b>Open questions for the author</b> are at the end of the sketch: where a secret's value is stored, the default for who may see it, how authors are credited, who may publish, and whether decisions are published.</p>
 </div>
 <script>
+function askFor(b, who) { b.textContent = "Asked " + who; b.disabled = true; b.closest(".li").querySelector("small").textContent += " · you asked " + who + "; a no comes with a reason"; }
 function reveal(b) {
   const li = b.closest(".li"), s = li.querySelector(".secret");
   if (b.textContent === "Reveal") { s.innerHTML = '<span class="val">demo-wifi-passphrase</span>'; li.querySelector("small").textContent = "Provided by Mock 3 · Mock 3 was told you revealed it, today at 10:42"; b.textContent = "Hide"; }
