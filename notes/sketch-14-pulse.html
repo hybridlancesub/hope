@@ -70,6 +70,7 @@
   .li-ic { font-size: 16px; width: 20px; text-align: center; flex: none; }
   .li-what { flex: 1; min-width: 0; font-size: 13.5px; }
   .li-what span { display: block; color: var(--soft); font-size: 12.5px; }
+  .li.dim .li-what { color: var(--soft); } .li.dim .li-ic { opacity: .5; }
   .li-acts .btn { padding: 3px 9px; font-size: 12.5px; }
   .list.history .li { cursor: default; color: var(--soft); } .list.history .li:hover { background: none; }
   .list.history .li-what span { color: var(--faint); }
@@ -271,8 +272,10 @@ let TUCKED = false, FOCUS = false, LATELY_ALL = false, EVERYONE = false, RENDERE
     LENS = "pulse", GT = null, RP = 0, AROUND = 0;   // AROUND: in Connections, how many steps around the chosen thing stay lit (0: the whole field)
       // the lens (pulse, links, growth); in Growth, the moment shown (minutes since the field began; null: now) and the replay running
 const P = id => PEOPLE[id] || { name: id, ini: id.slice(0, 2) };
-let WHO = null;   // a participant who shares where they take part: their domains and circles stay lit, the rest dim
-const whoIn = id => S.circles.filter(c => c.members.includes(id));
+let WHO = null, WHO_OUT = null;   // a participant who shares where they take part, and what they leave out (null: their private circles)
+const whoAll = id => S.circles.filter(c => c.members.includes(id));
+const leftOut = c => WHO_OUT ? WHO_OUT.includes(c.id) : c.kind === "private";
+const whoIn = id => whoAll(id).filter(c => !leftOut(c));
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 let TOK = 2600;              // tokens per unit of activity (each made-up field sets its own scale)
 const PRICE = 3 / 1e6;       // dollars per token: in hope, the provider's own prices, which hope already records per call
@@ -674,10 +677,10 @@ function drawer() {
     if (d.hidden) { d.classList.add("tucked"); d.hidden = false; void d.offsetWidth; }
     d.classList.toggle("tucked", TUCKED); body.classList.add("open"); body.classList.toggle("tucked", TUCKED);
     const tab = document.getElementById("dtab"); tab.innerHTML = TUCKED ? `<span class="arr">◀</span>${esc(P(WHO).name)}` : `<span class="arr">▶</span>Hide`; tab.setAttribute("aria-expanded", String(!TUCKED));
-    const xs = whoIn(WHO);
-    document.getElementById("dbody").innerHTML = `<div class="dhead"><h3>Where ${esc(P(WHO).name)} takes part</h3><button class="x" data-close aria-label="Close">×</button></div>
-      <p class="own">The domains and circles ${esc(P(WHO).name)} is in, shared by their choice. Nothing here counts how much or how often.</p>
-      <h2>In · ${xs.length}</h2><div class="list history">${xs.map(k => `<div class="li"><span class="li-ic">${k.kind ? (k.kind === "private" ? "🔒" : "⭕") : "#"}</span><div class="li-what">${esc(nm(k))}<span>${esc(k.own)}</span></div><span class="li-acts"><button class="btn" data-sel="${k.id}">Show</button></span></div>`).join("")}</div>`;
+    const mine = WHO === "C", xs = mine ? whoAll(WHO) : whoIn(WHO), ic = k => k.kind ? (k.kind === "private" ? "🔒" : "⭕") : "#";
+    document.getElementById("dbody").innerHTML = `<div class="dhead"><h3>${mine ? "Where you take part" : "Where " + esc(P(WHO).name) + " takes part"}</h3><button class="x" data-close aria-label="Close">×</button></div>
+      <p class="own">${mine ? "What others see is lit. Your private circles are left out unless you include them." : `The domains and circles ${esc(P(WHO).name)} chose to show. Nothing here counts how much or how often.`}</p>
+      <h2>${mine ? "You are in" : "In"} · ${xs.length}</h2><div class="list history">${xs.map(k => `<div class="li${mine && leftOut(k) ? " dim" : ""}"><span class="li-ic">${ic(k)}</span><div class="li-what">${esc(nm(k))}<span>${mine && leftOut(k) ? "Left out: others don't see it here" : esc(k.own)}</span></div><span class="li-acts">${mine ? `<button class="btn" data-whoout="${k.id}" aria-pressed="${!leftOut(k)}">${leftOut(k) ? "Include" : "Leave out"}</button>` : ""}<button class="btn" data-sel="${k.id}">Show</button></span></div>`).join("")}</div>`;
     return;
   }
   if (!c && !h) { d.hidden = true; body.classList.remove("open", "tucked"); return; }
@@ -970,7 +973,14 @@ function renderMap(shares, priv, up, total, hl) {
 }
 
 // ---------- the key: each row a small picture of the thing, its name, one sentence ----------
-function keyHtml() {
+function keyHtml() { return (WHO ? whoKey() : "") + keyBody(); }
+function whoKey() {
+  const G = inner => `<svg width="46" height="34" viewBox="-23 -17 46 34" aria-hidden="true">${inner}</svg>`;
+  return `<h2>Where someone takes part</h2><div class="list">` +
+    `<div class="li"><span class="li-g">${G(`<circle r="11" fill="var(--side)" stroke="#5a8f7b" stroke-width="3"/>`)}</span><div class="li-what">Lit<span>A domain or circle they are in and chose to show.</span></div></div>` +
+    `<div class="li"><span class="li-g">${G(`<circle r="11" fill="var(--side)" stroke="#2c303b" stroke-width="3" opacity=".35"/>`)}</span><div class="li-what">Dimmed<span>Everything else. Nothing counts how much or how often.</span></div></div></div>`;
+}
+function keyBody() {
   const G = (inner, w = 46, h = 34) => `<svg width="${w}" height="${h}" viewBox="${-w / 2} ${-h / 2} ${w} ${h}" aria-hidden="true">${inner}</svg>`;
   const dot = "";
   const badge = (g, col) => G(`<circle r="11" fill="var(--bg)" stroke="${col}" stroke-width="1.5"/><text text-anchor="middle" y="4.5" font-size="12">${g}</text>`);
@@ -1082,8 +1092,9 @@ function nearSet(from, steps) {
   return seen;
 }
 // fade, don't move: what is further than the chosen steps stays where it is, dimmed, and can still be chosen
+function whoKeep() { const k = new Set(whoIn(WHO).map(c => c.id)); if (LENS === "links") holdings().forEach(h => { if (h.touches.some(id => k.has(id))) k.add(h.id); }); return k; }
 function markNear(root) {
-  const who = WHO && !SEL, on = who || (LENS === "links" && SEL && AROUND), keep = who ? new Set(whoIn(WHO).map(c => c.id)) : on ? nearSet(SEL, AROUND) : null;
+  const who = WHO && !SEL, on = who || (LENS === "links" && SEL && AROUND), keep = who ? whoKeep() : on ? nearSet(SEL, AROUND) : null;
   root.querySelectorAll(".node[data-sel], .hnode[data-sel]").forEach(n => n.classList.toggle("far", !!on && !keep.has(n.dataset.sel)));
   root.querySelectorAll(".hline, .dline, .onwire").forEach(l => l.classList.toggle("far", !!on && !(l.dataset.to || "").split(" ").every(x => keep.has(x))));
 }
@@ -1101,6 +1112,9 @@ document.addEventListener("click", e => {
   if (t.id === "zin" || t.id === "zout") { const r = MAPEL.getBoundingClientRect(); zoomAt(t.id === "zin" ? 1.3 : 1 / 1.3, r.width / 2, r.height / 2); return; }
   if (t.id === "zfit") { Z.k = 1; Z.x = 0; Z.y = 0; mapRedraw(); return; }
   if (t.dataset.appgo) { appGo(t.dataset.appgo, t.dataset.open); return; }
+  if (t.dataset.whoout) { const all = whoAll(WHO); WHO_OUT = all.filter(leftOut).map(c => c.id); const k = t.dataset.whoout;
+    WHO_OUT = WHO_OUT.includes(k) ? WHO_OUT.filter(x => x !== k) : [...WHO_OUT, k]; try { parent.postMessage({ pulseWhereOut: WHO_OUT }, "*"); } catch (e) {} render();
+    const b = document.querySelector(`[data-whoout="${k}"]`); if (b) b.focus(); return; }
   if (t.dataset.person) { const r = t.getBoundingClientRect(); try { parent.postMessage({ pulsePerson: t.dataset.person, rect: { left: r.left, top: r.top, right: r.right, bottom: r.bottom } }, "*"); } catch (e) {} return; }
   if (t.dataset.item) { const h = holdings().find(x => x.id === t.dataset.item); if (!h) return;
     if (EMBED) appGo(h.go, h.id); else { setLens("links"); SEL = h.id; FOCUS = true; TUCKED = false; render(); } return; }
@@ -1265,7 +1279,7 @@ function selftest() {
 const Q = new URLSearchParams(location.search);
 const EMBED = Q.has("embed"); if (EMBED) document.body.classList.add("embed");
 window.addEventListener("message", e => { const m = e.data || {}; if (m.pulseShow && !S.circles.some(c => c.id === m.pulseShow)) { const h = holdings().find(x => x.id === m.pulseShow) || holdings().find(x => x.id.startsWith(m.pulseShow)); if (h) m.pulseShow = h.id; }
-  if (m.pulseWho) { const id = Object.keys(PEOPLE).find(k => PEOPLE[k].name === m.pulseWho); if (id) { WHO = id; SEL = null; TUCKED = false; render(); } }
+  if (m.pulseWho) { const id = Object.keys(PEOPLE).find(k => PEOPLE[k].name === m.pulseWho); if (id) { WHO = id; WHO_OUT = m.leaveOut || null; SEL = null; TUCKED = false; render(); } }
   if (m.pulseShow) { if (m.lens && m.lens !== LENS) { if (RP) { cancelAnimationFrame(RP); RP = 0; } LENS = m.lens; GT = null; VIEW = "map"; } SEL = m.pulseShow; FOCUS = true; TUCKED = false; render(); }
   if (m.pulseKey) { const l = document.getElementById("legend"); l.classList.toggle("show"); document.getElementById("keybtn").setAttribute("aria-expanded", l.classList.contains("show")); appKeyState(); } });
 const appKeyState = () => { if (EMBED) try { parent.postMessage({ pulseKeyOpen: document.getElementById("legend").classList.contains("show") }, "*"); } catch (e) {} };
