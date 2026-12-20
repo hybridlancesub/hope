@@ -87,9 +87,14 @@
   .vsec + .vsec { border-top: 1px solid var(--line); }
   .vsec-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 6px; width: 100%; padding: 10px 16px; background: var(--main); border: 0; color: var(--soft); font: inherit; font-size: 12px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; cursor: pointer; text-align: left; }
   .vsec-head .chev { width: 14px; } .vsec-head:hover { color: var(--text); } .vsec-head .n { color: var(--faint); font-weight: 400; }
+  .vsec:first-child > .vsec-head { box-sizing: border-box; height: 41px; padding: 8px 16px 0; border-bottom: 1px solid var(--line); }   /* level with the tab bar beside it, and its line */
+  .vsec:first-child > .vsec-body { padding-top: 10px; }
   .vsec-body { padding: 0 16px; } .vsec-body .ef-board { grid-template-columns: 1fr; }
-  .vlayout { margin: 0 0 6px 10px; } .vtabs.solo .vlayout { margin-left: auto; }
-  .vcrumb { margin-left: auto; display: flex; align-items: center; gap: 6px; color: var(--faint); font-size: 13px; padding-bottom: 6px; }
+  .vright { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .vlayout { display: inline-flex; gap: 2px; }
+  .vlay { width: 30px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 6px; background: none; color: var(--faint); cursor: pointer; }
+  .vlay:hover { color: var(--text); background: var(--hover); } .vlay.on { color: var(--text); background: var(--raise); }
+  .vcrumb { display: flex; align-items: center; gap: 6px; color: var(--faint); font-size: 13px; }
   .vcrumb a { color: var(--dom); cursor: pointer; } .vcrumb a:hover { text-decoration: underline; }
   .ef-effbar { display: flex; align-items: center; gap: 6px; margin: 14px 0 12px; max-width: 860px; flex-wrap: wrap; }
   .ef-effbar .ef-effme { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--soft); font-size: 13.5px; }
@@ -1770,9 +1775,10 @@ function tabsHtml(k) {
   const isEff = !!EFF[k], kids = kidsOf(k).length; if (!isEff && !kids) return "";
   const cur = VTAB[k] || "talk", tab = (id, l, n) => `<button class="vtab${cur === id ? " on" : ""}" data-vtab="${id}" role="tab" aria-selected="${cur === id}">${l}${n ? `<span class="n">${n}</span>` : ""}</button>`;
   const crumb = isEff ? `<span class="vcrumb">${effPath(k).map(p => `<a data-go="${p}">${esc(chanName(VIEWS[p]))}</a> ›`).join(" ")} <span class="pill ${effState(EFF[k])[1]}">${effState(EFF[k])[0]}</span></span>` : "";
-  const lay = `<div class="docseg vlayout" role="group" aria-label="Show as">${[["tabs", "📑 Tabs"], ["split", "🪟 Side by side"]].map(([id, l]) => `<button class="${VLAYOUT === id ? "on" : ""}" aria-pressed="${VLAYOUT === id}" data-vlayout="${id}">${l}</button>`).join("")}</div>`;
-  if (VLAYOUT === "split") return `<div class="vtabs${crumb ? "" : " solo"}">${crumb}${lay}</div>`;
-  return `<div class="vtabs${crumb ? "" : " solo"}" role="tablist">${tab("talk", "💬 Conversation")}${isEff ? tab("work", "⚙️ Working") : ""}${kids ? tab("efforts", "🧭 Efforts", kids) : ""}${crumb}${lay}</div>`;
+  const ic = id => `<svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true"><rect x="0.75" y="0.75" width="14.5" height="12.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/>${id === "split" ? `<line x1="9" y1="1" x2="9" y2="13" stroke="currentColor" stroke-width="1.5"/>` : ""}</svg>`;
+  const lay = `<div class="vlayout" role="group" aria-label="Show as">${[["tabs", "Tabs"], ["split", "Side by side"]].map(([id, l]) => `<button class="vlay${VLAYOUT === id ? " on" : ""}" aria-pressed="${VLAYOUT === id}" aria-label="${l}" data-tip="${l}" data-tip-title="" data-vlayout="${id}">${ic(id)}</button>`).join("")}</div>`;
+  const tabs = VLAYOUT === "split" ? tab("talk", "💬 Conversation") : tab("talk", "💬 Conversation") + (isEff ? tab("work", "⚙️ Working") : "") + (kids ? tab("efforts", "🧭 Efforts", kids) : "");
+  return `<div class="vtabs" role="tablist">${tabs}<span class="vright">${crumb}${lay}</span></div>`;
 }
 function effMove(k, who, move, note) {
   const x = EFF[k]; if (move === "joined") { if (!x.inn.includes(who)) x.inn.push(who); } else { x.inn = x.inn.filter(n => n !== who); if (!x.inn.length) { x.lastOut = who; x.last = "just now"; } }
