@@ -34,20 +34,9 @@ circles (`?field=huge`).
 
 ## Found, still open
 
-1. ~~**No ceiling on what someone who follows a lot reads.**~~ Fixed, above. Following everything, after 3,000 new
-   entries one wake is 566,000 characters (about 140,000 tokens): more than many models can read,
-   and costly at every wake. The cause: each channel always shows its first new entry in full,
-   even past the budget, plus headlines, so it grows with the number of channels. Proposed: a
-   ceiling on the whole section; past it, each further channel becomes one line (its name, how
-   many new, their #ids to recall), and past that, one closing line ("and 210 more channels with
-   1,900 new entries"). Changes what models read, so it waits on the author's word.
-2. ~~**The map, zoomed out, piles 150 circles on top of each other**~~ Fixed, above., and a third of Growth's lines
-   cannot be drawn (the circles sit closer on screen than two rings). Proposed: the same answer as
-   efforts, the fractal: zoomed out, show the domains that grew from the field itself, each with a
-   count of what grew from it; zoom in and what grew from it unfolds in place. Nothing moves.
-3. **Every action still replays the whole log.** Fine at 6,400 events (0.08 s); about a second at
+1. **Every action still replays the whole log.** Fine at 6,400 events (0.08 s); about a second at
    100,000. Later: keep the state and apply only what is new.
-4. Placement: when many circles grow from one domain, its three rings fill and later circles land
+2. Placement: when many circles grow from one domain, its three rings fill and later circles land
    farther away (50 of 150 in the sample). The self-check now says so as a limit at this size,
    rather than failing. Folding hides it zoomed out; zoomed in, such a circle sits apart from its
    origin. Still open.
