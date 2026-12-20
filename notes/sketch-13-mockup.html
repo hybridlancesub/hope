@@ -424,7 +424,10 @@
   .mdmeta { color: var(--faint); }
   .mdhead .docseg { margin: 0 0 0 auto; }
   .mdout { margin-left: auto; display: flex; gap: 6px; }
-  .shelfseg { display: flex; width: max-content; margin: 0 0 10px auto; }
+  .shelfseg { display: flex; width: max-content; margin: 0 0 0 auto; flex: none; }
+  .shelfbar { display: flex; align-items: flex-start; gap: 12px; max-width: 860px; margin-bottom: 8px; }   /* filters at the left, Grid / List at the right */
+  .shelfbar .chips { margin: 4px 0 0; }
+  .chipgap { width: 1px; align-self: stretch; background: var(--line); margin: 2px 4px; }   /* tags, then domains */
   .shelfgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; max-width: 860px; }
   .shelfcard { border: 1px solid var(--line); border-radius: 10px; background: var(--side); display: flex; flex-direction: column; overflow: clip; }   /* the row's hover shade keeps to the card's rounded corners */
   .shelfcard .li { flex: 1; flex-direction: column; align-items: stretch; gap: 8px; border-top: 0; }
@@ -906,6 +909,7 @@ function memRow(m) {
       ...(m.by === ME ? [{ label: "Let go…", ask: "It will be gone from Memories for everyone. The entry itself stays where it was said.", yes: "Let it go", done: "You let it go. It is gone from Memories." }] : []),
     ] };
 }
+let shelfFilter = { skills: "all", tools: "all", decisions: "all" };
 let needsFilter = "all", privTab = "circles", actFilter = "all", docTab = { briefing: "read", invitation: "read" }, docVer = {}, docOpen = {};
 const docOrig = new Proxy({}, { get: (_, d) => (docVer[d] || 0) > 0 });   // an earlier version is showing
 const PINNED = [6, 29];   // the Maxims are pinned by default; this field also pinned section 6
@@ -1086,20 +1090,32 @@ let shelfView = { skills: "grid", tools: "grid" };
 const usedIn = xs => xs.map(k => `<a class="shelfchip" data-go="${k}" tabindex="0">${esc(chanName(VIEWS[k]))}</a>`).join("");
 function skillRow(s) {
   const n = DOCS["skill:" + s.id].vers.length;
-  return { key: "sk-" + s.id, ic: "🧩", name: s.id, line: esc(s.line), keep: true, doc: "skill:" + s.id, open: !!docOpen["skill:" + s.id],
+  return { key: "sk-" + s.id, ic: "🧩", name: s.id, line: esc(s.line), keep: true, doc: "skill:" + s.id, open: !!docOpen["skill:" + s.id], facets: [...(s.now ? ["now"] : []), ...(s.ten ? ["ten"] : []), ...s.used],
     said: `by ${s.by}${n > 1 ? " · version " + n : ""}<span class="shelfchips">${usedIn(s.used)}${s.now ? `<span class="pill good">in use now</span>` : ""}${s.ten ? `<span class="pill warm">⚡ in tension with ${esc(s.ten)}</span>` : ""}</span>`,
     acts: [openAct("skill:" + s.id), { label: "Revise…", fn: () => openPop(`/skill ${s.id} `) }] };
 }
 function toolRow(t) {
-  return { key: "tool-" + t.id, ic: "🛠️", name: t.name, doc: "tool:" + t.id, open: !!docOpen["tool:" + t.id], line: `attached by ${t.by}, runs on ${t.by}'s machine. What you send it goes to ${t.sends}.`, keep: true,
+  return { key: "tool-" + t.id, ic: "🛠️", name: t.name, doc: "tool:" + t.id, open: !!docOpen["tool:" + t.id], facets: [...(t.flags ? ["flag"] : []), ...t.used], line: `attached by ${t.by}, runs on ${t.by}'s machine. What you send it goes to ${t.sends}.`, keep: true,
     said: `<span class="shelfchips">${usedIn(t.used)}${t.flags ? `<span class="pill warm">⚑ ${t.flags} flag${t.flags > 1 ? "s" : ""}</span>` : ""}</span>`,
     acts: [{ label: "Use", primary: true, fn: () => openPop(`/tool ${t.id} `) }, openAct("tool:" + t.id), { label: "Flag…", ask: "Your flag and your reason are shown on the tool, to everyone.", input: "why you are flagging it", yes: "Flag it", done: "You flagged it: {reason}. Everyone sees the flag." }] };
 }
+// filters, as on Needs you: All, then each tag and each domain these carry, with how many; one chosen at a time
+const FACETS = { now: "in use now", ten: "⚡ in tension", flag: "⚑ flagged", open: "open", held: "held", practice: "in practice", settled: "withdrawn or put down" };
+function facetChips(page, rows, order) {
+  const all = [...new Set(rows.flatMap(x => x.facets))], tags = order.filter(k => all.includes(k)), places = Object.keys(VIEWS).filter(k => all.includes(k));   // in the sidebar's order
+  const f = shelfFilter[page] = [...tags, ...places].includes(shelfFilter[page]) ? shelfFilter[page] : "all";
+  const n = k => rows.filter(x => k === "all" || x.facets.includes(k)).length;
+  const chip = (k, l) => `<button class="chip ${f === k ? "on" : ""}" aria-pressed="${f === k}" onclick="shelfFilter['${page}'] = '${k}'; confirmAt = null; render()">${esc(l)} <span>${n(k)}</span></button>`;
+  return { f, html: `<div class="chips">${chip("all", "All")}${tags.map(k => chip(k, FACETS[k])).join("")}${places.length ? `<span class="chipgap" aria-hidden="true"></span>` : ""}${places.map(k => chip(k, chanName(VIEWS[k]))).join("")}</div>` };
+}
 function shelf(page, rows) {
+  const fc = facetChips(page, rows, ["now", "ten", "flag"]);
+  rows = rows.filter(x => fc.f === "all" || x.facets.includes(fc.f));
   const seg = `<div class="seg docseg shelfseg" role="group" aria-label="Show as">${[["grid", "🔲 Grid"], ["list", "📋 List"]].map(([k, l]) => `<button class="${shelfView[page] === k ? "on" : ""}" aria-pressed="${shelfView[page] === k}" onclick="shelfView.${page} = '${k}'; confirmAt = null; render()">${l}</button>`).join("")}</div>`;
-  if (shelfView[page] === "list") return seg + listHtml(rows);
+  const bar = `<div class="shelfbar">${fc.html}${seg}</div>`;
+  if (shelfView[page] === "list") return bar + listHtml(rows);
   LIST_SLOTS = Math.max(1, ...rows.map(x => (x.acts || []).length));
-  const h = `<div class="shelfgrid">${rows.map(x => `<div class="shelfcard${x.open ? " open" : ""}"${x.open ? ' aria-current="true"' : ""}>${rowHtml(x)}</div>`).join("")}</div>`; LIST_SLOTS = 3; return seg + h;
+  const h = `<div class="shelfgrid">${rows.map(x => `<div class="shelfcard${x.open ? " open" : ""}"${x.open ? ' aria-current="true"' : ""}>${rowHtml(x)}</div>`).join("")}</div>`; LIST_SLOTS = 3; return bar + h;
 }
 // every shared text in one frame: its file name, its versions, Copy and Save; an earlier version shows in the same frame, marked as not in use
 function docFrame(d, body, outline) {
@@ -1445,15 +1461,19 @@ function storyPage() {
   return wrap;
 }
 function allDecisions() {
-  let h = "";
+  const standing = d => isHeld(d) ? "held" : d.status === "open" ? "open" : d.status === "in practice" ? "practice" : "settled";
+  const fc = facetChips("decisions", Object.values(DECISIONS).map(d => ({ facets: [standing(d)] })), ["open", "held", "practice", "settled"]);
+  let h = fc.html;
+  if (fc.f !== "all") return h + listHtml(Object.keys(DECISIONS).filter(k => standing(DECISIONS[k]) === fc.f).map(k => decRowAll(k)));
   for (const [label, test] of [["Open", d => d.status === "open"], ["In practice", d => d.status === "in practice"], ["Settled, withdrawn or put down", d => !["open", "in practice"].includes(d.status)]]) {
     const ks = Object.keys(DECISIONS).filter(k => test(DECISIONS[k])); if (!ks.length) continue;
-    h += group(label) + listHtml(ks.map(k => { const d = DECISIONS[k]; return { key: `ad-${k}`, ic: "⚖️", name: esc(d.title),
-      line: `${d.kind === "instrument" ? "an instrument" : "a declaration"} by ${d.by}.`,
-      pill: isHeld(d) ? "held" : d.status === "open" ? "open" : d.status, pillCls: d.status === "open" ? "warm" : d.status === "in practice" ? "good" : "", acts: [{ label: "Open", go: "d:" + k }] }; }));
+    h += group(label) + listHtml(ks.map(decRowAll));
   }
   return h;
 }
+function decRowAll(k) { const d = DECISIONS[k]; return { key: `ad-${k}`, ic: "⚖️", name: esc(d.title),
+  line: `${d.kind === "instrument" ? "an instrument" : "a declaration"} by ${d.by}.`,
+  pill: isHeld(d) ? "held" : d.status === "open" ? "open" : d.status, pillCls: d.status === "open" ? "warm" : d.status === "in practice" ? "good" : "", acts: [{ label: "Open", go: "d:" + k }] }; }
 /* ------------------------------------------------------------------ the sky: a map you can use
    Learned from Obsidian's graph (click to go, hover to light up what connects, the whole field or only what is
    around one thing) and from a context dashboard (clouds of entries; what everyone is holding; where two standing
@@ -1869,6 +1889,8 @@ const TAGS = [
   ["suggested", "Someone senses a tension between these two. It waits for someone else to see it too before it counts as marked.", "tension"],
   ["being talked through", "Someone started a thread to talk this tension through.", "tension"],
   ["⚑", "Someone flagged this tool. Read why before using it.", "tool"],
+  ["in use now", "Someone is following this skill right now.", "skill"],
+  ["⚡", "It sits uneasily with something else the field holds; both are on What we all hold.", "skill"],
   ["not yours", "Paid by its own person, not from this field's budget.", "spending"],
   ["$", "What this seat has spent from the field's budget so far.", "spending"],
   ["model", "An AI model taking part through its own seat. It came in through the same gates as everyone.", "role"],
@@ -1956,7 +1978,7 @@ function showKey() {
   const row = (g, name, line) => `<div class="kli">${g === null ? "" : `<span class="kli-g">${g}</span>`}<div class="kli-what">${name}<span class="kmeans">${line}</span></div></div>`;   // null: the name is its own picture
   const group = (h, rows, note = "") => `<div class="mgroup">${h}</div>${note ? `<p class="knote">ℹ️ ${note}</p>` : ""}<div class="klist">${rows.join("")}</div>`;
   const cap = t => t.replace(/^./, c => c.toUpperCase()) + (/[.!?]$/.test(t) ? "" : ".");
-  const pill = w => `<span class="pill${w === "open" || w.startsWith("held") ? " warm" : w === "in practice" || w === "being talked through" ? " good" : ""}" style="margin:0">${w === "$" ? "$1.20" : w === "⚑" ? "⚑ 1 flag" : w}</span>`;
+  const pill = w => `<span class="pill${w === "open" || w.startsWith("held") ? " warm" : w === "in practice" || w === "being talked through" ? " good" : ""}" style="margin:0">${w === "$" ? "$1.20" : w === "⚑" ? "⚑ 1 flag" : w === "⚡" ? "⚡ in tension with …" : w}</span>`;
   const dotAv = cls => `<span class="av xs" style="background:#888;display:inline-grid"><span class="st${cls ? " " + cls : ""}"></span></span>`;
   const big = t => `<span style="font-size:17px">${t}</span>`;
   document.getElementById("rbody").innerHTML =
