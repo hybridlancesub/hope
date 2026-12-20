@@ -87,10 +87,10 @@
   .vsec + .vsec { border-top: 1px solid var(--line); }
   .vsec-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 6px; width: 100%; padding: 10px 16px; background: var(--main); border: 0; color: var(--soft); font: inherit; font-size: 12px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; cursor: pointer; text-align: left; }
   .vsec-head .chev { width: 14px; } .vsec-head:hover { color: var(--text); } .vsec-head .n { color: var(--faint); font-weight: 400; }
-  .vsec:first-child > .vsec-head { box-sizing: border-box; height: 41px; padding: 8px 16px 0; border-bottom: 1px solid var(--line); }   /* level with the tab bar beside it, and its line */
+  .vsec:first-child > .vsec-head { box-sizing: border-box; height: 41px; padding: 0 16px; border-bottom: 1px solid var(--line); }   /* level with the tab bar beside it, and its line */
   .vsec:first-child > .vsec-body { padding-top: 10px; }
   .vsec-body { padding: 0 16px; } .vsec-body .ef-board { grid-template-columns: 1fr; }
-  .vright { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .vright { margin-left: auto; display: flex; align-items: center; gap: 10px; align-self: stretch; margin-top: -8px; }   /* centred between the bar's two lines */
   .vlayout { display: inline-flex; gap: 2px; }
   .vlay { width: 30px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 6px; background: none; color: var(--faint); cursor: pointer; }
   .vlay:hover { color: var(--text); background: var(--hover); } .vlay.on { color: var(--text); background: var(--raise); }
