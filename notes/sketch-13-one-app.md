@@ -761,3 +761,10 @@ each, opening on a click, as in Claude Code) and its output; a turn in progress;
 participant; who joined or stepped away, with their notes; and the path above it. Join and
 Step away… are shown in the effort and in the one above it. Efforts nest in the sidebar under
 their parent. Not yet: efforts on the map (to be tried behind a switch).
+
+## Side by side (2026-12-20)
+
+A domain with efforts, or an effort, has a switch at the right of its tab bar: 📑 Tabs or
+🪟 Side by side. Side by side keeps the conversation and its message box on the left, and
+stacks ⚙️ Working and 🧭 Efforts in a column on the right, each with a heading that folds it
+away. The choice holds for every domain until changed, like Grid / List on Skills.
