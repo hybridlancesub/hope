@@ -42,10 +42,12 @@
 
   /* a channel's menu: right-click a domain or circle in the sidebar, or its ⋯ (which also works from the keyboard and on touch) */
   .chrow { position: relative; }
-  .chrow > .item, .rows > .item.add, .rows > .item.mutefold { padding-left: 24px; } .chrow > .item.nested { padding-left: 42px; } .chrow > .item.nested.deep { padding-left: 58px; }
+  .chrow > .item, .rows > .item.add, .rows > .item.mutefold { padding-left: 24px; } .chrow > .item.nested { padding-left: 46px; } .chrow > .item.nested.deep { padding-left: 64px; }
   .chrow > .item.nested::before { left: 34px; }
-  .chrow .fold { position: absolute; left: 5px; top: 50%; transform: translateY(-50%); width: 18px; height: 22px; display: grid; place-items: center; border: 0; border-radius: 4px; background: none; color: var(--soft); font-size: 13px; cursor: pointer; }
-  .chrow .fold.n1 { left: 23px; } .chrow .fold.n2 { left: 39px; }
+  .chrow .fold { position: absolute; left: 5px; top: 50%; transform: translateY(-50%); width: 14px; height: 18px; display: grid; place-items: center; border: 0; border-radius: 4px; background: none; color: var(--soft); font-size: 13px; cursor: pointer; }
+  .chrow .fold.n1, .chrow .fold.n2 { background: var(--side); }   /* centred on the guide line (34px, 52px), breaking it */
+  .chrow .fold.n1 { left: 27.5px; } .chrow .fold.n2 { left: 45.5px; }
+  .chrow:hover .fold.n1, .chrow:hover .fold.n2 { background: var(--hover); } .chrow:has(.item.on) .fold.n1, .chrow:has(.item.on) .fold.n2 { background: #2d3240; }
   .chrow .fold:hover { color: var(--text); background: var(--hover); }
   .chrow .more { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: none; width: 26px; height: 24px; place-items: center; border-radius: 5px; color: var(--text); background: #343846; font-size: 15px; line-height: 1; }
   .chrow:hover .more, .chrow:focus-within .more, .chrow .more[aria-expanded="true"] { display: grid; }
