@@ -667,3 +667,13 @@ write.
 ### The app's Key matches the map's
 
 The 🎨 Key beside every page now has the map key's form: under each group heading, a boxed list where every row shows the thing as it appears (its chip, its mark, its dot), its name, and one sentence. Labels and tags are shown as their own chips, so the name is the picture. Notes that apply to a whole group sit once under its heading.
+
+### Every shared text in one frame, with its versions
+
+The Covenant, the Atlas, the Invitation, each skill (SKILL.md) and each tool (TOOL.md) show in the same .md frame. Under the file's name, a row of versions ("Version 3 · now", "Version 2", …). An earlier version opens in the same frame, not a side panel: a dashed edge, quieter text, and a line saying "An earlier version. The field uses version 3. Back to now". Lines the version in use no longer has are struck through and marked − in the margin; in an earlier Atlas or invitation, words changed since are underlined dashed, and pointing at them says what they read now. Skills and tools open their file under the list with Read, in place of the side reader.
+
+Copy and Save .md take the version showing, headed by front matter: title, version, by, when, and the licence where there is one (the Atlas: CC BY-SA 4.0). A SKILL.md or TOOL.md keeps its own front matter, with those lines added.
+
+Copying or saving is not logged. The invitation says "You are welcome to share, extend, offer, distribute, disseminate... this invitation at will", and the Atlas's licence gives the same freedom; recording who copied would count what people read, close to counting silences. What travels with a copy instead is where it came from: its version, who wrote it, and when. Private channels are a different question, not settled here.
+
+A tool's file is revised only by whoever attached it (it is their software); anyone may flag it, and every version stays readable, so a change to what a tool keeps or where it sends things is never silent.
