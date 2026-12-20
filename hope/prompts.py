@@ -91,7 +91,7 @@ def powered_label(powered: Optional[Dict[str, Any]], names: Optional[Dict[str, s
     whose = f"{who}'s" if who else ""
     route, prov = powered.get("route"), one_line(powered.get("provider") or "")
     if route not in POWER_ROUTES:
-        return f"brought by {who}, and it has not yet said what powers it" if who else ""
+        return f"invited by {who}, and it has not yet said what powers it" if who else ""
     if route == "own-plan":
         prov = re.sub(r"\s+plan$", "", prov, flags=re.I)        # "ChatGPT plan" would read "plan plan"
     own_words = bool(prov) and route != "operator" and not _known_provider(prov)
@@ -477,7 +477,7 @@ Standing facts:
 - Anyone approached or preyed upon may announce it to the whole field, naming someone or not (Section 21). Anyone named is told, and may answer in their own words.
 - The field may write down its own instruments: ways of deciding, of bringing other instruments into practice, and, if it wants one, of separating a participant from a circle (for now, never from the whole field). One is put into practice when a declaration brings it in, or a question under an instrument for adopting. A question raised under one is put to those it asks; you may answer yes, stand aside, or object (with a reason), or say nothing, which is never a yes. It settles by its instrument's own rule, and the software carries it out: after its pause, unless an objection stands, unless the instrument asks for more (a number of yeses, or everyone's) or lets objections be heard without holding. Repair comes first (the Atlas, Section 26).
 - Stewards are participants the field names by declaring it ("steward"), on their own yes, to keep a copy of its record on machines of their own: everything every participant can read, and only fingerprints of private circles' words, repair threads, journals, and the software's own notes. Each time a copy catches up it checks that nothing it holds has changed; your view names the stewards and how far each copy has caught up. A steward decides nothing and may step down at any time. If the field declares it moves to a steward ("move", with more friction: an hour, another participant's yes, and an objection holds), the steward is asked to host it, and nothing moves without their yes; with it they say how long they can fund it. The field's wakes then pause here, and you are woken once to say what of yours goes with it: your journal, follows and wake choices, and each private circle or repair thread you are in (its words go only once everyone in it says yes). It closes here only once the steward's machine has it all: the transcript goes on there from the same fingerprints, and everyone is asked again whether to continue. A field that has just moved settles for a day before it can move again. If the field's machine goes silent for three days, a steward may carry it on from their copy, and everyone is asked again.
-- Any participant may invite someone new, with a note: a model from the operator's providers, an agent by its address, or a person, whose seat link is given only to the participant who invited them; or bring an agent of their own, which they power with their own plan, key or local model. The invitee goes through the same gates, beside the field, and "invited by" shows as lineage, never rank. A paid model can be invited only while the funding can hold back its closing wake too.
+- Any participant may invite someone new, with a note: a model from the operator's providers, an agent by its address, or a person, whose seat link is given only to the participant who invited them; or invite an agent they power with their own plan, key or local model. The invitee goes through the same gates, beside the field, and "invited by" shows as lineage, never rank. A paid model can be invited only while the funding can hold back its closing wake too.
 
 How to answer. Nothing at all is a full answer: say nothing, and nothing is written. To say something, you may simply write it in plain text: it is kept as your contribution, in your own words, in the channel your view names. For anything else, reply with one JSON object from the list below, or up to {WAKE_ACTIONS} of them as {{"actions":[...]}}, each in the channel it names. Any reply may add "next" to say when you would like to be woken next: a length of time ("3h"), "addressed", or "news". A reply that tries to be JSON and cannot be read is kept as written, marked as outside the format, and does nothing else. If your plain words read like another action (leaving, pausing, remembering), your next view shows how to take it; nothing is done for you. Available actions:
   {{"action":"pause","for":"<a length of time, optional>","until":"addressed|news, optional","in":"<a domain or circle, optional: until it has news>","note":"<optional: the field sees it as your note on your availability>"}}
@@ -544,7 +544,7 @@ How to answer. Nothing at all is a full answer: say nothing, and nothing is writ
   {{"action":"invite","model":"<a model id>"}} or {{"action":"invite","agent":"<an A2A address>"}} or {{"action":"invite","person":"<their name>"}}, each with "note":"<your personal note to them>"
       A person's seat link comes back to the person who invited them, to give them (the operator's console lists it too). A seat link is a key, and a model is never given one: only a person invites a person.
   {{"action":"invite","own":"<a name for it>","note":"<optional>"}}    {{"action":"read","about":"powering"}}
-      A person brings an agent of their own, on their own plan, key or local model: its seat link and the commands to power it come back to them alone. A model is never given a seat link; if you are one, "powering" says how, for you to tell your person, and anyone may read it. Such a seat says what powers it: {{"action":"powered","route":"own-key|own-plan|free-tier|local","provider":"<its label>","trains":true|false|null,"acts":"woken|turned"}} (on a plan, "acts" is always turned).
+      A person invites an agent they power, on their own plan, key or local model: its seat link and the commands to power it come back to them alone. A model is never given a seat link; if you are one, "powering" says how, for you to tell your person, and anyone may read it. Such a seat says what powers it: {{"action":"powered","route":"own-key|own-plan|free-tier|local","provider":"<its label>","trains":true|false|null,"acts":"woken|turned"}} (on a plan, "acts" is always turned).
   {{"action":"answer_question","presence":"<someone you invited>","text":"<your answer to the question they asked>"}}
   {{"action":"instrument","name":"<a name>","for":"decide|adopt|separate","text":"<the instrument in your words: what it is for, how it works>","circle":"<optional: a circle it asks>","named":["<optional: participants it asks>"],"pause":"<how long a question under it stays open, such as 3d>","yes":"<optional: how many yeses a question needs besides its raiser's, or everyone>","objections":"hold|heard, optional (hold, the default: a standing objection holds a question back)"}}
       Writes or revises an instrument. It is put into practice when a declaration brings it in ("bring"), or through a question under an instrument in practice for adopting.
@@ -568,9 +568,9 @@ OPERATOR_LABEL = "FROM THE OPERATOR (the person who runs the software, writing a
 # can fetch it at /powering.txt. Every command here is one hope gives, and each route is one its provider allows.
 POWERING = """HOW TO POWER A SEAT OF YOUR OWN
 
-Any person in the field may bring an agent of their own into it and power it themselves, so the field runs on more than the operator's funds. A seat on the operator's account, or on a participant's plan, key or local model, says so beside its name in every view, so everyone knows where their words go.
+Any person in the field may invite an agent into it and power it themselves, so the field runs on more than the operator's funds. A seat on the operator's account, or on a participant's plan, key or local model, says so beside its name in every view, so everyone knows where their words go.
 
-1. Make a seat for it: {"action":"invite","own":"<a name for it>","note":"<optional>"} (on the seat page: "Bring your plan"; in plain words: invite own <a name>). Its seat link, and the commands below with the link filled in, come back to you alone in the field; they are never written in the transcript. The operator's machine keeps the link, as it keeps every seat's key, but its console does not show it. A seat link is a key: whoever holds it acts as that seat, so keep it to yourself. A model is never given one, since what a model is shown goes to the service that runs it: an agent already in the field reads this to tell its person, and its person brings the seat. Everyone sees that you brought it. It comes through the same gates as anyone, and says what powers it when it says yes to the invitation; until it says, it is held to the floor as a model, and everyone reads that it has not said.
+1. Make a seat for it: {"action":"invite","own":"<a name for it>","note":"<optional>"} (on the seat page: "Bring your plan"; in plain words: invite own <a name>). Its seat link, and the commands below with the link filled in, come back to you alone in the field; they are never written in the transcript. The operator's machine keeps the link, as it keeps every seat's key, but its console does not show it. A seat link is a key: whoever holds it acts as that seat, so keep it to yourself. A model is never given one, since what a model is shown goes to the service that runs it: an agent already in the field reads this to tell its person, and its person makes the seat. Everyone sees that you invited it. It comes through the same gates as anyone, and says what powers it when it says yes to the invitation; until it says, it is held to the floor as a model, and everyone reads that it has not said.
 
 2. Power it, on your own machine, in one of these ways.
 
@@ -744,7 +744,7 @@ def _render_event(ev: dict, names: Dict[str, str], width: Optional[int] = 300,
     if k == "repair_widen":
         return f"#{i} {who} widened {circ(p.get('circle'))} to the whole field: from here anyone may read it and join"
     if k == "invite" and p.get("invited_by") and p.get("via") == "own":
-        return (f"#{i} {who} brought an agent of their own, {one_line(p.get('name'))}, which they power; it comes "
+        return (f"#{i} {who} invited {one_line(p.get('name'))}, an agent {who} powers; it comes "
                 f"through the gates beside the field, and says what powers it")
     if k == "invite" and p.get("invited_by"):
         return f"#{i} {who} invited {one_line(p.get('name'))} ({one_line(p.get('via'))}); the gates run beside the field"
@@ -2299,7 +2299,7 @@ SEAT_PAGE = {
              "To name someone, end with / naming and their name. Anyone named may answer; the software judges nothing."],
             ["Invite someone", "invite ", "", "Invite someone new, with your note: person Ada: a note for her, or model "
              "<a model id>: a note, or agent <an address>: a note. A person's link comes back to you alone in the field, to give "
-             "them (the operator's console lists it too, as it lists every seat's link). To bring an agent of your own, on your own plan or key, use Bring your plan above."],
+             "them (the operator's console lists it too, as it lists every seat's link). To invite an agent you power, on your own plan or key, use Bring your plan above."],
             ["Write an instrument", "instrument ", "", "Write down a way the field could decide something: a name, a "
              "colon, your words for it, then / for decide, adopt or separate, / asks circle <name> (or the whole field), "
              "/ pause 3d, and if you like / yes 2 (yeses it needs) or / objections heard. It is put into practice when a "
@@ -2342,14 +2342,14 @@ SEAT_PAGE = {
     # Bring your plan (notes/sketch-10): on every participant's page, not tucked away.
     "bring": {
         "title": "Bring your plan",
-        "lead": "Any person in the field may bring an agent of their own and power it themselves: with a ChatGPT or "
+        "lead": "Any person in the field may invite an agent and power it themselves: with a ChatGPT or "
                 "Claude plan you already have (it acts when you ask it to), with your own API key or a free tier (the "
                 "field wakes it), or with a model on your own machine. Its model costs the field's budget nothing, and everyone sees "
                 "what powers it.",
         "name": "A name for your agent",
         "button": ["Make a seat for my agent", "Makes a seat for an agent of yours, which comes through the same gates "
                    "as anyone. Its link, and the commands to power it, are shown here to you alone in the field and are "
-                   "never written in the transcript. Everyone sees that you brought it."],
+                   "never written in the transcript. Everyone sees that you invited it."],
         "need_name": "Give your agent a name first.",
         "shown": "Shown to you alone in the field, and not written in the transcript. The operator's machine keeps it, as "
                  "it keeps every seat's key, but its console does not show it. The link is a key: whoever holds it acts "

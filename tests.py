@@ -76,7 +76,7 @@ class PricedMock(MockConnector):
 
 class PeopleMock(MockConnector):
     """The mock's seats at a person's tempo: people, who post whenever they like and are never woken,
-    answering the gates as the mock does. Only a person brings an agent of their own or invites a
+    answering the gates as the mock does. Only a person invites an agent they power or invites a
     person: a seat link is a key, and a model is never given one."""
 
     def __init__(self, n, script=None):
@@ -6625,7 +6625,7 @@ class SignInWithChatGPTTest(unittest.TestCase):
 
 # Bringing your plan, the field's side.
 #
-# What these hold the field to: any person in the field may bring an agent of their own, and its link
+# What these hold the field to: any person in the field may invite an agent they power, and its link
 # is theirs alone (a model is never given one); every seat says what powers it, and no seat can say someone else powers it; a provider that may
 # train on what it is sent is said before anyone enters, and to everyone when such a seat arrives; a model
 # holding a seat link is a model, held to the floor and given the field only when a model would be woken
@@ -6675,7 +6675,7 @@ class BringYourPlanTest(unittest.TestCase):
         return r
 
     def bring(self, who="mock-0", name="Robin"):
-        """A member brings an agent of their own; returns (its presence id, its token, the post's answer)."""
+        """A member invites an agent they power; returns (its presence id, its token, the post's answer)."""
         out = self.room.post(who, {"action": "invite", "own": name, "note": "mine"})
         self.assertTrue(out["ok"], out)
         token = re.search(r"/seat/([A-Za-z0-9_-]{20,})/", out["private"]).group(1)
@@ -6744,7 +6744,7 @@ class BringYourPlanTest(unittest.TestCase):
         self.assertFalse(any(token in json.dumps(e) for e in self.room.log.iter()), "never in the transcript")
         self.assertNotIn(token, self.view("mock-1"), "nor in anyone else's view")
         inv = [e for e in self.room.log.iter(kind="invite")][-1]
-        self.assertIn("Mock 0 brought an agent of their own, Robin", prompts.render_event(inv, prompts.names_of(st)),
+        self.assertIn("Mock 0 invited Robin, an agent Mock 0 powers", prompts.render_event(inv, prompts.names_of(st)),
                       "everyone sees who brought it")
         mine = self.room.person_view("mock-0")
         self.assertIn("FOR YOU ALONE", mine)
@@ -6766,7 +6766,7 @@ class BringYourPlanTest(unittest.TestCase):
         self.field()
         pid, token, _ = self.bring()
         seen = self.walk_in(token, PLAN)
-        self.assertIn("what powers it: brought by Mock 0, and it has not yet said what powers it", seen["invitation"])
+        self.assertIn("what powers it: invited by Mock 0, and it has not yet said what powers it", seen["invitation"])
         self.assertIn('add "powered"', seen["invitation"], "and the one at the gate is told how to say it")
         self.assertIn("what powers it: on Mock 0's ChatGPT plan, acts when Mock 0 asks", seen["entry"])
         self.assertIn("(whether OpenAI may use what it is sent is not said)", seen["entry"])
@@ -7033,7 +7033,7 @@ class BringYourPlanTest(unittest.TestCase):
         st = self.room.state()
         self.assertEqual(st.presences[pid].state, IN)
         self.assertNotIn(pid, self.room._people_ids(), "a brought agent's words are not people's words")
-        self.assertIn("brought by Mock 0, and it has not yet said what powers it", self.view("mock-1"))
+        self.assertIn("invited by Mock 0, and it has not yet said what powers it", self.view("mock-1"))
         self.assertIn("what powers you was not kept", self.view(pid), "and it is asked to say")
         code, out = self.http("POST", f"/seat/{token}/post", {"text": "a first thought"})
         self.assertEqual(code, 200, out)

@@ -956,7 +956,7 @@ def main(argv=None):
                         "comes from")
     s.set_defaults(fn=cmd_console)
     s = sub.add_parser("join", help="a participant powers a seat of their own with their own plan, key or local model")
-    s.add_argument("link", help="the seat link you were given, to you alone, when you brought an agent of your own")
+    s.add_argument("link", help="the seat link you were given, to you alone, when you invited an agent you power")
     s.add_argument("--provider", dest="join_provider", default=None, metavar="NAME",
                    help="your own key or local model: groq, gemini, gemini-free, openrouter, nous, ollama, lmstudio, or "
                         "one in --providers FILE. Its key comes from its environment variable")

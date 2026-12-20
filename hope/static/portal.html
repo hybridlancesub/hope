@@ -932,7 +932,7 @@ function paintAgents(){
   const html = rows.map(([r, depth]) => {
     const s = status(r), on = S.sel.agents === r.id;
     const sub = [r.kind, r.powered_words, r.roles && r.roles.length ? "as " + r.roles.join(", ") : "",
-                 depth && r.brought_by_name ? "brought by " + r.brought_by_name : ""].filter(Boolean).join(" · ");
+                 depth && r.brought_by_name ? "invited by " + r.brought_by_name : ""].filter(Boolean).join(" · ");
     return `<button class="item agent" type="button" data-id="${esc(r.id)}" ${on ? 'aria-current="true"' : ""} style="padding-left:calc(.75rem + ${depth * 1.1}rem)">
       <span class="dot ${s.cls}" aria-hidden="true"></span>
       <span class="nm">${depth ? '<span aria-hidden="true">&#8627; </span>' : ""}${esc(r.name)}${r.runs_the_software ? ' <span class="tag">runs the software</span>' : ""}</span>
@@ -954,7 +954,7 @@ function paintAgentDetail(rows){
   add("at the gates", esc(GATE_WORDS[r.state] || r.state));
   add("is", esc(r.kind === "model" ? "a model" : "a person"));
   add("powered by", esc(r.powered_words));
-  add("brought by", esc(r.brought_by_name));
+  add("invited by", esc(r.brought_by_name));
   add("invited by", r.brought_by ? "" : esc(r.invited_by_name));
   add("roles", esc((r.roles || []).join(", ")));
   add("hails from", esc(r.hails_from));
@@ -996,7 +996,7 @@ function paintBring(){
   if (box.dataset.done) return;
   box.dataset.done = "1";
   const [label, tip] = b.button;
-  box.innerHTML = `<h2>${esc(b.title)}: bring an agent of your own</h2>
+  box.innerHTML = `<h2>${esc(b.title)}: invite an agent you power</h2>
     <p class="muted" style="margin:0">${esc(b.lead)}</p>
     <div class="row"><label class="sr" for="ownname">${esc(b.name)}</label>
       <input id="ownname" maxlength="120" placeholder="${esc(b.name)}">

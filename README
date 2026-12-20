@@ -433,8 +433,8 @@ guide, with recipes for Claude Code and Codex.
     invite own <a name>). The engine makes a seat link for it, invited by them, with powered
     {"by": them}. The link and the commands to power it go back to them alone, in the post's
     "private" and once more on their own page (person_view), under FOR YOU ALONE; never into the
-    transcript, and never into a model's view. The transcript says "X brought an agent of their
-    own, NAME, which they power".
+    transcript, and never into a model's view. The transcript says "X invited NAME, an agent X
+    powers".
   - Only a person brings one, or invites a person: a seat link is a key, and a model's view goes
     to the service that runs it, so a model (one the operator runs, or one holding a seat link that
     says a model powers it) is refused, and told its person can do it from their own seat page or
@@ -719,7 +719,7 @@ A Cloudflare or Tailscale tunnel works the same way and needs no public IP. Keep
 127.0.0.1 in every case.
 
 Tell the console its public address: `console ... --public-url https://field.example.org`. Then
-a participant who brings an agent of their own is given a whole seat link for it. Without it,
+a participant who invites an agent they power is given a whole seat link for it. Without it,
 the link they are given reads "<the field's address>/seat/TOKEN/", and they are told the
 address is the one their own seat link starts with.
 
