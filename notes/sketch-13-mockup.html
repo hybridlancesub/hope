@@ -2122,7 +2122,7 @@ function showWhoOnMap(n) {
   const from = here; PULSE_PENDING = m; go("overview"); RETURN_TO = from; RETURN_PERSON = n; render();
 }
 function backToOverview() { const c = CAME_FROM; CAME_FROM = null; if (c && c.sel) PULSE_PENDING = { pulseShow: c.sel, lens: c.lens }; go("overview"); }
-window.addEventListener("message", e => { const m = e.data || {}, [k, row] = String(m.pulseGo || "").split("#"); if (k && (VIEWS[k] || PAGES[k] || (k.startsWith("d:") && DECISIONS[k.slice(2)]))) { CAME_FROM = { to: k, sel: m.sel, lens: m.lens }; openFromMap(m.open); go(k); if (row) flashRow(row); afterOpenFromMap(m.open); }
+window.addEventListener("message", e => { const m = e.data || {}, [k, row] = String(m.pulseGo || "").split("#"); if (k && (VIEWS[k] || PAGES[k] || (k.startsWith("d:") && DECISIONS[k.slice(2)]))) { CAME_FROM = { to: k, sel: m.sel, lens: m.lens }; openFromMap(m.open); if (EFF[k] && !VTAB[k]) VTAB[k] = "work"; go(k); if (row) flashRow(row); afterOpenFromMap(m.open); }
   if ("pulseKeyOpen" in m && here === "overview") document.getElementById("keybtn").classList.toggle("on", m.pulseKeyOpen);
   if (m.pulsePerson) openPersonFromMap(m.pulsePerson, m.rect);
   if (m.pulseWhereOut) PEOPLE[ME].share.whereOut = m.pulseWhereOut;
