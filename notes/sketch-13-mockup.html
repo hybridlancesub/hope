@@ -1491,11 +1491,16 @@ function afterOpenFromMap(id) {   // an Atlas section is shown at its heading; a
   if (x) x.scrollIntoView({ block: "start" });
 }
 let RETURN_PERSON = null;
-function showWhoOnMap(n) { const from = here; PULSE_PENDING = { pulseWho: n }; go("overview"); RETURN_TO = from; RETURN_PERSON = n; render(); }
+function showWhoOnMap(n) {
+  const m = { pulseWho: n, leaveOut: (PEOPLE[n].share || {}).whereOut || null }, f = document.getElementById("pulseframe");
+  if (here === "overview" && f) { f.contentWindow.postMessage(m, "*"); return; }   // already on the map: light them there
+  const from = here; PULSE_PENDING = m; go("overview"); RETURN_TO = from; RETURN_PERSON = n; render();
+}
 function backToOverview() { const c = CAME_FROM; CAME_FROM = null; if (c && c.sel) PULSE_PENDING = { pulseShow: c.sel, lens: c.lens }; go("overview"); }
 window.addEventListener("message", e => { const m = e.data || {}, [k, row] = String(m.pulseGo || "").split("#"); if (k && (VIEWS[k] || PAGES[k] || (k.startsWith("d:") && DECISIONS[k.slice(2)]))) { CAME_FROM = { to: k, sel: m.sel, lens: m.lens }; openFromMap(m.open); go(k); if (row) flashRow(row); afterOpenFromMap(m.open); }
   if ("pulseKeyOpen" in m && here === "overview") document.getElementById("keybtn").classList.toggle("on", m.pulseKeyOpen);
   if (m.pulsePerson) openPersonFromMap(m.pulsePerson, m.rect);
+  if (m.pulseWhereOut) PEOPLE[ME].share.whereOut = m.pulseWhereOut;
   if (m.pulseClick && personAt && personAt.classList.contains("mapanchor")) closePerson(); });
 function openPersonFromMap(n, rect) {
   const f = document.getElementById("pulseframe"); if (!f || !rect) return; const o = f.getBoundingClientRect();
@@ -1597,7 +1602,7 @@ function showPerson(n, editStatus) {
     (you || shareTime) && { key: "pf-time", ic: "🕰️", name: "Local time", line: shareTime ? p.clock : "Not shared", keep: true,
       acts: you ? [{ label: shareTime ? "Stop sharing" : "Share", fn: () => { p.share.time = !shareTime; showPerson(ME); document.querySelector('[data-row="pf-time"] .btn')?.focus(); } }] : [] },
     (you || shareWhere) && { key: "pf-where", ic: "🗺️", name: you ? "Where you take part" : "Where they take part", keep: true,
-      line: shareWhere ? (you ? "Shared: anyone can see on the map the domains and circles you're in. Nothing counts how much or how often." : "The domains and circles they're in, lit on the map.") : "Not shared",
+      line: shareWhere ? (you ? "Shared: anyone can see on the map the domains and circles you're in, leaving out your private circles unless you include them. Choose on the map." : "The domains and circles they chose to show, lit on the map.") : "Not shared",
       acts: [...(shareWhere ? [{ label: "Show on the map", primary: !you, fn: () => showWhoOnMap(n) }] : []),
         ...(you ? [{ label: shareWhere ? "Stop sharing" : "Share", fn: () => { p.share.where = !shareWhere; showPerson(ME); document.querySelector('[data-row="pf-where"] .btn')?.focus(); } }] : [])] },
     { key: "pf-part", ic: p.kind === "model" ? "🤖" : "🧑", name: "Takes part", line: esc(cap(p.powered)), keep: true },
@@ -1649,13 +1654,15 @@ function setStatus() {
 function focusStatus() { setTimeout(() => { const w = document.getElementById("statuswords"); (w || document.querySelector(".pf-edit .docseg .on") || document.querySelector('[data-row="pf-status"] .btn'))?.focus(); }, 0); }
 // actions first, as in Slack: one main action and, beside it, the rest
 function personActs(n, where) {
-  if (n === ME) return `<div class="pf-acts"><button class="btn yes" data-pa="status">Set a status…</button>${where === "card" ? `<button class="btn" data-pa="profile">View profile</button>` : ""}</div>`;
-  return `<div class="pf-acts"><button class="btn yes" data-pa="ask">Ask…</button>${where === "card" ? `<button class="btn" data-pa="profile">View profile</button>` : ""}<span class="pa-more"><button class="btn more" data-pa="more" aria-haspopup="menu" aria-expanded="false" aria-label="More with ${n}" data-tip-title="More" data-tip="Invite ${n} into a circle">⋯</button><span class="pa-menu" role="menu" hidden><button role="menuitem" data-pa="circle">Invite into a circle…</button></span></span></div>`;
+  const w = where === "card" && (PEOPLE[n].share || {}).where ? `<button class="btn ico" data-pa="where" aria-label="Where ${n === ME ? "you take" : n + " takes"} part, on the map" data-tip-title="Where ${n === ME ? "you take" : esc(n) + " takes"} part" data-tip="On the map, the domains and circles ${n === ME ? "you chose" : "they chose"} to show.">🗺️</button>` : "";
+  if (n === ME) return `<div class="pf-acts"><button class="btn yes" data-pa="status">Set a status…</button>${where === "card" ? `<button class="btn" data-pa="profile">View profile</button>` : ""}${w}</div>`;
+  return `<div class="pf-acts"><button class="btn yes" data-pa="ask">Ask…</button>${where === "card" ? `<button class="btn" data-pa="profile">View profile</button>` : ""}${w}<span class="pa-more"><button class="btn more" data-pa="more" aria-haspopup="menu" aria-expanded="false" aria-label="More with ${n}" data-tip-title="More" data-tip="Invite ${n} into a circle">⋯</button><span class="pa-menu" role="menu" hidden><button role="menuitem" data-pa="circle">Invite into a circle…</button></span></span></div>`;
 }
 function wirePersonActs(root, n) {
   const on = (k, f) => { const b = root.querySelector(`[data-pa=${k}]`); if (b) b.onclick = e => { e.stopPropagation(); f(b); }; };
   on("ask", () => { closePerson(); openPop(`/ask ${n} `); });
   on("profile", () => showPerson(n));
+  on("where", () => { closePerson(); showWhoOnMap(n); });
   on("status", () => showPerson(ME, true));
   on("circle", () => { closePerson(); openPop(`/circle with ${n} `); });
   on("more", b => { const m = b.nextElementSibling, open = m.hidden; m.hidden = !open; b.setAttribute("aria-expanded", open); if (open) m.querySelector("button").focus(); });
