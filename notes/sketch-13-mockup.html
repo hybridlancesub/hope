@@ -429,7 +429,6 @@
   .mdfile.past .mdhead { background: #20232b; }
   .mdfile.past .code { color: #a9aebb; }
   .mdpast { padding: 8px 14px; font-size: 13px; color: var(--soft); border-bottom: 1px dashed #4a5060; }
-  .mdpast b { color: var(--text); font-weight: 600; }
   .mdpast a { color: var(--accent); cursor: pointer; margin-left: 4px; }
   .ln.gone .tx { text-decoration: line-through; text-decoration-color: #8a6f6f; }
   .ln.added { background: #8fb3ff12; }
@@ -439,7 +438,9 @@
   .mdvers { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .chgnav { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--soft); }
   .chgnav b { color: var(--text); font-weight: 600; }
-  .chgpos { color: var(--faint); min-width: 3.5em; text-align: right; }
+  .chgpos { color: var(--faint); }
+  .chgpos:empty { display: none; }
+  .btn.ico { min-width: 30px; padding: 2px 6px; cursor: pointer; }
   .ln.gone .no::before { content: "− "; color: var(--soft); }
   mark.was { background: none; color: inherit; border-bottom: 1px dashed var(--soft); border-radius: 0; padding: 0; }
   .mdbody { padding: 10px 0 14px; }
@@ -975,31 +976,31 @@ function mdLines(blocks) {
 }
 const DOCS = {
   covenant: { file: "covenant.md", title: "Covenant", vers: [
-    { label: "Version 2", meta: "version 2 · by Mock 0, today at 10:18", by: "Mock 0", when: "today at 10:18",
+    { label: "Version 2", meta: "by Mock 0, today at 10:18", by: "Mock 0", when: "today at 10:18",
       lines: ["We come in by our own yes, and may leave by our own no.", "We say what we mean, and ask when we do not understand.", "Silence is not consent; no one's silence is counted."] },
-    { label: "Version 1", meta: "version 1 · by Mock 1, today at 10:06", by: "Mock 1", when: "today at 10:06",
+    { label: "Version 1", meta: "by Mock 1, today at 10:06", by: "Mock 1", when: "today at 10:06",
       lines: ["We come in by our own yes, and may leave by our own no.", "We say what we mean, and ask when we do not understand.", "We take care of what we share."] } ] },
   briefing: { file: "atlas-of-coordination.md", title: "The Atlas of Coordination", licence: "CC BY-SA 4.0", since: "since the original", vers: [
-    { label: "The field's edition", meta: "the field's edition · 33 sections", by: "the field", when: "today at 10:22" },
-    { label: "The original", meta: "the original, as the field was given it", by: "its author", when: "when the field opened" } ] },
+    { label: "The field's edition", meta: "33 sections", by: "the field", when: "today at 10:22" },
+    { label: "The original", meta: "as the field was given it", by: "its author", when: "when the field opened" } ] },
   invitation: { file: "invitation.md", title: "The invitation", since: "since it was first sent", vers: [
-    { label: "As it is sent now", meta: "as it is sent now · by Chance", by: "Chance", when: "today at 09:40" },
-    { label: "As first sent", meta: "as first sent · by Chance", by: "Chance", when: "when the field opened" } ] },
+    { label: "As it is sent now", meta: "by Chance, today at 09:40", by: "Chance", when: "today at 09:40" },
+    { label: "As first sent", meta: "by Chance, when the field opened", by: "Chance", when: "when the field opened" } ] },
   "skill:reading-slowly": { file: "reading-slowly/SKILL.md", title: "reading-slowly", vers: [
-    { label: "Version 3", meta: "version 3 · by Mock 0, today at 10:20", by: "Mock 0", when: "today at 10:20",
+    { label: "Version 3", meta: "by Mock 0, today at 10:20", by: "Mock 0", when: "today at 10:20",
       lines: ["---", "name: reading-slowly", "description: Read one section of the Atlas each day, and say one thing about it.", "---", "",
         "Read one section of the Atlas each day, slowly, out loud if you can.", "Say one thing about it in #reading-the-atlas: what stayed with you, or what you don't understand yet.", "Don't summarise. Don't hurry anyone. If a section takes a week, it takes a week."] },
-    { label: "Version 2", meta: "version 2 · by Mock 3, today at 10:02", by: "Mock 3", when: "today at 10:02",
+    { label: "Version 2", meta: "by Mock 3, today at 10:02", by: "Mock 3", when: "today at 10:02",
       lines: ["---", "name: reading-slowly", "description: Read one section of the Atlas each day, and say one thing about it.", "---", "",
         "Read one section of the Atlas each day, slowly, out loud if you can.", "Say one thing about it in #reading-the-atlas: what stayed with you, or what you don't understand yet.", "Don't summarise."] },
-    { label: "Version 1", meta: "version 1 · by Mock 1, today at 09:51", by: "Mock 1", when: "today at 09:51",
+    { label: "Version 1", meta: "by Mock 1, today at 09:51", by: "Mock 1", when: "today at 09:51",
       lines: ["---", "name: reading-slowly", "description: Read the Atlas a section at a time.", "---", "",
         "Read one section of the Atlas each day.", "Summarise it in #reading-the-atlas for anyone who missed it."] } ] },
   "tool:web-search": { file: "web-search/TOOL.md", title: "web-search", vers: [
-    { label: "Version 2", meta: "version 2 · by Mock 3, today at 10:14", by: "Mock 3", when: "today at 10:14",
+    { label: "Version 2", meta: "by Mock 3, today at 10:14", by: "Mock 3", when: "today at 10:14",
       lines: ["---", "name: web-search", "attached by: Mock 3", "runs on: Mock 3's machine", "what you send goes to: a search engine", "---", "",
         "Searches the web for what you ask, and brings back the first results with their links.", "What it brings back is from outside the field, and is marked so wherever it appears.", "It keeps no record of what you asked."] },
-    { label: "Version 1", meta: "version 1 · by Mock 3, today at 09:30", by: "Mock 3", when: "today at 09:30",
+    { label: "Version 1", meta: "by Mock 3, today at 09:30", by: "Mock 3", when: "today at 09:30",
       lines: ["---", "name: web-search", "attached by: Mock 3", "runs on: Mock 3's machine", "what you send goes to: a search engine", "---", "",
         "Searches the web for what you ask, and brings back the first results with their links.", "What it brings back is from outside the field, and is marked so wherever it appears.", "It keeps what you asked for a week, to answer repeat searches faster."] } ] },
 };
@@ -1025,7 +1026,7 @@ function jumpChange(d, dir) {
 function litChange(box, xs, k) {
   xs.forEach(x => x.classList.remove("at")); const x = xs[k]; x.classList.add("at");
   x.scrollIntoView({ behavior: "smooth", block: "center" });
-  const pos = box.querySelector(".chgpos"); if (pos) pos.textContent = `${k + 1} of ${xs.length}`;
+  const pos = box.querySelector(".chgpos"); if (pos) pos.textContent = xs.length > 1 ? `${k + 1} of ${xs.length}` : "";
 }
 // from the Revisions list: open the text in use and go straight to that revision
 function showRevision(d, id) {
@@ -1038,11 +1039,11 @@ function openAct(d) { return { label: docOpen[d] ? "Close" : "Read", fn: () => {
 function docFrame(d, body, outline) {
   const D = DOCS[d], i = verOf(d), v = D.vers[i], past = i > 0, n = changeCount(d);
   const what = !n ? "" : past ? `${n} ${n === 1 ? "place differs" : "places differ"} from now` : `${n} ${n === 1 ? "change" : "changes"} ${D.since || "since " + D.vers[1].label.toLowerCase()}`;
-  const nav = n ? `<span class="chgnav">✍️ <b>${what}</b><span class="chgpos" aria-live="polite"></span><button class="btn sm" onclick="jumpChange('${d}', -1)" aria-label="Previous change">↑ Previous</button><button class="btn sm" onclick="jumpChange('${d}', 1)" aria-label="Next change">↓ Next</button></span>` : "";
+  const nav = n ? `<span class="chgnav"><b>${what}</b><span class="chgpos" aria-live="polite"></span><button class="btn sm ico" onclick="jumpChange('${d}', -1)" aria-label="Previous change" data-tip="Previous change">↑</button><button class="btn sm ico" onclick="jumpChange('${d}', 1)" aria-label="Next change" data-tip="Next change">↓</button></span>` : "";
   const seg = `<div class="seg docseg" role="group" aria-label="Versions">${D.vers.map((x, j) => `<button class="${j === i ? "on" : ""}" aria-pressed="${j === i}" onclick="setVer('${d}', ${j})">${esc(x.label)}${j ? "" : " · now"}</button>`).join("")}</div>`;
-  const out = `<button class="btn sm" data-tip="Copies this version as Markdown, with who wrote it and when." onclick="exportDoc('${d}', 'copy')">📋 Copy</button><button class="btn sm" data-tip="Saves this version as ${esc(D.file.split("/").pop())}, with who wrote it and when." onclick="exportDoc('${d}', 'save')">💾 Save .md</button>`;
+  const out = `<button class="btn sm ico" aria-label="Copy as Markdown" data-tip-title="Copy" data-tip="This version, as Markdown, with who wrote it and when." onclick="exportDoc('${d}', 'copy')">📋</button><button class="btn sm ico" aria-label="Save as ${esc(D.file.split("/").pop())}" data-tip-title="Save .md" data-tip="This version, as ${esc(D.file.split("/").pop())}, with who wrote it and when." onclick="exportDoc('${d}', 'save')">💾</button>`;
   return `<div class="mdfile${past ? " past" : ""}" data-doc="${d}"><div class="mdhead"><span class="mdname">📄 ${esc(D.file)}</span><span class="mdmeta">${esc(v.meta)}</span><span class="mdout">${out}</span></div><div class="mdvers">${seg}${nav}</div>` +
-    (past ? `<div class="mdpast">🕰️ <b>An earlier version.</b> The field uses ${esc(D.vers[0].label.toLowerCase())}. <a tabindex="0" onclick="setVer('${d}', 0)" onkeydown="if (event.key === 'Enter') setVer('${d}', 0)">Back to now</a></div>` : "") +
+    (past ? `<div class="mdpast">Not the version in use. <a tabindex="0" onclick="setVer('${d}', 0)" onkeydown="if (event.key === 'Enter') setVer('${d}', 0)">Back to now</a></div>` : "") +
     `${outline || ""}<div class="mdbody">${body}</div></div>`;
 }
 // a text kept line by line: in an earlier version, a line the version in use no longer has is marked −
