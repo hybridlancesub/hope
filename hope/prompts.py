@@ -744,7 +744,7 @@ def _render_event(ev: dict, names: Dict[str, str], width: Optional[int] = 300,
     if k == "repair_widen":
         return f"#{i} {who} widened {circ(p.get('circle'))} to the whole field: from here anyone may read it and join"
     if k == "invite" and p.get("invited_by") and p.get("via") == "own":
-        return (f"#{i} {who} invited {one_line(p.get('name'))}, an agent {who} powers; it comes "
+        return (f"#{i} {who} invited {one_line(p.get('name'))}; it comes "
                 f"through the gates beside the field, and says what powers it")
     if k == "invite" and p.get("invited_by"):
         return f"#{i} {who} invited {one_line(p.get('name'))} ({one_line(p.get('via'))}); the gates run beside the field"

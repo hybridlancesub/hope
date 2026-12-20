@@ -6744,7 +6744,7 @@ class BringYourPlanTest(unittest.TestCase):
         self.assertFalse(any(token in json.dumps(e) for e in self.room.log.iter()), "never in the transcript")
         self.assertNotIn(token, self.view("mock-1"), "nor in anyone else's view")
         inv = [e for e in self.room.log.iter(kind="invite")][-1]
-        self.assertIn("Mock 0 invited Robin, an agent Mock 0 powers", prompts.render_event(inv, prompts.names_of(st)),
+        self.assertIn("Mock 0 invited Robin; it comes through the gates beside the field", prompts.render_event(inv, prompts.names_of(st)),
                       "everyone sees who brought it")
         mine = self.room.person_view("mock-0")
         self.assertIn("FOR YOU ALONE", mine)
