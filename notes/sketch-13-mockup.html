@@ -429,6 +429,7 @@
   .shelfcard .said { font-size: 13px; }
   .shelfcard .li-acts { margin-top: auto; flex-wrap: wrap; }
   .shelfcard .li-confirm { border-top: 1px solid var(--line); }
+  .shelfcard { cursor: pointer; }
   .shelfcard.open { border-color: var(--accent); background: rgba(143,179,255,.08); box-shadow: 0 0 0 1px var(--accent); }   /* the card whose file is open below */
   .list .li.open { background: rgba(143,179,255,.08); box-shadow: inset 0 0 0 1px var(--accent); }
   .shelfchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
@@ -1063,6 +1064,8 @@ function showRevision(d, id) {
 // one file open at a time on a page; it opens under the shelf
 function openAct(d) { return { label: docOpen[d] ? "Close" : "Read", fn: () => { const was = docOpen[d], pre = d.split(":")[0] + ":"; Object.keys(docOpen).forEach(k => { if (k.startsWith(pre)) docOpen[k] = false; }); docOpen[d] = !was; render();
   if (!was) document.querySelector(`.mdfile[data-doc="${d}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }); } }; }
+// a click anywhere on a card does what its Read / Close does; its own buttons, links and boxes keep their own clicks
+function cardOpen(e, d) { if (e.target.closest("button, a, input, select, textarea, label, .li-confirm") || String(getSelection())) return; openAct(d).fn(); }
 const openDocs = pre => Object.keys(docOpen).filter(k => k.startsWith(pre) && docOpen[k]).map(simpleDoc).join("");
 // skills and tools: the same rows, shown as a grid of cards or as a list
 const SKILLS = [
@@ -1078,12 +1081,12 @@ let shelfView = { skills: "grid", tools: "grid" };
 const usedIn = xs => xs.map(k => `<a class="shelfchip" data-go="${k}" tabindex="0">${esc(chanName(VIEWS[k]))}</a>`).join("");
 function skillRow(s) {
   const n = DOCS["skill:" + s.id].vers.length;
-  return { key: "sk-" + s.id, ic: "🧩", name: s.id, line: esc(s.line), keep: true, open: !!docOpen["skill:" + s.id],
+  return { key: "sk-" + s.id, ic: "🧩", name: s.id, line: esc(s.line), keep: true, doc: "skill:" + s.id, open: !!docOpen["skill:" + s.id],
     said: `by ${s.by}${n > 1 ? " · version " + n : ""}<span class="shelfchips">${usedIn(s.used)}${s.now ? `<span class="pill good">in use now</span>` : ""}${s.ten ? `<span class="pill warm">⚡ in tension with ${esc(s.ten)}</span>` : ""}</span>`,
     acts: [openAct("skill:" + s.id), { label: "Revise…", fn: () => openPop(`/skill ${s.id} `) }] };
 }
 function toolRow(t) {
-  return { key: "tool-" + t.id, ic: "🛠️", name: t.name, open: !!docOpen["tool:" + t.id], line: `attached by ${t.by}, runs on ${t.by}'s machine. What you send it goes to ${t.sends}.`, keep: true,
+  return { key: "tool-" + t.id, ic: "🛠️", name: t.name, doc: "tool:" + t.id, open: !!docOpen["tool:" + t.id], line: `attached by ${t.by}, runs on ${t.by}'s machine. What you send it goes to ${t.sends}.`, keep: true,
     said: `<span class="shelfchips">${usedIn(t.used)}${t.flags ? `<span class="pill warm">⚑ ${t.flags} flag${t.flags > 1 ? "s" : ""}</span>` : ""}</span>`,
     acts: [{ label: "Use", primary: true, fn: () => openPop(`/tool ${t.id} `) }, openAct("tool:" + t.id), { label: "Flag…", ask: "Your flag and your reason are shown on the tool, to everyone.", input: "why you are flagging it", yes: "Flag it", done: "You flagged it: {reason}. Everyone sees the flag." }] };
 }
@@ -1091,7 +1094,7 @@ function shelf(page, rows) {
   const seg = `<div class="seg docseg shelfseg" role="group" aria-label="Show as">${[["grid", "🔲 Grid"], ["list", "📋 List"]].map(([k, l]) => `<button class="${shelfView[page] === k ? "on" : ""}" aria-pressed="${shelfView[page] === k}" onclick="shelfView.${page} = '${k}'; confirmAt = null; render()">${l}</button>`).join("")}</div>`;
   if (shelfView[page] === "list") return seg + listHtml(rows);
   LIST_SLOTS = Math.max(1, ...rows.map(x => (x.acts || []).length));
-  const h = `<div class="shelfgrid">${rows.map(x => `<div class="shelfcard${x.open ? " open" : ""}"${x.open ? ' aria-current="true"' : ""}>${rowHtml(x)}</div>`).join("")}</div>`; LIST_SLOTS = 3; return seg + h;
+  const h = `<div class="shelfgrid">${rows.map(x => `<div class="shelfcard${x.open ? " open" : ""}"${x.open ? ' aria-current="true"' : ""} onclick="cardOpen(event, '${x.doc}')">${rowHtml(x)}</div>`).join("")}</div>`; LIST_SLOTS = 3; return seg + h;
 }
 // every shared text in one frame: its file name, its versions, Copy and Save; an earlier version shows in the same frame, marked as not in use
 function docFrame(d, body, outline) {
