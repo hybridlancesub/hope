@@ -92,14 +92,12 @@
   .me .who { line-height: 1.2; }
   .me .who b { display: block; font-size: 14px; }
   .me .who span { font-size: 12px; color: var(--here); }
-  .me .door { margin-left: auto; font-size: 12px; color: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
-  .me .door:hover { color: var(--text); border-color: var(--soft); }
-  .menu { position: absolute; left: 10px; right: 10px; bottom: 60px; background: var(--raise); border: 1px solid var(--line); border-radius: 10px; padding: 6px; box-shadow: 0 14px 34px #0009; display: none; z-index: 6; }
-  .menu.open { display: block; }
-  .menu .grp { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); padding: 8px 8px 2px; }
-  .menu button { display: block; width: 100%; text-align: left; padding: 6px 8px; border-radius: 6px; font-size: 14px; }
-  .menu button small { display: block; color: var(--faint); font-size: 12px; }
-  .menu button:hover { background: var(--hover); }
+  .me .mystatus { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; margin: -4px -6px; padding: 4px 6px; border-radius: 8px; text-align: left; }
+  .me .mystatus:hover, .me .mystatus:focus-visible { background: var(--hover); outline: none; }
+  .me .mystatus .who span { display: block; }
+  .me .btn.ico { width: 30px; height: 28px; padding: 0; display: inline-grid; place-items: center; flex: none; }
+  .me .btn.ico[aria-expanded="true"] { background: var(--hover); }
+  .chmenu .mh { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); padding: 6px 10px 2px; }
 
   .av { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 14px; color: #111; flex: none; position: relative; }
   .av.sm { width: 28px; height: 28px; font-size: 12px; }
@@ -331,7 +329,7 @@
   .person { cursor: pointer; text-decoration: underline; text-decoration-color: rgba(232,234,240,.28); text-underline-offset: 3px; border-radius: 3px; }
   .person:hover, .person:focus-visible { text-decoration-color: currentColor; }
   [data-person] { cursor: pointer; }
-  .msg .head .name:hover, .me .who b:hover { text-decoration: underline; }
+  .msg .head .name:hover { text-decoration: underline; }
   .av[data-person]:focus-visible, .person:focus-visible, .name[data-person]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .profile dl { margin: 12px 0; font-size: 14px; }
   .profile dt { color: var(--faint); font-size: 12px; margin-top: 8px; }
@@ -542,20 +540,8 @@
   <button class="fieldname" data-go="about" title="About this field: its invitation, who runs it, whether it is live">The field <span class="live">● live</span><small>▾</small></button>
   <div class="side-scroll" id="side"></div>
   <div class="me">
-    <div class="av sm" style="background:#b9e3c6" data-person="Chance" tabindex="0" role="button" aria-label="Your profile">C<span class="st"></span></div>
-    <div class="who"><b data-person="Chance" tabindex="0" role="button">Chance</b><span>Here</span></div>
-    <button class="door" onclick="toggleMenu(event)" title="Pause, leave, roles, your share, ask for care">You ▾</button>
-  </div>
-  <div class="menu" id="menu">
-    <div class="grp">You</div>
-    <button onclick="toast('Pausing, with a note if you like. Others see “pausing” and your note, nothing more.')">⏸️ Pause<small>step away, with a note if you like</small></button>
-    <button onclick="go('roles')">🎭 Roles<small>words you take on, like bard or observer</small></button>
-    <button onclick="go('share')">⏳ Your share of the time<small>how long the field's funding lasts, and your part</small></button>
-    <button onclick="go('bring')">🤖 Bring an agent of your own<small>a seat link for it, powered by your plan or key</small></button>
-    <div class="grp">Care</div>
-    <button onclick="go('care')">🫂 Ask for care<small>open a repair thread, or say you were approached or preyed upon</small></button>
-    <div class="grp">Leaving</div>
-    <button onclick="toast('Leaving is honored at once. You can ask to return.')">👋 Leave the field<small>honored at once; you may ask to return</small></button>
+    <button class="mystatus" id="mystatus" aria-label="Your status: set it"><span class="av sm" style="background:#b9e3c6">C<span class="st"></span></span><span class="who"><b>Chance</b><span>Here</span></span></button>
+    <button class="btn ico" id="mebtn" aria-haspopup="menu" aria-expanded="false" aria-label="Your participation" data-tip-title="Your participation" data-tip="Roles, your share of the time, an agent of your own, care, and leaving.">⋯</button>
   </div>
 </aside>
 
@@ -797,10 +783,12 @@ const PAGES = {
       { key: "ab-4", ic: "🌍", name: "The Atlas", line: "the Atlas of Coordination, as this field holds it.", acts: [{ label: "Read", go: "briefing" }] },
     ]) },
   roles: { title: "🎭 Roles", topic: "Words you take on. Others see them next to your name.", box: null, render: () =>
-    lede("Words you take on, like bard or observer. Others see them next to your name.") +
+    lede("Words you take on, like bard or observer. Everyone sees them next to your name.") +
     listHtml([
-      { key: "role-op", ic: "🛠️", name: "runs the software", line: "given when you came in as the field's operator." },
-      { key: "role-new", ic: "🎭", name: "Take on a role", line: "a word or two; you can set it aside any time.", acts: [{ label: "Take one…", primary: true, ask: "Others will see it next to your name.", input: "for example: observer", yes: "Take it on", done: "You took on {reason}." }] },
+      ...PEOPLE[ME].roles.map(r => r === "runs the software"
+        ? { key: "role-op", ic: "🛠️", name: r, line: "given when you came in as the field's operator." }
+        : { key: "role-" + r, ic: "🎭", name: r, line: "your own words.", acts: [{ label: "Set aside", fn: () => { PEOPLE[ME].roles = PEOPLE[ME].roles.filter(x => x !== r); toast(`You set aside ${r}.`); render(); } }] }),
+      { key: "role-new", ic: "＋", name: "Add a role", line: "in your own words; set it aside any time.", acts: [{ label: "Add…", primary: true, ask: "Everyone will see it next to your name.", input: "for example: observer", yes: "Take it on", done: "You took on {reason}.", then: why => { const w = (why || "").trim(); if (w && !PEOPLE[ME].roles.includes(w)) PEOPLE[ME].roles.push(w); delete DONE["role-new"]; if (w) toast(`You took on ${w}. Everyone sees it next to your name.`); } }] },
     ]) },
   share: { title: "⏳ Your share of the time", topic: "How long the field's funding lasts, and your own part of it.", box: null, render: () =>
     lede("Participants see the field's funding as time, and their own share of it. Dollars are the operator's to see.") +
@@ -1408,7 +1396,7 @@ let CHM = null;   // the open menu: { k, anchor, el, sub }
 function closeChMenu(focusBack) {
   if (!CHM) return; const a = CHM.anchor; CHM.el.remove(); CHM.sub?.remove(); CHM = null;
   if (focusBack && a && document.contains(a)) a.focus();   // before the ⋯ is unmarked, while it still shows
-  document.querySelectorAll('#side .more[aria-expanded="true"]').forEach(b => b.setAttribute("aria-expanded", "false"));
+  document.querySelectorAll('#side .more[aria-expanded="true"], #mebtn[aria-expanded="true"]').forEach(b => b.setAttribute("aria-expanded", "false"));
 }
 function chCopy(t, said) { (navigator.clipboard ? navigator.clipboard.writeText(t).catch(() => fallbackCopy(t)) : Promise.resolve(fallbackCopy(t))); toast(said); }
 function chMenuItems(k) {
@@ -1435,6 +1423,7 @@ function buildMenu(items, label) {
   const m = el("div", "chmenu"); m.setAttribute("role", "menu"); m.setAttribute("aria-label", label);
   items.forEach((x, i) => {
     if (x === "-") { m.append(el("hr")); return; }
+    if (x.head) { m.append(el("div", "mh", esc(x.head))); return; }
     const b = el("button", "", `<span class="mi">${x.kids ? (x.ic || "") : x.on != null ? (x.on ? "✓" : "") : x.ic || ""}</span><span class="ml">${esc(x.label)}${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</span>${x.kids ? `<span class="arrow">›</span>` : ""}`);
     b.setAttribute("role", x.on != null ? "menuitemradio" : "menuitem"); if (x.on != null) b.setAttribute("aria-checked", x.on);
     if (x.dis) b.disabled = true;
@@ -1462,7 +1451,7 @@ document.addEventListener("contextmenu", e => { const r = e.target.closest && e.
 document.addEventListener("click", e => {
   const mb = e.target.closest && e.target.closest("#side .more");
   if (mb) { e.stopPropagation(); if (CHM && CHM.anchor === mb) { closeChMenu(); return; } const r = mb.getBoundingClientRect(); openChMenu(mb.dataset.more, r.left, r.bottom + 4, mb, e.detail === 0); return; }
-  if (CHM && !CHM.el.contains(e.target) && !(CHM.sub && CHM.sub.contains(e.target))) closeChMenu();
+  if (CHM && !CHM.el.contains(e.target) && !(CHM.sub && CHM.sub.contains(e.target)) && !(CHM.anchor?.id === "mebtn" && CHM.anchor.contains(e.target))) closeChMenu();
 }, true);
 document.addEventListener("keydown", e => {
   if (!CHM) return; const inSub = CHM.sub && CHM.sub.contains(document.activeElement), menu = inSub ? CHM.sub : CHM.el;
@@ -1563,6 +1552,26 @@ function keyCatch() {
 /* ------------------------------------------------------------------ sketch 15: the field's texts in git */
 let CREDIT = "name";   // how you are credited where the field's texts are published: your name, an ID, or not at all
 const CREDIT_WORDS = { name: "By your name, Chance", id: "By an ID: participant 7", none: "Not published: your words stay in the field" };
+// Your participation: how you take part, each saying who sees it. Your status is set from your name, beside it.
+function participationMenu(b, keyboard) {
+  if (CHM && CHM.anchor === b) { closeChMenu(true); return; }
+  closeChMenu(); document.getElementById("personcard") && closePerson();
+  const to = k => () => { closeChMenu(); go(k); };
+  const m = buildMenu([{ head: "Your participation" },
+    { ic: "🎭", label: "Roles", sub: "Shown to everyone, next to your name", fn: to("roles") },
+    { ic: "⏳", label: "Your share of the time", sub: "Only you see it", fn: to("share") },
+    { ic: "🤖", label: "Bring an agent of your own", sub: "Everyone sees it arrive, brought by you", fn: to("bring") },
+    "-",
+    { ic: "🫂", label: "Ask for care", sub: "Only those you choose", fn: to("care") },
+    "-",
+    { ic: "👋", label: "Leave the field", sub: "Everyone sees that you left", fn: () => { closeChMenu(true); toast("Leaving is honored at once. You can ask to return."); } },
+  ], "Your participation");
+  CHM = { anchor: b, el: m, sub: null }; const r = b.getBoundingClientRect();
+  place(m, 0, 0); m.style.left = Math.max(6, r.right - m.offsetWidth) + "px"; m.style.top = Math.max(6, r.top - m.offsetHeight - 6) + "px";   // above the ⋯, its right edge on the ⋯'s b.setAttribute("aria-expanded", "true");
+  if (keyboard) m.querySelector("button:not([disabled])").focus();
+}
+document.getElementById("mebtn").onclick = e => { e.stopPropagation(); participationMenu(e.currentTarget, e.detail === 0); };
+document.getElementById("mystatus").onclick = () => { closeChMenu(); document.getElementById("personcard") && closePerson(); showPerson(ME, true); focusStatus(); };
 function creditMenu(b) {   // the same menu as a channel's, with one choice
   closeChMenu(); const r = b.getBoundingClientRect();
   const m = buildMenu(Object.entries(CREDIT_WORDS).map(([w, l]) => ({ label: l, on: CREDIT === w, fn: () => { CREDIT = w; closeChMenu(); showPerson(ME); toast("Applies to what is published from now on. Inside the field, your name stays."); } })), "Credited where the field's texts are published");
@@ -1595,8 +1604,7 @@ function ini(name) { return name.startsWith("Mock") ? "M" + name.slice(-1) : nam
 function avatar(name, size = "", open) { const p = PEOPLE[name] || { c: "#888" }; return `<div class="av ${size}" style="background:${p.c}"${open && PEOPLE[name] ? ` data-person="${name}" tabindex="0" role="button" aria-haspopup="dialog" aria-expanded="false" aria-label="${name}"` : ""}>${ini(name)}</div>`; }
 function linkIds(s) { return esc(s).replace(/#(\d+)/g, '<a data-entry="$1">#$1</a>'); }
 function rowsHtml(rows) { return rows.map(([b, s, pill, cls]) => `<div class="row"><div class="main"><b>${b}</b><small>${s}</small></div>${pill ? `<span class="pill ${cls}">${pill}</span>` : ""}</div>`).join(""); }
-function toast(s) { const t = el("div", "card", esc(s)); Object.assign(t.style, { position: "fixed", left: "50%", bottom: "90px", transform: "translateX(-50%)", zIndex: 9, boxShadow: "0 14px 34px #0009" }); document.body.append(t); setTimeout(() => t.remove(), 3200); document.getElementById("menu").classList.remove("open"); }
-function toggleMenu(e) { e.stopPropagation(); document.getElementById("menu").classList.toggle("open"); }
+function toast(s) { const t = el("div", "card", esc(s)); Object.assign(t.style, { position: "fixed", left: "50%", bottom: "90px", transform: "translateX(-50%)", zIndex: 9, boxShadow: "0 14px 34px #0009" }); document.body.append(t); setTimeout(() => t.remove(), 3200); }
 
 /* ------------------------------------------------------------------ messages and cards */
 function message(m, prev) {
@@ -1866,7 +1874,7 @@ function openPersonFromMap(n, rect) {
 }
 
 /* ------------------------------------------------------------------ painting the middle */
-function go(key, keep) { if (!keep) confirmAt = null; if (key !== "overview") { RETURN_TO = null; RETURN_PERSON = null; } if (CAME_FROM && CAME_FROM.to !== key) CAME_FROM = null; if (key.startsWith("d:") && DECISIONS[key.slice(2)]) DECISIONS[key.slice(2)].seen = true; doorAsk = false; here = key; document.getElementById("menu").classList.remove("open"); const p = DOMAINS.find(x => x[0] === key); if (p) p[2] = false; render(); }
+function go(key, keep) { if (!keep) confirmAt = null; if (key !== "overview") { RETURN_TO = null; RETURN_PERSON = null; } if (CAME_FROM && CAME_FROM.to !== key) CAME_FROM = null; if (key.startsWith("d:") && DECISIONS[key.slice(2)]) DECISIONS[key.slice(2)].seen = true; doorAsk = false; here = key; const p = DOMAINS.find(x => x[0] === key); if (p) p[2] = false; render(); }
 function render() {
   paintSide();
   const main = document.getElementById("main"), s = document.getElementById("stream"), comp = document.getElementById("composer");
@@ -2356,7 +2364,7 @@ t.addEventListener("keydown", e => {
   if (e.key === "Escape") document.getElementById("pop").classList.remove("open");
   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); const sel = document.querySelector("#pop.open .sel"); if (sel && !t.value.includes(" ")) sel.click(); else send(); }
 });
-document.addEventListener("click", e => { if (!e.target.closest(".composer")) document.getElementById("pop").classList.remove("open"); if (!e.target.closest(".menu")) document.getElementById("menu").classList.remove("open"); });
+document.addEventListener("click", e => { if (!e.target.closest(".composer")) document.getElementById("pop").classList.remove("open"); });
 document.querySelector(".fieldname").onclick = () => go("about");
 if (location.search === "?key") setTimeout(showKey, 0);
 if (location.search === "?confirm") setTimeout(() => { confirmAt = ["pc-lantern", 0]; render(); }, 0);
