@@ -276,7 +276,7 @@
       <div class="keypop" id="legend" role="dialog" aria-label="Key"></div>
       <div class="mapctl">
         <span id="zoomctl" class="seg"><button id="zout" aria-label="Zoom out" title="Zoom out">−</button><button id="zin" aria-label="Zoom in" title="Zoom in">+</button><button id="zfit" aria-label="Fit the whole field" title="Fit the whole field">⤢</button></span>
-        <button class="ctl" id="effbtn" aria-pressed="false" hidden>🧭 Efforts</button>
+        <button class="ctl" id="effbtn" aria-pressed="true" hidden>🧭 Efforts</button>
         <button class="ctl" id="flowbtn" aria-pressed="false">〰 Flow</button>
         <button class="ctl" id="pause" aria-pressed="false">⏸ Pause</button>
       </div>
@@ -292,7 +292,7 @@ let TUCKED = false, FOCUS = false, LATELY_ALL = false, EVERYONE = false, RENDERE
     LENS = "pulse", GT = null, RP = 0, AROUND = 0;   // AROUND: in Connections, how many steps around the chosen thing stay lit (0: the whole field)
       // the lens (pulse, links, growth); in Growth, the moment shown (minutes since the field began; null: now) and the replay running
 const P = id => PEOPLE[id] || { name: id, ini: id.slice(0, 2) };
-let EFFORTS = false;   // efforts (domains nested in a domain) drawn round their parent: off unless switched on
+let EFFORTS = true;   // efforts (domains nested in a domain) drawn beside their parent: on unless switched off
 const EFF_NAMES = 1.5, EFF_KIDS = 2.5;   // zooms past which effort names, and the efforts inside efforts, show
 let WHO = null, WHO_OUT = null;   // a participant who shares where they take part, and what they leave out (null: their private circles)
 const whoAll = id => S.circles.filter(c => c.members.includes(id));

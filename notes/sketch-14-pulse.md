@@ -310,7 +310,7 @@ held thing was chosen in turn in the app, today and big samples, and none moved 
 
 ## Efforts on the map (2026-12-20)
 
-Behind a switch, 🧭 Efforts, beside Flow and Pause; off unless turned on, and shown only in a
+Behind a switch, 🧭 Efforts, beside Flow and Pause; on unless turned off (2026-12-20), and shown only in a
 field that has efforts. Zoomed out, a domain with efforts shows a count, 🧭 3, which zooms in
 when chosen. Zoomed in (past 1.5×), the count becomes an indented list beside the domain, the
 same tree as the sidebar's: a ring with a lit centre for active, the ring alone for quiet, a
