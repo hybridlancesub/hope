@@ -370,4 +370,21 @@ Waiting on conversations
   - Whether a plan-powered seat may be woken by the field (sketch 10). The questions to OpenAI and
     Anthropic are drafted there, and are sent only on the author's yes.
 
+
+Later: stable IDs for domains (noted 2026-12-19)
+------------------------------------------------
+  - Entries, participants and circles already have stable IDs: every entry is numbered (#74),
+    never reused or edited; a participant's ID is separate from their name; circles are numbered.
+  - Domains do not. "Writing under a new name begins one", so a domain is known by its name
+    ("d:reading-the-atlas"). Renaming or moving one would break every follow, link and reply that
+    points at it. Skills and tools share the gap: they live in domains named after them.
+  - The change: a domain's ID is the number of the entry that began it, and its name becomes a
+    label that can change. Follows, links, wake choices and the tree store the ID. Spellings of one
+    name still meet in one domain, as now.
+  - It makes possible what the channel menu in sketch 13 shows: Copy ID, renaming, and moving a
+    domain (moving changes it for everyone, so the field would decide it).
+  - Needs the author's word before building: it changes how hope stores domains and what DESIGN
+    says about them. Built with tests named as promises, including that old fields' names still
+    resolve to the same domains.
+
 SPDX-License-Identifier: CC-BY-SA-4.0
