@@ -42,6 +42,11 @@
 
   /* a channel's menu: right-click a domain or circle in the sidebar, or its ⋯ (which also works from the keyboard and on touch) */
   .chrow { position: relative; }
+  .chrow > .item, .rows > .item.add, .rows > .item.mutefold { padding-left: 24px; } .chrow > .item.nested { padding-left: 42px; } .chrow > .item.nested.deep { padding-left: 58px; }
+  .chrow > .item.nested::before { left: 34px; }
+  .chrow .fold { position: absolute; left: 5px; top: 50%; transform: translateY(-50%); width: 18px; height: 22px; display: grid; place-items: center; border: 0; border-radius: 4px; background: none; color: var(--soft); font-size: 13px; cursor: pointer; }
+  .chrow .fold.n1 { left: 23px; } .chrow .fold.n2 { left: 39px; }
+  .chrow .fold:hover { color: var(--text); background: var(--hover); }
   .chrow .more { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: none; width: 26px; height: 24px; place-items: center; border-radius: 5px; color: var(--text); background: #343846; font-size: 15px; line-height: 1; }
   .chrow:hover .more, .chrow:focus-within .more, .chrow .more[aria-expanded="true"] { display: grid; }
   /* while the ⋯ shows, what sits at the row's right (its state, a count, the muted mark) steps out of its way */
@@ -1422,7 +1427,8 @@ const OP = {
 /* ------------------------------------------------------------------ the sidebar */
 let here = "hello", right = "people", peopleAway = false;
 function sideItem(go, ico, label, extra = "", cls = "") { return `<button class="item ${cls}" data-go="${go}"><span class="ico">${ico}</span>${label}${extra}</button>`; }
-function section(name, rows, cls = "", note = "") { return `<div class="section ${cls}"><button class="section-head" onclick="this.parentNode.classList.toggle('closed')"><span class="chev">▾</span>${name}${note ? `<span class="note">${note}</span>` : ""}</button><div class="rows">${rows}</div></div>`; }
+const SECFOLD = {}, SIDEFOLD = {};   // folded sections, and folded domains: only you see them folded, and they stay so
+function section(name, rows, cls = "", note = "") { const id = name.replace(/[^\w]+/g, ""); return `<div class="section ${cls}${SECFOLD[id] ? " closed" : ""}"><button class="section-head" aria-expanded="${!SECFOLD[id]}" onclick="SECFOLD['${id}'] = this.parentNode.classList.toggle('closed'); this.setAttribute('aria-expanded', !SECFOLD['${id}'])"><span class="chev">▾</span>${name}${note ? `<span class="note">${note}</span>` : ""}</button><div class="rows">${rows}</div></div>`; }
 function asksOpen() { return Object.values(VIEWS).flatMap(v => v.msgs.filter(m => m.ask && !m.ask.done)).length + Object.values(DECISIONS).filter(d => d.status === "open" && !d.seen).length; }
 function paintSide() {
   const n = asksOpen(), d = DECISIONS, favs = [...DOMAINS, ...CIRCLES].map(x => x[0]).filter(k => chState(k).fav);
@@ -1458,20 +1464,25 @@ const MUTES = { "1h": "for 1 hour", "8h": "for 8 hours", "1d": "for a day", on: 
 const CH_ID = { hello: "domain/12", atlas: "domain/78", "atlas-6": "domain/80", garden: "circle/1", stillness: "circle/2", workbench: "circle/3" };
 const MUTEFOLD = {};
 const isDomain = k => DOMAINS.some(d => d[0] === k);
-function chanItem(k, inList) {
+function chanItem(k, inList, kids = 0) {
   const st = chState(k), d = DOMAINS.find(x => x[0] === k), c = CIRCLES.find(x => x[0] === k), muted = !!st.mute;
   const ask = c && c[3] && !VIEWS[k].msgs[0].ask?.done;   // an ask of you shows even when muted
   const par = d && d[1].includes(" / ") ? (EFF[k]?.parent || PARENT[k] || "atlas") : null, nested = !!par && inList.includes(par);   // indented only under its parent; elsewhere it carries its full name
   const label = d ? (nested ? d[1].split(" / ").pop() : d[1]) : c[1], depth = d ? d[1].split(" / ").length - 1 : 0;
   const rest = EFF[k] && effState(EFF[k])[0] !== "active" ? effState(EFF[k])[0] : "";   // a quiet or resting effort stays in its place, greyed, with its state in words
   const cls = [(!muted && (d ? d[2] : ask)) ? "unread" : "", muted ? "muted" : "", nested ? "nested" : "", nested && depth > 1 ? "deep" : "", rest ? "dormant" : ""].join(" ");
-  const extra = ask ? `<span class="badge">${c[3]}</span>` : muted ? `<span class="mute-ic" aria-label="muted">🔕</span>` : rest ? `<span class="sub">${rest}</span>` : "";
-  return `<div class="chrow" data-ch="${k}">${sideItem(k, d ? "#" : c[2] ? "🔒" : "⭕", label, extra, cls)}<button class="more" data-more="${k}" aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(chanName(VIEWS[k]))}">⋯</button></div>`;
+  const folded = kids && SIDEFOLD[k];
+  const extra = ask ? `<span class="badge">${c[3]}</span>` : muted ? `<span class="mute-ic" aria-label="muted">🔕</span>` : folded ? `<span class="sub">${kids} inside</span>` : rest ? `<span class="sub">${rest}</span>` : "";
+  const fold = kids ? `<button class="fold${nested ? (depth > 1 ? " n2" : " n1") : ""}" data-fold="${k}" aria-expanded="${!folded}" aria-label="${folded ? "Unfold" : "Fold"} the ${kids} domain${kids > 1 ? "s" : ""} inside ${esc(chanName(VIEWS[k]))}">${folded ? "▸" : "▾"}</button>` : "";
+  return `<div class="chrow" data-ch="${k}">${sideItem(k, d ? "#" : c[2] ? "🔒" : "⭕", label, extra, cls)}${fold}<button class="more" data-more="${k}" aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(chanName(VIEWS[k]))}">⋯</button></div>`;
 }
 function chanList(sec, keys) {   // muted ones fold away at the bottom of their section
   const asks = k => { const c = CIRCLES.find(x => x[0] === k); return !!(c && c[3] && !VIEWS[k].msgs[0].ask?.done); };   // what waits on you never folds away
   const live = keys.filter(k => !chState(k).mute || asks(k)), muted = keys.filter(k => !live.includes(k));
-  return live.map(k => chanItem(k, live)).join("") + (muted.length ? `<button class="item mutefold" aria-expanded="${!!MUTEFOLD[sec]}" onclick="MUTEFOLD['${sec}'] = !MUTEFOLD['${sec}']; paintSide()"><span class="ico">${MUTEFOLD[sec] ? "▾" : "▸"}</span>🔕 Muted · ${muted.length}</button>` + (MUTEFOLD[sec] ? muted.map(k => chanItem(k, muted)).join("") : "") : "");
+  const pathOf = k => (DOMAINS.find(d => d[0] === k) || [])[1], inside = k => { const p = pathOf(k); return p ? live.filter(q => (pathOf(q) || "").startsWith(p + " / ")) : []; };
+  let hid = new Set(live.filter(k => SIDEFOLD[k]).flatMap(inside));
+  if (hid.has(here)) { live.filter(k => SIDEFOLD[k] && inside(k).includes(here)).forEach(k => delete SIDEFOLD[k]); hid = new Set(live.filter(k => SIDEFOLD[k]).flatMap(inside)); }   // where you are always shows
+  return live.filter(k => !hid.has(k)).map(k => chanItem(k, live, inside(k).length)).join("") + (muted.length ? `<button class="item mutefold" aria-expanded="${!!MUTEFOLD[sec]}" onclick="MUTEFOLD['${sec}'] = !MUTEFOLD['${sec}']; paintSide()"><span class="ico">${MUTEFOLD[sec] ? "▾" : "▸"}</span>🔕 Muted · ${muted.length}</button>` + (MUTEFOLD[sec] ? muted.map(k => chanItem(k, muted)).join("") : "") : "");
 }
 let CHM = null;   // the open menu: { k, anchor, el, sub }
 function closeChMenu(focusBack) {
@@ -1541,6 +1552,8 @@ function openChMenu(k, x, y, anchor, keyboard) {
 }
 document.addEventListener("contextmenu", e => { const r = e.target.closest && e.target.closest("#side .chrow"); if (!r) return; e.preventDefault(); openChMenu(r.dataset.ch, e.clientX, e.clientY, r.querySelector(".item")); });
 document.addEventListener("click", e => {
+  const fb = e.target.closest && e.target.closest("#side [data-fold]");
+  if (fb) { const k = fb.dataset.fold; SIDEFOLD[k] = !SIDEFOLD[k]; paintSide(); document.querySelector(`#side [data-fold="${k}"]`)?.focus(); return; }
   const mb = e.target.closest && e.target.closest("#side .more");
   if (mb) { e.stopPropagation(); if (CHM && CHM.anchor === mb) { closeChMenu(); return; } const r = mb.getBoundingClientRect(); openChMenu(mb.dataset.more, r.left, r.bottom + 4, mb, e.detail === 0); return; }
   if (CHM && !CHM.el.contains(e.target) && !(CHM.sub && CHM.sub.contains(e.target)) && !(CHM.anchor?.id === "mebtn" && CHM.anchor.contains(e.target))) closeChMenu();
@@ -2574,6 +2587,7 @@ function showKey() {
       row(big("🔒"), "A private circle", "Only its members read it."),
       row(big("⭕"), "An open circle", "Anyone reads it; its members speak in it."),
       row(`<span style="display:inline-flex;align-items:center;gap:6px;border-left:1px solid var(--line);padding-left:8px;color:var(--soft)"># <span>glossary</span></span>`, "An effort", "A domain inside a domain, indented beneath it, with a faint line down from it."),
+      row(`<span style="color:var(--faint);font-size:12px">▾ ▸</span>`, "Fold a domain", "Folds away the domains nested in it; “4 inside” says how many. Sections fold the same way. Only you see them folded."),
       row(`<span style="color:var(--faint)"># resting</span>`, "Greyed, with a word", "An effort that is quiet or resting. Its state is written beside it, and it stays in its place."),
       row(`<span class="secret" style="cursor:default">🔐 NAME <span class="bar">████</span></span>`, "A secret", "Always behind a spoiler. Who may see it is its provider's choice; anyone may ask. Never shown to a model."),
       row(big("⋯"), "A menu", "Right-click a domain, circle or decision, or use its ⋯: favourite a channel, choose what reaches you, mute it, mark something read, copy its link or ID."),
