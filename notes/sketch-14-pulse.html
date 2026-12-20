@@ -169,7 +169,12 @@
   .help { fill: none; stroke: var(--need); stroke-width: 2; stroke-dasharray: 6 5; }
   .poollbl { fill: var(--energy); font-size: 15px; font-weight: 700; }
   .mapnote { position: absolute; left: 12px; bottom: 10px; right: 12px; font-size: 12.5px; color: var(--faint); pointer-events: none; }
-  .fold { border-style: dashed; color: var(--soft); display: grid; place-items: center; text-align: center; }
+  .foldbar { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; background: none; border: 0; border-top: 1px solid var(--line); margin-top: 4px; padding: 12px 4px 4px; color: var(--soft); font: inherit; text-align: left; cursor: pointer; border-radius: 0; }
+  .foldbar:hover .fh, .foldbar:focus-visible .fh { color: var(--text); }
+  .foldbar:focus-visible { outline: 2px solid #6d8cff; outline-offset: 2px; }
+  .foldbar .arr { width: 12px; color: var(--faint); }
+  .foldbar .fh { font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
+  .foldbar .fnames { font-size: 13px; color: var(--faint); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   /* a circle's panel, only when a circle is chosen */
   .drawer { position: absolute; right: 0; top: var(--headh, 0px); bottom: 0; width: 360px; z-index: 4; box-shadow: -10px 0 30px #0008; border-left: 1px solid var(--line); background: var(--side); transition: transform .28s ease, box-shadow .28s; }
@@ -650,8 +655,9 @@ function render() {
       <div class="chips">${chips.join("")}</div></button>`;
   };
   document.getElementById("grid").innerHTML = active.map(tile).join("") +
-    (quiet.length ? (FOLD_OPEN ? quiet.map(tile).join("") + `<button class="tile fold" data-fold="0">Fold the ${quiet.length} quiet ones away</button>`
-      : `<button class="tile fold" data-fold="1">💤 ${quiet.length} quiet ${quiet.length > 1 ? "ones" : "one"} ${winWord()}<br><span class="note">${quiet.slice(0, 6).map(q => "#" + esc(q.c.name) + (q.c.care ? " 🫶" : "")).join(" · ")}${quiet.length > 6 ? " …" : ""}</span>Show them</button>`) : "");
+    // the quiet ones: a section that opens and closes, like the sidebar's, spanning the whole row, never a card of its own
+    (quiet.length ? `<button class="foldbar" data-fold="${FOLD_OPEN ? 0 : 1}" aria-expanded="${FOLD_OPEN}"><span class="arr">${FOLD_OPEN ? "▾" : "▸"}</span><span class="fh">💤 Quiet ${winWord()} · ${quiet.length}</span>${FOLD_OPEN ? "" : `<span class="fnames">${quiet.slice(0, 6).map(q => "#" + esc(q.c.name) + (q.c.care ? " 🫶" : "")).join(" · ")}${quiet.length > 6 ? " …" : ""}</span>`}</button>` +
+      (FOLD_OPEN ? quiet.map(tile).join("") : "") : "");
 
   document.getElementById("view").innerHTML = [["map", "🖼️ Drawn"], ["desk", "📋 Listed"]].map(([k, w]) => `<button aria-pressed="${k === VIEW}" data-view="${k}">${w}</button>`).join("");
   document.getElementById("lens").innerHTML = LENSES.map(([k, w, t]) => `<button aria-pressed="${k === LENS}" data-lens="${k}" title="${t}">${w}</button>`).join("");

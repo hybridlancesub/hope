@@ -293,3 +293,7 @@ group with all three.
 In a domain's or circle's panel, everything it names under Using (skills, Atlas pages, tools) and Decisions in practice here is a link; so is the other side of a tension in a held thing's panel. In the app, a link opens that very thing: the skill's SKILL.md or the tool's TOOL.md open in their page, an Atlas page opens at its section, a decision at its page, with "← Map" to come back to the circle you were on. On the map by itself, the link chooses that thing in Connections. The app's 🗺️ Map button, beside 🎨 Key, now appears on the Skills, Tools and Atlas pages too: it opens Connections with that skill, tool or the Atlas chosen, and the map's back button is named for it ("← reading-slowly").
 
 In the app, the participants listed under "In it" are links too: a name opens that participant's profile card beside it, the same card as anywhere else in the app, and any other click on the map closes it. On the map by itself there are no profiles, so the names stay plain.
+
+### The quiet ones, as a section, not a card
+
+In Listed, the quiet domains and circles were folded behind a card-shaped button ("Fold the 3 quiet ones away"); it read as another circle, and pressing it looked like cards vanishing by mistake. It is now a section heading that spans the row under a thin line, opened and closed like the sidebar's: "▸ 💤 QUIET IN THE LAST HOUR · 1  #stillness" closed, "▾ …" open with their cards below it.
