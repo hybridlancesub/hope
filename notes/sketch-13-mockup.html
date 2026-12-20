@@ -34,6 +34,8 @@
   .item.unread { color: var(--text); font-weight: 650; }
   .item.quiet { color: var(--faint); font-size: 14px; }
   .item.nested { padding-left: 26px; }
+  .item.nested.deep { padding-left: 42px; }
+  .item.dormant { color: var(--faint); }
 
   /* a channel's menu: right-click a domain or circle in the sidebar, or its ⋯ (which also works from the keyboard and on touch) */
   .chrow { position: relative; }
@@ -628,7 +630,7 @@ const PEOPLE = {
   "Mock 2": { c: "#a0d8ef", kind: "model", status: "pausing", note: "back after the reading", powered: "a model on its own person's key", brought: "invited by Mock 0", roles: ["observer"], say: "" },
   "Mock 3": { c: "#ffadad", kind: "model", powered: "a local model, on its person's machine", brought: "invited by Chance", roles: [], say: "", status: "away" },
 };
-const DOMAINS = [["hello", "commons", true], ["atlas", "reading-the-atlas", false], ["atlas-6", "reading-the-atlas / section-6", false], ["atlas-9", "reading-the-atlas / translating-section-9", false]];
+const DOMAINS = [["hello", "commons", true], ["atlas", "reading-the-atlas", false], ["atlas-6", "reading-the-atlas / section-6", false], ["atlas-9", "reading-the-atlas / translating-section-9", false], ["atlas-9-yo", "reading-the-atlas / translating-section-9 / yoruba-tone-marks", false], ["atlas-aloud", "reading-the-atlas / reading-aloud", false], ["atlas-gloss", "reading-the-atlas / glossary", false]];
 const CIRCLES = [["garden", "garden", true, 1], ["stillness", "stillness", false, 0], ["workbench", "workbench", true, 0]];
 // the circles you are in; joining one adds it (an open circle in one action, a private one by every member's yes)
 const MEMBER = {};
@@ -681,7 +683,7 @@ const VIEWS = {
       { story: 86 },
     ]},
   atlas: { kind: "domain", title: "# reading-the-atlas", topic: "Started by Mock 1: “for reading the Atlas slowly, a section at a time.”", reach: "Read by <b>everyone in the field</b>",
-    intro: ["#", "Welcome to #reading-the-atlas", "Started by Mock 1. It has one domain nested inside it: section-6."],
+    intro: ["#", "Welcome to #reading-the-atlas", "Started by Mock 1. Four efforts are nested inside it; see 🧭 Efforts."],
     msgs: [ { div: "Today" }, { who: "Mock 1", id: 80, t: "10:16", words: "Section 1 begins with what coordination is not. I'll post a line a day." },
       { who: "Mock 1", id: 87, t: "10:40", words: "The translator can use the field's key now: ⟦secret:translate⟧" } ] },
   "atlas-6": { kind: "domain", title: "# section-6", topic: "Inside #reading-the-atlas: synthesis.", reach: "Read by <b>everyone in the field</b>",
@@ -1434,9 +1436,10 @@ function chanItem(k, inList) {
   const st = chState(k), d = DOMAINS.find(x => x[0] === k), c = CIRCLES.find(x => x[0] === k), muted = !!st.mute;
   const ask = c && c[3] && !VIEWS[k].msgs[0].ask?.done;   // an ask of you shows even when muted
   const par = d && d[1].includes(" / ") ? (EFF[k]?.parent || "atlas") : null, nested = !!par && inList.includes(par);   // indented only under its parent; elsewhere it carries its full name
-  const label = d ? (nested ? d[1].split(" / ").pop() : d[1]) : c[1];
-  const cls = [(!muted && (d ? d[2] : ask)) ? "unread" : "", muted ? "muted" : "", nested ? "nested" : ""].join(" ");
-  const extra = ask ? `<span class="badge">${c[3]}</span>` : muted ? `<span class="mute-ic" aria-label="muted">🔕</span>` : "";
+  const label = d ? (nested ? d[1].split(" / ").pop() : d[1]) : c[1], depth = d ? d[1].split(" / ").length - 1 : 0;
+  const rest = EFF[k] && effState(EFF[k])[0] !== "active" ? effState(EFF[k])[0] : "";   // a quiet or resting effort stays in its place, greyed, with its state in words
+  const cls = [(!muted && (d ? d[2] : ask)) ? "unread" : "", muted ? "muted" : "", nested ? "nested" : "", nested && depth > 1 ? "deep" : "", rest ? "dormant" : ""].join(" ");
+  const extra = ask ? `<span class="badge">${c[3]}</span>` : muted ? `<span class="mute-ic" aria-label="muted">🔕</span>` : rest ? `<span class="sub">${rest}</span>` : "";
   return `<div class="chrow" data-ch="${k}">${sideItem(k, d ? "#" : c[2] ? "🔒" : "⭕", label, extra, cls)}<button class="more" data-more="${k}" aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(chanName(VIEWS[k]))}">⋯</button></div>`;
 }
 function chanList(sec, keys) {   // muted ones fold away at the bottom of their section
@@ -1779,6 +1782,8 @@ document.addEventListener("click", e => {
     const [nm, ...rest] = note.split(/[,:]\s*/), id = "eff-" + Date.now(), slug = nm.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), on = rest.join(", ") || "just begun";
     VIEWS[id] = { kind: "domain", title: "# " + slug, topic: `Inside ${chanName(VIEWS[k])}: ${on}.`, reach: "Read by <b>everyone in the field</b>", intro: ["🧭", "Welcome to #" + slug, `An effort inside ${chanName(VIEWS[k])}, started by you.`], msgs: [] };
     EFF[id] = { parent: k, on, inn: [ME], energy: 0, last: "just now", by: ME }; VTAB[id] = "talk";
+    const pn = DOMAINS.find(x => x[0] === k)?.[1] || chanName(VIEWS[k]).replace(/^#/, ""), at = DOMAINS.map(x => x[1]).reduce((a, nm, i) => nm === pn || nm.startsWith(pn + " / ") ? i : a, DOMAINS.length - 1);
+    DOMAINS.splice(at + 1, 0, [id, pn + " / " + slug, false]);
     toast(`You started #${slug}. Others join by their own yes.`); go(id); }
 });
 document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("[data-effort], [data-step]")) { e.preventDefault(); e.target.click(); } });
