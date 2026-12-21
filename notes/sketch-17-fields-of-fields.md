@@ -41,6 +41,11 @@ The shape proposed
    Otherwise the bard quietly becomes the field's representative. Anyone may still share
    their own account, in their own name, at any time. The role can rotate.
 
+   **The bard sings the song of the field** (an idea from the author's partner). A harvest
+   need not be a report. It can be a song: the field's story told so that another field
+   can feel it, not only read it. The song is the field's voice carried outward, so it is
+   sung with the field's yes, as any harvest is.
+
 4. **Starlings: each field reads a few neighbours.** In a murmuration no bird leads. Each
    tracks about seven nearest neighbours and adjusts to them, and the flock's shape comes
    from that alone. So each field chooses a few neighbouring fields, perhaps those that
