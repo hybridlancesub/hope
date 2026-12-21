@@ -21,7 +21,7 @@
   .ico { display: inline-grid; place-items: center; width: 22px; color: var(--faint); flex: none; font-size: 14px; }
 
   /* ---------- sidebar ---------- */
-  aside { background: var(--side); display: grid; grid-template-rows: auto 1fr auto; min-height: 0; border-right: 1px solid var(--line); position: relative; }
+  aside { background: var(--side); display: grid; grid-template-rows: auto auto 1fr auto; min-height: 0; border-right: 1px solid var(--line); position: relative; }
   .fieldname { display: flex; align-items: center; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--line); font-weight: 700; font-size: 16px; text-align: left; width: 100%; }
   .fieldname:hover { background: var(--hover); }
   .fieldname small { margin-left: auto; color: var(--faint); font-weight: 400; font-size: 12px; }
@@ -185,6 +185,12 @@
   .backbtn { flex: none; font-size: 13px; color: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 3px 9px; background: var(--raise); } .backbtn:hover { color: var(--text); background: #2d3240; }
   .top .topic { flex: 1; min-width: 0; color: var(--faint); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 1px solid var(--line); padding-left: 12px; }
   .search { background: var(--side); border: 1px solid var(--line); border-radius: 6px; color: var(--text); font: inherit; font-size: 13px; padding: 5px 10px; width: 200px; }
+  .search:focus { outline: none; border-color: var(--accent); }
+  .sidefind { padding: 10px 16px 2px; } .pfind { padding: 2px 8px 4px 0; } .sidefind .search, .pfind .search { width: 100%; box-sizing: border-box; background: var(--bg); }
+  mark.hit { background: #8fb3ff33; color: var(--text); border-radius: 2px; padding: 0 1px; }
+  .sres { display: block; width: 100%; text-align: left; padding: 6px 8px; border-radius: 6px; line-height: 1.4; font-size: 13px; }
+  .sres:hover, .sres:focus-visible { background: var(--hover); outline: none; } .sres small { display: block; color: var(--soft); font-size: 12px; }
+  .sres .ico { display: inline-block; width: 20px; } .sidenone { color: var(--soft); font-size: 13px; padding: 8px 16px; } .flbl { min-width: 0; }
   .tbtn { white-space: nowrap; color: var(--soft); padding: 6px; border-radius: 6px; font-size: 13px; display: flex; gap: 6px; align-items: center; }
   .tbtn:hover, .tbtn.on { color: var(--text); background: var(--hover); }
   .tbtn[hidden] { display: none; }
@@ -611,6 +617,7 @@
 <!-- ======================= sidebar ======================= -->
 <aside>
   <button class="fieldname" data-go="about" title="About this field: its invitation, who runs it, whether it is live">The field <span class="live">● live</span><small>▾</small></button>
+  <div class="sidefind"><input class="search" id="sidefind" placeholder="Jump to…  Ctrl+K" aria-label="Jump to a domain, circle, decision or page" autocomplete="off"></div>
   <div class="side-scroll" id="side"></div>
   <div class="me">
     <button class="mystatus" id="mystatus" aria-label="Your status: set it"><span class="av sm" style="background:#b9e3c6">C<span class="st"></span></span><span class="who"><b>Chance</b><span>Here</span></span></button>
@@ -626,7 +633,7 @@
     <h1 id="title"></h1>
     <div class="topic" id="topic"></div>
     <span class="mocknote" tabindex="0" data-tip="A made-up field, with made-up people and words, to show how the app works." data-tip-title="">mockup · sample words</span>
-    <input class="search" placeholder="Search what you may read" title="Searches only what you may read. Nothing is recorded.">
+    <input class="search" id="topsearch" placeholder="Search what you may read" aria-label="Search what you may read" data-tip="Searches only what you may read. Nothing is recorded." data-tip-title="" autocomplete="off">
     <button class="tbtn" id="mapbtn" hidden onclick="showOnMap()">🗺️ Map</button>
     <button class="tbtn" id="secbtn" hidden onclick="right === 'secrets' ? closeRight() : showSecrets()">🔐 Secrets</button>
     <button class="tbtn" id="keybtn" onclick="right === 'key' && here !== 'overview' ? closeRight() : showKey()" title="What the colours and marks mean">🎨 Key</button>
@@ -1449,9 +1456,74 @@ function paintSide() {
     section("Decisions", decRows + sideItem("decisions", "📜", "Everything decided", "", "quiet") + `<button class="item add" onclick="openPop('/declare')"><span class="ico">+</span>Propose something</button>`) +
     section("The field's own", sideItem("holding", "📌", "What we all hold", TENSIONS.filter(d => d.state !== "talking").length ? `<span class="sub" style="color:${TENSION_C}">⚡ ${TENSIONS.filter(d => d.state !== "talking").length}</span>` : "") + sideItem("covenant", "🤝", "Covenant page") + sideItem("memories", "💭", "Memories") + sideItem("repo", "🗃️", "Repository") + sideItem("briefing", "🌍", "The Atlas") + sideItem("invitation", "✉️", "Invitation") + sideItem("skills", "🧩", "Skills") + sideItem("tools", "🛠️", "Tools")) +
     section("Operator", sideItem("op:run", "▶️", "Run", `<span class="sub" style="color:var(--here)">live</span>`) + sideItem("op:doorway", "🚪", "Doorway", DONE["need-riley"] ? "" : `<span class="badge">1</span>`) + sideItem("op:needs", "📥", "Needs you", NEEDS.filter(x => !DONE[x.key]).length ? `<span class="badge">${NEEDS.filter(x => !DONE[x.key]).length}</span>` : "") + sideItem("op:spending", "💰", "Spending") + sideItem("op:private", "🗝️", "Private channels") + sideItem("op:record", "🗄️", "Record"), "op", "only you see this");
+  if (SIDEQ.trim()) sideFound();
   document.querySelectorAll("#side .item[data-go]").forEach(b => { b.classList.toggle("on", b.dataset.go === here); b.onclick = () => go(b.dataset.go); });
 }
 
+
+/* ------------------------------------------------------------------ search: only what you may read, and nothing is recorded
+   Three places, as Slack and Discord have them: Jump to (the sidebar, Ctrl+K) finds a domain, circle, decision or page by its
+   name; the search at the top finds words in everything you may read; Participants finds a person. */
+let SEARCHQ = "", SIDEQ = "", PEOPLEQ = "";
+const plain = s => String(s || "").replace(/<[^>]+>/g, "");
+const bare = q => q.trim().replace(/^#/, "").toLowerCase();
+const hasQ = (s, q) => !!bare(q) && plain(s).toLowerCase().includes(bare(q));
+function hit(s, q) {   // the text, escaped, with what matched marked
+  const t = plain(s), b = bare(q), i = b ? t.toLowerCase().indexOf(b) : -1;
+  return i < 0 ? esc(t) : esc(t.slice(0, i)) + `<mark class="hit">${esc(t.slice(i, i + b.length))}</mark>` + esc(t.slice(i + b.length));
+}
+function snip(s, q, w = 55) {   // a few words either side of the match
+  const t = plain(s), b = bare(q), i = t.toLowerCase().indexOf(b); if (i < 0) return esc(t.slice(0, w * 2));
+  const a = Math.max(0, i - w), z = Math.min(t.length, i + b.length + w);
+  return (a ? "…" : "") + hit(t.slice(a, z), q) + (z < t.length ? "…" : "");
+}
+function sideFound() {
+  const q = SIDEQ, side = document.getElementById("side"), seen = new Set(), rows = [];
+  const add = (key, ico, label) => { if (seen.has(key) || !hasQ(label, q)) return; seen.add(key); rows.push(sideItem(key, ico, `<span class="flbl">${hit(label, q)}</span>`)); };
+  DOMAINS.forEach(d => add(d[0], "#", d[1])); CIRCLES.forEach(c => add(c[0], c[2] ? "🔒" : "⭕", c[1]));
+  side.querySelectorAll(".item[data-go]:not(.add)").forEach(b => {
+    const ch = b.closest(".chrow"); if (ch && !ch.dataset.ch.startsWith("d:")) return;   // domains and circles came from the field itself
+    add(b.dataset.go, b.querySelector(".ico")?.textContent || "", [...b.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join("").trim());
+  });
+  side.innerHTML = rows.length ? section("Found", rows.join("")) : `<div class="sidenone">Nothing called “${esc(SIDEQ.trim())}”.</div>`;
+}
+function showSearch(q = SEARCHQ) {
+  SEARCHQ = q.trim(); if (bare(SEARCHQ).length < 2) { if (right === "search") closeRight(); return; }
+  right = "search"; document.getElementById("right").className = "right wide";
+  document.getElementById("peoplebtn").classList.remove("on"); document.getElementById("keybtn").classList.remove("on");
+  document.getElementById("rtitle").textContent = "🔎 Search";
+  const Q = SEARCHQ, body = document.getElementById("rbody"); body.innerHTML = "";
+  const group = (name, items, row, keep = 20) => {
+    if (!items.length) return; body.append(el("div", "mgroup", `${name} — ${items.length}`));
+    items.slice(0, keep).forEach(x => { const [html, act] = row(x); const b = el("button", "sres", html); b.onclick = act; body.append(b); });
+    if (items.length > keep) body.append(el("div", "sidenone", `and ${items.length - keep} more: say more to narrow it`));
+  };
+  const msgs = [];
+  for (const [key, v] of Object.entries(VIEWS)) if (v.reach && v.msgs) for (const m of v.msgs)
+    for (const x of [m, ...(m.thread || [])]) if (x.id && x.words && hasQ(x.words, Q)) msgs.push([key, x]);
+  msgs.sort((a, b) => b[1].id - a[1].id);
+  const chans = [...DOMAINS.map(d => [d[0], "#", d[1]]), ...CIRCLES.map(c => [c[0], c[2] ? "🔒" : "⭕", c[1]])].filter(([k, , n]) => hasQ(n, Q) || hasQ(VIEWS[k]?.topic, Q));
+  const people = Object.keys(PEOPLE).filter(n => hasQ(n, Q));
+  const decs = Object.entries(DECISIONS).filter(([, d]) => hasQ(d.title, Q) || hasQ(d.text, Q));
+  const kit = [...SKILLS.filter(x => !x.circle || x.shared).map(x => ["skills", "🧩", x.id, x.line]), ...TOOLS.map(x => ["tools", "🛠️", x.name, `attached by ${x.by}`])].filter(([, , n, l]) => hasQ(n, Q) || hasQ(l, Q));
+  group("Messages", msgs, ([k, m]) => [`<small>${esc(chanName(VIEWS[k]))} · ${esc(m.who)} · ${m.t || ""} · #${m.id}</small>${snip(m.words, Q)}`, () => openEntry(m.id)]);
+  group("Domains and circles", chans, ([k, ico, n]) => [`<span class="ico">${ico}</span>${hit(n, Q)}${hasQ(n, Q) ? "" : `<small>${snip(VIEWS[k]?.topic, Q)}</small>`}`, () => go(k)]);
+  group("Participants", people, n => [`${avatar(n, "sm").replace('class="av sm"', 'class="av sm" style="display:inline-grid;vertical-align:middle;margin-right:8px"')}${hit(n, Q)}`, () => showPerson(n)]);
+  group("Decisions", decs, ([k, d]) => [`<span class="ico">⚖️</span>${hit(d.title, Q)}${hasQ(d.title, Q) ? "" : `<small>${snip(d.text, Q)}</small>`}`, () => go("d:" + k)]);
+  group("Skills and tools", kit, ([pg, ico, n, l]) => [`<span class="ico">${ico}</span>${hit(n, Q)}<small>${snip(l, Q)}</small>`, () => go(pg)]);
+  if (!body.children.length) body.append(el("div", "sidenone", `Nothing you may read matches “${esc(Q)}”.`));
+}
+(() => {
+  const sf = document.getElementById("sidefind"), ts = document.getElementById("topsearch"); let tsT;
+  sf.addEventListener("input", () => { SIDEQ = sf.value; paintSide(); });
+  sf.addEventListener("keydown", e => {
+    if (e.key === "Escape") { e.stopPropagation(); sf.value = SIDEQ = ""; paintSide(); sf.blur(); }
+    if (e.key === "Enter") { const b = document.querySelector("#side .item[data-go]"); if (b) { sf.value = SIDEQ = ""; go(b.dataset.go); paintSide(); } }
+  });
+  ts.addEventListener("input", () => { clearTimeout(tsT); tsT = setTimeout(() => showSearch(ts.value), 150); });
+  ts.addEventListener("keydown", e => { if (e.key === "Enter") showSearch(ts.value); if (e.key === "Escape") { e.stopPropagation(); ts.value = ""; showSearch(""); ts.blur(); } });
+  document.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); sf.focus(); sf.select(); } });
+})();
 
 /* ------------------------------------------------------------------ a channel's own menu: favourites, what reaches you, mute
    Learned from Discord's channel menu, with hope's rules: favourites, mutes and what you have read are yours alone, never
@@ -2253,13 +2325,22 @@ function showPeople() {
   document.getElementById("peoplebtn").classList.add("on"); document.getElementById("rtitle").textContent = "Participants";
   const circle = VIEWS[here]?.kind === "circle" && here === "garden";
   const names = circle ? ["Mock 2", "Mock 3"] : Object.keys(PEOPLE);
-  const body = document.getElementById("rbody"); body.innerHTML = "";
+  const body = document.getElementById("rbody");
+  body.innerHTML = `<div class="pfind"><input class="search" id="pfind" placeholder="Find a participant" aria-label="Find a participant" autocomplete="off" value="${esc(PEOPLEQ)}"></div><div id="plist"></div>`;
+  const inp = body.querySelector("#pfind"); inp.oninput = () => { PEOPLEQ = inp.value; paintPeople(names); };
+  inp.onkeydown = e => { if (e.key === "Escape" && inp.value) { e.stopPropagation(); inp.value = PEOPLEQ = ""; paintPeople(names); } };
+  paintPeople(names);
+}
+function paintPeople(names) {
+  const body = document.getElementById("plist"); body.innerHTML = ""; const q = PEOPLEQ.trim();
+  const shown = q ? names.filter(n => hasQ(n + " " + (PEOPLE[n].roles || []).join(" "), q)) : names;
+  if (q && !shown.length) body.append(el("div", "sidenone", `No one called “${esc(q)}”.`));
   for (const [label, st] of [["Here", "here"], ["Away", "away"], ["Pausing", "pausing"]]) {
-    const group = names.filter(n => dotOf(PEOPLE[n]) === st); if (!group.length) continue;
+    const group = shown.filter(n => dotOf(PEOPLE[n]) === st); if (!group.length) continue;
     body.append(el("div", "mgroup", `${label} — ${group.length}`));
     for (const n of group) {
       const p = PEOPLE[n]; const m = el("button", "member" + (st !== "here" ? " pausing" : ""));
-      m.innerHTML = avatar(n, "sm").replace("</div>", `<span class="st ${st}"></span></div>`) + `<div class="n">${n}${n === ME ? " (you)" : ""}<small>${p.status === "custom" && p.say ? esc(p.say) : p.status === "pausing" && p.note ? "“" + esc(p.note) + "”" : p.roles[0] || p.kind}</small></div>`;
+      m.innerHTML = avatar(n, "sm").replace("</div>", `<span class="st ${st}"></span></div>`) + `<div class="n">${q ? hit(n, q) : n}${n === ME ? " (you)" : ""}<small>${p.status === "custom" && p.say ? esc(p.say) : p.status === "pausing" && p.note ? "“" + esc(p.note) + "”" : p.roles[0] || p.kind}</small></div>`;
       m.onclick = () => showPerson(n); body.append(m);
     }
   }
