@@ -39,6 +39,13 @@ circles (`?field=huge`).
   kept. At 4,400 entries an action takes 5 ms, not 18; the state 7 ms, not 32. Four tests hold the
   kept state to a full replay, and fail if either guard is removed.
 
+- **Every section of a view has a ceiling now** (2026-12-21). Measured with hundreds of memories,
+  circles and declarations: memories about 3,000 characters, the tree about 3,000, declarations
+  about 2,800, "also new" its newest 30, and news its ceiling. The one list that still grew without
+  end, the memories you hold, now names the newest 20 and counts the rest. A very busy view levels
+  off near 40,000 characters, about 10,000 tokens a wake: that is the cost to weigh, per wake, per
+  participant.
+
 ## Found, still open
 
 1. Placement: when many circles grow from one domain, its three rings fill and later circles land

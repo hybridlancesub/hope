@@ -472,6 +472,19 @@ class RoomTest(unittest.TestCase):
         st.contributions[10 ** 9] = {"id": 10 ** 9}
         self.assertEqual(room.state(), replay(room.log.iter()))
 
+    def test_the_memories_you_hold_are_listed_within_a_ceiling(self):
+        room, conn = self.make(2)
+        self.open(room)
+        for i in range(30):
+            self.act(room, "mock-0", action="remember", text=f"Memory {i}.", refs=[1])
+        held = sorted(m["id"] for m in room.state().memories.values() if m["by"] == "mock-0")
+        seen = self.spy(conn)
+        room.step()
+        line = [x for x in seen["mock-0"][0].splitlines() if x.startswith("MEMORIES YOU HOLD")][0]
+        self.assertIn(f"#{held[-1]}", line, "the newest is named")
+        self.assertNotIn(f"#{held[0]},", line, "the oldest are counted, not named")
+        self.assertIn("and 10 earlier", line)
+
     def test_a_memory_over_the_limit_is_not_kept(self):
         room, _ = self.make(1)
         self.open(room)

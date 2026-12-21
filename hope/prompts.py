@@ -1877,7 +1877,7 @@ def _own_block(st: RoomState, p: Presence, names: Dict[str, str]) -> List[str]:
     lines += journal_block(st, p, names)
     held = [m for m in st.memories.values() if m["by"] == p.id]
     if held:
-        lines.append("\nMEMORIES YOU HOLD (only you can let these go): " + ", ".join(f"#{m['id']}" for m in held))
+        lines.append("\nMEMORIES YOU HOLD (only you can let these go): " + _ids([m["id"] for m in sorted(held, key=lambda m: m["id"])], keep=20))
     if p.pause:
         lines.append(f"\nYOU ARE PAUSING" + (f" (your note: {one_line(p.pause['note'])})" if p.pause.get("note") else "")
                      + ". Anything you do ends it.")
