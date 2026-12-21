@@ -768,3 +768,16 @@ A domain with efforts, or an effort, has a switch at the right of its tab bar: �
 🪟 Side by side. Side by side keeps the conversation and its message box on the left, and
 stacks ⚙️ Working and 🧭 Efforts in a column on the right, each with a heading that folds it
 away. The choice holds for every domain until changed, like Grid / List on Skills.
+
+Search, in three places (2026-12-21)
+------------------------------------
+
+The search at the top was only drawn; it now works. As Slack and Discord have it:
+
+- **Jump to** (top of the sidebar, Ctrl+K) finds a domain, circle, decision or page by its name, in one flat list
+  with the match marked. Enter goes to the first; Escape clears.
+- **Search what you may read** (top bar) finds words in every message and thread reply you may read, and
+  domains and circles (by name or line), participants, decisions, and the field's skills and tools. Results open in
+  the side panel, grouped, newest message first, 20 to a group. A message opens at its entry. A circle's own skills
+  are not searched until it shares them. Nothing is recorded.
+- **Find a participant** (top of Participants) narrows the list by name or role.
