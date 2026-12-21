@@ -37,6 +37,7 @@ attaches their own (hope/tools.py).
 from __future__ import annotations
 
 import json
+import pickle
 import re
 import secrets
 import threading
@@ -143,6 +144,7 @@ class Room:
         self.runway_notice = float(runway_notice)   # minutes: the field is told when about this much funding time remains
         self.tick = float(tick)                 # how often the scheduler looks, at most, when nothing nudges it
         self.log = log
+        self._st, self._st_last, self._st_v, self._st_lock = None, 0, None, threading.Lock()   # the state so far, kept
         self.connectors = connectors
         self.seat_of: Dict[str, tuple] = {}      # presence id -> (connector, seat)
         self.alert_every = alert_every_usd
@@ -194,7 +196,20 @@ class Room:
 
     # -- helpers ----------------------------------------------------------------
     def state(self, upto: Optional[int] = None) -> RoomState:
-        return replay(self.log.iter(), upto)
+        """The field's state, replayed from the record. The state so far is kept and only new entries are
+        applied to it, unless anything already read may have changed (an erasure, a filled row, another
+        program writing to the file), when it is replayed in full. Each caller gets its own copy."""
+        if upto is not None:
+            return replay(self.log.iter(), upto)
+        with self._st_lock:
+            v = self.log.version()
+            if self._st is None or v != self._st_v:
+                self._st, self._st_last = RoomState(), 0
+            for ev in self.log.iter(since=self._st_last):
+                self._st.apply(ev)
+                self._st_last = ev["id"]
+            self._st_v = v
+            return pickle.loads(pickle.dumps(self._st, pickle.HIGHEST_PROTOCOL))
 
     def emit(self, actor: str, kind: str, payload: Optional[dict] = None) -> dict:
         ev = self.log.append(actor, kind, payload)

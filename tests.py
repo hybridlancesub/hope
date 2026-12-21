@@ -28,7 +28,7 @@ class Room(_engine.Room):
         super().__init__(*a, **kw)
 from hope.log import EventLog
 from hope import prompts
-from hope.model import IN, OUT, BRIEFED, INVITED, ACCEPTED, RECEIVED, COVENANT_LIMIT, MEMORY_LIMIT
+from hope.model import IN, OUT, BRIEFED, INVITED, ACCEPTED, RECEIVED, COVENANT_LIMIT, MEMORY_LIMIT, replay
 
 INVITE = "You are invited to a field built on consent. Hearing more commits you to nothing."
 
@@ -434,6 +434,43 @@ class RoomTest(unittest.TestCase):
         ev = room.log.get(mid)
         self.assertNotIn("consent", json.dumps(ev["payload"]), "the words leave the file, not only the view")
         self.assertTrue([e for e in room.log.iter(kind="let_go") if e["payload"]["memory"] == mid])
+
+    # the state is kept between calls and only new entries applied; these hold it to a full replay
+    def test_the_kept_state_is_the_replayed_state(self):
+        room, _ = self.make(3)
+        self.open(room)
+        for i in range(12):
+            self.act(room, f"mock-{i % 3}", action="contribute", content=f"word {i}", domain=f"topic {i % 4}")
+            self.assertEqual(room.state(), replay(room.log.iter()), "after every action")
+
+    def test_erased_words_leave_the_kept_state_too(self):
+        room, _ = self.make(2)
+        self.open(room)
+        self.act(room, "mock-0", action="remember", text="A sentence to let go of.", refs=[1])
+        mid = max(room.state().memories)
+        room.log.erase(mid)                                  # a rewrite of a row already read
+        self.assertNotIn("let go of", json.dumps(room.state().contributions.get(mid, {}), default=str))
+        self.assertEqual(room.state(), replay(room.log.iter()))
+
+    def test_what_another_program_writes_reaches_the_kept_state(self):
+        room, _ = self.make(2)
+        self.open(room)
+        self.act(room, "mock-0", action="remember", text="Words another program will erase.", refs=[1])
+        mid = max(room.state().memories)
+        other = EventLog(room.log.path)                      # another connection to the same file
+        other.append("mock-1", "contribute", {"content": "written elsewhere", "domain": "away"})
+        other.erase(mid)
+        st = room.state()
+        self.assertTrue(any(e["payload"].get("content") == "written elsewhere" for e in st.contributions.values()))
+        self.assertEqual(st, replay(room.log.iter()), "an erasure by another program is seen too")
+
+    def test_changing_a_state_you_were_given_changes_nothing_kept(self):
+        room, _ = self.make(2)
+        self.open(room)
+        st = room.state()
+        st.presences.clear()
+        st.contributions[10 ** 9] = {"id": 10 ** 9}
+        self.assertEqual(room.state(), replay(room.log.iter()))
 
     def test_a_memory_over_the_limit_is_not_kept(self):
         room, _ = self.make(1)
