@@ -32,11 +32,16 @@ circles (`?field=huge`).
   circle its folded holders sit in. The Key explains it when it happens. Fields with room never
   fold, and every self-check passes on every sample, the huge one included.
 
+- **Every action no longer replays the whole log** (2026-12-21). The state is kept and only new
+  entries are applied. It is replayed in full whenever anything already read may have changed: an
+  erasure (so erased words never linger), a filled or copied-in row, or another program writing to
+  the file (SQLite's data_version). Each caller gets its own copy, so nothing can alter what is
+  kept. At 4,400 entries an action takes 5 ms, not 18; the state 7 ms, not 32. Four tests hold the
+  kept state to a full replay, and fail if either guard is removed.
+
 ## Found, still open
 
-1. **Every action still replays the whole log.** Fine at 6,400 events (0.08 s); about a second at
-   100,000. Later: keep the state and apply only what is new.
-2. Placement: when many circles grow from one domain, its three rings fill and later circles land
+1. Placement: when many circles grow from one domain, its three rings fill and later circles land
    farther away (50 of 150 in the sample). The self-check now says so as a limit at this size,
    rather than failing. Folding hides it zoomed out; zoomed in, such a circle sits apart from its
    origin. Still open.
