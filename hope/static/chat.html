@@ -254,6 +254,30 @@
   .revform textarea:focus, .revform input:focus { border-color: var(--soft); }
   .revform .li-acts { justify-content: flex-end; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 16px 0 4px; }
+  .chips .gap { width: 1px; align-self: stretch; background: var(--line); margin: 0 4px; }
+  /* skills and tools: a grid of cards, or the same rows as a list; a card or row opens its file below */
+  .shelfbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0 10px; flex-wrap: wrap; }
+  .shelfbar .chips { margin: 0; }
+  .shelfbar .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-left: auto; }
+  .shelfbar .seg button { padding: 8px 11px; font-size: 12.5px; line-height: 1; color: var(--soft); border-left: 1px solid var(--line); text-box: trim-both cap alphabetic; }
+  .shelfbar .seg button:first-child { border-left: 0; }
+  .shelfbar .seg button[aria-pressed="true"] { background: #2d3240; color: var(--text); }
+  .shelfgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .shelfcard { background: var(--side); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 8px; cursor: pointer; }
+  .shelfcard:hover { border-color: var(--soft); }
+  .shelfcard[aria-current="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .shelfcard .sc-name { font-weight: 600; }
+  .shelfcard .sc-line { color: var(--soft); font-size: 13px; line-height: 1.45; }
+  .shelfcard .sc-said { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12.5px; color: var(--faint); }
+  .shelfcard .sc-acts { display: flex; gap: 6px; margin-top: auto; padding-top: 4px; }
+  .shelfcard .revform { margin: 4px 0 0; }
+  .li[data-shelfopen] { cursor: pointer; }
+  .li[aria-current="true"] { background: #232836; }
+  a.place { color: var(--accent); cursor: pointer; text-decoration: none; }
+  a.place:hover { text-decoration: underline; }
+  /* a telling: the story of a stretch, told by the narrator or a participant */
+  .card.story .kicker { color: var(--soft); font-size: 12.5px; }
+  .card.story .story-body { line-height: 1.6; white-space: pre-wrap; }
   .chip { border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; font-size: 13px; line-height: 1; color: var(--soft); background: var(--raise); text-box: trim-both cap alphabetic; }
   .plink { font-weight: inherit; color: inherit; }   /* a name: opens their profile */
   .plink:hover { text-decoration: underline; }
@@ -377,6 +401,8 @@ const S = {
   fold: JSON.parse(localStorage.getItem("hope-fold:" + BASE) || "{}"),
   children: {}, byId: {}, chanOfMsg: {}, threadTarget: null, person: null, askTo: null,
   docs: null, docsAt: null, docVer: {}, docHit: null, litSection: null, revising: false, revPassage: "", revList: false,
+  shelfView: JSON.parse(localStorage.getItem("hope-shelf:" + BASE) || '{"skills":"grid","tools":"grid"}'),
+  shelfOpen: {skills: null, tools: null}, shelfFilter: {skills: "all", tools: "all"}, skillEdit: null, flagging: null, removing: null,
 };
 const saveRead = () => localStorage.setItem("hope-read:" + BASE, JSON.stringify(S.lastRead));
 
@@ -481,7 +507,7 @@ function who(idOrName, label){
   return x ? `<button class="plink" type="button" data-person="${esc(x.id)}">${esc(t)}</button>` : esc(t);
 }
 const whoList = names => names.map(n => who(n)).join(", ");
-const PAGES = {activity: ["🔔", "Activity"], threads: ["🧵", "Threads"], memories: ["💭", "Memories"], covenant: ["🤝", "Covenant page"],
+const PAGES = {activity: ["🔔", "Activity"], story: ["📖", "The story so far"], skills: ["🧩", "Skills"], tools: ["🛠️", "Tools"], threads: ["🧵", "Threads"], memories: ["💭", "Memories"], covenant: ["🤝", "Covenant page"],
   decisions: ["📜", "Everything decided"], holding: ["📌", "What we all hold"], atlas: ["🌍", "The Atlas"], invitation: ["✉️", "Invitation"]};
 const STATE_TIP = {quiet: "Quiet: people are in it, and nothing was written in the last day", resting: "Resting: no one is in it now. It is not closed: anyone may join"};
 function tipOf(p){
@@ -545,7 +571,7 @@ const stanceTag = (a, open, you) => { const x = STANCE[a] || [a, a, "", a]; retu
 const quoted = w => w ? "“" + esc(w) + "”" : "";
 function li(x){   // one row: what it is, then what you can do
   const lead = x.av ? avatar(x.av, x.avName || "", true, null, true) : `<span class="li-ic">${x.ic || ""}</span>`;
-  return `<div class="li"${x.key ? ` data-row="${esc(x.key)}"` : ""}>${lead}<div class="li-what">${x.tag || ""}<b>${x.name}</b> <span class="line">${x.line || ""}</span>${x.said ? `<span class="said">${x.said}</span>` : ""}</div>${x.acts ? `<div class="li-acts">${x.acts}</div>` : ""}</div>${x.below || ""}`;
+  return `<div class="li"${x.key ? ` data-row="${esc(x.key)}"` : ""}${x.attrs || ""}>${lead}<div class="li-what">${x.tag || ""}<b>${x.name}</b> <span class="line">${x.line || ""}</span>${x.said ? `<span class="said">${x.said}</span>` : ""}</div>${x.acts ? `<div class="li-acts">${x.acts}</div>` : ""}</div>${x.below || ""}`;
 }
 const list = rows => rows.length ? `<div class="list">${rows.join("")}</div>` : "";
 const openBtn = (to, label, primary) => `<button class="btn${primary ? " yes" : ""}" type="button" data-go="${esc(to)}">${label || "Open"}</button>`;
@@ -669,6 +695,68 @@ function decisionCard(d){
     <div class="answers">${openBtn("dec:" + d.id, d.can_answer && !mine ? "Read it and say where you stand" : "Open", d.can_answer && !mine)}</div></div>`;
 }
 
+/* ------------------------------------------------------------------ the story so far: each telling, by the narrator or a participant */
+function tellingCard(t){
+  const by = t.member ? who(t.by, t.name) : esc(t.name) + (t.model ? ` <span class="tag" data-tip="The model that wrote this telling">${esc(t.model)}</span>` : "");
+  const span = t.since != null && t.upto ? ` · entries <a class="ref" data-ref="${t.since + 1}">#${t.since + 1}</a>–<a class="ref" data-ref="${t.upto}">#${t.upto}</a>` : "";
+  return `<div class="card story"><div class="kicker">${pill("story", "info", "A telling: the story of a stretch, each entry it draws on linked")} told by ${by}${t.ts ? " · " + esc(lowerWhen(t.ts)) : ""}${span}</div>
+    <div class="story-body">${linkify(t.story)}</div></div>`;
+}
+const tellOf = id => (S.data.tellings || []).find(t => t.id === id);
+function storyPage(){
+  const ts = (S.data.tellings || []).slice().reverse();
+  return `<div class="intro"><div class="big">📖</div><h2>The story so far</h2>${ts.length ? "" : "<p>No one has told the story yet.</p>"}</div>`
+    + ts.map(t => `<div class="msg first" id="m${t.id}"><div class="gutter"><span class="av" style="background:var(--raise)" aria-hidden="true">📖</span></div><div>${tellingCard(t)}</div></div>`).join("");
+}
+
+/* ------------------------------------------------------------------ skills and tools: a grid of cards or a list; a card opens its file below */
+const placeLinks = keys => keys.map(k => { const p = chanOf(k); return p ? `<a class="place" data-go="${esc(k)}" tabindex="0">${esc(titleOf(p))}</a>` : ""; }).join(" ");
+function shelfItems(page){
+  const d = S.data;
+  if (page === "skills") return (d.skills || []).map(sk => ({id: "skill:" + sk.name, name: sk.name, facets: [],
+    line: esc(sk.description),
+    said: `by ${esc(sk.authors.length ? sk.authors.join(", ") : sk.by_name)}${sk.versions > 1 ? ` · version ${sk.versions}` : ""}`,
+    acts: `<button class="btn" type="button" data-skilledit="${esc(sk.name)}" aria-expanded="${S.skillEdit === sk.name}">Revise…</button>`,
+    below: S.skillEdit === sk.name ? skillForm(sk) : ""}));
+  return (d.tools || []).map(t => { const mine = t.flags.filter(f => f.by === me().id);
+    return {id: "tool:" + t.server, name: t.server, facets: [...(t.flags.length ? ["flagged"] : []), ...t.domains],
+      line: `${t.kind === "reading" ? "reads" : esc(t.kind)}; attached by ${t.by ? who(t.by, t.by_name) : "the operator"}, runs on ${esc(t.runner || "?")}. What you send it goes to ${esc(t.sends_to || "?")}.`,
+      said: [placeLinks(t.domains), t.flags.length ? pill(`⚑ ${t.flags.length} ${t.flags.length === 1 ? "flag" : "flags"}`, "warm", t.flags.map(f => `${f.name}: ${f.reason}`).join(" · ")) : "",
+             t.uses ? `used ${t.uses} ${t.uses === 1 ? "time" : "times"}` : ""].filter(Boolean).join(" "),
+      acts: (mine.length ? `<button class="btn" type="button" data-unflag="${esc(t.server)}">Withdraw your flag</button>` : `<button class="btn" type="button" data-flag="${esc(t.server)}" aria-expanded="${S.flagging === t.server}">Flag…</button>`)
+        + (t.mine ? `<button class="btn" type="button" data-removetool="${esc(t.server)}" aria-expanded="${S.removing === t.server}">Remove…</button>` : ""),
+      below: S.flagging === t.server ? `<div class="revform"><label>Why you are flagging it, for everyone to read<input id="flagwhy" maxlength="600"></label><span class="li-acts"><button class="btn yes" type="button" id="flagsend">Flag it</button><button class="btn" type="button" id="shelfcancel">Cancel</button></span></div>`
+        : S.removing === t.server ? `<div class="revform"><label>A note for the field (optional)<input id="removenote" maxlength="600"></label><span class="li-acts"><button class="btn yes" type="button" id="removesend">Remove it</button><button class="btn" type="button" id="shelfcancel">Cancel</button></span></div>` : ""}; });
+}
+function skillForm(sk){
+  return `<div class="revform">${sk ? "" : `<label>Its name: lowercase letters, numbers and hyphens<input id="skname" maxlength="64"></label>`}
+    <label>What it does, and when to use it<input id="skdesc" maxlength="1024" value="${esc(sk ? sk.description : "")}"></label>
+    <label>Its instructions<textarea id="sktext" rows="10">${esc(sk && S.docs && S.docs.skills && S.docs.skills[sk.name] ? S.docs.skills[sk.name].versions.slice(-1)[0].text.replace(/^---[\s\S]*?---\n+/, "") : "")}</textarea></label>
+    ${sk ? `<label>What changed, in a few words<input id="sknote" maxlength="300"></label>` : ""}
+    <span class="li-acts"><button class="btn yes" type="button" id="sksave">${sk ? "Save this version" : "Add the skill"}</button><button class="btn" type="button" id="shelfcancel">Cancel</button></span></div>`;
+}
+function shelfPage(page){
+  if (!docsReady()) loadDocs();
+  const all = shelfItems(page), f = S.shelfFilter[page], open = S.shelfOpen[page];
+  const tags = [...new Set(all.flatMap(x => x.facets))], marks = tags.filter(k => k === "flagged"), places = tags.filter(k => k.startsWith("d:") || k.startsWith("c:"));
+  const fl = [...marks, ...places].includes(f) ? f : "all";
+  const n = k => all.filter(x => k === "all" || x.facets.includes(k)).length;
+  const chip = (k, l) => `<button class="chip" type="button" data-shelffilter="${page}:${esc(k)}" aria-pressed="${fl === k}">${esc(l)} <span class="count">${n(k)}</span></button>`;
+  const chips = marks.length || places.length ? `<div class="chips" role="group" aria-label="Show">${chip("all", "All")}${marks.map(k => chip(k, "⚑ Flagged")).join("")}${places.length ? `<span class="gap" aria-hidden="true"></span>` : ""}${places.map(k => chip(k, titleOf(chanOf(k) || {name: k}))).join("")}</div>` : "";
+  const view = S.shelfView[page] || "grid";
+  const seg = all.length ? `<span class="seg" role="group" aria-label="Show as">${[["grid", "🔲 Grid"], ["list", "📋 List"]].map(([k, l]) => `<button type="button" data-shelfview="${page}:${k}" aria-pressed="${view === k}">${l}</button>`).join("")}</span>` : "";
+  const rows = all.filter(x => fl === "all" || x.facets.includes(fl));
+  const readBtn = x => `<button class="btn" type="button" data-shelfopen="${esc(x.id)}">${open === x.id ? "Close" : "Read"}</button>`;
+  const body = view === "list"
+    ? list(rows.map(x => li({ic: page === "skills" ? "🧩" : "🛠️", name: esc(x.name), line: x.line, said: x.said, acts: readBtn(x) + x.acts, below: x.below, attrs: ` data-shelfopen="${esc(x.id)}"${open === x.id ? ' aria-current="true"' : ""}`})))
+    : `<div class="shelfgrid">${rows.map(x => `<div class="shelfcard" data-shelfopen="${esc(x.id)}" tabindex="0"${open === x.id ? ' aria-current="true"' : ""}><div class="sc-name">${esc(x.name)}</div><div class="sc-line">${x.line}</div>${x.said ? `<div class="sc-said">${x.said}</div>` : ""}<div class="sc-acts">${readBtn(x)}${x.acts}</div>${x.below}</div>`).join("")}</div>`;
+  const add = page === "skills" ? list([li({ic: "✍️", name: "Write a skill", line: "instructions the field writes for itself, in the open SKILL.md form; anyone may revise one.",
+    acts: `<button class="btn" type="button" data-skilledit="+" aria-expanded="${S.skillEdit === "+"}">Write…</button>`, below: S.skillEdit === "+" ? skillForm(null) : ""})]) : "";
+  const none = !all.length ? `<p class="none">${page === "skills" ? "The field has no skills yet." : "No tools are attached."}</p>` : "";
+  const file = open && docsReady() && docOf(open) ? frameHtml(open) : "";
+  return `<div class="page">${add}${all.length ? `<div class="shelfbar">${chips}${seg}</div>` : ""}${none}${body}${file}</div>`;
+}
+
 /* ------------------------------------------------------------------ the field's texts: the Atlas, the invitation, the covenant page
    One frame for each, as an editor shows a .md file. Read in full only when one is opened, and fetched again only
    when one changes (docs_at). Every version stays readable; what changed is marked where it sits. */
@@ -680,7 +768,7 @@ async function loadDocs(){
     const {data} = await getJSON(BASE + "portal/docs.json");
     if (data && data.atlas){ S.docs = data; S.docsAt = want; }
   } finally { docsLoading = false; }
-  if (["atlas", "invitation", "covenant"].includes(S.here)) paintMain(true);
+  if (["atlas", "invitation", "covenant", "skills", "tools"].includes(S.here)) paintMain(true);
 }
 const docsReady = () => S.docs && S.docsAt === S.data.docs_at;
 // the Atlas after its first k revisions, with where each revision's new words sit now
@@ -733,6 +821,8 @@ function atlasSections(text){
   raw.forEach((r, i) => { const m = /^(\d{1,2})\s+(\S.*)$/.exec(r.trim()); if (m && (i === 0 || sep.test(raw[i - 1]) || !raw[i - 1].trim())) out.push([+m[1], m[2].trim()]); });
   return out;
 }
+const docName = k => k.startsWith("skill:") ? `skills/${k.slice(6)}/SKILL.md` : k.startsWith("tool:") ? `tools/${k.slice(5)}/TOOL.md` : DOCNAME[k]();
+const docOf = k => k.startsWith("skill:") ? (S.docs.skills || {})[k.slice(6)] : k.startsWith("tool:") ? (S.docs.tools || {})[k.slice(5)] : S.docs[k];
 const DOCNAME = {atlas: () => (S.docs.atlas.title && !/atlas/i.test(S.docs.atlas.title) ? "briefing.md" : "atlas-of-coordination.md"), invitation: () => "invitation.md", covenant: () => "covenant.md"};
 // a version of a text: [label, meta words, text, marks, line classes, front-matter fields]
 function docVersion(kind){
@@ -746,7 +836,7 @@ function docVersion(kind){
       count: k === n ? [n, n === 1 ? "1 revision since the original" : `${n} revisions since the original`] : null};
   }
   // the covenant page and the invitation: whole versions, each by someone, new and gone lines marked
-  const D = S.docs[kind], V = D.versions || [], n = V.length, k = v == null ? n - 1 : v, cur = V[k] || {text: D.text, name: "", ts: null};
+  const D = docOf(kind) || {text: "", versions: []}, V = D.versions || [], n = V.length, k = v == null ? n - 1 : v, cur = V[k] || {text: D.text, name: "", ts: null};
   const now = k === n - 1, lines = {};
   if (n){
     const ls = cur.text.split("\n");
@@ -757,7 +847,7 @@ function docVersion(kind){
   const yes = kind === "invitation" && (cur.accepted || []).length ? ` · said yes to by ${cur.accepted.map(x => who(x.id, x.name)).join(", ")}` : "";
   return {k, n, now, text: cur.text, marks: [], lines, labels: V.map((_, i) => "Version " + (i + 1)),
     meta: n ? `by ${cur.by ? who(cur.by, cur.name) : esc(cur.name)}${cur.ts ? ", " + esc(lowerWhen(cur.ts)) : ""}${cur.note ? " · " + quoted(cur.note) : ""}${yes}` : "",
-    fm: {title: kind === "invitation" ? "Invitation" : "The covenant page", version: n ? `${k + 1} of ${n}` : "", by: cur.name, when: new Date((cur.ts || 0) * 1000).toISOString()},
+    fm: {title: kind === "invitation" ? "Invitation" : kind === "covenant" ? "The covenant page" : kind.slice(kind.indexOf(":") + 1), version: n ? `${k + 1} of ${n}` : "", by: cur.name, when: new Date((cur.ts || 0) * 1000).toISOString()},
     count: now && k > 0 ? [added, added === 1 ? "1 new line since the version before" : `${added} new lines since the version before`] : null};
 }
 function frameHtml(kind){
@@ -770,7 +860,7 @@ function frameHtml(kind){
   const secs = kind === "atlas" ? atlasSections(v.text) : [];
   const pinned = kind === "atlas" ? S.docs.atlas.pinned.map(x => x.toLowerCase()) : [];
   return `<div class="frame${v.now ? "" : " old"}" data-frame="${kind}"><div class="fbar">
-      <div class="fhead"><span class="fname">📄 ${esc(DOCNAME[kind]())}</span><span class="meta">${v.meta}</span>
+      <div class="fhead"><span class="fname">📄 ${esc(docName(kind))}</span><span class="meta">${v.meta}</span>
         <span class="icons"><button class="ibtn" type="button" data-doccopy="${kind}" data-tip="Copy, with where it came from" aria-label="Copy">📋</button><button class="ibtn" type="button" data-docsave="${kind}" data-tip="Save as .md, with where it came from" aria-label="Save as .md">⤓</button></span></div>
       ${seg || old || v.count ? `<div class="fvers">${seg}${old}${v.now ? (v.count ? nav(v.count[0], v.count[1]) : "") : nav(1, "")}</div>` : ""}
     </div>${secs.length > 3 ? `<div class="fcont">${secs.map(([n, t]) => `<button type="button" data-sec="${n}">${n} ${esc(t)}${pinned.includes(t.toLowerCase()) ? " 📌" : ""}</button>`).join("")}</div>` : ""}${v.text ? mdHtml(v.text, v.marks, {sections: kind === "atlas", pinned: kind === "atlas" ? S.docs.atlas.pinned : [], lines: v.lines}) : `<div class="md"><div class="ln"><span class="no">1</span><span class="tx"></span></div></div>`}</div>`;
@@ -889,7 +979,7 @@ function paintSide(){
     return row(p, {label, kids: ks.length, folded, waits}) + (ks.length ? `<div class="kids${folded ? " folded" : ""}">${ks.map(k => tree(k, p)).join("")}</div>` : "");
   };
   const threadsNew = myThreads().some(t => t.fresh);
-  const top = [page("activity", acts), page("threads", 0, threadsNew), mine ? row({...mine, name: "Your journal"}) : "", page("memories")];
+  const top = [page("activity", acts), page("story"), page("threads", 0, threadsNew), mine ? row({...mine, name: "Your journal"}) : "", page("memories")];
   const decRows = (d.decisions || []).filter(isOpen).map(x => {
     const fresh = x.can_answer && !x.answers.some(a => a.id === me().id) && !S.lastRead["dec:" + x.id];
     return `<button class="item ${S.here === "dec:" + x.id ? "on" : ""} ${fresh ? "unread" : ""}" type="button" data-go="dec:${x.id}"><span class="ico" data-tip="${esc(x.kind === "question" ? "A question under an instrument" : "A declaration")}">⚖️</span><span class="label">${esc(decTitle(x))}</span><span class="sub">${fresh ? "new" : x.held ? "held" : "open"}</span></button>`; });
@@ -898,7 +988,7 @@ function paintSide(){
     + sec("domains", "Domains", (root ? [row(root)] : []).concat(tops.map(p => tree(p, null))), `<button class="item add" type="button" data-add="domain"><span class="ico">+</span>Start a domain</button><div class="addform" id="adddomain" hidden><input placeholder="A name for the domain, then Enter" maxlength="80"></div>`)
     + sec("circles", "Circles", circles.map(p => row(p)), `<button class="item add" type="button" data-add="circle"><span class="ico">+</span>Form a circle</button>`)
     + sec("decisions", "Decisions", decRows.concat([page("decisions")]), `<button class="item add" type="button" data-propose="1"><span class="ico">+</span>Propose something</button>`)
-    + sec("own", "The field's own", [page("holding"), page("atlas"), page("invitation"), page("covenant")])
+    + sec("own", "The field's own", [page("holding"), page("atlas"), page("invitation"), page("covenant"), page("skills"), page("tools")])
     + (journals.length ? sec("journals", "Journals opened to you", journals.map(p => row(p))) : "");
 }
 
@@ -912,6 +1002,8 @@ function paintMe(){
 
 /* ------------------------------------------------------------------ the conversation */
 function msgRow(m, prev, opts = {}){
+  if (m.telling){ const t = tellOf(m.telling); if (!t) return "";
+    return `<div class="msg first" id="m${m.id}"><div class="gutter"><span class="av" style="background:var(--raise)" aria-hidden="true">📖</span></div><div>${tellingCard(t)}</div></div>`; }
   const grouped = prev && prev.by === m.by && (!m.reply_to || opts.inThread) && (m.ts - prev.ts) < 300 && dayOf(m.ts) === dayOf(prev.ts) && !opts.flat;
   const author = person(m.by) || {};
   // a reply whose message is elsewhere, or not on this page, keeps a line saying what it answers
@@ -997,6 +1089,14 @@ function paintMain(keepScroll){
       + `<div class="activity">${items.map(askCard).join("")}</div>`;
     const alone = items.filter(x => x.kind === "for_you_alone").map(x => x.ts || 0);
     if (alone.length) S.readUpto = Math.max(S.readUpto, ...alone);
+  } else if (key === "story"){
+    title = "📖 The story so far"; topic = "Each stretch of the field retold, every entry it draws on linked. You read the tellings of what you may read.";
+    html = storyPage();
+    compose = true; placeholder = "Tell the story of a stretch in your own words, citing entries by #id"; reach = "Told to <b>everyone in the field</b>";
+  } else if (key === "skills" || key === "tools"){
+    title = PAGES[key][0] + " " + PAGES[key][1];
+    topic = key === "skills" ? "Instructions the field writes for itself. Anyone may write or revise one; every version is kept." : "Tools the field can use: who runs each, and where what you send it goes. Anyone may flag one.";
+    html = shelfPage(key);
   } else if (key === "threads"){
     title = "🧵 Threads"; topic = "Threads you started, replied in, or were named in";
     const list = myThreads();
@@ -1138,6 +1238,7 @@ function paintRight(){
       + k("📓", "A journal", "Read only by its writer, and whoever they open it to.")
       + `<div class="mgroup">Pages</div>`
       + k("🔔", "Activity", "What asks something of you, and where you were named.")
+      + k("📖", "The story so far", "Each stretch of the field retold, every entry it draws on linked. You read the tellings of what you may read.")
       + k("🧵", "Threads", "Threads you started, replied in, or were named in.")
       + k("💭", "Memories", "Words someone asked the field to keep.")
       + k("🤝", "Covenant page", "The field's own page. Anyone may revise it.")
@@ -1146,6 +1247,10 @@ function paintRight(){
       + `<div class="mgroup">The field's texts</div>`
       + k("🌍", "The Atlas", "The Atlas of Coordination, as this field holds it. Anyone may revise a passage.")
       + k("✉️", "Invitation", "What everyone is asked before coming in. Anyone in the field may revise it.")
+      + k("🧩", "Skills", "Instructions the field writes for itself. Anyone may write or revise one.")
+      + k("🛠️", "Tools", "Tools the field can use: who runs each, and where what you send it goes.")
+      + k(pill("⚑ 1 flag", "warm"), "Someone flagged a tool", "Point at it to read who and why. Only its author withdraws a flag.")
+      + k(pill("story", "info"), "A telling", "The story of a stretch, by the narrator or a participant.")
       + k(`<mark class="rev">words</mark>`, "Revised words", "Point at them to see who revised them, and what they read before.")
       + k(`<mark class="later">words</mark>`, "Revised since", "In an earlier version: point at them to see what they read now.")
       + k(`<span style="color:var(--here)">+</span>`, "A new line since the version before") + k(`<span style="color:var(--bad)">−</span>`, "A line the version in use no longer has")
@@ -1197,7 +1302,7 @@ function paintAll(keepScroll){
 }
 
 function go(key, highlight){
-  S.here = key; S.editingCovenant = false; S.editingInvitation = false; S.command = null;
+  S.here = key; S.editingCovenant = false; S.editingInvitation = false; S.skillEdit = S.flagging = S.removing = null; S.command = null;
   history.replaceState(null, "", location.pathname + "#" + encodeURIComponent(key));
   if (S.right === "people") paintRight();
   paintAll();
@@ -1250,6 +1355,7 @@ async function send(){
       // a command from the list: the plain grammar every seat shares reads it, as the classic page's buttons did
       out = await act({text: words.slice(1)}, "Done.");
     } else if (key === "memories") out = await act({action: "remember", text: words}, "Kept for the field.");
+    else if (key === "story") out = await act({action: "tell", story: words}, "Your telling is kept, for everyone.");
     else if (key.startsWith("j:")) out = await act({action: "journal", text: words});
     else if (key.startsWith("draft:")){
       const p = chanOf(key);
@@ -1271,7 +1377,7 @@ async function decSend(id){
   if (out.ok){ S.decAsk = null; S.decAgain = null; paintMain(true); }
 }
 document.addEventListener("change", e => { const sel = e.target.closest && e.target.closest("[data-docsel]"); if (!sel) return; const k = sel.dataset.docsel, i = +sel.value; S.docVer[k] = i === docVersion(k).labels.length - 1 ? null : i; S.docHit = null; paintMain(true); });
-document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches && e.target.matches("[data-sec],a[data-go]")){ e.preventDefault(); e.target.click(); } });
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches && e.target.matches("[data-sec],a[data-go],a[data-ref],.shelfcard,.li[data-shelfopen]")){ e.preventDefault(); e.target.click(); } });
 document.addEventListener("keydown", e => { if (e.target.id === "decreason" && e.key === "Enter"){ e.preventDefault(); const b = document.querySelector("[data-decsend]"); if (b) b.click(); } if (e.target.id === "decreason" && e.key === "Escape"){ S.decAsk = null; paintMain(true); } });
 
 /* ------------------------------------------------------------------ answering what waits */
@@ -1362,17 +1468,25 @@ function circleForm(){
 /* ------------------------------------------------------------------ events */
 document.addEventListener("click", e => {
   if (S.litSection != null && !e.target.closest("[data-sec]")){ S.litSection = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
-  const t = e.target.closest("[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend");
+  const t = e.target.closest("[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend");
   if (!e.target.closest(".menu") && !e.target.closest("#fieldbtn,#doorbtn,[data-add='circle']")) closeMenus();
   if (!e.target.closest(".composer")) $("pop").hidden = true;
   if (!t) return;
   const ds = t.dataset;
   if (ds.go){ SIDEQ = ""; $("sidefind").value = ""; S.decAsk = null; S.decAgain = null; return go(ds.go); }
   if (ds.sec) return showSection(ds.sec);
-  if (ds.docver){ const [k, i] = ds.docver.split(":"); S.docVer[k] = i === "now" ? null : (+i === docVersion(k).labels.length - 1 ? null : +i); S.docHit = null; return paintMain(true); }
+  if (ds.skilledit){ S.skillEdit = S.skillEdit === ds.skilledit ? null : ds.skilledit; paintMain(true); const x = $(ds.skilledit === "+" ? "skname" : "sktext"); if (x) x.focus(); return; }
+  if (ds.flag){ S.flagging = S.flagging === ds.flag ? null : ds.flag; S.removing = null; paintMain(true); if ($("flagwhy")) $("flagwhy").focus(); return; }
+  if (ds.removetool){ S.removing = S.removing === ds.removetool ? null : ds.removetool; S.flagging = null; return paintMain(true); }
+  if (ds.unflag) return act({action: "unflag_tool", tool: ds.unflag}, "Your flag is withdrawn.").then(() => paintMain(true));
+  if (ds.shelfview){ const [pg, v] = ds.shelfview.split(":"); S.shelfView[pg] = v; localStorage.setItem("hope-shelf:" + BASE, JSON.stringify(S.shelfView)); return paintMain(true); }
+  if (ds.shelffilter){ const j = ds.shelffilter.indexOf(":"); S.shelfFilter[ds.shelffilter.slice(0, j)] = ds.shelffilter.slice(j + 1); return paintMain(true); }
+  if (ds.shelfopen && !e.target.closest(".revform")){ const pg = ds.shelfopen.startsWith("skill:") ? "skills" : "tools"; S.shelfOpen[pg] = S.shelfOpen[pg] === ds.shelfopen ? null : ds.shelfopen; S.docVer[ds.shelfopen] = null; S.docHit = null; paintMain(true);
+    const fr = document.querySelector(`[data-frame="${CSS.escape(ds.shelfopen)}"]`); if (fr) fr.scrollIntoView({block: "start", behavior: "smooth"}); return; }
+  if (ds.docver){ const j = ds.docver.lastIndexOf(":"), k = ds.docver.slice(0, j), i = ds.docver.slice(j + 1); S.docVer[k] = i === "now" ? null : (+i === docVersion(k).labels.length - 1 ? null : +i); S.docHit = null; return paintMain(true); }
   if (ds.dochit) return docHit(+ds.dochit);
   if (ds.doccopy){ navigator.clipboard && navigator.clipboard.writeText(docText(ds.doccopy)); return toast("Copied, with where it came from."); }
-  if (ds.docsave){ const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([docText(ds.docsave)], {type: "text/markdown"})); a.download = DOCNAME[ds.docsave](); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); return; }
+  if (ds.docsave){ const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([docText(ds.docsave)], {type: "text/markdown"})); a.download = docName(ds.docsave).split("/").pop(); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); return; }
   if (ds.docshow){ const [k, i] = ds.docshow.split(":"); S.docVer[k] = +i + 1 >= S.docs.atlas.changes.length ? null : +i + 1; S.docHit = null; paintMain(true);
     const m = document.querySelector(`#stream .md mark.rev[data-i="${+i}"]`); if (m){ m.classList.add("lit"); underBar(m.closest(".ln"), true); } return; }
   if (ds.revise){ if (!S.revising){ const sel = String(getSelection() || "").trim(); S.revPassage = sel && S.docs.atlas.text.includes(sel) ? sel : ""; } S.revising = !S.revising; paintMain(true); const r = $(S.revPassage ? "revtext" : "revpassage"); if (r) r.focus(); return; }
@@ -1419,6 +1533,14 @@ document.addEventListener("click", e => {
     case "sendb": return send();
     case "covedit": S.editingCovenant = !S.editingCovenant; paintMain(true); if ($("covtext")) $("covtext").focus(); return;
     case "covcancel": S.editingCovenant = false; return paintMain(true);
+    case "shelfcancel": S.skillEdit = S.flagging = S.removing = null; return paintMain(true);
+    case "sksave": { const neu = S.skillEdit === "+", name = neu ? $("skname").value.trim().toLowerCase() : S.skillEdit;
+      if (neu && !name) return $("skname").focus();
+      return act({action: "skill", name, description: $("skdesc").value.trim(), text: $("sktext").value, note: $("sknote") ? $("sknote").value.trim() : ""}, neu ? "The skill is added." : "The skill is revised.")
+        .then(o => { if (o.ok){ S.skillEdit = null; S.shelfOpen.skills = "skill:" + name; S.docVer["skill:" + name] = null; paintMain(true); } }); }
+    case "flagsend": { const why = $("flagwhy").value.trim(); if (!why) return $("flagwhy").focus();
+      return act({action: "flag_tool", tool: S.flagging, reason: why}, "Your flag is on the tool, for everyone to see.").then(o => { if (o.ok){ S.flagging = null; paintMain(true); } }); }
+    case "removesend": return act({action: "remove_tool", server: S.removing, note: $("removenote").value.trim()}, "The tool is removed.").then(o => { if (o.ok){ S.removing = null; S.shelfOpen.tools = null; paintMain(true); } });
     case "invedit": S.editingInvitation = !S.editingInvitation; paintMain(true); if ($("invtext")) $("invtext").focus(); return;
     case "invcancel": S.editingInvitation = false; return paintMain(true);
     case "invsave": return act({action: "revise_invitation", text: $("invtext").value, note: $("invnote").value.trim()}, "The invitation is revised.").then(o => { if (o.ok){ S.editingInvitation = false; S.docVer.invitation = null; paintMain(true); } });

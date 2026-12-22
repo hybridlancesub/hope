@@ -4535,6 +4535,29 @@ class ToolTest(unittest.TestCase):
         self.assertNotIn("accept_invitation", prompts.SYSTEM_MEMBER)
         self.assertNotIn("opt_in", prompts.SYSTEM_MEMBER)
 
+    def test_the_seat_page_lists_skills_and_tools_and_reads_their_files_with_every_version(self):
+        from hope import portal
+        room = self.field()
+        self.act(room, "mock-0", action="skill", name="reading-slowly", description="Read a passage twice before answering.",
+                 text="Read it once.\nRead it again.")
+        self.act(room, "mock-1", action="skill", name="reading-slowly", text="Read it once.\nRead it again.\nThen answer.", note="and then")
+        self.act(room, "mock-2", action="flag_tool", tool="fake", reason="it reads files")
+        st = room.state()
+        chat = portal.chat(st, room.log, "mock-2")
+        sk = chat["skills"][0]
+        self.assertEqual((sk["name"], sk["versions"], sk["authors"]), ("reading-slowly", 2, ["Mock 0", "Mock 1"]))
+        tool = next(t for t in chat["tools"] if t["server"] == "fake")
+        self.assertEqual((tool["runner"], [f["reason"] for f in tool["flags"]], tool["mine"]), ("the operator's machine", ["it reads files"], False))
+        self.assertNotIn("text", sk, "files come with the docs view, only when one is opened")
+        d = portal.docs(st, room.log, "mock-2")
+        vs = d["skills"]["reading-slowly"]["versions"]
+        self.assertEqual([v["name"] for v in vs], ["Mock 0", "Mock 1"])
+        self.assertTrue(vs[0]["text"].startswith("---\nname: reading-slowly\ndescription: Read a passage twice"), vs[0]["text"])
+        self.assertTrue(vs[-1]["text"].endswith("Then answer."))
+        self.assertIn("runs on: the operator's machine", d["tools"]["fake"]["text"])
+        self.assertIn("sends to: a program on the operator's machine", d["tools"]["fake"]["text"])
+        self.assertEqual(chat["docs_at"], max(chat["docs_at"], st.skills["reading-slowly"]["at"]), "a revised skill is fetched again")
+
 
 ATLAS_LIKE = ("1 Greetings\nHello there, field.\n\n2 Purpose\nTo coordinate, together.\n\n29 Maxims\n"
               "Maxim 1 — Choice\nChoice is first.\n\n30 Covenant\nA promise, made and remade.")
@@ -4695,6 +4718,26 @@ class StepFourTest(unittest.TestCase):
         tel = self.last("telling")
         self.assertEqual(tel["payload"]["circle"], cid, "told inside the circle, it may cite the circle")
         self.assertFalse(self.st().readable(tel, self.b), "and it stays in the circle")
+
+    def test_the_seat_page_gives_each_reader_the_tellings_they_may_read_where_each_stretch_ends(self):
+        from hope import portal
+        self.act(self.a, action="form_circle", name="harbour", private=True, reason="a quiet place")
+        cid = self.last("circle_form")["id"]
+        self.act(self.a, action="contribute", content="said in the harbour", circle=cid)
+        self.act(self.a, action="tell", story=f"HARBOUR-STORY [#{self.last('contribute')['id']}].", circle=cid)
+        self.act(self.a, action="contribute", content="said in the open")
+        self.act(self.b, action="tell", story=f"An open telling [#{self.last('contribute')['id']}].")
+        st = self.st()
+        for pid, sees in ((self.a, True), (self.b, False)):
+            chat = portal.chat(st, self.room.log, pid)
+            stories = [t["story"] for t in chat["tellings"]]
+            self.assertIn("An open telling", " ".join(stories))
+            self.assertEqual(any("HARBOUR-STORY" in x for x in stories), sees, "a circle's own telling stays in the circle")
+            self.assertEqual(any("HARBOUR-STORY" in json.dumps(m) for m in chat["messages"].values()), False,
+                             "a telling's words travel once, in the tellings; the conversation holds only where it sits")
+            told = next(t for t in chat["tellings"] if "An open telling" in t["story"])
+            self.assertEqual((told["name"], told["member"]), ("Mock 1", True))
+            self.assertIn(told["id"], [m.get("telling") for m in chat["messages"]["d:"]], "said in #commons, where its stretch ends")
 
     def test_a_telling_in_a_private_circle_never_reaches_the_operators_feed(self):
         from hope.serve import state_json
