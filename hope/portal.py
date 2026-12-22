@@ -46,7 +46,7 @@ from .log import EventLog
 from .model import ACTED_KINDS, IN, OUT, RoomState, acts_as_model, effects_words
 
 OPERATOR = "operator"
-TABS = ("inbox", "agents", "runtime", "activity", "chat")
+TABS = ("inbox", "agents", "runtime", "activity", "chat", "docs")
 AWAKE_FOR = 300.0     # seconds after a wake during which an agent is shown as awake
 ACTIVE_FOR = 60.0     # seconds after its own act, or after it was shown the field, during which it is active
 WINDOW = 120.0        # seconds a woken model has to answer, unless the field's engine says otherwise
@@ -688,7 +688,8 @@ def _decisions(st: RoomState, log: EventLog, pid: Optional[str], names: Dict[str
     there, as anything else is. Nothing here counts yeses aloud: a page says only whether its rule is met."""
     member = pid is not None and pid in st.presences and st.presences[pid].state == IN
     vs = st.instrument_versions
-    items = [("declaration", d) for d in st.declarations.values()] + [("question", q) for q in st.iquestions.values()]
+    items = ([("declaration", d) for d in st.declarations.values()] + [("question", q) for q in st.iquestions.values()]
+             + [("revision", r) for r in st.briefing_waiting.values()])
     out: List[Dict[str, Any]] = []
     for kind, d in sorted(items, key=lambda kv: kv[1]["id"]):
         if not st.readable({"id": d["id"], "actor": d["by"], "payload": {}}, pid):
@@ -697,20 +698,24 @@ def _decisions(st: RoomState, log: EventLog, pid: Optional[str], names: Dict[str
         among = (d["asked"] + [x for x in [d.get("subject")] if x]) if q else None
         answerable = "answers" in d
         s = st.standing(d, among) if answerable else {"need": 0, "held": False, "met": False}
-        open_ = d["status"] in (("open",) if q else ("announced",))
+        rv = kind == "revision"
+        open_ = d["status"] in (("open",) if q else ("waiting",) if rv else ("announced",))
         asked = not q or pid in d["asked"] or pid == d.get("subject")
         where = f"c:{d['circle']}" if q and d.get("circle") is not None else "d:"
-        text = (d.get("question") if q else d.get("text")) or ""
+        text = (d.get("question") if q else d.get("note") if rv else d.get("text")) or ""
         row = {"id": d["id"], "kind": kind, "by": d["by"], "name": names.get(d["by"], d["by"]), "text": text,
                "ts": d.get("ts"), "status": d["status"].replace("_", " "), "where": where,
-               "due_ts": (d.get("ts") or 0) + float(d.get("pause") or 0) if q else d.get("due_ts"),
+               "due_ts": (d.get("ts") or 0) + float(d.get("pause") or 0) if q else
+                         (d.get("ts") or 0) + float((d.get("friction") or {}).get("notice") or 0) if rv else d.get("due_ts"),
                "does": effects_words(d.get("effects") or {}, names, versions=vs),
                "need": s["need"], "hold": bool((d.get("friction") or {}).get("hold")), "held": s["held"], "met": s["met"],
                "answers": [{"id": x, "name": names.get(x, x), "answer": r["answer"], "reason": r.get("reason") or "",
                             "at": r.get("at")} for x, r in (d.get("answers") or {}).items()],
                "note": d.get("note") or "", "settled_at": d.get("answered_at"),
                "can_answer": bool(member and open_ and answerable and asked and d["by"] != pid),
-               "can_withdraw": d["by"] == pid and d["status"] in (("open", "before the operator") if q else ("announced", "waiting"))}
+               "can_withdraw": d["by"] == pid and d["status"] in (("open", "before the operator") if q else ("waiting",) if rv else ("announced", "waiting"))}
+        if rv:
+            row.update({"passage": d.get("passage") or "", "new": d.get("text") or ""})
         if q:
             row.update({"instrument": d.get("instrument_name"), "instrument_key": d.get("instrument"),
                         "purpose": d.get("purpose"), "asked": [names.get(x, x) for x in d["asked"]]})
@@ -842,8 +847,36 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
     return {"tab": "chat", "viewer": _viewer_json(st, pid, op), "upto": st.last_event, "channels": channels,
             "messages": by_place, "waiting": waiting, "memories": memories, "people": people,
             "decisions": decisions, "instruments": instruments,
+            "docs_at": max([st.briefing_event or 0, st.invitation_event or 0, st.covenant_at or 0]
+                           + [h.get("adopted_at") or 0 for h in st.briefing_history]),
             "covenant": {"text": st.covenant or "", "by": names.get(st.covenant_by, st.covenant_by) if st.covenant_by else None,
                          "versions": len(st.covenant_history)}}
+
+
+def docs(st: RoomState, log: EventLog, viewer: Optional[str]) -> Dict[str, Any]:
+    """The field's own texts, as everyone in it reads them: the Atlas (the field's edition, and, once it has been
+    revised, the original and each revision in order, so any earlier version can be rebuilt and each revision shown
+    where it sits), the invitation, and the covenant page with every version. Read in full only when a page opens
+    one, and again only when one changes (chat's docs_at)."""
+    names = prompts.names_of(st)
+    ts = lambda eid: ((log.get(eid) or {}).get("ts") if eid else None)
+    changes = []
+    for h in st.briefing_history:
+        pl = (log.get(h["id"]) or {}).get("payload") or {}
+        changes.append({"id": h["id"], "by": h["by"], "name": names.get(h["by"], h["by"]), "note": h.get("note") or "",
+                        "passage": pl.get("passage") or "", "text": pl.get("text") or "", "pinned": bool(h.get("firm")),
+                        "at": h.get("adopted_at"), "ts": ts(h.get("adopted_at"))})
+    versions = []
+    for c in st.covenant_history:
+        ev = log.get(c["id"]) or {}
+        versions.append({"id": c["id"], "by": c["by"], "name": names.get(c["by"], c["by"]), "note": c.get("note") or "",
+                         "ts": ev.get("ts"), "text": (ev.get("payload") or {}).get("text") or ""})
+    return {"tab": "docs", "upto": st.last_event,
+            "atlas": {"title": st.briefing_title or "", "text": st.briefing or "", "at": st.briefing_event,
+                      "ts": ts(st.briefing_event), "original": st.briefing_original if changes else None,
+                      "changes": changes, "pinned": list(st.firm)},
+            "invitation": {"text": st.invitation or "", "at": st.invitation_event, "ts": ts(st.invitation_event)},
+            "covenant": {"text": st.covenant or "", "versions": versions}}
 
 
 def activity(log: EventLog, st: RoomState, viewer: Optional[str], days: int = 365,
