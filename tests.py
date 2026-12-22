@@ -4597,6 +4597,60 @@ class ToolTest(unittest.TestCase):
         self.act(room, "mock-0", action="settled", tool="finder", note="it finds")
         self.assertEqual(room.state().tool_drafts["finder"]["debut"]["settled"]["note"], "it finds")
 
+    def test_the_map_splits_each_wake_over_where_it_acted_and_keeps_private_work_private(self):
+        """The map (sketch 14): a wake's energy goes to the places its actions landed in, split evenly; a wake that
+        acts nowhere is other work. A private circle the reader is not in is one "private work" total: no one in
+        it, nothing it asks, uses or made. Could use help is asked by someone in a place, offered by anyone, met by
+        someone in it; what came of an effort is anyone's note. No person is given a figure."""
+        from hope import portal
+        table = {"mock-0": [{"action": "contribute", "domain": "reading", "content": "section 6, slowly"}],
+                 "mock-1": [{"actions": [{"action": "contribute", "domain": "reading / glossary", "content": "a term"},
+                                         {"action": "contribute", "circle": "garden", "content": "a quiet question"}]}],
+                 "mock-2": [{"action": "pass"}]}
+        conn = PricedMock(3, 0.01, scripted(table))
+        room = Room(EventLog(os.path.join(self.tmp, "map.db")), [conn], alert_fn=lambda m: None, parallel=3)
+        room.invite_all(); room.invite_text(INVITE); room.run_invitation()
+        room.brief(BRIEF); room.run_delivery(); room.run_opt_in()
+        self.act(room, "mock-1", action="form_circle", name="garden", private=True, reason="a question of our own")
+        room.step()
+        st = room.state()
+        spent = {e["who"]: e["places"] for e in st.energy}
+        self.assertEqual(spent["mock-0"], ["d:reading"])
+        self.assertEqual(len(spent["mock-1"]), 2)
+        self.assertEqual(spent["mock-2"], [], "a wake that acts nowhere is other work")
+        cid = next(iter(st.circles))
+        m0 = portal.field_map(st, room.log, "mock-0")
+        by = {p["id"]: p for p in m0["places"]}
+        self.assertTrue(by[f"c:{cid}"]["shut"])
+        self.assertEqual((by[f"c:{cid}"]["members"], by[f"c:{cid}"]["mins"]), ([], []), "no one in it, no energy of its own")
+        self.assertTrue(m0["private"]["mins"], "its energy joins private work")
+        self.assertTrue(m0["other"]["mins"], "the pass, and the gates, are other work")
+        self.assertEqual([e["name"] for e in by["d:reading"]["efforts"]], ["glossary"], "an effort sits inside its domain")
+        self.assertTrue(by["d:reading"]["mins"])
+        m1 = portal.field_map(st, room.log, "mock-1")
+        self.assertTrue({p["id"]: p for p in m1["places"]}[f"c:{cid}"]["mins"], "its participants see its energy")
+        self.assertNotIn("garden", json.dumps(m0["private"]))
+        for p in m0["people"].values():
+            self.assertEqual(set(p), {"name", "ini"}, "no person is given a figure")
+        # could use help
+        self.act(room, "mock-2", action="ask_help", domain="reading", text="a second reader")
+        self.assertIn("only someone in a place", self.rejected(room))
+        self.act(room, "mock-0", action="ask_help", domain="reading", text="a second reader")
+        ask = max(room.state().help_asks)
+        self.act(room, "mock-2", action="offer_help", ask=ask)
+        self.act(room, "mock-2", action="help_met", ask=ask)
+        self.assertIn("only someone in the place", self.rejected(room))
+        by = {p["id"]: p for p in portal.field_map(room.state(), room.log, "mock-1")["places"]}
+        self.assertEqual((by["d:reading"]["ask"], by["d:reading"]["helpers"]), ("a second reader", ["mock-2"]))
+        self.act(room, "mock-0", action="help_met", ask=ask, text="thank you")
+        self.act(room, "mock-1", action="came_of_it", domain="reading / glossary", text="twelve terms, each in a line")
+        by = {p["id"]: p for p in portal.field_map(room.state(), room.log, "mock-1")["places"]}
+        self.assertNotIn("ask", by["d:reading"])
+        self.assertEqual(by["d:reading"]["made"][0]["what"], "twelve terms, each in a line")
+        self.assertEqual(by["d:reading"]["efforts"][0]["on"], "twelve terms, each in a line")
+        asked = [e for e in room.log.iter(kind="contribute") if e["payload"].get("help_ask")][-1]
+        self.assertEqual(asked["payload"]["domain"], "", "an ask is said in the commons, for the whole field")
+
     def test_the_field_reads_how_hope_works_from_the_copy_it_runs_by_section_and_never_writes_it(self):
         """DESIGN, GUIDE and README, for everyone with a seat and for models on request, read only."""
         from hope import howitworks, portal

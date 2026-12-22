@@ -58,7 +58,7 @@ from .model import (ACCEPTED, BRIEFED, RECEIVED, IN, INVITED, OUT, CONTRIBUTION_
                     COVENANT_LIMIT, INVITATION_LIMIT, DECISIONS, MEMORY_LIMIT, STATEMENT_LIMIT, RoomState, replay)
 from .model import FLOOR, PRIVACY_EVERY, QUIET_HOURS, WAKE_ACTIONS, TOOL_ENTRY_KINDS
 from .model import FIRM_DEFAULT, PLAY_WORDS, ROLE_LENGTH, firm_ranges, touches_firm
-from .model import INVITE_PAUSE, REPAIR_STATUSES
+from .model import INVITE_PAUSE, REPAIR_STATUSES, VISIBLE_KINDS, JOURNAL_KINDS
 from .model import INSTRUMENT_PURPOSES, RESPONSES
 from .model import BEAT_SHARE, EFFECTS, EVERYONE, FRICTION_FOR, RHYTHM_MIN, duration, effects_words, friction_words
 from .model import STEWARD_RECORD
@@ -75,6 +75,7 @@ PARTICIPANT_ACTIONS = {"contribute", "remember", "let_go", "covenant", "revise_i
                        # channels: domains and circles (notes/sketch-3-channels.md)
                        "chat", "follow", "unfollow", "join_domain", "step_away", "pause", "wake", "form_circle", "join_circle", "leave_circle", "ask",
                        "knock", "answer", "ask_circle", "reply_circle", "privacy", "harvest", "quiet_for",
+                       "ask_help", "offer_help", "help_met", "came_of_it",   # the map (notes/sketch-14-pulse.md)
                        # tools and skills (notes/sketch-4-tools.md)
                        "use_tool", "read", "offer_tool", "flag_tool", "unflag_tool", "remove_tool", "skill",
                        "settled", "debut", "how_it_went", "tool_draft",   # building skills and tools (notes/sketch-18-building-together.md)
@@ -982,13 +983,15 @@ class Room:
         if self.wake_ceiling:
             self._ceiling_log.append(time.time())
         where = w.get("where")
-        ctx = self._ctx[pid] = {"acts": 0, "steps": 0, "out": [], "no_steps": False}
+        ctx = self._ctx[pid] = {"acts": 0, "steps": 0, "out": [], "no_steps": False,
+                                "upto": st.last_event, "usd": 0.0, "tokens": 0}
         msgs = [{"role": "user", "content": view}]
         try:
             reply = c.ask(seat, prompts.SYSTEM_MEMBER, msgs)
         except ConnectorError as e:
             return None, str(e), where
         self._charge(pid, seat, reply)
+        self._spent_in(ctx, reply)
         self._wake_costs = (self._wake_costs + [float(reply.cost_usd or 0.0)])[-20:]
         while not is_no_reply(reply) and not ctx["no_steps"] and _has_steps(reply.text):
             # A step: what it asked for is done now (and the rest of that reply with it), and it is
@@ -1008,8 +1011,38 @@ class Room:
             except ConnectorError as e:
                 return None, str(e), where
             self._charge(pid, seat, reply)
+            self._spent_in(ctx, reply)
             self._wake_costs = (self._wake_costs + [float(reply.cost_usd or 0.0)])[-20:]
         return reply, None, where
+
+    @staticmethod
+    def _spent_in(ctx: Dict[str, Any], reply) -> None:
+        ctx["usd"] += float(reply.cost_usd or 0.0)
+        ctx["tokens"] += int(reply.prompt_tokens or 0) + int(reply.completion_tokens or 0)
+
+    def _energy(self, pid: str, ctx: Optional[Dict[str, Any]]) -> None:
+        """Where a wake's energy went (sketch 14): to the places its actions landed in, split evenly; a wake
+        that only read, looked around or passed is other work, at the field's pool. Recorded for the
+        map, as the software's own entry; no participant's view shows it."""
+        if not ctx or (not ctx["usd"] and not ctx["tokens"]):
+            return
+        places: List[str] = []
+        skills: List[str] = []
+        tools: List[str] = []
+        st = self.state()
+        for ev in self.log.iter(since=ctx["upto"], actor=pid):
+            q = ev["payload"]
+            if ev["kind"] == "recall" and q.get("from") == "skill" and q.get("found") and q.get("query") not in skills:
+                skills.append(q.get("query"))
+            if ev["kind"] == "tool_call" and q.get("tool") and q["tool"] not in tools:
+                tools.append(q["tool"])
+            if ev["kind"] in VISIBLE_KINDS and ev["kind"] not in JOURNAL_KINDS:
+                p = ev["payload"]
+                key = f"c:{p['circle']}" if p.get("circle") is not None else "d:" + labels.path(st.label_of(ev))
+                if key not in places:
+                    places.append(key)
+        self.emit(ROOM, "energy", {"presence": pid, "usd": round(ctx["usd"], 6), "tokens": ctx["tokens"],
+                                   "places": places, "skills": skills[:12], "tools": tools[:12]})
 
     def _wake_view(self, st: RoomState, p, w: Dict[str, Any]) -> str:
         """What a woken model reads: everything new since it was last woken, and why it was woken. Never
@@ -1065,6 +1098,7 @@ class Room:
                     self.emit(pid, "connector_ok", {})
                     if reply is not None and not is_no_reply(reply):
                         self._apply_reply(pid, reply.text, where)
+            self._energy(pid, self._ctx.get(pid))
         finally:
             self._busy.discard(pid)
             self._late.pop(pid, None)
@@ -1603,11 +1637,55 @@ class Room:
             self.recalled[pid] = (f"From {label}:\n{passage}" if passage else f"(nothing in {label} matched {q!r})")
 
     # -- channels: domains and circles ------------------------------------------------
+    def _help_action(self, st: RoomState, pid: str, a: str, act: dict) -> Optional[str]:
+        """Could use help (the map, sketch 14): anyone in a place asks, in #commons for the whole field; anyone
+        offers, in the ask's thread; someone in the place says when it is met. And what came of an effort:
+        anyone's note, at any time (sketch 16). Each is ordinary words, marked."""
+        text = _clean(act.get("text", act.get("content")), CONTRIBUTION_LIMIT)
+        if a == "ask_help":
+            key, why = _channel_key_ref(st, act, pid)
+            if key is None:
+                return why
+            if not st.in_place(pid, key):
+                return ("only someone in a place asks for help for it: a circle's participant, or someone who "
+                        "joined the domain or wrote there")
+            if not text:
+                return "say what help is wanted, as \"text\"; it is shown to the whole field"
+            self.emit(pid, "contribute", {"domain": "", "content": text, "help_ask": key})
+            return None
+        if a == "came_of_it":
+            key, why = _channel_key_ref(st, act, pid)
+            if key is None:
+                return why
+            if not key.startswith("d:") or key == "d:":
+                return "what came of it is said of an effort: a domain inside another"
+            if not text:
+                return "say what came of it, as \"text\""
+            self.emit(pid, "contribute", {"domain": st.domain_display(key[2:]), "content": text, "came_of_it": True})
+            return None
+        h = st.help_asks.get(_int(act.get("ask", act.get("target"))) or -1)
+        if not h:
+            return "there is no ask for help with that number; asks for help are said in #commons"
+        if h["met"] is not None:
+            return f"the ask #{h['id']} has been met already"
+        if a == "offer_help":
+            if any(o["by"] == pid for o in h["offers"]):
+                return "you have offered help there already"
+            self.emit(pid, "contribute", {"domain": "", "content": text or "I can help.", "help_offer": h["id"],
+                                          "target": h["id"]})
+            return None
+        if not st.in_place(pid, h["place"]):
+            return "only someone in the place that asked says its ask has been met"
+        self.emit(pid, "contribute", {"domain": "", "content": text or "Met: thank you.", "help_met": h["id"], "target": h["id"]})
+        return None
+
     def _channel_action(self, pid: str, a: str, act: dict) -> Optional[str]:
         """Following, pausing, and circles. Returns why nothing was done, or None if it was.
         Nobody is ever put anywhere: every join is the joiner's own act, every ask needs the yes of
         the one asked, and in a private circle every participant's yes too. A no always has a reason."""
         st = self.state()
+        if a in ("ask_help", "offer_help", "help_met", "came_of_it"):
+            return self._help_action(st, pid, a, act)
         if a in ("follow", "unfollow"):
             key, why = _channel_key_ref(st, act, pid)
             if key is None:
@@ -3191,7 +3269,8 @@ def _versions(versions: List[dict], names: Dict[str, str], query: str, limit: in
 
 
 CHANNEL_ACTIONS = {"chat", "follow", "unfollow", "join_domain", "step_away", "pause", "wake", "form_circle", "join_circle", "leave_circle", "ask",
-                   "knock", "answer", "ask_circle", "reply_circle", "privacy", "harvest", "quiet_for"}
+                   "knock", "answer", "ask_circle", "reply_circle", "privacy", "harvest", "quiet_for",
+                   "ask_help", "offer_help", "help_met", "came_of_it"}
 TOOL_ACTIONS = {"use_tool", "read", "offer_tool", "flag_tool", "unflag_tool", "remove_tool", "skill", "settled", "debut", "how_it_went",
                 "tool_draft"}
 STEP4_ACTIONS = {"journal", "role", "tell", "tag", "untag", "revise_briefing", "withdraw_declaration",
