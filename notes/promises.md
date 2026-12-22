@@ -79,6 +79,16 @@ P8. Only its author lets a memory go
 A memory leaves the field only by its own author's let_go.
   Checked by: tests.py; scripts_churn P8.
 
+P9. A private circle opens only on its people's yes
+---------------------------------------------------
+Someone outside a private circle reads its words only after every participant then in it said
+yes to opening it to them (asked by them with a reason, or offered by a participant), and not
+after any participant closed it to them again. Each reading is an entry in the circle, and shows
+only what was said up to it. A repair thread is never asked for or opened this way. The operator
+reads like anyone: there is no other way in through hope (the file itself holds every word).
+  Why: notes/proposal-operator-asks.md, approved 2026-12-18; Maxim 1, "Consent precedes coordination".
+  Checked by: tests.py (StepFiveTest); scripts_churn P9.
+
 
 Not yet stated here
 -------------------
