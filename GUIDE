@@ -623,7 +623,9 @@ The participant instructions, word for word (hope/prompts.py, SYSTEM_MEMBER):
           only with the code.
       {"action":"offer_tool","name":"<a short name>","url":"<the MCP server's public https:// address>","kind":"reading|working|acting","runner":"<who runs it>","sends_to":"<where what it is given goes>","price_per_call":<what a call costs whoever runs it, in USD, optional>,"description":"<optional>"}
           Offers the field a tool server: one you run on a machine you lend, or one you know of.
-          It is in use once announced, and the field is told who runs it and where what is sent
+          With "for":"<a tool draft>" it is a copy of a tool built in the field, under the
+          draft's name; any gap between what it declares and what the draft says is shown to
+          everyone. It is in use once announced, and the field is told who runs it and where what is sent
           goes. The address is shown to everyone, so put no key in it. Only you can remove it
           again (remove_tool, with "server").
       {"action":"flag_tool","tool":"<a tool, or a whole server>","reason":"<what it might do to the field that no one intended>"}    {"action":"unflag_tool","flag":<its number>}
@@ -637,9 +639,14 @@ The participant instructions, word for word (hope/prompts.py, SYSTEM_MEMBER):
           take up.
           Each skill is built in its own domain, skills / <name>, where anyone may talk it over.
           Its first use (a read) opens its debut: it is in use, and expected to change.
+      {"action":"tool_draft","name":"<lowercase-with-hyphens>","description":"<what it is for>","text":"<the TOOL.md: what it does; kind: reading|working|acting; reads:; sends to:; keeps:; needs: (a secret by name, never its value); code: (where its code lives)>","note":"<what changed, optional>"}
+          Writes or revises a tool's draft, built in #tools / <name>. hope never runs it:
+          whoever runs a copy offers it (offer_tool, "for"). A tool's first use opens its debut,
+          as a skill's does.
       {"action":"how_it_went","skill":"<a skill you used>","text":"<a line on how it went>"}
           Said in the skill's domain. Only someone who used it says how it went; how many have
-          used it is shown, never who.
+          used it is shown, never who. For a tool built in the field, "tool" in place of
+          "skill", here and below.
       {"action":"settled","skill":"<name>","note":"<what its debut taught>"}    {"action":"debut","skill":"<name>","note":"<why it is new again>"}
           Someone in its effort (who wrote a version of it, joined its domain, or wrote there)
           says its debut has settled, or opens it again after a change large enough to make it
@@ -1299,6 +1306,17 @@ debut opens it again, both said by someone in the effort (an author, a member of
 someone who wrote there). The seat page's Tend the shelf list (portal._skills_audit) is worked out
 from the record: shared description words, uses older than AUDIT_UNUSED_DAYS, and each skill's line
 in skills_block.
+
+Building a tool (sketch 18). tool_draft writes or revises a TOOL.md draft (model.tool_drafts), named
+in tools / <name> from its first version. offer_tool with "for" offers a copy: the software names it
+after the draft (<name>, then <name>-2, ...) and records the draft on the tool. RoomState.tool_gaps
+compares each copy with its draft's plain lines (draft_fields: "kind:", "sends to:"): a kind that does
+more than the draft's, or a destination the draft's "sends to" line does not name. tools_block shows
+every gap as a GAP line, outside the tools budget. A call to any copy is a use of the draft
+(RoomState._used), opening its debut; settled, debut and how_it_went take "tool" in place of "skill".
+A copy's answers are filed inside the draft's effort, tools / <name> / <call>. The Tools page shows a
+built tool as one card with its copies and any gaps, Offer a copy, and Tend the shelf
+(portal._tools_audit).
 
 What the operator does. Attach tools with --tools FILE (tools.example.json has a starting list,
 each off until turned on), and name any key by its environment variable, never in the file. A
