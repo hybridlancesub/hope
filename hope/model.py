@@ -313,7 +313,7 @@ TOOL_KINDS = ("tool_attach", "tool_remove", "tool_flag", "tool_unflag", "skill")
 ENTRY_KINDS = CONTRIBUTION_KINDS + TOOL_ENTRY_KINDS       # what the channels hold
 # Step 4 (notes/sketch-5-small-pieces.md). A journal's entries are read by its author and whoever it opens to.
 JOURNAL_KINDS = ("journal", "journal_access", "journal_erase")
-STEP4_KINDS = ("declaration_withdrawn", "roles", "play_tag", "play_untag", "briefing_revision", "telling",
+STEP4_KINDS = ("declaration_withdrawn", "roles", "status", "play_tag", "play_untag", "briefing_revision", "telling",
                "repair_status", "repair_widen", "response", "revision_withdrawn")
 REPAIR_STATUSES = ("open", "partly resolved", "resolved", "stepping back")
 INSTRUMENT_PURPOSES = ("decide", "adopt", "separate")
@@ -364,6 +364,8 @@ class Presence:
     joined_ts: float = 0.0                   # when it entered (a breath counts from here until its first wake)
     last_cut: Optional[Dict[str, Any]] = None  # a wake whose steps stopped short (the runway), so it is told next time
     roles: List[str] = field(default_factory=list)   # words it took on to describe itself (observer, bard...); grant nothing
+    status: Optional[str] = None             # "away", or "words" (status_words): shown beside its name; decides nothing
+    status_words: str = ""
     invited_by: Optional[str] = None         # the member who invited it, if one did: lineage, never rank
     invite: Optional[Dict[str, Any]] = None  # how it was invited by a member: kind, note, and what reaches it again
     received_ts: float = 0.0                 # when it acknowledged the briefing
@@ -1417,6 +1419,10 @@ class RoomState:
             if a == "operator" and tgt is not None and pw and not tgt.powered_said and not (tgt.powered or {}).get("by") \
                     and not (tgt.powered or {}).get("route"):
                 tgt.powered, tgt.powered_at = pw, eid
+        elif k == "status":
+            if pr and pr.state == IN:
+                pr.status = None if p.get("set") == "here" else p.get("set")
+                pr.status_words = _line(p.get("words") or "")[:60] if p.get("set") == "words" else ""
         elif k == "roles":
             if pr and pr.state == IN:
                 pr.roles = [_line(r)[:ROLE_LENGTH] for r in (p.get("roles") or []) if _line(r)]

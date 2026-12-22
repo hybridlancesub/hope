@@ -453,7 +453,8 @@ def agents(st: RoomState, log: EventLog, viewer: Optional[str], *, polled: Optio
             "brought_by": by, "brought_by_name": names.get(by) if by else None,
             "invited_by": p.invited_by, "invited_by_name": names.get(p.invited_by) if p.invited_by else None,
             "runs_the_software": p.id == st.operator_presence, "steward": p.id in st.stewards,
-            "presence": "away" if p.state != IN else "pausing" if shown_pausing else "here",
+            "presence": "away" if p.state != IN or (p.status == "away" and not shown_pausing) else "pausing" if shown_pausing else "here",
+            "status_words": p.status_words if p.state == IN and p.status == "words" and not shown_pausing else None,
             "pausing": shown_pausing,
             "pause_note": p.pause["note"] if noted else None,
             "brought": [],
@@ -742,7 +743,8 @@ def _shelf(st: RoomState, log: EventLog, pid: Optional[str], names: Dict[str, st
         flags = [{"id": f["id"], "by": f["by"], "name": names.get(f["by"], f["by"]), "tool": f["tool"], "reason": f["reason"]}
                  for f in s["flags"].values()]
         tools.append({"server": s["server"], "by": s["by"], "by_name": names.get(s["by"], "the operator") if s["by"] in st.presences else "the operator",
-                      "mine": s["by"] == pid, "kind": s.get("kind") or "reading", "runner": s.get("runner") or "",
+                      "mine": s["by"] == pid or (pid is not None and pid == st.operator_presence and s["by"] not in st.presences),
+                      "on_operators_machine": s["by"] not in st.presences, "kind": s.get("kind") or "reading", "runner": s.get("runner") or "",
                       "sends_to": s.get("sends_to") or "", "price": s.get("price") or 0.0, "description": s.get("description") or "",
                       "tools": [str(t.get("tool") or "").split(".", 1)[-1] for t in s.get("tools") or []],
                       "flags": flags, "uses": s.get("uses") or 0, "domains": sorted(used.get(s["server"], ())), "ts": s.get("ts"),
@@ -1083,7 +1085,7 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
         x = walk.pop(0)
         walk[:0] = x.get("brought") or []
         if x["joined"]:
-            people.append({k: x.get(k) for k in ("id", "name", "kind", "presence", "pause_note", "roles",
+            people.append({k: x.get(k) for k in ("id", "name", "kind", "presence", "status_words", "powered_words", "pause_note", "roles",
                                                  "runs_the_software", "brought_by_name", "hails_from")})
     private_places = []
     for c in st.live_circles():
