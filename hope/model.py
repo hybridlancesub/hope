@@ -289,6 +289,7 @@ CONTRIBUTION_KINDS = ("contribute", "affirm", "challenge")
 VISIBLE_KINDS = CONTRIBUTION_KINDS + ("remember", "let_go", "covenant", "invitation_revised", "rest", "declare", "offer",
                                       "note", "move", "withdraw", "rejected", "recall", "clock", "relabel",
                                       "unparsed")   # a turn's reply outside the format is shown as written; a gate's is not
+SKILL_DEBUT_KINDS = ("skill_settled", "skill_debut")
 CHANNEL_KINDS = ("follow", "unfollow", "wake_pref", "pause", "domain_covenant", "domain_join", "domain_away", "circle_form", "circle_join",
                  "circle_leave", "circle_ask", "circle_knock", "circle_answer", "circle_question", "circle_reply",
                  "circle_privacy", "circle_covenant", "circle_quiet", "harvest")
@@ -310,6 +311,7 @@ RESPONSES = ("yes", "stand aside", "object")
 INVITE_PAUSE = 3600.0        # seconds between the briefing and the entry question, for an invitee who names none
 VISIBLE_KINDS = VISIBLE_KINDS + TOOL_ENTRY_KINDS + TOOL_KINDS + JOURNAL_KINDS + STEP4_KINDS + INSTRUMENT_KINDS + STEWARD_KINDS
 VISIBLE_KINDS = VISIBLE_KINDS + ("powered",)   # a seat saying again what powers it (notes/sketch-10)
+VISIBLE_KINDS = VISIBLE_KINDS + SKILL_DEBUT_KINDS   # a debut settled, or opened again (sketch 18)
 TURN_KINDS = VISIBLE_KINDS                   # what earlier versions counted as a turn; a wake is counted now
 ACTED_KINDS = tuple(k for k in VISIBLE_KINDS + CHANNEL_KINDS if k not in ("pause", "wake_pref", "rest", "note"))
 
@@ -803,6 +805,9 @@ class RoomState:
                 node(pth)["circles"].append(c["id"])
         for pth in self.domain_in:
             node(pth)
+        for sk in self.skills.values():   # each live skill has its own domain from the moment it is written (sketch 18)
+            if sk.get("text") and sk.get("effort"):
+                node(labels.path(sk["effort"]))
         for n in nodes.values():
             n["children"].sort(key=lambda q: nodes[q]["name"].lower())
             n["in"] = self.in_domain(n["path"]) if n["path"] else []
@@ -1090,13 +1095,27 @@ class RoomState:
             # A skill written or revised: by a member, or brought from the repository by the operator.
             name = _line(p.get("name"))
             if name and (a == "operator" or (pr and pr.state == IN)):
-                sk = self.skills.setdefault(name, {"name": name, "revisions": [], "authors": []})
+                sk = self.skills.setdefault(name, {"name": name, "revisions": [], "authors": [], "uses": 0, "users": [],
+                                                   "last_use_ts": None, "debut": None})
                 sk.update({"description": p.get("description") or sk.get("description") or "", "text": p.get("text") or "",
                            "by": a, "at": eid, "ts": ts, "source": p.get("source") or ""})
+                # each skill is built in its own effort, #skills / <name> (notes/sketch-18-building-together.md)
+                sk["effort"] = f"skills / {name}"
+                self._name_domain(sk["effort"])
+                if sk["debut"] and not sk["debut"].get("settled"):
+                    sk["debut"]["revisions"] += 1          # what its debut changed
                 sk["revisions"].append({"id": eid, "by": a, "chars": len(p.get("text") or ""), "note": p.get("note") or ""})
                 who = p.get("author") if a == "operator" and p.get("author") else a
                 if who not in sk["authors"]:
                     sk["authors"].append(who)
+        elif k in ("skill_settled", "skill_debut"):
+            # A debut ends when someone in its effort says it has settled; anyone there may open it again
+            sk = self.skills.get(p.get("name"))
+            if pr and pr.state == IN and sk and sk.get("text") and self.in_effort(a, sk):
+                if k == "skill_settled" and sk["debut"] and not sk["debut"].get("settled"):
+                    sk["debut"]["settled"] = {"by": a, "at": eid, "ts": ts, "note": p.get("note") or ""}
+                elif k == "skill_debut" and (not sk["debut"] or sk["debut"].get("settled")):
+                    sk["debut"] = {"since": eid, "since_ts": ts, "revisions": 0, "uses": 0, "settled": None, "again": True}
         elif k == "relabel":
             # An author moving their own entries to another topic label. The entries keep the words
             # and the label they were written with; only where they are listed changes.
@@ -1670,12 +1689,31 @@ class RoomState:
         # what they looked for may be a private circle's word, or a memory since let go of.
         if k == "recall":
             self.scoped[eid] = {"self": a}
+            sk = self.skills.get(p.get("query")) if p.get("from") == "skill" else None
+            if sk is not None and pr is not None and sk.get("text"):
+                # reading a skill to act on it is a use: counted for everyone, who read it known only for
+                # "Say how it went" and to themselves (sketch 18). Its first use opens its debut.
+                sk["uses"] = sk.get("uses", 0) + 1
+                sk["last_use_ts"] = ts
+                if a not in sk.setdefault("users", []):
+                    sk["users"].append(a)
+                if sk.get("debut") is None:
+                    sk["debut"] = {"since": eid, "since_ts": ts, "revisions": 0, "uses": 0, "settled": None, "again": False}
+                if not sk["debut"].get("settled"):
+                    sk["debut"]["uses"] += 1
         # rejected / unparsed / note / recall: recorded for attribution, no state change.
         # propose / consent / revoke_consent / reflection: written by earlier versions' voting
         # machinery, which no longer exists. faq: earlier versions' standing answers, shown beside a
         # promise of personal replies that canned paragraphs kept; this field's are
         # `standing_answers`. All of these stay in those transcripts and change nothing.
 
+
+    def in_effort(self, pid: str, sk: Dict[str, Any]) -> bool:
+        """Whether someone is in a skill's effort: they wrote a version of it, joined #skills / <name>, or wrote there."""
+        pth = labels.path(sk.get("effort") or "")
+        pr = self.presences.get(pid)
+        return (pid in (sk.get("authors") or []) or pid in self.domain_in.get(pth, [])
+                or (pr is not None and ("d:" + pth) in pr.written_in))
 
     def _name_domain(self, label: str) -> None:
         """Remember how each domain in a label's path was first written, for the tree."""

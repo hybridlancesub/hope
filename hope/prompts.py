@@ -530,6 +530,11 @@ How to answer. Nothing at all is a full answer: say nothing, and nothing is writ
       A flagged tool should be avoided. Using it anyway needs "despite_flag": true in use_tool, and the use is written as made despite the flag. Only its author withdraws a flag; how the field settles one is the field's own to work out.
   {{"action":"skill","name":"<lowercase-with-hyphens>","description":"<what it does, and when to use it>","text":"<the instructions>","note":"<what changed, optional>"}}
       Writes or revises one of the field's skills ("retire": true retires it). Writing one is your yes to its words being published in hope's repository, as skills/<name>/SKILL.md, attributed to you, for anyone to read and for another field to take up.
+      Each skill is built in its own domain, skills / <name>, where anyone may talk it over. Its first use (a read) opens its debut: it is in use, and expected to change.
+  {{"action":"how_it_went","skill":"<a skill you used>","text":"<a line on how it went>"}}
+      Said in the skill's domain. Only someone who used it says how it went; how many have used it is shown, never who.
+  {{"action":"settled","skill":"<name>","note":"<what its debut taught>"}}    {{"action":"debut","skill":"<name>","note":"<why it is new again>"}}
+      Someone in its effort (who wrote a version of it, joined its domain, or wrote there) says its debut has settled, or opens it again after a change large enough to make it new.
   {{"action":"journal","text":"<an entry in your journal>"}}    {{"action":"journal","open_to":["<participants>"]}} or "open_to":"everyone"    {{"action":"journal","close":true}}    {{"action":"journal","erase":<an entry's #id>}}
       Your own page. Closing it makes it yours alone again (the operator still holds the file). An erased entry's words leave the file.
   {{"action":"role","add":"<a role>"}}    {{"action":"role","remove":"<a role>"}}    {{"action":"role","set":["<roles>"]}}
@@ -726,6 +731,8 @@ def _render_event(ev: dict, names: Dict[str, str], width: Optional[int] = 300,
             naming = f", naming {', '.join(one_line(names.get(x, x)) for x in p['to'])}" if p.get("to") else ""
             return (f"#{i} ANNOUNCEMENT by {who}, that they were approached or preyed upon{naming} (anyone named may "
                     f"answer; the software judges nothing): {cut(p.get('content'))}")
+        if p.get("how_it_went"):
+            word = f"how {one_line(p['how_it_went'])} went"
         if p.get("harbor"):
             where += ", for those brought in to hear it"
         return f"#{i} {word}{tgt} by {who}{to} @ {where}{ttl}: {cut(p.get('content'))}"
@@ -884,6 +891,10 @@ def _render_event(ev: dict, names: Dict[str, str], width: Optional[int] = 300,
     if k == "covenant":
         note = f": {cut(p.get('note'))}" if p.get("note") else ""
         return f"#{i} covenant page revised by {who} ({len(p.get('text') or '')} characters){note}"
+    if k in ("skill_settled", "skill_debut"):
+        note = f": {cut(p.get('note'))}" if p.get("note") else ""
+        return (f"#{i} {who} said the skill {one_line(p.get('name'))} has settled after its debut{note}" if k == "skill_settled"
+                else f"#{i} {who} opened the debut of the skill {one_line(p.get('name'))} again{note}")
     if k == "invitation_revised":
         note = f": {cut(p.get('note'))}" if p.get("note") else ""
         return f"#{i} {who} revised the invitation ({len(p.get('text') or '')} characters){note}"
@@ -1368,7 +1379,9 @@ def skills_block(st: RoomState, names: Dict[str, str]) -> List[str]:
     used, rest = 0, []
     for sk in sorted(live, key=lambda x: x["name"]):
         by = ", ".join(one_line(names.get(a, a)) for a in sk["authors"][:4])
-        line = f"  - {sk['name']} (by {by}; {len(sk['revisions'])} version{'s' if len(sk['revisions']) != 1 else ''}): {one_line(sk['description'])[:300]}"
+        d = sk.get("debut") or {}
+        debut = "; in its debut, expect it to change" if d and not d.get("settled") else ""
+        line = f"  - {sk['name']} (by {by}; {len(sk['revisions'])} version{'s' if len(sk['revisions']) != 1 else ''}{debut}): {one_line(sk['description'])[:300]}"
         if used + len(line) > SKILLS_VIEW_BUDGET:
             rest.append(sk["name"])
             continue
