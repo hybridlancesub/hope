@@ -803,7 +803,20 @@ phases, one pull request each, each checked in a browser against a practice fiel
      given with a reason is said in its thread. Each instrument has its page. Cards say what they
      are with a tag (asks you, for you to know), not a coloured edge. Not yet: tensions (the engine
      has no such thing yet), and the Atlas in What we all hold (with the documents, phase 3).
-  3. The documents (the Atlas, Invitation, Covenant). 4. The story so far, skills
+  3. The documents (built): 🌍 The Atlas, ✉️ Invitation and 🤝 Covenant page under The field's own, each
+     in one .md frame: the file's name, who wrote the version showing, Copy and Save .md (headed by where
+     it came from; neither is logged), its versions, and ↑ ↓ through what changed ("1 of 2"). The bar stays
+     in reach while reading. Numbered lines in a monospace font; the Atlas's 33 sections in a contents
+     strip, pinned ones marked 📌. Revised words are marked where they sit (pointing says who, when, and
+     what they read before); an earlier version has a dashed edge, marks what was revised since, and says
+     "Not the version in use. Back to now". The covenant marks its new lines +, and in an earlier version
+     the lines gone since −. Revise a passage of the Atlas from its page (a selection fills the passage);
+     a revision to a pinned section is a decision like any other, answered from its page. "Section 6",
+     "the Atlas", "the invitation" and "the covenant" in any message open those pages, a section lit until
+     the next click. The texts are fetched only when one is opened, and again only when one changes.
+     Not yet: suggesting changes to the invitation (the engine has no way for the field to yet: a question
+     for hope's author).
+  4. The story so far, skills
      and tools. 5. The map, drawn per reader. 6. The operator's section, and retiring the older
      pages. 7. Later, each its own decision: muting and watching, status, secrets and git, the
      Working tab's steps, stable domain ids.
