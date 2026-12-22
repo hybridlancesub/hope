@@ -582,6 +582,8 @@ class Console:
                                   runway=self.room.runway_now(st))
         if tab == "docs":
             return portal.docs(st, log, viewer)
+        if tab == "hope":
+            return portal.how_hope_works(st, viewer)
         if tab == "chat":
             if seat is None:
                 return portal.chat(st, log, viewer)

@@ -2669,6 +2669,17 @@ class Room:
                                       "chars": 0, "found": True})
             self._out(pid, prompts.journal_read(evs, names.get(who[0], who[0]), part, self.tool_view))
             return None
+        if act.get("doc") not in (None, ""):
+            from . import howitworks
+            key = howitworks.doc_key(act["doc"])
+            if key is None:
+                return "doc is one of design, guide or readme: how hope works, from the copy this field runs"
+            body = howitworks.read(key, act.get("section"), max(1, _int(act.get("part")) or 1))
+            sec = str(act.get("section") or "").strip()[:60]
+            self.emit(pid, "recall", {"query": howitworks.DOCS[key][0] + (f" {sec}" if sec else ""), "from": "hope",
+                                      "chars": len(body), "found": True})
+            self._out(pid, body)
+            return None
         if act.get("skill") not in (None, ""):
             sk = st.skills.get(_skill_name(act["skill"]) or "")
             if not sk or not sk.get("text"):
@@ -2678,7 +2689,8 @@ class Room:
             return None
         eid = _int(str(act.get("entry", act.get("id", "")) or "").strip().lstrip("#"))
         if eid is None:
-            return ("read takes \"entry\" (an #id), \"tool\" (a tool's name), \"skill\" (a skill's name), or "
+            return ("read takes \"entry\" (an #id), \"tool\" (a tool's name), \"skill\" (a skill's name), \"doc\" "
+                    "(design, guide or readme: how hope works), or "
                     "\"about\": \"powering\" (how to power a seat of your own)")
         ev = st.contributions.get(eid)
         if ev is None:
