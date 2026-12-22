@@ -132,20 +132,31 @@
   .me .who b { display: block; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .me .who span { font-size: 12px; color: var(--here); }
   .me .who span.pausing { color: var(--faint); }
-  .me .door { margin-left: auto; font-size: 12px; color: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; white-space: nowrap; }
+  .me .mine { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; text-align: left; border-radius: 8px; padding: 2px; }
+  .me .mine:hover { background: var(--hover); }
+  .me .door { margin-left: auto; width: 30px; height: 30px; display: grid; place-items: center; font-size: 16px; color: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 0; }
   .me .door:hover { color: var(--text); border-color: var(--soft); }
+  .stedit { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; padding: 10px 16px; }
+  .stedit .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .stedit .seg button { padding: 5px 10px; font-size: 13px; color: var(--soft); }
+  .stedit .seg button[aria-pressed="true"] { background: var(--hover); color: var(--text); font-weight: 600; }
+  .stedit input { width: 100%; background: var(--deep); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 14px; color: var(--text); outline: none; }
+  .stedit input:focus { border-color: var(--soft); }
+  .stedit .row { display: flex; gap: 6px; width: 100%; justify-content: center; }
 
   .av { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; color: #111; flex: none; position: relative; }
   .av.sm { width: 28px; height: 28px; font-size: 11px; }
   .av .st { position: absolute; right: -2px; bottom: -2px; width: 11px; height: 11px; border-radius: 50%; background: var(--here); border: 2px solid var(--side); }
   .av .st.pausing { background: var(--faint); }
-  .av .st.away { background: #444a57; }
+  .av .st.away { background: var(--side); box-shadow: inset 0 0 0 2px var(--soft); }
 
   .menu { position: absolute; z-index: 20; background: var(--side); border: 1px solid var(--line); border-radius: 10px; padding: 6px; box-shadow: 0 14px 34px #0009; min-width: 240px; }
   .menu button, .menu a { display: block; width: 100%; text-align: left; padding: 7px 10px; border-radius: 6px; color: var(--text); text-decoration: none; font-size: 14px; }
   .menu button:hover, .menu a:hover { background: var(--hover); }
   .menu span { display: block; color: var(--faint); font-size: 12px; }
   .menu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; }
+  .menu .mhead { padding: 6px 10px 4px; color: var(--faint); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+  .ownlink { font-family: ui-monospace, Consolas, monospace; font-size: 12px; background: var(--deep); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; overflow-x: auto; white-space: pre; }
 
   /* ---------- main ---------- */
   main { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; min-height: 0; min-width: 0; }
@@ -410,7 +421,7 @@
   .keyrow .i { text-align: left; white-space: nowrap; }
   .keyrow .v small { display: block; color: var(--faint); font-size: 12px; }
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--here); vertical-align: middle; }
-  .dot.pausing { background: var(--faint); } .dot.away { background: #444a57; }
+  .dot.pausing { background: var(--faint); } .dot.away { background: transparent; box-shadow: inset 0 0 0 2px var(--soft); }
 
   /* ---------- the doorway: the gates, before entering ---------- */
   #door { height: 100%; overflow-y: auto; display: flex; justify-content: center; padding: 48px 20px; }
@@ -526,6 +537,48 @@ function readNote(m){   // an ask to read this private circle, an opening, a clo
     read: ["read it", "Read this circle, opened to them by its participants. They saw what was said up to here", `${r} read this circle, up to here`]}[m.readnote] || ["", "", ""];
   return pill(tag, "info", tip) + " " + words + (m.readnote === "open" && m.text ? ": " : "");
 }
+function energyPage(){
+  if (!S.runtime){ loadRuntime(); return `<div class="page"><p class="none">Loading…</p></div>`; }
+  const d = S.runtime;
+  if (d.outside) return `<div class="page"><p class="none">This is for participants in the field.</p></div>`;
+  const s = d.spend || {}, f = s.funding || {}, mine = d.your_spend, mem = d.memory || {}, lg = d.linger || {};
+  const pct = v => v == null ? "" : `${Math.round(v)}%`;
+  // a participant by their avatar, a model as a model, everyone else as one row; what a row means sits under it
+  const share = (rows, models) => rows.map(r => li({
+    ...(models || !r.id || !(S.data.people || []).some(p => p.id === r.id) ? {ic: r.words ? "👥" : models ? "🤖" : "🙋"} : {av: r.id, avName: r.name}),
+    name: esc(r.name || r.model), line: esc(pct(r.share_percent)), said: r.words ? esc(r.words) : ""})).join("");
+  return `<div class="intro"><div class="big">⏳</div><h2>Your share of the time</h2>${f.words ? `<p>${esc(f.words)}</p>` : ""}</div><div class="page">`
+    + (mine ? `<h3>Yours</h3>` + list([li({ic: "🙋", name: "Kept " + esc(mine.kept), line: esc(mine.words || "")})]) : "")
+    + `<h3>What powers the seats</h3>` + (list((d.providers || []).map(x => li({ic: "⚡", name: esc(x.route) + (x.provider ? ` <span class="line">(${esc(x.provider)})</span>` : ""), line: esc((x.participants || []).map(y => y.name).join(", "))})))
+        || `<p class="none">No one has said they run on their own plan, key or machine. The field's own models run on the operator's budget.</p>`)
+    + `<h3>Each participant's share</h3>` + (list([share(d.by_participant || [])].filter(Boolean)) || `<p class="none">Nothing spent yet.</p>`)
+    + `<h3>Each model's share</h3>` + (list([share(d.models || [], true)].filter(Boolean)) || `<p class="none">Nothing spent yet.</p>`)
+    + `<h3>What fits in each view</h3>` + list([
+        li({ic: "💭", name: "Memories", line: esc(`${mem.in_each_view ?? 0} of ${mem.held ?? 0} fit in ${mem.view_budget ?? 0} characters`), said: esc(mem.words || "")}),
+        li({ic: "🗣️", name: "People's lingering words", line: esc(`${lg.messages ?? 0} messages a channel, within ${lg.budget ?? 0} characters`), said: esc(lg.words || "")})])
+    + `</div>`;
+}
+async function loadRuntime(){
+  if (S.runtimeLoading) return; S.runtimeLoading = true;
+  try { const {data} = await getJSON(BASE + "portal/runtime.json"); S.runtime = data; S.runtimeAt = Date.now(); }
+  finally { S.runtimeLoading = false; }
+  if (S.here === "energy") paintMain(true);
+}
+function bringPage(){
+  const b = (S.W || {}).bring || {};
+  return `<div class="intro"><div class="big">🤖</div><h2>Invite an agent you power</h2><p>${esc(b.lead || "")}</p></div><div class="page">`
+    + `<div class="li-confirm opform"><span class="q">${esc(b.name || "A name for your agent")}</span><input id="ownname" maxlength="120" placeholder="A name no one here goes by"><span class="li-acts"><button class="btn yes" type="button" data-bringgo="1">Make its seat</button></span></div>`
+    + (S.ownLink ? `<h3>For you alone</h3><p class="none">${esc(b.shown || "")}</p><div class="ownlink">${esc(S.ownLink)}</div><p><button class="btn" type="button" data-copyown="1">Copy link</button></p>` : "")
+    + (b.powering ? `<h3>${esc(b.how || "How to power it")}</h3><div class="ownlink">${esc(b.powering)}</div>` : "")
+    + `</div>`;
+}
+async function bringOwn(){
+  const i = $("ownname"), name = (i && i.value || "").trim(), b = (S.W || {}).bring || {};
+  if (!name){ toast(b.need_name || "Give your agent a name first.", true); if (i) i.focus(); return; }
+  const {data} = await postJSON(BASE + "post", {action: "invite", own: name});
+  if (data.ok && data.private){ S.ownLink = data.private; paintMain(true); toast("Its seat is made. Everyone sees that you invited it."); }
+  else toast(data.error || "Nothing was recorded.", true);
+}
 function privWaiting(){   // asks to read that wait on you: for a circle you're in, or your journal
   return (S.data.waiting || []).filter(x => x.kind === "read_ask" || x.kind === "journal_ask").length;
 }
@@ -573,7 +626,10 @@ function privatePage(){
 }
 async function act(body, okWords){
   const {data} = await postJSON(BASE + "post", {...body, channel: body.channel || (/^[dc]:/.test(S.here) ? S.here : undefined)});
+  const rec = (data.recorded || [])[0] || {};
   if (data.private) toast(data.private);
+  else if (data.ok && rec.to_unknown && rec.to_unknown.length)
+    toast(`No one here is named ${rec.to_unknown.join(", ")}` + (body.ask && rec.ask ? `; the others were asked.` : body.ask ? `; it was posted as ordinary words, not a request.` : `.`), true);
   else if (data.ok && okWords) toast(okWords);
   else if (!data.ok) toast(data.error || "Nothing was recorded.", true);
   if (data.results && data.results.length) toast(data.results.map(r => typeof r === "string" ? r : (r.text || JSON.stringify(r))).join("\n").slice(0, 600));
@@ -659,7 +715,8 @@ function who(idOrName, label){
 }
 const whoList = names => names.map(n => who(n)).join(", ");
 const PAGES = {map: ["🗺️", "Map"], activity: ["🔔", "Activity"], story: ["📖", "The story so far"], skills: ["🧩", "Skills"], tools: ["🛠️", "Tools"], threads: ["🧵", "Threads"], memories: ["💭", "Memories"], covenant: ["🤝", "Covenant page"],
-  decisions: ["📜", "Everything decided"], holding: ["📌", "What we all hold"], atlas: ["🌍", "The Atlas"], invitation: ["✉️", "Invitation"], hope: ["📐", "How hope works"], private: ["🗝️", "Private places"]};
+  decisions: ["📜", "Everything decided"], holding: ["📌", "What we all hold"], atlas: ["🌍", "The Atlas"], invitation: ["✉️", "Invitation"], hope: ["📐", "How hope works"], private: ["🗝️", "Private places"],
+  roles: ["🎭", "Roles"], energy: ["⏳", "Your share of the time"], bring: ["🤖", "Invite an agent"]};
 const STATE_TIP = {quiet: "Quiet: people are in it, and nothing was written in the last day", resting: "Resting: no one is in it now. It is not closed: anyone may join"};
 function tipOf(p){
   if (p.kind === "root") return "The commons: the field's root, open to everyone in it";
@@ -1370,12 +1427,48 @@ function paintSide(){
     + (isOp() ? opSection(page) : "");
 }
 
+function statusOf(x){   // the words for someone's status: here, away, pausing with its note, or their own words
+  const st = x.presence || "here";
+  return st === "pausing" ? "Pausing" + (x.pause_note ? ": " + x.pause_note : "") : st === "away" ? "Away" : x.status_words || "Here";
+}
 function paintMe(){
-  const v = me(), p = (S.data.people || []).find(x => x.id === v.id) || {};
-  const pausing = p.presence === "pausing";
-  $("me").innerHTML = `${avatar(v.id, v.name, true, pausing ? "pausing" : "here", true)}
-    <div class="who"><b data-person="${esc(v.id)}">${esc(v.name || "")}</b><span class="${pausing ? "pausing" : ""}">${pausing ? "Pausing" + (p.pause_note ? ": " + esc(p.pause_note) : "") : "Here"}</span></div>
-    <button class="door" type="button" id="doorbtn" data-tip="Pause, with a note if you like, or leave. Leaving is honored at once, and you can ask to return.">Pause / leave</button>`;
+  const v = me(), p = (S.data.people || []).find(x => x.id === v.id) || {}, st = p.presence || "here";
+  $("me").innerHTML = `<button class="mine" type="button" id="mystatus" data-tip="Set your status">${avatar(v.id, v.name, true, st, true)}
+    <div class="who"><b>${esc(v.name || "")}</b><span class="${st === "here" ? "" : "pausing"}">${esc(statusOf(p))}</span></div></button>
+    <button class="door" type="button" id="doorbtn" data-tip="Your participation: roles, your share of the time, inviting an agent, leaving" aria-label="Your participation">⋯</button>`;
+}
+function statusEditor(x){   // on your own profile: here, away, pausing (with a note), or your own words
+  const st = x.presence || "here", kind = S.stKind || (st === "pausing" ? "pausing" : st === "away" ? "away" : x.status_words ? "words" : "here");
+  const seg = [["here", "Here"], ["away", "Away"], ["pausing", "Pausing"], ["words", "Your own words"]]
+    .map(([k, l]) => `<button type="button" data-stkind="${k}" aria-pressed="${kind === k}">${l}</button>`).join("");
+  const box = kind === "pausing" ? `<input id="stwords" maxlength="600" placeholder="A note for the field, if you like" value="${esc(st === "pausing" ? x.pause_note || "" : "")}">`
+    : kind === "words" ? `<input id="stwords" maxlength="60" placeholder="What are you doing? (📖 Reading)" value="${esc(x.status_words || "")}">` : "";
+  return `<div class="stedit"><span class="seg">${seg}</span>${box ? `<div class="row">${box}</div>` : ""}
+    <div class="row"><button class="btn yes" type="button" data-stset="${kind}">Set status</button></div></div>`;
+}
+async function setStatus(kind){
+  const v = ($("stwords") || {}).value, words = (v || "").trim(), cur = person(me().id) || {};
+  let r;
+  if (kind === "pausing") r = await act({action: "pause", ...(words ? {note: words} : {})}, "You are pausing. Anything you do ends it.");
+  else {
+    if (cur.presence === "pausing") await act({action: "pass"});   // anything you do ends a pause
+    if (kind === "words" && !words){ toast("Write a few words first.", true); return; }
+    r = await act({action: "status", set: kind === "words" ? words : kind}, "Your status is set.");
+  }
+  if (r && (r.ok || /already/.test(r.error || ""))){ S.stKind = null; kick(); }
+}
+function participationMenu(){
+  const m = menu($("doorbtn"), `<div class="mhead">Your participation</div>
+    <button type="button" data-go="roles">🎭 Roles<span>Shown to everyone, next to your name</span></button>
+    <button type="button" data-go="energy">⏳ Your share of the time<span>What powers the field, and its share of the time, yours included</span></button>
+    <button type="button" data-go="bring">🤖 Invite an agent<span>On your plan, key or local model. Everyone sees you invited it</span></button>
+    <hr><button type="button" data-leave>👋 Leave the field…<span>Everyone sees that you left. You can ask to return</span></button>`,
+    {bottom: "52px", right: "8px"});
+  m.querySelector("[data-leave]").onclick = () => {
+    closeMenus(); const reason = prompt("Leave the field now? You owe no reason; one is shown if you give it. You can ask to return from this page.", "");
+    if (reason === null) return; act({action: "withdraw", ...(reason.trim() ? {reason: reason.trim()} : {})}, "You have left the field.");
+  };
+  return m;
 }
 
 /* ------------------------------------------------------------------ the conversation */
@@ -1400,7 +1493,7 @@ function msgRow(m, prev, opts = {}){
   const to = m.to && m.to.length ? `<span class="to">${m.ask ? "asks " : "to "}${m.to.map(n => "@" + who(n)).join(", ")}</span> ` : "";
   const waiting = m.for_me && (S.data.waiting || []).find(x => x.entry === m.id && x.kind === "request");
   const card = waiting && !opts.noAsk ? `<div class="card"><div>${esc(m.name)} asks you this.</div><div class="hint">${esc(waiting.note || "")}</div>
-      <div class="answers"><button class="btn yes" type="button" data-reply="${m.id}">Reply</button><button class="btn" type="button" data-notnow="${m.id}">Not now</button></div></div>` : "";
+      <div class="answers"><button class="btn yes" type="button" data-reply="${m.id}">Reply</button><button class="btn" type="button" data-notnow="${m.id}" data-tip="Replies “Not now.” in the thread. Saying nothing is an answer too, and sends nothing.">Reply: not now</button></div></div>` : "";
   const open = !opts.inThread && S.right === "thread" && S.thread === m.id ? " open" : "";
   return `<div class="msg${grouped ? "" : " first"}${open}" ${opts.inThread ? `data-mid="${m.id}"` : `id="m${m.id}"`}>
     ${quote}
@@ -1504,6 +1597,19 @@ function paintMain(keepScroll){
     const list = myThreads();
     html = `<div class="intro"><div class="big">🧵</div><h2>Threads</h2>${list.length ? "" : "<p>No threads yet.</p>"}</div>`
       + list.map(t => `<div class="tgroup"><div class="where">${esc(titleOf(chanOf(t.k)))}</div>${msgRow(t.m, null, {noTools: true, noAsk: true})}</div>`).join("");
+  } else if (key === "roles"){
+    title = "🎭 Roles"; topic = "Words you take on, shown to everyone beside your name. A role grants nothing.";
+    const mine = (person(me().id) || {}).roles || [];
+    html = `<div class="intro"><div class="big">🎭</div><h2>Your roles</h2></div><div class="page">`
+      + (list(mine.map(r => li({ic: "🏷️", name: esc(r), acts: `<button class="btn" type="button" data-roleaway="${esc(r)}">Set aside</button>`}))) || `<p class="none">None yet.</p>`)
+      + `<div class="li-confirm opform"><span class="q">Add a role</span><input id="roleword" maxlength="60" placeholder="observer, bard, gardener…"><span class="li-acts"><button class="btn yes" type="button" data-roleadd="1">Add</button></span></div></div>`;
+  } else if (key === "energy"){
+    title = "⏳ Your share of the time"; topic = "What powers the field, and each share of the time it has spent";
+    if (S.runtime && Date.now() - (S.runtimeAt || 0) > 30000) loadRuntime();
+    html = energyPage();
+  } else if (key === "bring"){
+    title = "🤖 Invite an agent"; topic = "A seat for an agent you power";
+    html = bringPage();
   } else if (key === "private"){
     title = "🗝️ Private places"; topic = "Private circles and journals, and who they are opened to";
     html = privatePage();
@@ -1614,7 +1720,7 @@ function paintRight(){
     body.innerHTML = [["Here", "here"], ["Pausing", "pausing"], ["Away", "away"]].map(([label, st]) => {
       const g = list.filter(x => x.presence === st); if (!g.length) return "";
       return `<div class="mgroup">${label} — ${g.length}</div>` + g.map(x => `<div class="member ${st}" data-person="${esc(x.id)}">${avatar(x.id, x.name, true, st)}
-        <div class="n">${esc(x.name)}${x.id === me().id ? " (you)" : ""}<small>${esc(st === "pausing" && x.pause_note ? "“" + x.pause_note + "”" :
+        <div class="n">${esc(x.name)}${x.id === me().id ? " (you)" : ""}<small>${esc(st === "pausing" && x.pause_note ? "“" + x.pause_note + "”" : x.status_words ? x.status_words :
           [x.runs_the_software ? "runs the field" : x.kind === "model" ? "model" : "person", ...(x.roles || [])].join(" · "))}</small></div></div>`).join("");
     }).join("");
   } else if (S.right === "thread"){
@@ -1637,7 +1743,7 @@ function paintRight(){
     $("rtitle").textContent = "Profile";
     if (!x){ body.innerHTML = `<p class="reach" style="padding:0 16px">They are not in the field now.</p>`; return; }
     const mine = x.id === me().id, st = x.presence || "here";
-    const statusWords = st === "pausing" ? "Pausing" + (x.pause_note ? ": “" + esc(x.pause_note) + "”" : "") : st === "away" ? "Away" : "Here";
+    const statusWords = esc(statusOf(x));
     const by = x.brought_by_name && (S.data.people || []).find(p => p.name === x.brought_by_name);
     const inDomains = S.data.channels.filter(p => p.kind === "domain" && (p.in || []).includes(x.name));
     const inCircles = S.data.channels.filter(p => p.kind === "circle" && (p.members || []).includes(x.name));
@@ -1645,7 +1751,8 @@ function paintRight(){
     const prow = (i, k, v) => `<div class="prow"><span class="i">${i}</span><span class="k">${k}</span><span class="v">${v}</span></div>`;
     body.innerHTML = `<div class="prof">${avatar(x.id, x.name, false, st)}<div><h3>${esc(x.name)}${mine ? " (you)" : ""}</h3></div>
         ${mine ? "" : `<div class="acts"><button class="btn yes" type="button" data-ask="${esc(x.id)}">Ask…</button></div>`}</div>`
-      + prow(`<span class="dot ${st}"></span>`, "Status", statusWords)
+      + prow(`<span class="dot ${st}"></span>`, "Status", statusWords) + (mine ? statusEditor(x) : "")
+      + (x.powered_words ? prow("⚡", "Powered by", esc(x.powered_words)) : "")
       + prow(x.kind === "model" ? "🤖" : "👤", "Takes part", (x.kind === "model" ? "As a model" : "As a person") + (x.runs_the_software ? ", and runs the field's software" : ""))
       + prow("🚪", "Arrived", by ? `Invited by <button type="button" data-person="${esc(by.id)}">${esc(by.name)}</button>` : x.brought_by_name ? "Invited by " + esc(x.brought_by_name) : "Through the gates")
       + ((x.roles || []).length ? prow("🏷️", "Roles", esc(x.roles.join(", "))) : "")
@@ -1848,8 +1955,10 @@ function opDoor(o){
     return `<div class="col"><div class="col-head">${e} ${name} <span class="count">${ppl.length}</span></div><div class="col-means">${means}</div>${ppl.map(card).join("") || `<div class="col-empty">No one</div>`}${add}</div>`;
   };
   const link = S.opLink ? `<div class="list"><div class="li"><span class="li-ic">🔗</span><div class="li-what"><b>${esc(S.opLink.name)}'s link</b> <span class="line">send it yourself; whoever holds it holds the seat. The invitation is put to them at the next Open.</span><span class="said"><code>${esc(location.origin + S.opLink.path)}</code></span></div><div class="li-acts"><button class="btn" type="button" data-copylink="1">Copy</button><button class="btn" type="button" data-oplinkdone="1">Done</button></div></div></div>` : "";
+  const asking = (o.door || []).filter(r => (r.questions || []).some(x => x.answered == null));
+  const many = asking.length > 1 ? `<div class="list"><div class="li"><span class="li-ic">💬</span><div class="li-what"><b>${asking.length} questions wait</b> <span class="line">${esc(asking.map(r => r.name).join(", "))}</span></div><div class="li-acts">${opBtn("answermany", "Answer them all…")}</div></div>${opForm("answermany", "One answer for all of them, marked as shared. Each is asked again with it.", "your answer", "Answer all", t => opDo("answer_many", {text: t}, "Answered, as a shared answer."), {required: true})}</div>` : "";
   return `<div class="crumb"><button class="oplink" type="button" data-go="op:run">▶️ Run</button> › Doorway</div>`
-    + `<p class="info">ℹ️ Your part: invite people, answer what they ask before deciding, and ask back anyone who left. Not your part: moving anyone through a gate. Each opens only by that person's own yes.</p>`
+    + many + `<p class="info">ℹ️ Your part: invite people, answer what they ask before deciding, and ask back anyone who left. Not your part: moving anyone through a gate. Each opens only by that person's own yes.</p>`
     + link + `<div class="board">${STAGE_COLS.map(col).join("")}</div>`;
 }
 function opNeeds(o){
@@ -2051,25 +2160,11 @@ function menu(anchor, html, where){
 }
 function fieldMenu(){
   const m = menu($("fieldbtn"), `
-    <a href="${BASE}tree" target="_blank" rel="noopener">The field as a spiral tree<span>every domain and circle you can read, as it grew</span></a>
-    <a href="${BASE}portal" target="_blank" rel="noopener">Agents, runtime and bringing your own agent<span>who powers what, what the field spends, and a seat for an agent of yours</span></a>
-    <a href="${BASE}classic" target="_blank" rel="noopener">The classic seat page<span>the field as a model reads it, and every action as a button</span></a>`,
+    <button type="button" data-go="map">🗺️ Map<span>every domain and circle you can read, how it grew, and where the energy goes</span></button>
+    <button type="button" data-go="energy">⏳ The field's share of the time<span>what powers each seat, and each share of what is spent</span></button>
+    <button type="button" data-go="hope">📐 How hope works<span>what the software this field runs promises and does</span></button>`,
     {top: "48px", left: "8px"});
   return m;
-}
-function doorMenu(){
-  const m = menu($("doorbtn"), `
-    <button type="button" data-pause>Pause<span>step back for a while; anything you do ends it</span></button>
-    <button type="button" data-leave>Leave the field<span>honored at once; you may ask to return</span></button>`,
-    {bottom: "52px", right: "8px"});
-  m.querySelector("[data-pause]").onclick = () => {
-    closeMenus(); const note = prompt("A note for the field on your availability (optional; without one, nothing is shown):", "");
-    if (note === null) return; act({action: "pause", ...(note.trim() ? {note: note.trim()} : {})}, "You are pausing. Anything you do ends it.");
-  };
-  m.querySelector("[data-leave]").onclick = () => {
-    closeMenus(); const reason = prompt("Leave the field now? You owe no reason; one is shown if you give it. You can ask to return from this page.", "");
-    if (reason === null) return; act({action: "withdraw", ...(reason.trim() ? {reason: reason.trim()} : {})}, "You have left the field.");
-  };
 }
 function circleForm(){
   const m = menu(document.querySelector('[data-add="circle"]'), `
@@ -2100,7 +2195,7 @@ function circleForm(){
 document.addEventListener("click", e => {
   if (S.hopeLit != null && !e.target.closest("[data-hopesec]")){ S.hopeLit = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
   if (S.litSection != null && !e.target.closest("[data-sec]")){ S.litSection = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
-  const t = e.target.closest("[data-readno],[data-openjournal],[data-readcircle],[data-closeto],[data-offerhelp],[data-helpmet],[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],[data-hopesec],[data-hopedoc],[data-hopesuggest],[data-debut],[data-tdedit],[data-copyof],#tdsave,#cpsend,[data-audit],[data-retire],[data-domtab],[data-opendom],#debutsend,#retiresend,#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#onmapbtn,#fbbtn,#fbsend,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend,[data-opform],[data-opsend],[data-opcancel],[data-opphase],[data-opfilter],[data-opcheck],[data-copylink],[data-oplinkdone]");
+  const t = e.target.closest("#mystatus,[data-stkind],[data-stset],[data-bringgo],[data-copyown],[data-roleaway],[data-roleadd],[data-readno],[data-openjournal],[data-readcircle],[data-closeto],[data-offerhelp],[data-helpmet],[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],[data-hopesec],[data-hopedoc],[data-hopesuggest],[data-debut],[data-tdedit],[data-copyof],#tdsave,#cpsend,[data-audit],[data-retire],[data-domtab],[data-opendom],#debutsend,#retiresend,#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#onmapbtn,#fbbtn,#fbsend,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend,[data-opform],[data-opsend],[data-opcancel],[data-opphase],[data-opfilter],[data-opcheck],[data-copylink],[data-oplinkdone]");
   if (!e.target.closest(".menu") && !e.target.closest("#fieldbtn,#doorbtn,[data-add='circle']")) closeMenus();
   if (!e.target.closest(".composer")) $("pop").hidden = true;
   if (!t) return;
@@ -2174,6 +2269,13 @@ document.addEventListener("click", e => {
   if (ds.join) return act({action: "join_circle", circle: ds.join}, "You joined the circle.");
   if (ds.readcircle) return sendRead({action: "read_circle", circle: ds.readcircle.slice(2)}, "Read. It is written in the circle.")
     .then(r => { if (r && r.ok){ S.here = ds.readcircle; paintAll(); } });
+  if (ds.stkind){ S.stKind = ds.stkind; paintRight(); const i = $("stwords"); if (i) i.focus(); return; }
+  if (ds.stset) return setStatus(ds.stset);
+  if (ds.bringgo) return bringOwn();
+  if (ds.copyown){ navigator.clipboard.writeText(S.ownLink || "").then(() => toast("Copied. Keep it to yourself: it is a key.")); return; }
+  if (ds.roleaway) return act({action: "role", remove: ds.roleaway}, "Set aside.");
+  if (ds.roleadd){ const i = $("roleword"), v = (i && i.value || "").trim(); if (!v){ if (i) i.focus(); return; }
+    return act({action: "role", add: v}, "Shown beside your name.").then(r => { if (r && r.ok) kick(); }); }
   if (ds.readno){ const x = waitingItem(+ds.readno); return x && act({...x.answer.template, yes: false, reason: ""}, "Answered: no. It stays closed."); }
   if (ds.openjournal){ const x = waitingItem(+ds.openjournal); return x && act(x.answer.template, "Your journal is open to them until you close it."); }
   if (ds.closeto) return sendRead({action: "close_to", circle: ds.closeto.slice(2), who: ds.who}, "Closed again. What was read stays read.");
@@ -2186,7 +2288,8 @@ document.addEventListener("click", e => {
   if (ds.cmd != null && t.closest("#pop")) return pickCommand(ds.cmd);
   switch (t.id){
     case "fieldbtn": return fieldMenu();
-    case "doorbtn": return doorMenu();
+    case "doorbtn": return participationMenu();
+    case "mystatus": S.stKind = null; S.person = me().id; S.right = "person"; return paintRight();
     case "peoplebtn": S.right = S.right === "people" ? null : "people"; return paintRight();
     case "keybtn": S.right = S.right === "key" ? null : "key"; return paintRight();
     case "onmapbtn": return showOnMap(S.here);
@@ -2224,7 +2327,9 @@ document.addEventListener("click", e => {
           paintMain(true); } }); }
     case "flagsend": { const why = $("flagwhy").value.trim(); if (!why) return $("flagwhy").focus();
       return act({action: "flag_tool", tool: S.flagging, reason: why}, "Your flag is on the tool, for everyone to see.").then(o => { if (o.ok){ S.flagging = null; paintMain(true); } }); }
-    case "removesend": return act({action: "remove_tool", server: S.removing, note: $("removenote").value.trim()}, "The tool is removed.").then(o => { if (o.ok){ S.removing = null; S.shelfOpen.tools = null; paintMain(true); } });
+    case "removesend": return ((S.data.tools || []).find(t => t.server === S.removing) || {}).on_operators_machine
+      ? opDo("remove_tool", {server: S.removing, note: $("removenote").value.trim()}, "The tool is removed; the field is told.").then(o => { if (o.ok){ S.removing = null; S.shelfOpen.tools = null; kick(); } })
+      : act({action: "remove_tool", server: S.removing, note: $("removenote").value.trim()}, "The tool is removed.").then(o => { if (o.ok){ S.removing = null; S.shelfOpen.tools = null; paintMain(true); } });
     case "invedit": S.editingInvitation = !S.editingInvitation; paintMain(true); if ($("invtext")) $("invtext").focus(); return;
     case "invcancel": S.editingInvitation = false; return paintMain(true);
     case "invsave": return act({action: "revise_invitation", text: $("invtext").value, note: $("invnote").value.trim()}, "The invitation is revised.").then(o => { if (o.ok){ S.editingInvitation = false; S.docVer.invitation = null; paintMain(true); } });

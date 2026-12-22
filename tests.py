@@ -1052,7 +1052,7 @@ class RoomTest(unittest.TestCase):
         from hope import prompts
         with open(prompts.__file__, encoding="utf-8") as f:
             self.assertNotIn("personally", f.read())
-        seat = os.path.join(os.path.dirname(prompts.__file__), "static", "seat.html")
+        seat = os.path.join(os.path.dirname(prompts.__file__), "static", "chat.html")
         with open(seat, encoding="utf-8") as f:
             self.assertNotIn("personally", f.read(), "the seat page says nothing of its own; its words come from prompts.py")
         self.assertIn("put to the inviter", prompts.SYSTEM_INVITATION)
@@ -1823,38 +1823,16 @@ class ConsoleTest(unittest.TestCase):
     # the two pages exist and are the two different surfaces ---------------------------------------
     def test_each_surface_serves_its_own_page(self):
         self._up()
-        # the classic console, kept at /console while the portal (at /) grows; PortalTest covers the portal
-        code, page = self._get("/console", key="OPKEY")
-        self.assertEqual(code, 200)
-        self.assertIn("<title>Console</title>", page)
-        self.assertIn("only its participants decide whether it ends", page,
-                      "the console says on its face what it will not do")
-        self.assertNotIn(">Halt<", page, "no halt control, however it is labelled")
-        self.assertIn('id="declmodal"', page, "what the field asks the operator's help with opens a panel")
-        for words in ("It is done", ">Not yet<", "asked to help, not to approve", "Set budget", "Ask back"):
-            self.assertIn(words, page)
-        for words in ("Close the field", "Pause the field", "Carry it out", ">Ignore<"):
-            self.assertNotIn(words, page, "the field carries out its own declarations")
-        for tab in ("record", "waiting", "covenant", "doorway", "seats", "spend"):
-            self.assertIn(f'data-page="{tab}"', page, f"{tab} has its own page")
-        # the stop is two steps: a control that opens a panel, and a notice inside it
-        self.assertIn("toggleStop()", page)
-        self.assertIn("What should the field be told?", page)
-        # every control that acts on the field explains itself before it is pressed
-        self.assertIn("#tip {", page, "the hover-help element is styled")
-        self.assertIn('TIP.id = "tip"', page, "and something creates it")
-        for verb in ("Open the invitation", "Ask who enters", "Run the field", "Stop the field",
-                     "Record the notice", "Make an invitation link"):
-            i = page.find(">" + verb)
-            self.assertGreater(i, 0, f"{verb!r} is on the page")
-            self.assertIn("data-tip", page[max(0, i - 700):i], f"{verb!r} has hover help")
-        code, seat = self._get(f"/seat/{self.seat_token}/classic")
-        self.assertEqual(code, 200)
-        self.assertIn("Your seat", seat)
-        self.assertNotIn("<title>Console</title>", seat, "a seat is never handed the operator's page")
+        # the old pages are retired: the operator's tools live in their own seat page
+        for path in ("/console", "/portal", "/firmament/", "/firmament/state.json",
+                     f"/seat/{self.seat_token}/classic", f"/seat/{self.seat_token}/tree"):
+            self.assertEqual(self._get(path, key="OPKEY")[0], 404, f"{path} is retired")
         code, seat = self._get(f"/seat/{self.seat_token}/")
         self.assertEqual(code, 200)
-        self.assertNotIn("<title>Console</title>", seat, "its portal is not the operator's console either")
+        self.assertIn("chat", seat.lower())
+        static = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hope", "static")
+        self.assertEqual(sorted(f for f in os.listdir(static) if f.endswith(".html")), ["chat.html", "map.html"],
+                         "one page for everyone, and the map it draws")
 
     # arriving without the key is an ordinary mistake, not a broken field ---------------------------
     def test_a_browser_without_the_key_gets_a_page_and_a_script_gets_json(self):
@@ -1971,47 +1949,6 @@ class ConsoleTest(unittest.TestCase):
         self.assertEqual((st.bridges[did]["status"], st.offers[oid]["status"], st.budget), ("done", "accepted", 12.5))
         self.assertIsNone(st.closed_at)
 
-
-    # one window: the console, the Loom and the Firmament ---------------------------------------------
-    def test_one_window_holds_the_console_the_loom_and_the_firmament(self):
-        import urllib.request, urllib.error
-        self._up()
-
-        def fetch(path, headers=None):
-            req = urllib.request.Request(self.base + path, headers=headers or {})
-            try:
-                with urllib.request.urlopen(req) as r:
-                    return r.status, r.read().decode("utf-8", "replace"), r.headers
-            except urllib.error.HTTPError as e:
-                return e.code, e.read().decode("utf-8", "replace"), e.headers
-
-        code, page, headers = fetch("/console?k=OPKEY")
-        self.assertEqual(code, 200)
-        for piece in ('data-view="console"', 'data-view="loom"', 'data-view="firmament"', "/firmament/loom.html"):
-            self.assertIn(piece, page)
-        cookie = headers.get("Set-Cookie") or ""
-        for part in ("room_key=OPKEY", "HttpOnly", "SameSite=Strict"):
-            self.assertIn(part, cookie, "the key is kept as a cookie only this server can read")
-        # the portal, at /, holds the Firmament the same way, in a frame reading through that cookie
-        code, portal_page, headers = fetch("/?k=OPKEY")
-        self.assertEqual(code, 200)
-        self.assertIn('src="/firmament/"', portal_page)
-        self.assertIn("room_key=OPKEY", headers.get("Set-Cookie") or "")
-        # the views' code is public, like the repository it comes from
-        self.assertEqual(fetch("/firmament/")[0], 200)
-        self.assertIn("FIRMAMENT", fetch("/firmament/")[1])
-        self.assertEqual(fetch("/firmament/loom.html")[0], 200)
-        self.assertIn("javascript", fetch("/firmament/src/main.js")[2].get("Content-Type", ""))
-        # their data is not
-        self.assertEqual(fetch("/firmament/state.json")[0], 401, "the field's words need the key")
-        self.assertEqual(fetch("/firmament/story.json")[0], 401)
-        code, body, _ = fetch("/firmament/state.json", {"Cookie": "room_key=OPKEY"})
-        self.assertEqual(code, 200)
-        self.assertIn("tellings", json.loads(body))
-        self.assertEqual(fetch("/firmament/state.json", {"Cookie": "room_key=wrong"})[0], 401)
-        # and nothing outside the viewer's folder can be reached through it
-        self.assertEqual(fetch("/firmament/..%2Froom%2Flog.py")[0], 404)
-        self.assertEqual(fetch("/firmament/../field/log.py")[0] in (401, 404), True)
 
     # a console started again on an existing field can run it ----------------------------------------
     def test_a_restarted_console_runs_the_field_it_finds(self):
@@ -3418,7 +3355,7 @@ class TruthTest(unittest.TestCase):
 
     def test_the_seat_page_takes_every_word_from_prompts(self):
         from hope import prompts
-        seat = os.path.join(os.path.dirname(prompts.__file__), "static", "seat.html")
+        seat = os.path.join(os.path.dirname(prompts.__file__), "static", "chat.html")
         with open(seat, encoding="utf-8") as f:
             page = f.read()
         self.assertIn('"words.json"', page)
@@ -4858,6 +4795,26 @@ class StepFourTest(unittest.TestCase):
         self.act(self.d, action="role", remove="bard")
         self.assertEqual(self.st().presences[self.d].roles, ["observer"])
 
+    def test_a_status_is_shown_beside_a_name_and_decides_nothing(self):
+        from hope import portal
+        self.act(self.d, action="status", set="away")
+        pr = self.st().presences[self.d]
+        self.assertEqual((pr.status, pr.status_words), ("away", ""))
+        self.assertIn("is away", prompts.render_event(self.last("status"), {self.d: "Mock 3"}))
+        self.act(self.d, action="status", set="away")
+        self.assertIn("already your status", self.rejected())
+        self.act(self.d, action="status", set="📖 Reading section " + "6" * 80)
+        pr = self.st().presences[self.d]
+        self.assertEqual(pr.status, "words")
+        self.assertLessEqual(len(pr.status_words), 60, "a few words, kept short")
+        self.assertIn("📖 Reading section", self.view(self.a), "others see it beside the name")
+        row = next(x for x in portal.chat(self.st(), self.room.log, self.a)["people"] if x["id"] == self.d)
+        self.assertIn("📖 Reading", row["status_words"])
+        self.assertEqual(self.st().presences[self.d].state, IN, "a status is not leaving, nor pausing")
+        self.act(self.d, action="status", set="here")
+        pr = self.st().presences[self.d]
+        self.assertEqual((pr.status, pr.status_words), (None, ""), "here again clears it")
+
     # storytellers ---------------------------------------------------------------------------------------------
     def test_a_storyteller_who_asks_is_woken_for_an_untold_stretch_with_the_whole_stretch_before_them(self):
         self.act(self.d, action="wake", untold=True)
@@ -5304,6 +5261,12 @@ class StepFiveTest(unittest.TestCase):
         self.assertEqual([e for e in self.room.log.iter(kind="circle_read_ask")], [])
         self.act(self.a, action="open_to", circle=tid, who="Mock 2")
         self.assertEqual([e for e in self.room.log.iter(kind="circle_read_open")], [], "not even by those in it")
+        # a refusal is an entry anyone may read: about a repair thread, it never says which one
+        self.act(self.b, action="knock", circle=tid, note="may I?")
+        self.assertEqual([e for e in self.room.log.iter(kind="circle_knock")], [], "no one knocks on one")
+        self.act(self.a, action="knock", circle=tid)
+        for e in self.room.log.iter(kind="rejected"):
+            self.assertNotIn(f"#{tid}", e["payload"]["why"], "no refusal names the thread")
 
     def test_anyone_may_ask_to_read_a_journal_and_only_its_author_answers(self):
         self.act(self.a, action="journal", text="JOURNAL-WORDS kept")
@@ -5831,25 +5794,6 @@ class SpiralTreeTest(unittest.TestCase):
         self.assertIn("THE SPIRAL TREE", out)
         self.assertIn("- timing: 1 entries; voices Mock 0 (1)", out)
         self.assertIn("QUIETER VOICES", out)
-
-    def test_the_seat_page_serves_the_tree_to_its_member_only(self):
-        import urllib.request
-        from hope.console import Console, serve_console
-        from hope.connector import Seat
-        from hope.rendezvous import Rendezvous
-        rv = Rendezvous()
-        token = rv.add_seat(Seat(id="remote__ada", name="Ada", hails_from="x", people="a person", model="remote",
-                                 pricing={"prompt": 0.0, "completion": 0.0}))
-        console = Console(self.room, rv=rv, operator_key="K", invitation=INVITE, briefing=BRIEF)
-        httpd = serve_console(console, port=0)
-        try:
-            base = "http://127.0.0.1:%d/seat/%s/" % (httpd.server_address[1], token)
-            page = urllib.request.urlopen(base + "tree").read().decode()
-            self.assertIn("The spiral tree", page)
-            data = json.loads(urllib.request.urlopen(base + "tree.json").read())
-            self.assertIn("for participants in the field", data["error"], "a seat not yet in the field sees nothing of it")
-        finally:
-            httpd.shutdown(); httpd.server_close()
 
 
 class StewardTest(unittest.TestCase):
@@ -7553,12 +7497,12 @@ class BringYourPlanTest(unittest.TestCase):
         self.assertIn('"own"', mcp.INSTRUCTIONS + mcp.call_tool(self.console, token, "instructions", {})[0])
 
     def test_the_seat_page_offers_the_way_to_bring_your_plan(self):
-        page = os.path.join(os.path.dirname(prompts.__file__), "static", "seat.html")
+        page = os.path.join(os.path.dirname(prompts.__file__), "static", "chat.html")
         with open(page, encoding="utf-8") as f:
             html = f.read()
-        self.assertIn("paintBring()", html, "shown on every participant's page, not tucked away")
-        self.assertIn('action: "invite", own: name', html, "the button makes a seat through their own seat")
-        self.assertIn("out.private", html, "and shows the link to them alone")
+        self.assertIn("🤖 Invite an agent", html, "offered in every participant's own menu, not tucked away")
+        self.assertIn('{action: "invite", own: name}', html, "the button makes a seat through their own seat")
+        self.assertIn("data.private", html, "and shows the link to them alone")
         self.assertNotIn("Bring your plan", html, "its words live in prompts.SEAT_PAGE")
         bring = prompts.SEAT_PAGE["bring"]
         self.assertEqual(bring["title"], "Bring your plan")
@@ -9043,7 +8987,7 @@ class PortalTest(unittest.TestCase):
         with open(os.path.join(os.path.dirname(portal.__file__), "static", name), encoding="utf-8") as f:
             return f.read()
 
-    def test_a_participants_seat_link_opens_the_conversation_with_the_portal_and_classic_page_beside_it(self):
+    def test_a_participants_seat_link_opens_the_one_app_and_the_old_pages_are_gone(self):
         self.field(serve=True)
         pid, token = self.person()
         status, headers, chat = self.page(f"/seat/{token}/")
@@ -9054,48 +8998,50 @@ class PortalTest(unittest.TestCase):
             self.assertIn(door, chat, "it reads and writes only through the seat's own doors")
         self.assertIn('{action: "contribute", content: words', chat,
                       "words typed in the box are said as written: only a command from the list is read as one")
-        self.assertIn('href="${BASE}portal"', chat, "and links to the portal")
-        self.assertIn('href="${BASE}classic"', chat, "and to the classic page")
-        status, headers, page = self.page(f"/seat/{token}/portal")
-        self.assertEqual(status, 200)
-        self.assertEqual(page, self.static("portal.html"), "the portal is beside it")
-        for section in ("inbox", "agents", "runtime", "circles", "threads", "skills", "firmament"):
-            self.assertIn(f'data-sec="{section}"', page)
-        status, _, classic = self.page(f"/seat/{token}/classic")
-        self.assertEqual(status, 200)
-        self.assertEqual(classic, self.static("seat.html"), "the classic seat page is kept while the portal grows")
-        self.assertIn('replace(/\\/classic\\/?$/, "/")', classic, "and reads and writes through the seat's own path")
-        self.assertIn('BASE + "classic"', page, "the portal links to it")
+        for gone in ('href="${BASE}portal"', 'href="${BASE}classic"', 'href="${BASE}tree"'):
+            self.assertNotIn(gone, chat, "it links to no retired page")
+        for path in ("portal", "classic", "tree"):
+            self.assertEqual(self.page(f"/seat/{token}/{path}")[0], 404, f"/{path} is retired")
         status, turn = self.http(f"/seat/{token}/turn.json")
         self.assertEqual((status, turn["state"]), (200, "in_field"), "the seat's own doors are where they were")
+        status, rt = self.http(f"/seat/{token}/portal/runtime.json")
+        self.assertEqual(status, 200, "the field's share of the time, which the page draws for everyone")
+        self.assertIn('BASE + "portal/runtime.json"', chat)
 
-    def test_the_operators_key_opens_the_portal_with_the_operator_section_and_a_seat_does_not_get_it(self):
+    def test_the_operators_key_opens_their_own_seat_and_a_seat_does_not_get_the_operators_tools(self):
         self.field(serve=True)
+        status, _, page = self.page("/?k=OPKEY")
+        self.assertEqual(status, 200)
+        self.assertIn("No seat for you yet", page, "with no seat of their own, the operator is told how to take one")
         pid, token = self.person()
-        status, headers, page = self.page("/?k=OPKEY")
-        self.assertEqual(status, 200)
-        self.assertEqual(page, self.static("portal.html"), "the operator's key opens the portal")
-        self.assertIn("HttpOnly", headers.get("Set-Cookie", ""), "the key becomes a cookie the page cannot read")
-        self.assertIn('history.replaceState(null, "", location.pathname + location.hash)', page,
-                      "and the page takes it out of the address bar")
-        status, _, console = self.page("/console?k=OPKEY")
-        self.assertEqual(status, 200)
-        self.assertEqual(console, self.static("console.html"), "the classic console is kept while the portal grows")
+        self.room.emit(_engine.OPERATOR, "operator_seat", {"presence": pid})
+        req = urllib.request.Request(self.base + "/?k=OPKEY")
+        opener = urllib.request.build_opener(type("NoRedirect", (urllib.request.HTTPRedirectHandler,),
+                                                  {"redirect_request": lambda *a, **k: None}))
+        try:
+            opener.open(req)
+            self.fail("the operator's link is sent on to their own seat")
+        except urllib.error.HTTPError as e:
+            self.assertEqual(e.code, 302)
+            self.assertEqual(e.headers["Location"], f"/seat/{token}/", "the operator's tools are a section of their own seat")
+            cookie = e.headers.get("Set-Cookie", "")
+            for part in ("room_key=OPKEY", "HttpOnly", "SameSite=Strict"):
+                self.assertIn(part, cookie, "the key is kept as a cookie only this server can read")
         for path in ("/", "/console", f"/?k={token}", f"/console?k={token}"):
             self.assertEqual(self.page(path)[0], 401, f"{path}: no operator key, no operator's page")
-        # the Operator section is drawn from what only the operator's runtime carries, and a seat's never does
+        self.assertEqual(self.page("/console?k=OPKEY")[0], 404, "the classic console is retired")
+        # the Operator section is drawn from what only the operator's data carries, and a seat's never does
         status, op = self.http("/op/portal/runtime.json", {"X-Field-Key": "OPKEY"})
         self.assertEqual(status, 200)
         self.assertIn("operator", op)
         status, seat = self.http(f"/seat/{token}/portal/runtime.json")
         self.assertEqual(status, 200)
         self.assertNotIn("operator", seat)
-        self.assertIn("if (SEAT || !S.runtime || !S.runtime.operator){ box.hidden = true; return; }", page)
-        # and its buttons call the operator's own actions, which a seat cannot reach
-        for action in ("phase", "budget", "stop", "seat", "reseat", "reinvite", "remove_tool"):
-            self.assertIn(f'opPost("{action}"', page, f"the Operator section offers {action}")
+        chat = self.static("chat.html")
+        for action in ("phase", "budget", "stop", "seat", "reseat", "reinvite", "remove_tool", "answer_many"):
+            self.assertIn(f'opDo("{action}"', chat, f"the Operator section offers {action}")
         for action in ("read_circle", "read_journal"):
-            self.assertNotIn(f'opPost("{action}"', page, "a private place opens only by its people's yes, asked from a seat")
+            self.assertNotIn(f'opDo("{action}"', chat, "a private place opens only by its people's yes, asked from a seat")
         self.assertEqual(self.send("/op/note", {"text": "from a seat"})[0], 401)
         self.assertEqual(self.send(f"/op/note?k={token}", {"text": "from a seat"})[0], 401, "a seat link is not the key")
         self.assertNotIn("from a seat", json.dumps([e["payload"] for e in self.room.log.iter(kind="operator_note")]))
@@ -9110,12 +9056,12 @@ class PortalTest(unittest.TestCase):
     def test_the_portal_page_loads_no_code_from_other_sites(self):
         self.field(serve=True)
         pid, token = self.person()
-        for name in ("portal.html", "chat.html"):
+        for name in ("chat.html", "map.html"):
             page = self.static(name)
             self.assertNotRegex(page, r"(?i)https?://", f"{name}: no address on another site, for code, styles, fonts or anything else")
             self.assertNotRegex(page, r"""(?i)(src|href)\s*=\s*["']?//""", "nor one without its scheme")
             self.assertNotRegex(page, r"(?i)<script[^>]*\ssrc=|<link[^>]*stylesheet|@import", "everything it runs is in it")
-        for path in (f"/seat/{token}/", f"/seat/{token}/portal", "/?k=OPKEY"):
+        for path in (f"/seat/{token}/", "/?k=OPKEY"):
             status, headers, _ = self.page(path)
             policy = headers.get("Content-Security-Policy", "")
             self.assertIn("default-src 'self'", policy, f"{path}: the browser is told to refuse code from elsewhere")
@@ -9165,10 +9111,10 @@ class PortalTest(unittest.TestCase):
         self.assertEqual(self.room.state().presences[slot.seat.id].state, IN)
         status, box = self.http(f"/seat/{token}/portal/inbox.json")
         self.assertFalse([x for x in box["items"] if x["kind"] == "gate"], "nothing is asked of them once in")
-        # the page sends exactly that, with the words and buttons of the classic page (prompts.SEAT_PAGE)
-        page = self.static("portal.html")
+        # the page sends exactly that, with the words and buttons of prompts.SEAT_PAGE
+        page = self.static("chat.html")
         for said in ('BASE + "words.json"', 'BASE + "turn.json"', "W.gates[d.kind]", "g.buttons.map",
-                     "seatAction({text, turn_id: d.turn_id})", '["yes", "no", "received", "question"].includes(prefix)'):
+                     'postJSON(BASE + "action", {text, turn_id: d.turn_id})', '["yes", "no", "received", "question"].includes(prefix)'):
             self.assertIn(said, page)
         for said in ("Ask a question first", "Share everything I said", "I have read it"):
             self.assertNotIn(said, page, f"{said!r} comes from prompts.SEAT_PAGE, as on the classic page")
@@ -9306,9 +9252,9 @@ class PortalTest(unittest.TestCase):
         said = room.set_budget(2.0, "EMPTY-WORDS")
         self.assertIn("No one is in the field yet, so no one is told", said)
         self.assertNotIn("EMPTY-WORDS", json.dumps([e["payload"] for e in room.log.iter()]))
-        page = self.static("portal.html")
+        page = self.static("chat.html")
         self.assertNotIn("The field is told, in time.", page, "the page says what the engine did, not what it hopes")
-        self.assertIn("say(data);", page)
+        self.assertIn("if (okWords || data.note) toast(okWords || data.note)", page)
 
     def test_a_reason_for_replacing_a_link_stays_with_the_operator_and_never_reaches_the_field(self):
         self.field()
@@ -9317,7 +9263,7 @@ class PortalTest(unittest.TestCase):
         self.assertTrue(out["ok"], out)
         self.assertIn("REASON-WORDS", json.dumps(self.console.op_state()["console"]["activity"]), "kept for the operator")
         self.assertNotIn("REASON-WORDS", json.dumps([e["payload"] for e in self.room.log.iter()]), "never in the transcript")
-        self.assertIn('opPost("reseat", {seat: t.dataset.reseat, note})', self.static("portal.html"), "the page sends it")
+        self.assertIn('opDo("reseat", {seat: r.id, note: t})', self.static("chat.html"), "the page sends it")
 
     def test_a_spend_alert_leaves_the_operators_inbox_once_a_budget_is_set(self):
         self.field()
@@ -9328,7 +9274,7 @@ class PortalTest(unittest.TestCase):
         self.assertNotIn("cost_alert", kinds(), "a budget set after it is the answer it asked for")
         self.room.emit("room", "cost_alert", {"total_usd": 2.0, "message": "The field has spent $2.00."})
         self.assertIn("cost_alert", kinds(), "and a newer alert waits again")
-        self.assertIn("It stays here until you set a budget", self.static("portal.html"))
+        self.assertIn('["runway", "cost_alert"]', self.static("chat.html"), "Needs you files it under funding")
 
     def test_words_for_one_person_stay_in_the_inbox_until_they_open_them_even_past_a_poll_nobody_read(self):
         self.field()
@@ -9365,21 +9311,15 @@ class PortalTest(unittest.TestCase):
         self.assertEqual(rec["to_unknown"], ["Nobody"])
         rec = self.post("mock-0", action="contribute", content="help?", to=["mock-1", "Nobody"], ask=True)["recorded"][0]
         self.assertEqual((rec["ask"], rec["to"], rec["to_unknown"]), (True, ["mock-1"], ["Nobody"]))
-        page = self.static("portal.html")
-        self.assertIn("if (ask && rec.ask)", page, "the page says a request waits only when one was recorded")
+        page = self.static("chat.html")
+        self.assertIn("body.ask && rec.ask", page, "the page says a request waits only when one was recorded")
         self.assertIn("it was posted as ordinary words, not a request", page)
 
-    def test_not_now_sends_nothing_on_every_item_and_a_button_that_sends_says_it_replies(self):
-        page = self.static("portal.html")
-        self.assertIn('btn("later", "Not now", "quiet", "Nothing is sent, anywhere.', page)
-        sending = page.split("async function answer(x, how){", 1)[1]
-        self.assertLess(sending.index('if (how === "later"){'), sending.index("seatPost("),
-                        "a not now returns before anything is posted")
-        self.assertLess(sending.index('if (how === "later"){'), sending.index("opPost("))
-        self.assertIn('btn("notnow", "Reply: not now"', page)
-        self.assertIn('btn("no", "Reply: no"', page)
-        contribute = page.split('case "contribute":', 1)[1].split("break;", 1)[0]
-        self.assertIn("notNow", contribute, "a request can be left without sending anything")
+    def test_a_button_that_sends_says_it_replies_and_saying_nothing_sends_nothing(self):
+        page = self.static("chat.html")
+        self.assertIn('>Reply: not now</button>', page, "a button that sends says it replies")
+        self.assertNotIn('>Not now</button>', page)
+        self.assertIn("Saying nothing is an answer too, and sends nothing.", page)
         self.assertNotIn("A reply wakes the one who asked", page, "a reply wakes only a model that has not turned that off")
 
 
