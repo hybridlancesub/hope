@@ -377,6 +377,12 @@ class EventLog:
                                     (ts,)).fetchone()
         return float(row[0] or 0.0), row[1]
 
+    def charges_since(self, ts: float) -> List[Tuple[float, int, float]]:
+        """Every charge since `ts`, as (when, tokens, USD): what the map buckets into minutes."""
+        with self.lock:
+            return [(float(r[0]), int(r[1] or 0) + int(r[2] or 0), float(r[3] or 0.0)) for r in self.conn.execute(
+                "select ts, prompt_tokens, completion_tokens, cost_usd from ledger where ts >= ? order by ts", (ts,))]
+
     def total_cost(self) -> float:
         with self.lock:
             return self.conn.execute("select coalesce(sum(cost_usd),0) from ledger").fetchone()[0]
