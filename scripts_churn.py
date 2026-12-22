@@ -129,6 +129,12 @@ class Churn:
             (1 if mine else 0, lambda: {"action": "leave_circle", "circle": rng.choice(mine)["id"]}),
             (3 if mine else 0, lambda: {"action": "ask", "circle": rng.choice(mine)["id"], "who": rng.choice(others)}),
             (2 if closed else 0, lambda: {"action": "knock", "circle": rng.choice(closed)["id"], "note": "may I?"}),
+            # private places read only by their people's yes (notes/proposal-operator-asks.md)
+            (2 if closed else 0, lambda: {"action": "ask_to_read", "circle": rng.choice(closed)["id"], "reason": "to understand"}),
+            (2 if mine else 0, lambda: {"action": "open_to", "circle": rng.choice(mine)["id"], "who": self.names[rng.choice(others)]}),
+            (1 if mine else 0, lambda: {"action": "close_to", "circle": rng.choice(mine)["id"], "who": self.names[rng.choice(others)]}),
+            (3 if closed else 0, lambda: {"action": "read_circle", "circle": rng.choice(closed)["id"]}),
+            (1, lambda: {"action": "ask_to_read", "journal": self.names[rng.choice(others)], "reason": "to understand"}),
             (8 if waiting else 0, lambda: (lambda w: {"action": "answer", "to": w["id"], "yes": True}
                                            if rng.random() < 0.7 else
                                            {"action": "answer", "to": w["id"], "yes": False, "reason": "not now"}
@@ -259,6 +265,20 @@ class Churn:
                 self.let_go |= {t for t, e in self.tokens.items() if e == mid}
         for mid, m in st.memories.items():
             self.memories.setdefault(mid, m["by"])
+        # P9 a private circle is read from outside only once every participant opened it to the reader
+        opened, closed_at = {}, {}
+        for ev in evs:
+            k, pl, a = ev["kind"], ev["payload"], ev["actor"]
+            if k == "circle_read_close":
+                closed_at[(pl.get("circle"), pl.get("presence"))] = ev["id"]
+            elif k == "circle_read":
+                key = (pl.get("circle"), a)
+                agreed = [x for x in st.awaiting.values() if x["kind"] == "read" and x["circle"] == key[0]
+                          and x["subject"] == a and x["status"] in ("agreed", "closed") and (x["agreed_at"] or 0) < ev["id"]]
+                last = max(agreed, key=lambda x: x["agreed_at"], default=None)
+                if last is None or closed_at.get(key, 0) > last["agreed_at"]:
+                    raise Broken(f"P9 a private circle opens only on its people's yes: {self.names.get(a, a)} read "
+                                 f"circle #{key[0]} at #{ev['id']} without it being open to them")
         for tok in self.let_go:
             ev = log.get(self.tokens[tok])
             if ev is not None and tok in json.dumps(ev["payload"]):

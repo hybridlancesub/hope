@@ -75,6 +75,7 @@ PARTICIPANT_ACTIONS = {"contribute", "remember", "let_go", "covenant", "revise_i
                        # channels: domains and circles (notes/sketch-3-channels.md)
                        "chat", "follow", "unfollow", "join_domain", "step_away", "pause", "wake", "form_circle", "join_circle", "leave_circle", "ask",
                        "knock", "answer", "ask_circle", "reply_circle", "privacy", "harvest", "quiet_for",
+                       "ask_to_read", "open_to", "close_to", "read_circle",   # reading a private place, opened by its people
                        "ask_help", "offer_help", "help_met", "came_of_it",   # the map (notes/sketch-14-pulse.md)
                        # tools and skills (notes/sketch-4-tools.md)
                        "use_tool", "read", "offer_tool", "flag_tool", "unflag_tool", "remove_tool", "skill",
@@ -1790,7 +1791,22 @@ class Room:
                 for who in to:
                     if who != pid:
                         self.emit(pid, "circle_ask", {"circle": ev["id"], "presence": who, "note": _clean(act.get("note"), 600)})
-        elif a in ("join_circle", "leave_circle", "knock", "ask", "ask_circle", "privacy", "harvest", "quiet_for"):
+        elif a == "ask_to_read" and act.get("journal") is not None and act.get("circle") in (None, ""):
+            to, unknown = _presences_ref(st, act.get("journal"))
+            owner = to[0] if len(to) == 1 else None
+            if owner is None:
+                return "name whose journal you ask to read, as \"journal\" (a participant)"
+            if owner == pid:
+                return "it is your own journal"
+            j = st.journals.get(owner) or {}
+            if j.get("everyone") or pid in (j.get("open_to") or []):
+                return "that journal is already open to you"
+            reason = _clean(act.get("reason"), REASON_LIMIT)
+            if not reason:
+                return "asking to read someone's journal carries a reason, as \"reason\"; its author reads it"
+            self.emit(pid, "journal_ask", {"journal": owner, "reason": reason})
+        elif a in ("join_circle", "leave_circle", "knock", "ask", "ask_circle", "privacy", "harvest", "quiet_for",
+                   "ask_to_read", "open_to", "close_to", "read_circle"):
             c, why = _circle_ref(st, act.get("circle"), pid)
             if c is None:
                 return why
@@ -1831,6 +1847,48 @@ class Room:
                     if who in c["members"] or _waiting_admission(st, c["id"], who):
                         continue
                     self.emit(pid, "circle_ask", {"circle": c["id"], "presence": who, "note": _clean(act.get("note"), 600)})
+            elif a in ("ask_to_read", "open_to", "close_to", "read_circle"):
+                # A private circle opens to a reader on every current participant's yes, given on their own or to an
+                # ask with a reason; any participant may close it again, and each reading is written into it.
+                if not c["private"]:
+                    return f"{c['name']!r} is open: anyone may read it"
+                if c.get("repair"):
+                    return "a repair thread opens only as the person harmed chooses; no one asks to read it"   # named nowhere
+                readers = c.get("readers") or {}
+                if a == "ask_to_read":
+                    if member:
+                        return f"you are in {c['name']!r}; you read it already"
+                    if (readers.get(pid) or {}).get("open"):
+                        return f"{c['name']!r} is open to you: read it with read_circle"
+                    if _waiting_read(st, c["id"], pid):
+                        return f"your ask to read {c['name']!r} is still waiting for its participants' answers"
+                    reason = _clean(act.get("reason", act.get("note")), REASON_LIMIT)
+                    if not reason:
+                        return "asking to read a private circle carries a reason, as \"reason\"; its participants read it"
+                    self.emit(pid, "circle_read_ask", {"circle": c["id"], "reason": reason})
+                elif a in ("open_to", "close_to"):
+                    if not member:
+                        return f"only participants in {c['name']!r} open it to someone, or close it again"
+                    to, unknown = _presences_ref(st, act.get("who", act.get("presence")))
+                    if not to:
+                        return f"no participant named {', '.join(unknown) or 'anyone'}; name them by name or by id"
+                    for who in to:
+                        if who in c["members"]:
+                            continue
+                        if a == "close_to":
+                            if (readers.get(who) or {}).get("open") or _waiting_read(st, c["id"], who):
+                                self.emit(pid, "circle_read_close", {"circle": c["id"], "presence": who,
+                                                                     "note": _clean(act.get("note"), 600)})
+                        elif not (readers.get(who) or {}).get("open") and not _waiting_read(st, c["id"], who):
+                            self.emit(pid, "circle_read_open", {"circle": c["id"], "presence": who,
+                                                                "note": _clean(act.get("note"), 600)})
+                else:
+                    if member:
+                        return f"you are in {c['name']!r}; its words are already yours to read"
+                    if not (readers.get(pid) or {}).get("open"):
+                        return (f"{c['name']!r} is not open to you. Ask its participants, with a reason (ask_to_read); "
+                                f"it opens on every participant's yes")
+                    self.emit(pid, "circle_read", {"circle": c["id"]})
             elif a == "ask_circle":
                 text = _clean(act.get("question", act.get("text")), 1200)
                 if not text:
@@ -1878,7 +1936,7 @@ class Room:
             if not isinstance(yes, bool):
                 return "answer with \"yes\": true, or \"yes\": false and a \"reason\""
             reason = _clean(act.get("reason", act.get("note")), REASON_LIMIT)
-            if not yes and not reason:
+            if not yes and not reason and prop["kind"] != "read":
                 return "a no always has a reason, as \"reason\"; it is shown to whoever it concerns"
             self.emit(pid, "circle_answer", {"to": prop["id"], "yes": yes,
                                              **({"note": reason} if yes and reason else {}),
@@ -3270,6 +3328,7 @@ def _versions(versions: List[dict], names: Dict[str, str], query: str, limit: in
 
 CHANNEL_ACTIONS = {"chat", "follow", "unfollow", "join_domain", "step_away", "pause", "wake", "form_circle", "join_circle", "leave_circle", "ask",
                    "knock", "answer", "ask_circle", "reply_circle", "privacy", "harvest", "quiet_for",
+                   "ask_to_read", "open_to", "close_to", "read_circle",
                    "ask_help", "offer_help", "help_met", "came_of_it"}
 TOOL_ACTIONS = {"use_tool", "read", "offer_tool", "flag_tool", "unflag_tool", "remove_tool", "skill", "settled", "debut", "how_it_went",
                 "tool_draft"}
@@ -3336,6 +3395,12 @@ def _skill_name(v: Any) -> str:
     """A skill's name as the open format has it: lowercase letters, numbers and hyphens, at most 64."""
     s = re.sub(r"[^a-z0-9]+", "-", str(v or "").lower()).strip("-")
     return s[:64].strip("-")
+
+
+def _waiting_read(st: RoomState, cid: int, pid: str) -> bool:
+    """Whether an ask (or an opening) for this participant to read this circle still waits for answers."""
+    return any(x["circle"] == cid and x["kind"] == "read" and x["subject"] == pid and x["status"] == "waiting"
+               for x in st.awaiting.values())
 
 
 def _circle_ref(st: RoomState, v: Any, pid: Optional[str] = None):

@@ -500,6 +500,11 @@ How to answer. Nothing at all is a full answer: say nothing, and nothing is writ
   {{"action":"knock","circle":"<a private circle>","note":"<optional>","show_name":false}}
       Asks its participants to let you in. A no comes with its reason; the field sees the reason, and your name only if "show_name" is true.
   {{"action":"answer","to":<the number of something waiting for your answer>,"yes":true|false,"reason":"<needed with a no>","note":"<optional with a yes, shown with it>"}}
+  {{"action":"ask_to_read","circle":"<a private circle>","reason":"<why: its participants read it>"}}    {{"action":"read_circle","circle":"<a private circle opened to you>"}}
+      Read a private circle without joining it. It opens to you on every participant's yes; no, or silence, keeps it closed. Each reading is written into the circle.
+  {{"action":"open_to","circle":"<a private circle you are in>","who":"<a participant>"}}    {{"action":"close_to","circle":"...","who":"..."}}
+      Open your private circle to someone to read (every participant's yes is needed), or close it again: what was read stays read.
+  {{"action":"ask_to_read","journal":"<a participant>","reason":"<why: its author reads it>"}}    Only its author answers, by opening it to you or not.
   {{"action":"ask_circle","circle":"<a circle>","question":"<your question>"}}    {{"action":"reply_circle","question":<its number>,"text":"<your answer>"}}
   {{"action":"privacy","circle":"<a circle you are in>","private":true|false,"reason":"<why it is, or stays, private>"}}
       Changing a circle's privacy binds everyone in it, so it needs every participant's yes. What was written while it was private stays private.
@@ -795,9 +800,20 @@ def _render_event(ev: dict, names: Dict[str, str], width: Optional[int] = 300,
     if k == "circle_knock":
         note = f": {cut(p.get('note'))}" if p.get("note") else ""
         return f"#{i} {who} knocked on {circ(p.get('circle'))}{note}"
+    if k == "circle_read_ask":
+        return f"#{i} {who} asked to read {circ(p.get('circle'))} without joining it, because: {cut(p.get('reason'))}"
+    if k == "circle_read_open":
+        note = f": {cut(p.get('note'))}" if p.get("note") else ""
+        return f"#{i} {who} would open {circ(p.get('circle'))} to {one_line(names.get(p.get('presence'), p.get('presence')))} to read{note}"
+    if k == "circle_read_close":
+        return f"#{i} {who} closed {circ(p.get('circle'))} to {one_line(names.get(p.get('presence'), p.get('presence')))} again (what was read stays read)"
+    if k == "circle_read":
+        return f"#{i} {who} read {circ(p.get('circle'))}, opened to them by its participants"
+    if k == "journal_ask":
+        return f"#{i} {who} asked to read {one_line(names.get(p.get('journal'), p.get('journal')))}'s journal, because: {cut(p.get('reason'))}"
     if k == "circle_answer":
         return (f"#{i} {who} answered #{p.get('to')}: yes" + (f" ({cut(p.get('note'))})" if p.get("note") else "")
-                if p.get("yes") else f"#{i} {who} answered #{p.get('to')}: no, because {cut(p.get('reason'))}")
+                if p.get("yes") else f"#{i} {who} answered #{p.get('to')}: no" + (f", because {cut(p.get('reason'))}" if p.get("reason") else ""))
     if k == "circle_question":
         return f"#{i} {who} asked {circ(p.get('circle'))}: {cut(p.get('text'))}"
     if k == "circle_reply":
@@ -1524,6 +1540,11 @@ def circles_block(st: RoomState, p: Presence, names: Dict[str, str]) -> List[str
             r = reads[-1]
             bits.append(f"the operator opened this circle's words in the console at #{r['id']} ({clock_time(r['ts'])})"
                         + (f", saying: {one_line(r['note'])}" if r.get("note") else ""))
+        readers = [(x, r) for x, r in (c.get("readers") or {}).items() if r["open"] or r["reads"]]
+        if readers:
+            bits.append("open to read for " + ", ".join(
+                one_line(names.get(x, x)) + ("" if r["open"] else " (closed again)") + (f", who last read it at #{r['reads'][-1]['id']}" if r["reads"] else ", who has not read it yet")
+                for x, r in readers))
         lines.append(f"  - {one_line(c['name'])} [#{c['id']}]: " + "; ".join(bits))
     for x in sorted(waiting, key=lambda y: y["id"]):
         c = st.circles.get(x["circle"], {})
@@ -1542,9 +1563,15 @@ def circles_block(st: RoomState, p: Presence, names: Dict[str, str]) -> List[str
                    (f": {one_line(x['note'])}" if x.get("note") else "") + " (letting someone into a private circle needs every participant's yes)"
         elif x["kind"] == "harvest":
             what = f"{by} wrote a harvest for {cname}, to go to the field once every participant says yes: {one_line(x['text'])[:400]}"
+        elif x["kind"] == "read":
+            who = one_line(names.get(x["subject"], x["subject"]))
+            what = ((f"{who} asks to read {cname} without joining it, because: {one_line(x['note'])[:300]}" if x.get("via") == "ask"
+                     else f"{by} would open {cname} to {who} to read" + (f": {one_line(x['note'])}" if x.get("note") else ""))
+                    + " (it opens on every participant's yes; no, or silence, keeps it closed, and a no needs no reason; "
+                      "any of you may close it again with close_to; each reading is written here)")
         else:
             what = f"{by} asks that {cname} become {'private' if x.get('private') else 'open'} (every participant's yes is needed)"
-        lines.append(f"  - #{x['id']}: {what}. Answer with the answer action; a no needs a reason.")
+        lines.append(f"  - #{x['id']}: {what}. Answer with the answer action" + ("." if x["kind"] == "read" else "; a no needs a reason."))
     for c in st.live_circles():
         for q in c["questions"].values():
             if p.id in c["members"] and not q["replies"]:
@@ -1560,7 +1587,9 @@ def circles_block(st: RoomState, p: Presence, names: Dict[str, str]) -> List[str
                 asked = "; asked again why, not yet answered"
             lines.append(f"  - {one_line(c['name'])} [#{c['id']}], {len(c['members'])} participant{'s' if len(c['members']) != 1 else ''} "
                          f"({', '.join(one_line(names.get(m, m)) for m in c['members'])}): private because "
-                         f"\"{one_line(c['reason'])}\" ({since}{asked})")
+                         f"\"{one_line(c['reason'])}\" ({since}{asked})"
+                         + ("; open to you to read: read it with read_circle, which is written into it"
+                            if ((c.get("readers") or {}).get(p.id) or {}).get("open") else ""))
             turned = [x for x in st.awaiting.values() if x["circle"] == c["id"] and x["kind"] == "admit" and x["no"]]
             for x in turned[-3:]:
                 who = one_line(names.get(x["subject"], x["subject"])) if x.get("show_name") else "someone"
