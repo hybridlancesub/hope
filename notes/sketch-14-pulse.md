@@ -155,6 +155,28 @@ hope already records activity per place and cost per seat. New:
 Arrivals, pauses and leavings, decisions' notice periods, and the operator's
 acts are already in the record.
 
+## Built in hope (phase 5, 2026-12-22)
+
+The author's answers, before building:
+
+- A wake's energy goes to the places its actions landed in, split evenly. Energy
+  spent nowhere in particular (reading the Atlas, skills, recall, tellings, the
+  gates, looking around, passing) is one **Other work** node at the pool. A
+  tool's price per call shows on the tool's own card.
+- **Could use help**: anyone in a place raises it, with a line; anyone offers
+  and comes over (the orange line); someone in the place says when it is met.
+- **Made** (✓) reuses what exists: a circle's agreed harvest, and an effort's
+  "what came of it" (sketch 16).
+- **Care** (🫶) is left out for now: it touches repair threads.
+- Sketch 18 (skill and tool use) was built first, so skill and tool badges
+  are real from the start.
+
+What is built: the Map page in the seat page (hope/static/map.html, from
+portal/map.json), with Pulse, Connections and Growth, the panel for each place
+and held thing, Offer help, and "On the map" from any place or decision. Still
+from the sketch and not built: tensions (⚡), care, the Listed view's activity
+meter for fewer than three, and the operator's acts beside the map (phase 6).
+
 ## Still to iron out
 
 The author, on the first frame: too nascent, and clunky for practical use.

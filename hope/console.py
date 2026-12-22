@@ -584,6 +584,8 @@ class Console:
             return portal.docs(st, log, viewer)
         if tab == "hope":
             return portal.how_hope_works(st, viewer)
+        if tab == "map":
+            return portal.field_map(st, log, viewer)
         if tab == "chat":
             if seat is None:
                 return portal.chat(st, log, viewer)
@@ -640,7 +642,7 @@ def make_console_handler(console: Console):
             self._send(code, json.dumps(obj, ensure_ascii=False).encode(), "application/json; charset=utf-8")
 
         def _static(self, name: str, headers: Optional[dict] = None):
-            if name in ("portal.html", "chat.html"):
+            if name in ("portal.html", "chat.html", "map.html"):
                 # the portal and the conversation load no code from other sites, and the browser is told to refuse any
                 headers = {**(headers or {}), "Content-Security-Policy": PORTAL_POLICY}
             path = os.path.join(STATIC, name)
@@ -763,6 +765,9 @@ def make_console_handler(console: Console):
                 if tail in ("/portal", "/portal/"):
                     # the portal: agents, runtime and bringing an agent of one's own, kept beside the conversation
                     return self._static("portal.html")
+                if tail == "/map":
+                    # the map (notes/sketch-14-pulse.md), shown inside the conversation's Map page
+                    return self._static("map.html")
                 if tail == "/classic":
                     # the classic seat page, kept while the portal grows (Circles, Threads and Skills come next)
                     return self._static("seat.html")

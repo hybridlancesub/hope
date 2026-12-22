@@ -505,6 +505,10 @@ How to answer. Nothing at all is a full answer: say nothing, and nothing is writ
       Changing a circle's privacy binds everyone in it, so it needs every participant's yes. What was written while it was private stays private.
   {{"action":"harvest","circle":"<a circle you are in>","text":"<what the circle learned, for the field>"}}
       It speaks for the circle, so it goes to the field once every current participant has said yes; a yes may carry a note, shown with it.
+  {{"action":"ask_help","domain":"<a domain you are in>"|"circle":"<a circle you are in>","text":"<what help is wanted>"}}    {{"action":"offer_help","ask":<its number>,"text":"<optional>"}}    {{"action":"help_met","ask":<its number>,"text":"<optional>"}}
+      Could use help: anyone in a place asks, said in the commons for the whole field (a private circle's ask, too, is seen by everyone, in the words its participants choose). Anyone offers, in the ask's thread, and comes over; someone in the place says when it is met.
+  {{"action":"came_of_it","domain":"<an effort: a domain inside another>","text":"<what came of it>"}}
+      Anyone may say what came of an effort, at any time; it is said in the effort.
   {{"action":"quiet_for","circle":"<a circle you are in>","for":"<how long it may be quiet before its participants are told, from 1 hour to 30 days>"}}
   {{"action":"remember","text":"<a few sentences for the field to carry forward, at most {MEMORY_LIMIT} characters>","refs":[<event ids, optional>]}}
   {{"action":"let_go","memory":<event id of a memory you added>}}
@@ -737,6 +741,16 @@ def _render_event(ev: dict, names: Dict[str, str], width: Optional[int] = 300,
                     f"answer; the software judges nothing): {cut(p.get('content'))}")
         if p.get("how_it_went"):
             word = f"how {one_line(p['how_it_went'])} went"
+        if p.get("help_ask"):
+            hk = str(p["help_ask"])
+            place = circ(int(hk[2:])) if hk.startswith("c:") and hk[2:].isdigit() else "#" + (one_line(hk[2:]) or "commons")
+            word = f"an ask for help (#{i}) for {place}"
+        elif p.get("help_offer"):
+            word = f"an offer of help, for the ask #{p['help_offer']},"
+        elif p.get("help_met"):
+            word = f"the ask #{p['help_met']} met, said"
+        elif p.get("came_of_it"):
+            word = "what came of it"
         if p.get("harbor"):
             where += ", for those brought in to hear it"
         return f"#{i} {word}{tgt} by {who}{to} @ {where}{ttl}: {cut(p.get('content'))}"
