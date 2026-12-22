@@ -39,6 +39,8 @@
   .item.on { background: #2d3240; color: var(--text); }
   .item.unread { color: var(--text); font-weight: 650; }
   .item.dim { color: var(--faint); }
+  .item.dormant { color: var(--faint); }
+  .item .sub { margin-left: auto; color: var(--faint); font-size: 11px; font-weight: 400; }
   .badge { margin-left: auto; background: var(--warm); color: #1b1608; font-size: 11px; font-weight: 700; border-radius: 9px; padding: 0 6px; min-width: 18px; text-align: center; flex: none; }
   .section { margin-top: 14px; }
   .section-head { display: flex; align-items: center; gap: 4px; width: 100%; padding: 2px 8px; color: var(--faint); font-size: 13px; font-weight: 600; }
@@ -340,9 +342,11 @@ function paintSide(){
   };
   const row = p => {
     const n = waitingIn(p.key).length;
-    const cls = ["item", p.key === S.here ? "on" : "", unread(p) ? "unread" : "", p.kind === "circle" && !p.member ? "dim" : ""].join(" ");
+    const rest = p.kind === "domain" && p.state && p.state !== "active" ? p.state : "";   // quiet or resting: greyed, in its place, with its state in words
+    const cls = ["item", p.key === S.here ? "on" : "", unread(p) ? "unread" : "", p.kind === "circle" && !p.member ? "dim" : "", rest ? "dormant" : ""].join(" ");
     const indent = p.kind === "domain" && p.depth > 1 ? ` style="padding-left:${8 + (p.depth - 1) * 14}px"` : "";
-    return `<button class="${cls}" type="button" data-go="${esc(p.key)}"${indent}><span class="ico">${iconOf(p)}</span><span class="label">${esc(p.name)}</span>${n ? `<span class="badge">${n}</span>` : ""}</button>`;
+    const extra = n ? `<span class="badge">${n}</span>` : rest ? `<span class="sub">${rest}</span>` : "";
+    return `<button class="${cls}" type="button" data-go="${esc(p.key)}"${indent}><span class="ico">${iconOf(p)}</span><span class="label">${esc(p.kind === "domain" && p.depth > 1 ? p.name.split(" / ").pop() : p.name)}</span>${extra}</button>`;   // nested: its own name, under its parent
   };
   const acts = d.waiting.filter(x => x.kind !== "gate").length;
   const mine = chans.find(p => p.kind === "journal" && p.mine), root = chans.find(p => p.kind === "root");
@@ -355,8 +359,9 @@ function paintSide(){
   const domains = chans.filter(p => p.kind === "domain").concat(S.drafts.filter(p => !chans.some(q => q.name.toLowerCase() === p.name.toLowerCase())));
   const circles = chans.filter(p => p.kind === "circle").sort((a, b) => (b.member - a.member) || a.name.localeCompare(b.name));
   const journals = chans.filter(p => p.kind === "journal" && !p.mine);
+  // the commons first: the root every domain sits in
   side.innerHTML = top.join("")
-    + sec("domains", "Domains", (root ? [row(root)] : []).concat(domains.map(row)),   // the commons first: the root every domain sits in `<button class="item add" type="button" data-add="domain"><span class="ico">+</span>Start a domain</button><div class="addform" id="adddomain" hidden><input placeholder="A name for the domain, then Enter" maxlength="80"></div>`)
+    + sec("domains", "Domains", (root ? [row(root)] : []).concat(domains.map(row)), `<button class="item add" type="button" data-add="domain"><span class="ico">+</span>Start a domain</button><div class="addform" id="adddomain" hidden><input placeholder="A name for the domain, then Enter" maxlength="80"></div>`)
     + sec("circles", "Circles", circles.map(row), `<button class="item add" type="button" data-add="circle"><span class="ico">+</span>Form a circle</button>`)
     + (journals.length ? sec("journals", "Journals opened to you", journals.map(row)) : "");
 }
@@ -405,6 +410,13 @@ function intro(p){
       + (p.members ? "In it: " + p.members.join(", ") + "." : "");
   }
   let action = "";
+  if (k === "domain" && !p.draft){
+    if (p.state){   // an effort
+      const who = p.in.length ? "In it: " + p.in.join(", ") + "." : "No one is in it now. It is not closed: anyone may join.";
+      body += " " + who + (p.state === "quiet" ? " Quiet: people are in it, and nothing was written in the last day." : "");
+    }
+    action = `<div class="act"><button class="btn go" type="button" data-${p.me_in ? "awaydom" : "joindom"}="${esc(p.name)}">${p.me_in ? "Step away" : "Join this domain"}</button></div>`;
+  }
   if (k === "circle" && !p.member && !p.private) action = `<div class="act"><button class="btn go" type="button" data-join="${esc(p.name)}">Join this circle</button></div>`;
   return `<div class="intro"><div class="big">${big}</div><h2>${esc(head)}</h2><p>${esc(body)}</p>${action}</div>`;
 }
@@ -681,7 +693,7 @@ function circleForm(){
 
 /* ------------------------------------------------------------------ events */
 document.addEventListener("click", e => {
-  const t = e.target.closest("[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-letgo],[data-cmd],#fieldbtn,#doorbtn,#peoplebtn,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#threadsend");
+  const t = e.target.closest("[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],#fieldbtn,#doorbtn,#peoplebtn,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#threadsend");
   if (!e.target.closest(".menu") && !e.target.closest("#fieldbtn,#doorbtn,[data-add='circle']")) closeMenus();
   if (!e.target.closest(".composer")) $("pop").hidden = true;
   if (!t) return;
@@ -702,6 +714,8 @@ document.addEventListener("click", e => {
   if (ds.object) return answerObject(ds.object);
   if (ds.textanswer) return answerText(ds.textanswer);
   if (ds.join) return act({action: "join_circle", circle: ds.join}, "You joined the circle.");
+  if (ds.joindom) return act({action: "join_domain", domain: ds.joindom}, "You are in " + ds.joindom + ". You follow it now.");
+  if (ds.awaydom) return act({action: "step_away", domain: ds.awaydom}, "You stepped away from " + ds.awaydom + ".");
   if (ds.letgo) return act({action: "let_go", memory: +ds.letgo}, "Let go.");
   if (ds.cmd != null && t.closest("#pop")) return pickCommand(ds.cmd);
   switch (t.id){
