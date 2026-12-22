@@ -58,7 +58,7 @@
   .item.dormant { color: var(--faint); }
   .item .label small.path { display: block; color: var(--faint); font-size: 11px; font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
   .item .sub { white-space: nowrap; flex: none; padding-left: 6px; margin-left: auto; color: var(--faint); font-size: 11px; font-weight: 400; }
-  .badge { margin-left: auto; background: var(--warm); color: #1b1608; font-size: 11px; font-weight: 700; border-radius: 9px; padding: 0 6px; min-width: 18px; text-align: center; flex: none; }
+  .badge { margin-left: auto; background: var(--warm); color: #1b1608; font-size: 11px; font-weight: 700; line-height: 1; border-radius: 9px; padding: 5px 6px; min-width: 18px; text-align: center; flex: none; text-box: trim-both cap alphabetic; }
   .section { margin-top: 14px; }
   .section-head { display: flex; align-items: center; gap: 4px; width: 100%; padding: 2px 8px; color: var(--faint); font-size: 13px; font-weight: 600; }
   .section-head:hover { color: var(--text); }
@@ -131,7 +131,7 @@
   .thread-bar:hover .view { visibility: visible; }
   .tgroup { margin: 4px 0 14px; }
   .tgroup .where { color: var(--faint); font-size: 12px; font-weight: 600; padding: 0 16px 0 64px; }
-  .msg .tag { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--faint); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+  .msg .tag { display: inline-block; font-size: 10px; line-height: 1; text-transform: uppercase; letter-spacing: .05em; color: var(--faint); border: 1px solid var(--line); border-radius: 4px; padding: 3px 4px; text-box: trim-both cap alphabetic; vertical-align: 1px; }
   .msg .time { color: var(--faint); font-size: 12px; }
   .msg .words { white-space: pre-wrap; overflow-wrap: anywhere; }
   .msg .words .ref { color: var(--accent); cursor: pointer; }
@@ -202,14 +202,16 @@
   .li-confirm .q { grid-column: 1 / -1; color: var(--soft); font-size: 14px; }
   .li-confirm input { background: var(--deep); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font-size: 14px; outline: none; }
   .li-confirm input:focus { border-color: var(--soft); }
-  .pill { display: inline-block; font-size: 11px; font-weight: 500; line-height: 16px; border-radius: 9px; padding: 1px 8px; border: 1px solid var(--line); color: var(--soft); white-space: nowrap; vertical-align: 1px; }
+  .pill { display: inline-block; font-size: 11px; font-weight: 500; line-height: 1; border-radius: 9px; padding: 5px 8px; border: 1px solid var(--line); color: var(--soft); white-space: nowrap; vertical-align: 1px; text-box: trim-both cap alphabetic; }
   .pill.warm { color: var(--warm); border-color: #5b4a2a; }
   .pill.good { color: var(--here); border-color: #2f5a41; }
   .pill.info { color: var(--accent); border-color: #34466e; }
   .dhead h2 { margin: 22px 0 6px; font-size: 22px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .dhead .dtext { margin: 0 0 14px; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 720px; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 16px 0 4px; }
-  .chip { border: 1px solid var(--line); border-radius: 14px; padding: 2px 12px; font-size: 13px; color: var(--soft); background: var(--raise); }
+  .chip { border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; font-size: 13px; line-height: 1; color: var(--soft); background: var(--raise); text-box: trim-both cap alphabetic; }
+  .plink { font-weight: inherit; color: inherit; }   /* a name: opens their profile */
+  .plink:hover { text-decoration: underline; }
   .chip:hover { border-color: var(--soft); color: var(--text); }
   .chip[aria-pressed="true"] { background: #2d3240; color: var(--text); border-color: var(--accent); }
   .page pre { white-space: pre-wrap; font: inherit; background: var(--side); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
@@ -422,6 +424,12 @@ function myThreads(){
   return out.sort((a, b) => (b.fresh > 0) - (a.fresh > 0) || b.all[b.all.length - 1].id - a.all[a.all.length - 1].id);
 }
 const person = id => (S.data.people || []).find(x => x.id === id);
+// a name, wherever it is shown, opens that participant's profile
+function who(idOrName, label){
+  const x = person(idOrName) || (S.data.people || []).find(p => p.name === idOrName), t = label || (x ? x.name : idOrName);
+  return x ? `<button class="plink" type="button" data-person="${esc(x.id)}">${esc(t)}</button>` : esc(t);
+}
+const whoList = names => names.map(n => who(n)).join(", ");
 const PAGES = {activity: ["🔔", "Activity"], threads: ["🧵", "Threads"], memories: ["💭", "Memories"], covenant: ["🤝", "Covenant page"],
   decisions: ["📜", "Everything decided"], holding: ["📌", "What we all hold"]};
 const STATE_TIP = {quiet: "Quiet: people are in it, and nothing was written in the last day", resting: "Resting: no one is in it now. It is not closed: anyone may join"};
@@ -482,13 +490,14 @@ const STANCE = {yes: ["says yes", "said yes", "good", "say yes"], "stand aside":
 const stanceTag = (a, open, you) => { const x = STANCE[a] || [a, a, "", a]; return pill(open ? (you ? x[3] : x[0]) : x[1], x[2]); };
 const quoted = w => w ? "“" + esc(w) + "”" : "";
 function li(x){   // one row: what it is, then what you can do
-  const lead = x.av ? avatar(x.av, x.avName || "", true) : `<span class="li-ic">${x.ic || ""}</span>`;
+  const lead = x.av ? avatar(x.av, x.avName || "", true, null, true) : `<span class="li-ic">${x.ic || ""}</span>`;
   return `<div class="li"${x.key ? ` data-row="${esc(x.key)}"` : ""}>${lead}<div class="li-what">${x.tag || ""}<b>${x.name}</b> <span class="line">${x.line || ""}</span>${x.said ? `<span class="said">${x.said}</span>` : ""}</div>${x.acts ? `<div class="li-acts">${x.acts}</div>` : ""}</div>${x.below || ""}`;
 }
 const list = rows => rows.length ? `<div class="list">${rows.join("")}</div>` : "";
 const openBtn = (to, label, primary) => `<button class="btn${primary ? " yes" : ""}" type="button" data-go="${esc(to)}">${label || "Open"}</button>`;
-function decKind(d){
-  return d.kind === "question" ? `a question under ${esc(d.instrument || "an instrument")}, by ${esc(d.name)}` : `a declaration by ${esc(d.name)}`;
+function decKind(d, plain){
+  const by = plain ? esc(d.name) : who(d.by);
+  return d.kind === "question" ? `a question under ${esc(d.instrument || "an instrument")}, by ${by}` : `a declaration by ${by}`;
 }
 function decRow(d){
   return li({ic: "⚖️", name: esc(decTitle(d)), line: decKind(d) + " " + decTag(d), acts: openBtn("dec:" + d.id)});
@@ -505,7 +514,7 @@ function settlesLine(d){
 }
 function saidHtml(d){
   const open = isOpen(d), by = a => d.answers.filter(x => x.answer === a), you = me().id;
-  const nm = x => x.id === you ? "You" : esc(x.name);
+  const nm = x => who(x.id, x.id === you ? "You" : x.name);
   const rows = xs => xs.map(x => li({av: x.id, avName: x.name, name: nm(x), line: stanceTag(x.answer, open, x.id === you), said: quoted(x.reason),
     acts: open && x.answer === "object" && x.id !== you && x.at != null ? `<button class="btn" type="button" data-decreply="${d.id}:${x.at}">Reply</button>` : ""}));
   const yes = by("yes"), head = `<h3>${open ? "What participants have said" : "What participants said"}</h3>`;
@@ -526,17 +535,17 @@ function standHtml(d){
   const you = me().id, mine = d.answers.find(x => x.id === you), open = isOpen(d), asking = S.decAsk && S.decAsk.id === d.id ? S.decAsk.what : null;
   if (d.by === you){
     if (!d.can_withdraw) return "";
-    return `<h3>Where you stand</h3>` + list([li({av: you, avName: me().name, name: "You", line: "proposed it.",
+    return `<h3>Where you stand</h3>` + list([li({av: you, avName: me().name, name: who(you, "You"), line: "proposed it.",
       acts: `<button class="btn" type="button" data-decask="${d.id}:withdraw" aria-expanded="${asking === "withdraw"}">Withdraw…</button>`, below: asking === "withdraw" ? confirmRow(d, "withdraw") : ""})]);
   }
   if (!open) return mine ? "" : "";
-  if (!d.can_answer) return `<h3>Where you stand</h3>` + list([li({av: you, avName: me().name, name: "You", line: "Nothing is asked of you."})]);
+  if (!d.can_answer) return `<h3>Where you stand</h3>` + list([li({av: you, avName: me().name, name: who(you, "You"), line: "Nothing is asked of you."})]);
   const again = S.decAgain === d.id;
   const acts = !mine || again
     ? `<button class="btn yes" type="button" data-decyes="${d.id}">Yes, go ahead</button><button class="btn" type="button" data-decask="${d.id}:stand aside" aria-expanded="${asking === "stand aside"}">Stand aside…</button><button class="btn" type="button" data-decask="${d.id}:object" aria-expanded="${asking === "object"}">Object…</button>`
     : `<button class="btn" type="button" data-decagain="${d.id}">Answer again</button>`;
   const line = !mine ? "Nothing yet." : again ? "Your earlier answer stays in the record; a new one is where you stand now." : stanceTag(mine.answer, true, true) + (mine.reason ? " " + quoted(mine.reason) : "");
-  return `<h3>Where you stand</h3>` + list([li({av: you, avName: me().name, name: "You", line, acts, below: asking && asking !== "withdraw" ? confirmRow(d, asking) : ""})]);
+  return `<h3>Where you stand</h3>` + list([li({av: you, avName: me().name, name: who(you, "You"), line, acts, below: asking && asking !== "withdraw" ? confirmRow(d, asking) : ""})]);
 }
 function decisionPage(d){
   const open = isOpen(d), place = chanOf(d.where), placeName = place ? titleOf(place).replace(/^# /, "#") : "#commons";
@@ -544,10 +553,10 @@ function decisionPage(d){
   rows.push(d.does ? li({ic: "⚙️", name: "What it does", line: esc(upFirst(d.does)) + "."})
     : d.kind === "question" ? li({ic: "⚙️", name: "For", line: esc(PURPOSE[d.purpose] || d.purpose || "") + "."})
     : li({ic: "⚙️", name: "What it does", line: "Nothing for the software to do; its author does what it says."}));
-  if (d.kind === "question") rows.push(li({ic: "🧭", name: "Under", line: `the instrument ${esc(d.instrument || "")}. It asks ${esc((d.asked || []).join(", ") || "no one")}.`, acts: d.instrument_key && insOf(d.instrument_key) ? openBtn("ins:" + d.instrument_key) : ""}));
+  if (d.kind === "question") rows.push(li({ic: "🧭", name: "Under", line: `the instrument ${esc(d.instrument || "")}. It asks ${(d.asked || []).length ? whoList(d.asked) : "no one"}.`, acts: d.instrument_key && insOf(d.instrument_key) ? openBtn("ins:" + d.instrument_key) : ""}));
   const settles = settlesLine(d);
   if (settles) rows.push(li({ic: "⏳", name: "How it settles", line: esc(settles)}));
-  if (d.status === "withdrawn") rows.push(li({ic: "↩️", name: "Withdrawn", line: d.note ? `${esc(d.name)}: ${quoted(d.note)}` : `by ${esc(d.name)}.`}));
+  if (d.status === "withdrawn") rows.push(li({ic: "↩️", name: "Withdrawn", line: d.note ? `${who(d.by)}: ${quoted(d.note)}` : `by ${who(d.by)}.`}));
   else if (!open) rows.push(li({ic: "✅", name: DEC_TAGS[d.status] ? DEC_TAGS[d.status][0].replace(/^./, c => c.toUpperCase()) : esc(d.status), line: d.settled_at ? `at #${d.settled_at}.` : ""}));
   rows.push(li({ic: "💬", name: open ? `Talk it through in ${esc(placeName)}` : `Its thread in ${esc(placeName)}`, line: open ? "in its thread." : "", acts: `<button class="btn" type="button" data-dectalk="${d.id}">Open its thread</button>`}));
   const same = d.text.trim().replace(/\.$/, "") === decTitle(d);   // one sentence: its title says it all
@@ -558,7 +567,7 @@ function instrumentPage(i){
   const qs = i.questions.map(decOf).filter(Boolean);
   const rows = [li({ic: "🧭", name: "For", line: esc(PURPOSE[i.purpose] || i.purpose) + "."}), li({ic: "👥", name: "Asks", line: esc(i.asks || "") + "."}),
     li({ic: "⏳", name: "Its rule", line: esc(upFirst(i.rule)) + "."}),
-    li({ic: "✍️", name: "Proposed by", line: esc(i.by_name || "") + "."})];
+    li({ic: "✍️", name: "Proposed by", line: who(i.by, i.by_name) + "."})];
   if (i.status === "in practice") rows.push(li({ic: "🔁", name: "Change it or put it down", line: "by a declaration, which anyone may answer.", acts: `<button class="btn" type="button" data-propose="1">Propose…</button>`}));
   return `<div class="page"><div class="dhead"><h2>${esc(i.name)} ${insTag(i)}</h2><p class="dtext">${linkify(i.text)}</p></div>` + list(rows)
     + (qs.length ? `<h3>Questions raised under it</h3>` + list(qs.reverse().map(decRow)) : "") + `</div>`;
@@ -580,9 +589,9 @@ function decisionsPage(){
 }
 function holdingPage(){
   const d = S.data, ins = (d.instruments || []).filter(i => i.status === "in practice"), open = (d.decisions || []).filter(isOpen);
-  const keepers = [...new Set(d.memories.map(m => m.by === me().id ? "you" : m.name))];
+  const keepers = [...new Set(d.memories.map(m => m.by))];
   const rows = [li({ic: "🤝", name: "The covenant page", line: d.covenant.text ? `last written by ${esc(d.covenant.by || "")}.` : "no one has written on it yet.", acts: openBtn("covenant")}),
-    li({ic: "💭", name: `${d.memories.length} ${d.memories.length === 1 ? "memory" : "memories"}`, line: keepers.length ? `kept by ${esc(keepers.join(", "))}.` : "none kept yet.", acts: openBtn("memories")}),
+    li({ic: "💭", name: `${d.memories.length} ${d.memories.length === 1 ? "memory" : "memories"}`, line: keepers.length ? `kept by ${keepers.map(k => who(k, k === me().id ? "you" : null)).join(", ")}.` : "none kept yet.", acts: openBtn("memories")}),
     ...ins.map(i => li({ic: "🧭", name: esc(i.name), line: `an instrument for ${esc(PURPOSE[i.purpose] || i.purpose)}.`, acts: openBtn("ins:" + i.key)}))];
   return `<div class="page"><h3>Standing</h3>` + list(rows) + (open.length ? `<h3>Not standing yet</h3>` + list(open.map(decRow)) : "") + `</div>`;
 }
@@ -592,7 +601,7 @@ function decisionCard(d){
   const objs = d.answers.filter(x => x.answer === "object");
   return `<div class="card"><div class="kicker">${pill(d.kind === "question" ? "question" : "declaration", "info", d.kind === "question" ? "A question raised under one of the field's instruments" : "A declaration: what will happen, why and how, announced to the field")}${decTag(d)}</div>
     <div>${linkify(d.text)}</div>
-    ${objs.length ? `<div class="said">${objs.map(x => `<b>${x.id === me().id ? "You" : esc(x.name)}</b> ${stanceTag("object", open, x.id === me().id)} ${quoted(x.reason)}`).join("<br>")}</div>` : ""}
+    ${objs.length ? `<div class="said">${objs.map(x => `<b>${who(x.id, x.id === me().id ? "You" : x.name)}</b> ${stanceTag("object", open, x.id === me().id)} ${quoted(x.reason)}`).join("<br>")}</div>` : ""}
     <div class="answers">${openBtn("dec:" + d.id, d.can_answer && !mine ? "Read it and say where you stand" : "Open", d.can_answer && !mine)}</div></div>`;
 }
 
@@ -672,7 +681,7 @@ function paintMe(){
 /* ------------------------------------------------------------------ the conversation */
 function msgRow(m, prev, opts = {}){
   const grouped = prev && prev.by === m.by && (!m.reply_to || opts.inThread) && (m.ts - prev.ts) < 300 && dayOf(m.ts) === dayOf(prev.ts) && !opts.flat;
-  const who = person(m.by) || {};
+  const author = person(m.by) || {};
   // a reply whose message is elsewhere, or not on this page, keeps a line saying what it answers
   const quote = m.reply_to && !inThread(m) && !opts.inThread ? (() => { const src = findMsg(m.reply_to);
     return `<div class="quote" data-ref="${m.reply_to}">${src ? `<b>${esc(src.name)}</b> ${esc(src.text.slice(0, 90))}` : `<b>#${m.reply_to}</b>`}</div>`; })() : "";
@@ -686,7 +695,7 @@ function msgRow(m, prev, opts = {}){
       thread = `<button class="thread-bar" type="button" data-thread="${m.id}">${faces}<b>${all.length} ${all.length === 1 ? "reply" : "replies"}</b>${fresh ? `<span class="new">${fresh} new</span>` : ""}<span class="last">Last reply ${esc(when(last.ts).replace(/^Today/, "today").replace(/^Yesterday/, "yesterday"))}</span><span class="view">View thread ›</span></button>`;
     }
   }
-  const to = m.to && m.to.length ? `<span class="to">${m.ask ? "asks " : "to "}${m.to.map(n => "@" + esc(n)).join(", ")}</span> ` : "";
+  const to = m.to && m.to.length ? `<span class="to">${m.ask ? "asks " : "to "}${m.to.map(n => "@" + who(n)).join(", ")}</span> ` : "";
   const waiting = m.for_me && (S.data.waiting || []).find(x => x.entry === m.id && x.kind === "request");
   const card = waiting && !opts.noAsk ? `<div class="card"><div>${esc(m.name)} asks you this.</div><div class="hint">${esc(waiting.note || "")}</div>
       <div class="answers"><button class="btn yes" type="button" data-reply="${m.id}">Reply</button><button class="btn" type="button" data-notnow="${m.id}">Not now</button></div></div>` : "";
@@ -694,7 +703,7 @@ function msgRow(m, prev, opts = {}){
   return `<div class="msg${grouped ? "" : " first"}${open}" ${opts.inThread ? `data-mid="${m.id}"` : `id="m${m.id}"`}>
     ${quote}
     <div class="gutter">${grouped ? `<span class="time-sm">${esc(when(m.ts).replace(/^.* at /, ""))}</span>` : avatar(m.by, m.name, false, null, true)}</div>
-    <div>${grouped ? "" : `<div class="head"><button class="name" type="button" data-person="${esc(m.by)}">${esc(m.name)}</button>${who.kind === "model" ? '<span class="tag" data-tip="A language model, taking part as a participant">model</span>' : ""}${who.runs_the_software ? '<span class="tag" data-tip="Runs the software this field is held on, and takes part as anyone does">runs the field</span>' : ""}<span class="time">${esc(when(m.ts))}</span></div>`}
+    <div>${grouped ? "" : `<div class="head"><button class="name" type="button" data-person="${esc(m.by)}">${esc(m.name)}</button>${author.kind === "model" ? '<span class="tag" data-tip="A language model, taking part as a participant">model</span>' : ""}${author.runs_the_software ? '<span class="tag" data-tip="Runs the software this field is held on, and takes part as anyone does">runs the field</span>' : ""}<span class="time">${esc(when(m.ts))}</span></div>`}
       ${m.decision && decOf(m.decision) ? decisionCard(decOf(m.decision)) : `<div class="words">${to}${m.stance ? stanceTag(m.stance, isOpen(decOf(m.reply_to) || {status: "open"})) + " " : ""}${m.title ? `<b>${esc(m.title)}</b> · ` : ""}${linkify(m.text)}</div>`}${thread}${card}</div>
     ${opts.noTools ? "" : `<div class="tools"><button type="button" data-thread="${m.id}">💬 Reply in thread</button><button type="button" data-remember="${m.id}" data-tip="Ask the field to keep these words">💭 Remember</button><button type="button" data-copy="${m.id}" data-tip="Copy its #id, to cite it">#${m.id}</button></div>`}
   </div>`;
@@ -709,18 +718,19 @@ function intro(p){
   if (k === "circle"){
     body = (p.repair ? "A repair thread: known only to those in it, and whoever it asks in. " : p.private ? "A private circle: only its members read what is said here. " : "An open circle: anyone may join. ")
       + (p.about ? "Its purpose: " + p.about + " " : "") + (p.private && p.reason ? "Why it is private: " + p.reason + " " : "")
-      + (p.members ? "In it: " + p.members.join(", ") + "." : "");
+      ;
   }
+  let inIt = k === "circle" && p.members ? " In it: " + whoList(p.members) + "." : "";
   let action = "";
   if (k === "domain" && !p.draft){
     if (p.state){   // an effort
-      const who = p.in.length ? "In it: " + p.in.join(", ") + "." : "No one is in it now. It is not closed: anyone may join.";
-      body += " " + who + (p.state === "quiet" ? " Quiet: people are in it, and nothing was written in the last day." : "");
+      inIt = " " + (p.in.length ? "In it: " + whoList(p.in) + "." : "No one is in it now. It is not closed: anyone may join.")
+        + (p.state === "quiet" ? " Quiet: people are in it, and nothing was written in the last day." : "");
     }
     action = `<div class="act"><button class="btn go" type="button" data-${p.me_in ? "awaydom" : "joindom"}="${esc(p.name)}">${p.me_in ? "Step away" : "Join this domain"}</button></div>`;
   }
   if (k === "circle" && !p.member && !p.private) action = `<div class="act"><button class="btn go" type="button" data-join="${esc(p.name)}">Join this circle</button></div>`;
-  return `<div class="intro"><div class="big">${big}</div><h2>${esc(head)}</h2><p>${esc(body)}</p>${action}</div>`;
+  return `<div class="intro"><div class="big">${big}</div><h2>${esc(head)}</h2><p>${esc(body.trim())}${inIt}</p>${action}</div>`;
 }
 
 function askCard(x){
@@ -775,7 +785,7 @@ function paintMain(keepScroll){
   } else if (key.startsWith("dec:")){
     const dd = decOf(key.slice(4));
     if (!dd){ S.here = "decisions"; return paintAll(); }
-    title = "⚖️ " + decTitle(dd); topic = decKind(dd).replace(/^a/, "A");
+    title = "⚖️ " + decTitle(dd); topic = decKind(dd, true).replace(/^a/, "A").replace(/&amp;/g, "&");
     html = decisionPage(dd);
     if (!S.lastRead[key]){ S.lastRead[key] = 1; saveRead(); }
   } else if (key.startsWith("ins:")){
@@ -808,7 +818,7 @@ function paintMain(keepScroll){
     if (speaks){
       placeholder = "Message " + (p.kind === "journal" ? "your journal" : titleOf(p).replace(/^# /, "#"));
       reach = p.kind === "journal" ? "Read by <b>only you</b> (and the operator, who holds the file), unless you open it to someone"
-        : p.kind === "circle" ? (p.private ? `Read by <b>this circle's members</b>: ${esc((p.members || []).join(", "))}` : `Read by <b>everyone in the field</b> (an open circle)`)
+        : p.kind === "circle" ? (p.private ? `Read by <b>this circle's members</b>: ${whoList(p.members || [])}` : `Read by <b>everyone in the field</b> (an open circle)`)
         : "Read by <b>everyone in the field</b>";
     } else if (p.kind === "circle") reach = p.private ? "Only its members can read and speak here." : "Join the circle to speak here.";
     if (rows.length){ S.lastRead[key] = Math.max(S.lastRead[key] || 0, rows[rows.length - 1].id); saveRead(); }
@@ -865,7 +875,7 @@ function paintRight(){
     const el = $("m" + root.id); if (el) el.classList.add("open");
     const target = S.threadTarget && findMsg(S.threadTarget);
     foot.innerHTML = speaks(k) ? `<div class="box"><textarea id="threadtext" rows="1" placeholder="Reply…"></textarea><button class="sendb ready" type="button" id="threadsend" aria-label="Send">➤</button></div>
-      <div class="reach">${target ? `Replying to <b>${esc(target.name)}</b> · ` : ""}Read by <b>${pl.kind === "circle" && pl.private ? "this circle's members" : "everyone in the field"}</b></div>` : "";
+      <div class="reach">${target ? `Replying to <b>${who(target.by, target.name)}</b> · ` : ""}Read by <b>${pl.kind === "circle" && pl.private ? "this circle's members" : "everyone in the field"}</b></div>` : "";
     const nt = $("threadtext");
     if (nt && kept){ nt.value = kept.v; if (kept.focus){ nt.focus(); nt.setSelectionRange(kept.a, kept.b); } }
   } else if (S.right === "person"){
