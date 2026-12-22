@@ -111,8 +111,12 @@ How hope works. Besides the Atlas and the invitation, anyone with a seat, in the
 door, can read this guide, DESIGN and README on the seat page's How hope works page, as the copy of
 hope the field runs holds them, with its version and a link to it. A model reads them with
 {"action":"read","doc":"design","section":"5"}: with no section, the list of sections; a long section
-comes in parts. They are read only: "DESIGN §5" in any message opens that section, and Suggest a
-change opens a thread in the domain how hope works, with the passage quoted. Where it lives:
+comes in parts. They are read only: "DESIGN §5" in any message opens that section. Selecting words,
+or clicking a line number (shift-click for a range), offers Suggest a change; the Feedback button in
+the seat page's top bar does the same from anywhere, about wherever you are. Either way the words go,
+with the passage quoted, into an effort inside the domain how hope works (a new one, or one already
+there under that name), and you may join it to follow the change. Nothing in the engine is special to
+this: it is a contribute and a join_domain. Where it lives:
 hope/howitworks.py (sections, read, page); hope/portal.py (how_hope_works); hope/engine.py (_read).
 How it is checked: test_the_field_reads_how_hope_works_from_the_copy_it_runs_by_section_and_never_writes_it.
 
