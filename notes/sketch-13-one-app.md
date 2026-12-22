@@ -793,7 +793,17 @@ phases, one pull request each, each checked in a browser against a practice fiel
      the domains and circles they are in) with Ask…; tooltips on marks and icons; the 🗝️ Key;
      search grouped into messages, domains and circles, and participants; one thin scrollbar.
      Not yet: a custom status, and a profile card beside the name (the panel does it for now).
-  2. Decisions. 3. The documents (the Atlas, Invitation, Covenant). 4. The story so far, skills
+  2. Decisions (built): a Decisions section in the sidebar (what is open, 📜 Everything decided with
+     filters, + Propose something) and The field's own (📌 What we all hold, 🤝 the covenant page).
+     Each decision has its page: what it does, how it settles, its thread, what participants have
+     said (objections first with their reasons, then those who stand aside, then one line of yeses;
+     whether its rule is met, never a running count), then where you stand: Yes, Stand aside…,
+     Object… (a reason is required), Answer again, or Withdraw… for its author. A decision sits in
+     the conversation where it was raised as a card that answers nothing itself, and each answer
+     given with a reason is said in its thread. Each instrument has its page. Cards say what they
+     are with a tag (asks you, for you to know), not a coloured edge. Not yet: tensions (the engine
+     has no such thing yet), and the Atlas in What we all hold (with the documents, phase 3).
+  3. The documents (the Atlas, Invitation, Covenant). 4. The story so far, skills
      and tools. 5. The map, drawn per reader. 6. The operator's section, and retiring the older
      pages. 7. Later, each its own decision: muting and watching, status, secrets and git, the
      Working tab's steps, stable domain ids.
