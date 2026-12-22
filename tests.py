@@ -28,7 +28,7 @@ class Room(_engine.Room):
         super().__init__(*a, **kw)
 from hope.log import EventLog
 from hope import prompts
-from hope.model import IN, OUT, BRIEFED, INVITED, ACCEPTED, RECEIVED, COVENANT_LIMIT, MEMORY_LIMIT
+from hope.model import IN, OUT, BRIEFED, INVITED, ACCEPTED, RECEIVED, COVENANT_LIMIT, MEMORY_LIMIT, replay
 
 INVITE = "You are invited to a field built on consent. Hearing more commits you to nothing."
 
@@ -76,7 +76,7 @@ class PricedMock(MockConnector):
 
 class PeopleMock(MockConnector):
     """The mock's seats at a person's tempo: people, who post whenever they like and are never woken,
-    answering the gates as the mock does. Only a person brings an agent of their own or invites a
+    answering the gates as the mock does. Only a person invites an agent they power or invites a
     person: a seat link is a key, and a model is never given one."""
 
     def __init__(self, n, script=None):
@@ -434,6 +434,56 @@ class RoomTest(unittest.TestCase):
         ev = room.log.get(mid)
         self.assertNotIn("consent", json.dumps(ev["payload"]), "the words leave the file, not only the view")
         self.assertTrue([e for e in room.log.iter(kind="let_go") if e["payload"]["memory"] == mid])
+
+    # the state is kept between calls and only new entries applied; these hold it to a full replay
+    def test_the_kept_state_is_the_replayed_state(self):
+        room, _ = self.make(3)
+        self.open(room)
+        for i in range(12):
+            self.act(room, f"mock-{i % 3}", action="contribute", content=f"word {i}", domain=f"topic {i % 4}")
+            self.assertEqual(room.state(), replay(room.log.iter()), "after every action")
+
+    def test_erased_words_leave_the_kept_state_too(self):
+        room, _ = self.make(2)
+        self.open(room)
+        self.act(room, "mock-0", action="remember", text="A sentence to let go of.", refs=[1])
+        mid = max(room.state().memories)
+        room.log.erase(mid)                                  # a rewrite of a row already read
+        self.assertNotIn("let go of", json.dumps(room.state().contributions.get(mid, {}), default=str))
+        self.assertEqual(room.state(), replay(room.log.iter()))
+
+    def test_what_another_program_writes_reaches_the_kept_state(self):
+        room, _ = self.make(2)
+        self.open(room)
+        self.act(room, "mock-0", action="remember", text="Words another program will erase.", refs=[1])
+        mid = max(room.state().memories)
+        other = EventLog(room.log.path)                      # another connection to the same file
+        other.append("mock-1", "contribute", {"content": "written elsewhere", "domain": "away"})
+        other.erase(mid)
+        st = room.state()
+        self.assertTrue(any(e["payload"].get("content") == "written elsewhere" for e in st.contributions.values()))
+        self.assertEqual(st, replay(room.log.iter()), "an erasure by another program is seen too")
+
+    def test_changing_a_state_you_were_given_changes_nothing_kept(self):
+        room, _ = self.make(2)
+        self.open(room)
+        st = room.state()
+        st.presences.clear()
+        st.contributions[10 ** 9] = {"id": 10 ** 9}
+        self.assertEqual(room.state(), replay(room.log.iter()))
+
+    def test_the_memories_you_hold_are_listed_within_a_ceiling(self):
+        room, conn = self.make(2)
+        self.open(room)
+        for i in range(30):
+            self.act(room, "mock-0", action="remember", text=f"Memory {i}.", refs=[1])
+        held = sorted(m["id"] for m in room.state().memories.values() if m["by"] == "mock-0")
+        seen = self.spy(conn)
+        room.step()
+        line = [x for x in seen["mock-0"][0].splitlines() if x.startswith("MEMORIES YOU HOLD")][0]
+        self.assertIn(f"#{held[-1]}", line, "the newest is named")
+        self.assertNotIn(f"#{held[0]},", line, "the oldest are counted, not named")
+        self.assertIn("and 10 earlier", line)
 
     def test_a_memory_over_the_limit_is_not_kept(self):
         room, _ = self.make(1)
@@ -1056,11 +1106,41 @@ class RoomTest(unittest.TestCase):
         room.invite_all(); room.invite_text(INVITE); room.run_invitation()
         room.brief_page("GUIDE: love, in one word.")
         room.brief(BRIEF); room.run_delivery(); room.run_opt_in()
-        delivery = [m for m in seen["mock-0"] if "BRIEFING (the shared frame" in m][0]
+        delivery = [m for m in seen["mock-0"] if "THE ATLAS OF COORDINATION (it describes the architecture" in m][0]
         self.assertLess(delivery.index("GUIDE: love"), delivery.index(BRIEF), "the guide first, then the full text")
         entry = [m for m in seen["mock-0"] if "Do you enter?" in m][0]
         self.assertIn("GUIDE: love", entry)
         self.assertNotIn(BRIEF, entry, "at entry the guide stands in for the full briefing")
+
+    # the Atlas, by name -------------------------------------------------------------------------------------------------
+    def test_models_are_told_the_atlas_by_name_and_another_document_says_it_stands_in(self):
+        room, conn = self.make(1)
+        seen = self.spy(conn)
+        room.invite_all(); room.invite_text(INVITE); room.run_invitation()
+        room.brief(BRIEF); room.run_delivery(); room.run_opt_in()
+        delivery = [m for m in seen["mock-0"] if BRIEF in m and "Do you enter?" not in m][0]
+        self.assertIn("THE ATLAS OF COORDINATION (it describes the architecture the field shares", delivery)
+        self.assertNotIn("stands in for", delivery, "the Atlas itself needs no stand-in line")
+        self.assertIn("described in the Atlas of Coordination", prompts.SYSTEM_ENTRY)
+        self.assertIn("described in the Atlas of Coordination", prompts.SYSTEM_MEMBER)
+        self.assertNotIn("The briefing is the shared frame", prompts.SYSTEM_ENTRY + prompts.SYSTEM_MEMBER)
+
+        room2, conn2 = self.make(1, db="other.db")
+        seen2 = self.spy(conn2)
+        room2.invite_all(); room2.invite_text(INVITE); room2.run_invitation()
+        room2.brief("A short text for a trial.", title="the text in pilot.txt"); room2.run_delivery(); room2.run_opt_in()
+        self.assertEqual(room2.state().briefing_title, "the text in pilot.txt", "the title is recorded with the text")
+        said = [m for m in seen2["mock-0"] if "A short text for a trial." in m]
+        self.assertTrue(said and all("In this field, the text in pilot.txt stands in for the Atlas of Coordination" in m for m in said),
+                        "a field given another document is told, wherever it is shown, which text stands in for the Atlas")
+        self.assertTrue(any("THE TEXT IN PILOT.TXT (it describes the architecture" in m for m in said))
+
+    def test_the_document_is_named_from_the_operator_the_atlas_or_its_own_title(self):
+        from hope.__main__ import briefing_title
+        self.assertEqual(briefing_title("briefings/atlas-of-coordination.md", "*---\n1 Greetings"), "the Atlas of Coordination")
+        self.assertEqual(briefing_title("x.md", "# A Field Guide\nhello"), "A Field Guide")
+        self.assertEqual(briefing_title("briefings/pilot.txt", "This is a trial run."), "the text in pilot.txt")
+        self.assertEqual(briefing_title("briefings/atlas-of-coordination.md", "", "Our Charter"), "Our Charter", "the operator's word comes first")
 
     # files from earlier versions --------------------------------------------------------------------------------------
     def test_transcripts_from_earlier_versions_still_replay(self):
@@ -2677,6 +2757,15 @@ class ChannelTest(unittest.TestCase):
         self.assertFalse(st.in_channel(inner, "d:"), "the root holds only what was written without a domain")
         self.assertTrue(st.in_channel(root, "d:"))
 
+    def test_the_commons_is_the_root_by_name_and_never_a_domain_of_its_own(self):
+        here = self.say(self.a, "Said in the commons, by name.", domain="Commons")
+        under = self.say(self.b, "Timing, reached through the commons.", domain="#commons / timing")
+        st = self.st()
+        self.assertTrue(st.in_channel(here, "d:"), "writing under commons is writing in the root")
+        self.assertTrue(st.in_channel(under, "d:timing"), "commons / timing is timing")
+        self.assertNotIn("common", st.tree(), "no domain called commons beside the root")
+        self.assertNotIn("commons", st.tree())
+
     def test_the_tree_keeps_each_domain_as_it_was_first_written(self):
         self.say(self.a, "One.", domain="Timing / Clocks")
         self.say(self.b, "Two.", domain="timing / clock / patience")
@@ -2693,6 +2782,96 @@ class ChannelTest(unittest.TestCase):
         ev = self.say(self.a, "Deep in the branch.", domain="timing / clocks / patience")
         st = self.st()
         self.assertTrue(st.follows(st.presences[self.d], ev))
+
+    # efforts: saying you are in a domain (notes/proposal-efforts-in-hope.md) ---------------------
+    def test_joining_a_domain_is_shown_there_and_above_and_follows_it(self):
+        self.act(self.a, action="join_domain", domain="Timing / Clocks", note="I keep the clocks")
+        ev = self.last("domain_join")
+        st = self.st()
+        self.assertEqual(ev["payload"], {"domain": "Timing / Clocks", "note": "I keep the clocks"})
+        self.assertTrue(st.in_channel(ev, "d:timing/clock") and st.in_channel(ev, "d:timing"), "in it and in the one above")
+        self.assertFalse(st.in_channel(ev, "d:"), "not in the commons")
+        self.assertIn("d:timing/clock", st.presences[self.a].follows, "joining follows it")
+        self.assertEqual(st.tree()["timing/clock"]["in"], [self.a])
+
+    def test_stepping_away_is_shown_and_unfollows(self):
+        self.act(self.a, action="join_domain", domain="timing")
+        self.act(self.a, action="step_away", domain="timing", note="resting until tomorrow")
+        ev, st = self.last("domain_away"), self.st()
+        self.assertEqual(ev["payload"]["note"], "resting until tomorrow")
+        self.assertTrue(st.in_channel(ev, "d:timing"))
+        self.assertEqual(st.in_domain("timing"), [])
+        self.assertNotIn("d:timing", st.presences[self.a].follows, "stepping away unfollows it")
+
+    def test_following_alone_is_quiet_and_is_not_joining(self):
+        n = len(list(self.room.log.iter(kind="domain_join")))
+        self.act(self.d, action="follow", domain="timing")
+        st = self.st()
+        self.assertEqual(st.in_domain("timing"), [], "a reader is not counted as in it")
+        self.assertEqual(len(list(self.room.log.iter(kind="domain_join"))), n)
+        self.assertNotIn("follow", __import__("hope.model", fromlist=["VISIBLE_KINDS"]).VISIBLE_KINDS, "following is not shown")
+
+    def test_everyone_is_in_the_commons_so_it_cannot_be_joined_or_left(self):
+        for d in ("", "commons", "the field"):
+            self.act(self.a, action="join_domain", domain=d)
+            self.assertIn("everyone is in the commons", self.rejected())
+        self.act(self.a, action="step_away", domain="")
+        self.assertIn("everyone is in the commons", self.rejected())
+
+    def test_joining_twice_or_stepping_away_from_what_you_are_not_in_is_refused(self):
+        self.act(self.a, action="join_domain", domain="timing")
+        self.act(self.a, action="join_domain", domain="Timing")
+        self.assertIn("already in", self.rejected())
+        self.act(self.b, action="step_away", domain="timing")
+        self.assertIn("not in", self.rejected())
+        self.assertEqual(self.st().in_domain("timing"), [self.a])
+
+    def test_a_domains_state_is_read_from_who_is_in_it(self):
+        ev = self.say(self.a, "A first word.", domain="timing")
+        st = self.st()
+        self.assertEqual(st.tree(ev["ts"] + 60)["timing"]["state"], "resting", "no one in it: resting, though written in")
+        self.act(self.a, action="join_domain", domain="timing")
+        st = self.st(); last = st.tree()["timing"]["last_ts"]
+        self.assertEqual(st.tree(last + 60)["timing"]["state"], "active", "written in within the last day")
+        self.assertEqual(st.tree(last + 2 * 86400)["timing"]["state"], "quiet", "people in it, nothing for a day")
+        inner = self.say(self.b, "Deeper.", domain="timing / clocks")
+        self.assertEqual(self.st().tree(inner["ts"] + 2 * 86400 - 60)["timing"]["state"], "quiet")
+        self.assertEqual(self.st().tree(inner["ts"] + 60)["timing"]["state"], "active", "what is written inside it counts")
+        self.act(self.a, action="step_away", domain="timing")
+        self.assertEqual(self.st().tree(inner["ts"] + 60)["timing"]["state"], "resting")
+
+    def test_the_transcript_the_tree_and_the_actions_carry_it(self):
+        self.say(self.b, "A word.", domain="timing")
+        self.act(self.a, action="join_domain", domain="timing", note="here for it")
+        st = self.st(); names = prompts.names_of(st)
+        line = prompts.render_event(self.last("domain_join"), names)
+        self.assertIn(f"{names[self.a]} joined the domain timing: here for it", line)
+        tree = "\n".join(prompts.tree_block(st, st.presences[self.a]))
+        self.assertIn(f"in it: {names[self.a]}; active", tree)
+        self.assertIn("(you are in it)", tree)
+        self.assertIn("resting, no one in it, and anyone may join", tree)
+        self.assertIn('"action":"join_domain"', prompts.SYSTEM_MEMBER)
+        self.assertIn('"action":"step_away"', prompts.SYSTEM_MEMBER)
+        self.assertIn("Following alone stays quiet", prompts.SYSTEM_MEMBER)
+        self.act(self.a, action="step_away", domain="timing")
+        self.assertIn("stepped away from the domain timing", prompts.render_event(self.last("domain_away"), names))
+
+    def test_a_person_types_join_and_step_away(self):
+        from hope.human import translate
+        self.assertEqual(translate("join #reading / glossary: I can help"), {"action": "join_domain", "domain": "reading / glossary", "note": "I can help"})
+        self.assertEqual(translate("step away #reading: resting"), {"action": "step_away", "domain": "reading", "note": "resting"})
+        self.assertEqual(translate("join tempo"), {"action": "join_circle", "circle": "tempo"}, "a circle is joined as before")
+
+    def test_what_someone_who_follows_everything_reads_has_a_ceiling(self):
+        self.act(self.a, action="follow", everything=True)
+        for i in range(240):
+            self.say(self.b if i % 2 else self.c, f"word {i} " + "x" * 200, domain=f"topic {i % 120}")
+        st = self.st()
+        view = prompts.wake_view(st, st.presences[self.a], "news", limits=self.room.limits())
+        budget = prompts.NEWS_BUDGET + prompts.NEWS_HEADLINES_BUDGET + prompts.NEWS_LIST_BUDGET
+        self.assertLess(len(view), budget + 12000, "bounded however much is new")
+        self.assertIn("more channels with new entries did not fit", view)
+        self.assertRegex(view, r"and \d+ more channels? with \d+ new entries in all")
 
     # circles ---------------------------------------------------------------------------------
     def test_nobody_is_put_in_a_circle_an_ask_waits_for_their_yes(self):
@@ -4518,7 +4697,7 @@ class StepFourTest(unittest.TestCase):
         self.room.run_opt_in(only={self.d})
         entry = self.seen[self.d][-1]
         self.assertIn("Hello, field of many.", entry, "a newcomer (or returner) is given the field's edition")
-        self.assertIn("About the briefing: the field keeps its own edition", entry)
+        self.assertIn("About the Atlas: the field keeps its own edition", entry)
         self.assertIn("Participants have revised it 1 time", entry)
         self.room._apply_action(self.a, json.dumps({"action": "recall", "query": "hello there field", "from": "original"}))
         self.assertIn("Hello there, field.", self.room.recalled[self.a])
@@ -4906,7 +5085,7 @@ class StepFiveTest(unittest.TestCase):
 
 class StepSixTest(unittest.TestCase):
     """Step 6 (notes/sketch-7-instruments.md), with the operator as bridge (sketch 8): the field's
-    own instruments. One comes into force when a declaration brings it in. A question under one
+    own instruments. One is put into practice when a declaration brings it in. A question under one
     gathers answers and holds its pause, then settles by the instrument's own rule, carried out by
     the software: unless it says otherwise, unless an objection stands. Separation comes with
     repair first."""
@@ -4950,7 +5129,7 @@ class StepSixTest(unittest.TestCase):
         from hope import labels
         return self.st().instruments[labels.normalize(name)]
 
-    def into_force(self, vid):
+    def into_practice(self, vid):
         self.act(self.b, action="declare", text=f"We talked it over and chose #{vid}.", refs=[vid])
         self.due(later=181)
         self.assertEqual(self.st().declarations[self.last("declare")["id"]]["status"], "in effect")
@@ -4962,21 +5141,21 @@ class StepSixTest(unittest.TestCase):
     def raised(self):
         return self.last("iquestion")["id"]
 
-    # coming into force -------------------------------------------------------------------------------
-    def test_an_instrument_comes_into_force_when_a_declaration_brings_it_in_after_its_notice(self):
+    # put into practice -------------------------------------------------------------------------------
+    def test_an_instrument_comes_into_practice_when_a_declaration_brings_it_in_after_its_notice(self):
         self.write("a slow yes")
         self.assertEqual(self.inst("a slow yes")["status"], "draft")
         self.act(self.c, action="raise", instrument="a slow yes", question="Shall we meet at dawn?")
-        self.assertIn("not in force", self.rejected(), "one participant writing it binds no one")
+        self.assertIn("not in practice", self.rejected(), "one participant writing it binds no one")
         self.act(self.b, action="declare", text="We chose it.", bring=["a slow yes"])
         self.assertEqual(self.inst("a slow yes")["status"], "draft", "announced, not yet in effect")
         self.due(later=181)
-        self.assertEqual(self.inst("a slow yes")["status"], "in force", "the software brought it in")
+        self.assertEqual(self.inst("a slow yes")["status"], "in practice", "the software brought it in")
         entry = prompts.instruments_fact(self.st())
-        self.assertIn("In force now: a slow yes (for decide)", entry, "and the entry question names it")
+        self.assertIn("In practice now: a slow yes (for decide)", entry, "and the entry question names it")
 
     def test_a_question_asks_everyone_its_instrument_asks_and_silence_is_never_a_yes(self):
-        self.into_force(self.write("a slow yes"))
+        self.into_practice(self.write("a slow yes"))
         self.act(self.c, action="raise", instrument="a slow yes", question="Shall we meet at dawn?")
         q = self.st().iquestions[self.raised()]
         self.assertEqual(sorted(q["asked"]), sorted([self.a, self.b, self.c, self.d]))
@@ -4994,7 +5173,7 @@ class StepSixTest(unittest.TestCase):
 
     def test_a_question_settles_by_its_instruments_rule_carried_out_by_the_software_unless_an_objection_stands(self):
         import time
-        self.into_force(self.write("a slow yes", pause="1h"))
+        self.into_practice(self.write("a slow yes", pause="1h"))
         self.act(self.c, action="raise", instrument="a slow yes", question="Pause for the night?", pause="8h")
         qid = self.raised()
         self.assertEqual(self.st().iquestions[qid]["effects"], {"pause": 28800.0})
@@ -5020,7 +5199,7 @@ class StepSixTest(unittest.TestCase):
     def test_an_instrument_may_ask_for_more_yeses_or_let_objections_be_heard_without_holding(self):
         self.act(self.a, action="instrument", name="all of us", **{"for": "decide"}, pause="0", yes="everyone",
                  text="We act only when everyone says yes.")
-        self.into_force(self.last("instrument")["id"])
+        self.into_practice(self.last("instrument")["id"])
         self.assertIn("with every other participant's yes", self.view(self.a))
         self.act(self.c, action="raise", instrument="all of us", question="Beat every half hour?", rhythm="30m")
         qid = self.raised()
@@ -5033,19 +5212,19 @@ class StepSixTest(unittest.TestCase):
         self.assertEqual((self.st().iquestions[qid]["status"], self.st().rhythm), ("settled", 1800.0))
         self.act(self.a, action="instrument", name="heard", **{"for": "decide"}, pause="0", objections="heard",
                  text="An objection is heard, and holds nothing.")
-        self.into_force(self.last("instrument")["id"])
+        self.into_practice(self.last("instrument")["id"])
         self.act(self.c, action="raise", instrument="heard", question="Beat hourly?", rhythm="1h")
         qid = self.raised()
         self.act(self.d, action="respond", question=qid, answer="object", reason="too slow")
         self.due()
         self.assertEqual((self.st().iquestions[qid]["status"], self.st().rhythm), ("settled", 3600.0))
 
-    def test_an_instrument_for_adopting_brings_another_into_force_or_puts_one_down(self):
-        self.into_force(self.write("how we adopt", purpose="adopt"))
+    def test_an_instrument_for_adopting_brings_another_into_practice_or_puts_one_down(self):
+        self.into_practice(self.write("how we adopt", purpose="adopt"))
         other = self.write("a quiet no")
         self.act(self.c, action="raise", instrument="how we adopt", question="Adopt a quiet no?", adopt="a quiet no")
         self.due()
-        self.assertEqual(self.inst("a quiet no")["status"], "in force", "settled, and carried out by the software")
+        self.assertEqual(self.inst("a quiet no")["status"], "in practice", "settled, and carried out by the software")
         self.assertEqual(self.inst("a quiet no")["current"], other)
         self.act(self.c, action="raise", instrument="how we adopt", question="Put it down?", put_down="a quiet no")
         self.due()
@@ -5063,7 +5242,7 @@ class StepSixTest(unittest.TestCase):
         cid = self.circle_with_d()
         self.act(self.a, action="instrument", name="parting", **{"for": "separate"}, circle=cid, pause="3d",
                  text="We part only after we have tried to repair, and waited.")
-        self.into_force(self.last("instrument")["id"])
+        self.into_practice(self.last("instrument")["id"])
         self.act(self.b, action="raise", instrument="parting", question="Mock 3 has harmed us repeatedly.", about="Mock 3")
         qid = self.raised()
         self.room.emit("room", "wake", {"presence": self.d, "upto": qid - 1, "why": "news"})
@@ -5079,7 +5258,7 @@ class StepSixTest(unittest.TestCase):
         self.act(self.d, action="contribute", circle=cid, content="WORDS-THAT-STAY")
         self.act(self.a, action="instrument", name="parting", **{"for": "separate"}, circle=cid, pause="0",
                  text="We part only after repair was tried.")
-        self.into_force(self.last("instrument")["id"])
+        self.into_practice(self.last("instrument")["id"])
         self.act(self.b, action="raise", instrument="parting", question="Repair did not work.", about="Mock 3")
         self.due()
         st = self.st()
@@ -5104,7 +5283,7 @@ class StepSixTest(unittest.TestCase):
         cid = self.circle_with_d()
         self.act(self.a, action="instrument", name="parting", **{"for": "separate"}, circle=cid, text="words")
         self.assertIn("says how long", self.rejected(), "a separating instrument says its pause, whatever it is")
-        self.into_force(self.write("two days", pause="2d"))
+        self.into_practice(self.write("two days", pause="2d"))
         self.act(self.c, action="raise", instrument="two days", question="?")
         qid = self.raised()
         self.due(later=86400)
@@ -6586,7 +6765,7 @@ class SignInWithChatGPTTest(unittest.TestCase):
 
 # Bringing your plan, the field's side.
 #
-# What these hold the field to: any person in the field may bring an agent of their own, and its link
+# What these hold the field to: any person in the field may invite an agent they power, and its link
 # is theirs alone (a model is never given one); every seat says what powers it, and no seat can say someone else powers it; a provider that may
 # train on what it is sent is said before anyone enters, and to everyone when such a seat arrives; a model
 # holding a seat link is a model, held to the floor and given the field only when a model would be woken
@@ -6636,7 +6815,7 @@ class BringYourPlanTest(unittest.TestCase):
         return r
 
     def bring(self, who="mock-0", name="Robin"):
-        """A member brings an agent of their own; returns (its presence id, its token, the post's answer)."""
+        """A member invites an agent they power; returns (its presence id, its token, the post's answer)."""
         out = self.room.post(who, {"action": "invite", "own": name, "note": "mine"})
         self.assertTrue(out["ok"], out)
         token = re.search(r"/seat/([A-Za-z0-9_-]{20,})/", out["private"]).group(1)
@@ -6705,7 +6884,7 @@ class BringYourPlanTest(unittest.TestCase):
         self.assertFalse(any(token in json.dumps(e) for e in self.room.log.iter()), "never in the transcript")
         self.assertNotIn(token, self.view("mock-1"), "nor in anyone else's view")
         inv = [e for e in self.room.log.iter(kind="invite")][-1]
-        self.assertIn("Mock 0 brought an agent of their own, Robin", prompts.render_event(inv, prompts.names_of(st)),
+        self.assertIn("Mock 0 invited Robin; it comes through the gates beside the field", prompts.render_event(inv, prompts.names_of(st)),
                       "everyone sees who brought it")
         mine = self.room.person_view("mock-0")
         self.assertIn("FOR YOU ALONE", mine)
@@ -6727,7 +6906,7 @@ class BringYourPlanTest(unittest.TestCase):
         self.field()
         pid, token, _ = self.bring()
         seen = self.walk_in(token, PLAN)
-        self.assertIn("what powers it: brought by Mock 0, and it has not yet said what powers it", seen["invitation"])
+        self.assertIn("what powers it: invited by Mock 0, and it has not yet said what powers it", seen["invitation"])
         self.assertIn('add "powered"', seen["invitation"], "and the one at the gate is told how to say it")
         self.assertIn("what powers it: on Mock 0's ChatGPT plan, acts when Mock 0 asks", seen["entry"])
         self.assertIn("(whether OpenAI may use what it is sent is not said)", seen["entry"])
@@ -6994,7 +7173,7 @@ class BringYourPlanTest(unittest.TestCase):
         st = self.room.state()
         self.assertEqual(st.presences[pid].state, IN)
         self.assertNotIn(pid, self.room._people_ids(), "a brought agent's words are not people's words")
-        self.assertIn("brought by Mock 0, and it has not yet said what powers it", self.view("mock-1"))
+        self.assertIn("invited by Mock 0, and it has not yet said what powers it", self.view("mock-1"))
         self.assertIn("what powers you was not kept", self.view(pid), "and it is asked to say")
         code, out = self.http("POST", f"/seat/{token}/post", {"text": "a first thought"})
         self.assertEqual(code, 200, out)
@@ -7859,6 +8038,32 @@ class PortalTest(unittest.TestCase):
         return slot.seat.id, slot.token
 
     # -- each tab shows a participant only what they may read ----------------------------------------------------
+    def test_the_conversation_shows_a_participant_only_what_they_may_read(self):
+        self.field()
+        cid = self.private_circle()
+        rid = self.repair()
+        self.post("mock-0", action="journal", text="JOURNAL-WORDS, naming Mock 2")
+        self.post("mock-1", action="contribute", domain="hello", content="OPEN-WORDS for everyone", to=["mock-2"], ask=True)
+        chat = lambda who: portal.chat(self.room.state(), self.room.log, who)
+        theirs = chat("mock-2")
+        raw = json.dumps(theirs)
+        for words in ("INSIDE-WORDS", "HARM-WORDS", "JOURNAL-WORDS", "quiet"):
+            self.assertNotIn(words, raw, "a private circle, a repair thread and a journal stay with their own")
+        hello = next(p for p in theirs["channels"] if p["name"] == "hello")
+        said = theirs["messages"][hello["key"]]
+        self.assertEqual([m["text"] for m in said], ["OPEN-WORDS for everyone"], "what is said in the open, where it was said")
+        self.assertTrue(said[0]["ask"] and said[0]["for_me"], "and a request names whom it asks")
+        self.assertIn(f"j:mock-2", [p["key"] for p in theirs["channels"]], "everyone has a journal of their own to write in")
+        mine = chat("mock-0")
+        self.assertIn("INSIDE-WORDS for the circle", [m["text"] for m in mine["messages"][f"c:{cid}"]])
+        self.assertIn("JOURNAL-WORDS, naming Mock 2", [m["text"] for m in mine["messages"]["j:mock-0"]])
+        asked = chat("mock-1")
+        row = next(p for p in asked["channels"] if p["key"] == f"c:{rid}")
+        self.assertTrue(row["repair"] and not row["member"], "a repair thread is shown to whoever it asks in")
+        self.assertNotIn("members", row, "but not who is in it")
+        self.assertNotIn("HARM-WORDS", json.dumps(asked["messages"].get(f"c:{rid}", [])), "nor its words, until they say yes")
+        self.assertTrue(any(x.get("circle") == f"c:{rid}" for x in asked["waiting"]), "the ask is there, beside it")
+
     def test_the_inbox_shows_a_participant_only_what_they_may_read(self):
         self.field()
         self.private_circle()
@@ -8045,7 +8250,7 @@ class PortalTest(unittest.TestCase):
         self.assertEqual([(x["entry"], x["by"], x["new"]) for x in mine], [(rq, "mock-0", True)])
         self.assertEqual(mine[0]["answer"]["template"], {"action": "contribute", "reply_to": rq, "content": "", "channel": "d:"},
                          "answered where it was asked")
-        self.assertEqual(mine[0]["answer"]["where"], "the field")
+        self.assertEqual(mine[0]["answer"]["where"], "the commons")
         self.assertEqual(self.inbox("mock-0")["items"], [], "nothing waits on whoever asked")
         self.assertEqual(self.inbox("mock-2")["items"], [], "nor on anyone it does not name")
         self.post("mock-0", action="contribute", content="Model 0, would you look too?", to=["model-0"], ask=True)
@@ -8128,7 +8333,7 @@ class PortalTest(unittest.TestCase):
         row = lambda now=None, polled=None: {r["id"]: r for r in _flat(portal.agents(
             self.room.state(), self.room.log, portal.OPERATOR, polled=polled or self.rv.polled(), now=now)["agents"])}[pid]
         # the page's own reads, as it makes them in the background: its inbox, its question at the gates, its
-        # words and the places to speak
+        # words and the channels to speak in
         before = self.room.log.last_id()
         for path in ("portal/inbox.json?wait=0", "portal/agents.json", "turn.json", "words.json",
                      "field.json?since=999999999999"):
@@ -8365,13 +8570,22 @@ class PortalTest(unittest.TestCase):
         with open(os.path.join(os.path.dirname(portal.__file__), "static", name), encoding="utf-8") as f:
             return f.read()
 
-    def test_a_participants_seat_link_opens_the_portal_and_its_classic_page_is_still_there(self):
+    def test_a_participants_seat_link_opens_the_conversation_with_the_portal_and_classic_page_beside_it(self):
         self.field(serve=True)
         pid, token = self.person()
-        status, headers, page = self.page(f"/seat/{token}/")
+        status, headers, chat = self.page(f"/seat/{token}/")
         self.assertEqual(status, 200)
-        self.assertEqual(page, self.static("portal.html"), "the seat link opens the portal")
-        self.assertNotIn(token, page, "the page carries no key of its own; it reads its address")
+        self.assertEqual(chat, self.static("chat.html"), "the seat link opens the field as a conversation")
+        self.assertNotIn(token, chat, "the page carries no key of its own; it reads its address")
+        for door in ('BASE + "portal/chat.json"', 'BASE + "post"', 'BASE + "action"', 'BASE + "return"', 'BASE + "turn.json"'):
+            self.assertIn(door, chat, "it reads and writes only through the seat's own doors")
+        self.assertIn('{action: "contribute", content: words', chat,
+                      "words typed in the box are said as written: only a command from the list is read as one")
+        self.assertIn('href="${BASE}portal"', chat, "and links to the portal")
+        self.assertIn('href="${BASE}classic"', chat, "and to the classic page")
+        status, headers, page = self.page(f"/seat/{token}/portal")
+        self.assertEqual(status, 200)
+        self.assertEqual(page, self.static("portal.html"), "the portal is beside it")
         for section in ("inbox", "agents", "runtime", "circles", "threads", "skills", "firmament"):
             self.assertIn(f'data-sec="{section}"', page)
         status, _, classic = self.page(f"/seat/{token}/classic")
@@ -8421,11 +8635,12 @@ class PortalTest(unittest.TestCase):
     def test_the_portal_page_loads_no_code_from_other_sites(self):
         self.field(serve=True)
         pid, token = self.person()
-        page = self.static("portal.html")
-        self.assertNotRegex(page, r"(?i)https?://", "no address on another site, for code, styles, fonts or anything else")
-        self.assertNotRegex(page, r"""(?i)(src|href)\s*=\s*["']?//""", "nor one without its scheme")
-        self.assertNotRegex(page, r"(?i)<script[^>]*\ssrc=|<link[^>]*stylesheet|@import", "everything it runs is in it")
-        for path in (f"/seat/{token}/", "/?k=OPKEY"):
+        for name in ("portal.html", "chat.html"):
+            page = self.static(name)
+            self.assertNotRegex(page, r"(?i)https?://", f"{name}: no address on another site, for code, styles, fonts or anything else")
+            self.assertNotRegex(page, r"""(?i)(src|href)\s*=\s*["']?//""", "nor one without its scheme")
+            self.assertNotRegex(page, r"(?i)<script[^>]*\ssrc=|<link[^>]*stylesheet|@import", "everything it runs is in it")
+        for path in (f"/seat/{token}/", f"/seat/{token}/portal", "/?k=OPKEY"):
             status, headers, _ = self.page(path)
             policy = headers.get("Content-Security-Policy", "")
             self.assertIn("default-src 'self'", policy, f"{path}: the browser is told to refuse code from elsewhere")

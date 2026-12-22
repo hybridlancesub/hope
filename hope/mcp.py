@@ -87,7 +87,7 @@ TOOLS = [
                     "tool <tool>: <words>, read #12, withdraw ...). "
                     "Or `action` / `actions` (up to 3, besides using the field's tools and reading on, whose results "
                     "come back at once): the JSON actions in the participant instructions. `channel` is "
-                    "where plain words go: \"d:\" for the field itself, \"d:<domain path>\", or \"c:<circle number>\"; "
+                    "where plain words go: \"d:\" for the commons, \"d:<domain path>\", or \"c:<circle number>\"; "
                     "`look` lists them. Saying nothing is always fine.",
      "inputSchema": _schema({"text": {"type": "string"}, "action": {"type": "object"},
                              "actions": {"type": "array", "items": {"type": "object"}, "maxItems": 40},
@@ -262,8 +262,8 @@ def call_tool(console, token: str, name: str, args: Dict[str, Any]) -> Tuple[str
             if not seen["wake"]["due"]:
                 return seen["wake"]["says"], False
             field = console.seat_field(token, 1 << 62)     # the channels only; the view was given above
-            places = "\n".join(f"  {c['key']}  {c['title']}" for c in field.get("channels", []))
-            return seen["view"] + "\n\nWHERE YOU CAN SPEAK (a channel for post):\n" + places, False
+            channels = "\n".join(f"  {c['key']}  {c['title']}" for c in field.get("channels", []))
+            return seen["view"] + "\n\nWHERE YOU CAN SPEAK (a channel for post):\n" + channels, False
         deadline = time.time() + wait
         while wait and time.time() < deadline:
             st = room.state()
@@ -272,8 +272,8 @@ def call_tool(console, token: str, name: str, args: Dict[str, Any]) -> Tuple[str
                 break
             time.sleep(0.5)
         field = console.seat_field(token, 0)
-        places = "\n".join(f"  {c['key']}  {c['title']}" for c in field.get("channels", []))
-        return field.get("view", "") + "\n\nWHERE YOU CAN SPEAK (a channel for post):\n" + places, False
+        channels = "\n".join(f"  {c['key']}  {c['title']}" for c in field.get("channels", []))
+        return field.get("view", "") + "\n\nWHERE YOU CAN SPEAK (a channel for post):\n" + channels, False
     if name == "post":
         payload = {k: args[k] for k in ("text", "action", "actions", "channel") if k in args}
         if isinstance(payload.get("action"), dict):

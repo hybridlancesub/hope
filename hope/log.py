@@ -118,6 +118,7 @@ class EventLog:
             if col not in cols:
                 self.conn.execute(f"alter table events add column {col} text")
         self.lock = threading.Lock()
+        self.rewrites = 0   # bumped whenever a row already written changes (erase, fill): what was read from it may be stale
         self._frontier: List[Tuple[int, bytes]] = []
         self._size = 0
         self._last = 0          # the last entry folded into the tree held in memory
@@ -200,6 +201,7 @@ class EventLog:
             except BaseException:
                 self.conn.execute("rollback")
                 raise
+            self.rewrites += 1   # rows with given ids may land among those already read
             self._sync()
 
     def fill(self, row: Dict[str, Any]) -> bool:
@@ -211,6 +213,7 @@ class EventLog:
                 return False
             self.conn.execute("update events set ts = ?, actor = ?, kind = ?, payload = ?, payload_hash = ? where id = ?",
                               (row["ts"], row["actor"], row["kind"], row["body"], row["payload_hash"], row["id"]))
+            self.rewrites += 1
             return True
 
     def witnessed_from(self) -> int:
@@ -327,6 +330,13 @@ class EventLog:
             return ev if ev["id"] == event_id else None
         return None
 
+    def version(self) -> tuple:
+        """Changes whenever what has been read may no longer hold: a row rewritten here (erase, fill),
+        or anything written by another connection to this file (SQLite's data_version). Appends made
+        through this one leave it unchanged; they are read as new rows."""
+        with self.lock:
+            return (self.rewrites, self.conn.execute("pragma data_version").fetchone()[0])
+
     def erase(self, event_id: int, leave: Optional[Dict[str, Any]] = None) -> None:
         """Replace one event's words with `leave`. Used only when an author lets go of their own
         memory: the words are removed from the file, not hidden, and the let_go event that asked
@@ -334,6 +344,7 @@ class EventLog:
         body = json.dumps(leave or {"erased": True}, sort_keys=True, ensure_ascii=False)
         with self.lock:
             self.conn.execute("update events set payload = ? where id = ?", (body, event_id))
+            self.rewrites += 1
             # Write the change through to the main file now, so the old page does not wait in the
             # write-ahead log. Copies made before this (backups) still hold the words.
             self.conn.execute("pragma wal_checkpoint(TRUNCATE)")

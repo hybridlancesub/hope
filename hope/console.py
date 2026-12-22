@@ -133,7 +133,7 @@ class Console:
 
     def __init__(self, room, rv=None, operator_key: str = "", invitation: str = "",
                  briefing: str = "", documentation: str = "",
-                 briefing_source: str = "", budget: Optional[float] = None,
+                 briefing_source: str = "", budget: Optional[float] = None, briefing_title: str = "",
                  covenant_seed: str = "",
                  briefing_page: str = "", viewer_dir: Optional[str] = None, faq: str = "", operator: str = "",
                  public_url: Optional[str] = None):
@@ -148,6 +148,7 @@ class Console:
         self.invitation, self.briefing = invitation, briefing
         self.documentation = documentation
         self.briefing_source = briefing_source
+        self.briefing_title = briefing_title
         self.budget = budget
         self.covenant_seed, self.briefing_page = covenant_seed, briefing_page
         self.faq = faq
@@ -226,7 +227,7 @@ class Console:
         if self.briefing_page and st.briefing_page is None:
             room.brief_page(self.briefing_page)
         if st.briefing is None and self.briefing:
-            room.brief(self.briefing, source=self.briefing_source)
+            room.brief(self.briefing, source=self.briefing_source, title=self.briefing_title)
         else:
             room.mark_briefed()
         self._say(f"briefing delivered: {room.run_delivery()}")
@@ -472,7 +473,7 @@ class Console:
             return {"state": "not_in_field"}
         newest = max((e["id"] for e in st.recent if st.readable(e, p.id)), default=0)
         tree = st.tree()
-        channels = [{"key": "d:", "title": "the field itself", "kind": "root", "name": "", "depth": 0}]
+        channels = [{"key": "d:", "title": "the commons", "kind": "root", "name": "", "depth": 0}]
         channels += [{"key": f"d:{pth}", "title": st.domain_display(pth), "kind": "domain", "depth": pth.count("/") + 1,
                       "name": st.domain_display(pth), "entries": tree[pth]["branch"], "follow": f"d:{pth}" in p.follows}
                      for pth in sorted(tree, key=lambda q: st.domain_display(q).lower()) if pth]
@@ -551,13 +552,13 @@ class Console:
         if token is not None and seat is None:
             return {"error": "this link is not a seat"}
         viewer = seat.id if seat else portal.OPERATOR
-        if seat is not None and tab == "inbox" and read is not None:
+        if seat is not None and tab in ("inbox", "chat") and read is not None:
             self.room.private_words(seat.id, read=read)
 
         def news() -> bool:
             if self.room.log.last_id() > since:
                 return True
-            if seat is None or tab != "inbox":
+            if seat is None or tab not in ("inbox", "chat"):
                 return False
             g = self.rv.pending(seat.id)
             return bool((g and g["turn_id"] != turn)
@@ -579,6 +580,11 @@ class Console:
             return portal.runtime(st, log, viewer, linger=self.room.linger, linger_budget=self.room.linger_budget,
                                   operator=None if seat else {"phase": self.phase, "busy": self.busy()},
                                   runway=self.room.runway_now(st))
+        if tab == "chat":
+            if seat is None:
+                return portal.chat(st, log, viewer)
+            return portal.chat(st, log, viewer, gate=self.rv.pending(seat.id),
+                               private=self.room.private_words(seat.id))
         return portal.activity(log, st, viewer, days=days)
 
     # -- what the operator's page reads -----------------------------------------
@@ -630,8 +636,8 @@ def make_console_handler(console: Console):
             self._send(code, json.dumps(obj, ensure_ascii=False).encode(), "application/json; charset=utf-8")
 
         def _static(self, name: str, headers: Optional[dict] = None):
-            if name == "portal.html":
-                # the portal loads no code from other sites, and the browser is told to refuse any
+            if name in ("portal.html", "chat.html"):
+                # the portal and the conversation load no code from other sites, and the browser is told to refuse any
                 headers = {**(headers or {}), "Content-Security-Policy": PORTAL_POLICY}
             path = os.path.join(STATIC, name)
             if not os.path.isfile(path):
@@ -748,6 +754,10 @@ def make_console_handler(console: Console):
                 tail = route.split(token, 1)[1]
                 rv.saw(token)                       # the link was used, by a person, a page or a program: never "active"
                 if tail in ("", "/"):
+                    # the field as a conversation (notes/sketch-12): channels, what is said in each, one box to speak
+                    return self._static("chat.html")
+                if tail in ("/portal", "/portal/"):
+                    # the portal: agents, runtime and bringing an agent of one's own, kept beside the conversation
                     return self._static("portal.html")
                 if tail == "/classic":
                     # the classic seat page, kept while the portal grows (Circles, Threads and Skills come next)

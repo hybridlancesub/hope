@@ -7,11 +7,13 @@ only lets the view point one out, and an author may move their own entries (the 
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from typing import Dict, Iterable, List
 
 STOP = {"the", "of", "and", "a", "an", "this", "for", "in", "on", "vs", "versus"}
 
 
+@lru_cache(maxsize=65536)   # pure, and asked for the same labels again and again by every view
 def normalize(label: str) -> str:
     s = (label or "").lower().strip()
     s = re.sub(r"[\s_./\\-]+", "-", s)
@@ -22,9 +24,10 @@ def normalize(label: str) -> str:
     return "-".join(kept) or s or "(unplaced)"
 
 
-def words(label: str) -> set:
+@lru_cache(maxsize=65536)
+def words(label: str) -> frozenset:
     """The words a label is made of, once spelling, plurals and small words are set aside."""
-    return {w for w in normalize(label).split("-") if w and w != "unplaced"}
+    return frozenset(w for w in normalize(label).split("-") if w and w != "unplaced")
 
 
 def near(a: str, b: str) -> bool:
@@ -39,10 +42,25 @@ def near(a: str, b: str) -> bool:
     return len(wa & wb) / len(wa | wb) >= 0.5
 
 
+def near_pairs(names: Dict[str, str]) -> Dict[str, List[str]]:
+    """For each key, the other keys whose names are near its own (see near). Only names sharing
+    a word can be near, so only those are compared: a busy field has hundreds of domains, and
+    comparing every one with every other grows with the square of their number."""
+    by_word: Dict[str, List[str]] = {}
+    for k, nm in names.items():
+        for w in words(nm):
+            by_word.setdefault(w, []).append(k)
+    out: Dict[str, List[str]] = {}
+    for k, nm in names.items():
+        seen = {q for w in words(nm) for q in by_word.get(w, ())}
+        out[k] = [q for q in names if q in seen and q != k and near(names[q], nm)]   # in the names' own order
+    return out
+
+
 # -- domains nest, by name ---------------------------------------------------------------
 # "timing / clocks" is the domain "clocks" inside "timing". A path is its normalised segments
-# joined by "/", so "Timing/Clocks" and "timing / clock" are one place; the root, the field
-# itself, is "". Domains flow down, as folders do: what is in "timing / clocks" is also in
+# joined by "/", so "Timing/Clocks" and "timing / clock" are one domain; the root, the
+# commons, is "", and "commons" names it, so "commons / timing" is "timing". Domains flow down, as folders do: what is in "timing / clocks" is also in
 # "timing", and what belongs to "timing" (its covenant page, following it) reaches all of it.
 
 def segments(label: str) -> List[str]:
@@ -54,8 +72,15 @@ def display(label: str) -> str:
     return " / ".join(segments(label))
 
 
+ROOT_NAME = "commons"   # the root's name: every field's commons, which begins with it
+
+
+@lru_cache(maxsize=65536)
 def path(label: str) -> str:
-    return "/".join(normalize(s) for s in segments(label))
+    parts = [normalize(s) for s in segments(label)]
+    while parts and parts[0] == normalize(ROOT_NAME):
+        parts = parts[1:]
+    return "/".join(parts)
 
 
 def parents(p: str) -> List[str]:
