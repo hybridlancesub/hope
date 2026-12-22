@@ -59,21 +59,21 @@
   .dot:nth-child(2){animation-delay:.2s} .dot:nth-child(3){animation-delay:.4s}
   @keyframes p { 0%,60%,100%{opacity:.25} 30%{opacity:1} }
   .field { display:grid; grid-template-columns:15rem 1fr; gap:1.2rem; align-items:start; }
-  .places { border:1px solid var(--line); border-radius:.5rem; padding:.7rem .8rem; position:sticky; top:1rem;
+  .chans { border:1px solid var(--line); border-radius:.5rem; padding:.7rem .8rem; position:sticky; top:1rem;
             max-height:78vh; overflow:auto; }
-  .places h2 { font-size:.72rem; font-weight:400; letter-spacing:.12em; text-transform:uppercase; color:var(--dim); margin:.1rem 0 .5rem; }
-  .places button.place { display:block; width:100%; text-align:left; background:none; border:0; border-radius:.3rem;
+  .chans h2 { font-size:.72rem; font-weight:400; letter-spacing:.12em; text-transform:uppercase; color:var(--dim); margin:.1rem 0 .5rem; }
+  .chans button.chan { display:block; width:100%; text-align:left; background:none; border:0; border-radius:.3rem;
                          padding:.3rem .45rem; margin:.05rem 0; font:300 .9rem/1.35 inherit; color:var(--ink); }
-  .places button.place:hover { background:rgba(140,152,180,.1); }
-  .places button.place.on { background:rgba(122,162,216,.16); color:#dbe8f7; }
-  .places .n { color:var(--dim); font-size:.78rem; }
-  .places .note { font-size:.74rem; color:var(--dim); margin-top:.6rem; line-height:1.45; }
+  .chans button.chan:hover { background:rgba(140,152,180,.1); }
+  .chans button.chan.on { background:rgba(122,162,216,.16); color:#dbe8f7; }
+  .chans .n { color:var(--dim); font-size:.78rem; }
+  .chans .note { font-size:.74rem; color:var(--dim); margin-top:.6rem; line-height:1.45; }
   .where { font-size:.82rem; color:var(--dim); margin-bottom:.35rem; }
   .where b { color:var(--ink); font-weight:400; }
   .bring input { flex:1; min-width:12rem; background:rgba(140,152,180,.06); color:var(--ink); border:1px solid var(--line);
                  border-radius:.35rem; padding:.45rem .7rem; font:300 14px inherit; }
   .bring summary { cursor:pointer; color:var(--dim); font-size:.86rem; margin-top:.6rem; }
-  @media (max-width:760px){ .field{grid-template-columns:1fr;} .places{position:static; max-height:none;} }
+  @media (max-width:760px){ .field{grid-template-columns:1fr;} .chans{position:static; max-height:none;} }
   @media (max-width:640px){ .wrap{padding:1rem .8rem 9rem;} }
 </style>
 </head>
@@ -263,28 +263,28 @@ function citeIds(){
   });
 }
 
-function placeName(key){
+function chanName(key){
   const c = channels.find(x => x.key === key);
-  return c ? c.title : "the field itself";
+  return c ? c.title : "the commons";
 }
 
-function paintPlaces(){
-  const box = $("places"); if (!box) return;
+function paintChans(){
+  const box = $("chans"); if (!box) return;
   const f = W.field;
   const rows = channels.map(c => {
     const pad = c.kind === "domain" ? (0.6 * (c.depth - 1)) + "rem" : "0";
     const extra = c.kind === "domain" ? ` <span class="n">${c.entries || 0}</span>` : "";
     const mark = c.follow ? " ·" : "";
-    return `<button class="place${c.key === channel ? " on" : ""}" data-key="${esc(c.key).replace(/"/g, "&quot;")}"
+    return `<button class="chan${c.key === channel ? " on" : ""}" data-key="${esc(c.key).replace(/"/g, "&quot;")}"
             style="padding-left:calc(.45rem + ${pad})">${esc(c.title)}${extra}${mark}</button>`;
   }).join("");
   box.innerHTML = `<h2>${esc(f.channels)}</h2>${rows}<div class="note">${esc(f.channels_note)}</div>`;
-  box.querySelectorAll("button.place").forEach(b => b.onclick = () => { channel = b.dataset.key; paintPlaces(); paintWhere(); });
+  box.querySelectorAll("button.chan").forEach(b => b.onclick = () => { channel = b.dataset.key; paintChans(); paintWhere(); });
 }
 
 function paintWhere(){
   const w = $("where");
-  w.innerHTML = esc(W.field.posting_in).replace("{channel}", "<b>" + esc(placeName(channel)) + "</b>");
+  w.innerHTML = esc(W.field.posting_in).replace("{channel}", "<b>" + esc(chanName(channel)) + "</b>");
   w.hidden = false;
 }
 
@@ -302,7 +302,7 @@ async function field(){
       <div class="card"><div class="ask">${esc(f0.lead)}</div><div class="muted" style="margin-top:.5rem">${esc(f0.note)}
         <a href="tree" style="color:var(--contribute)">${esc(f0.tree || "")}</a></div></div>
       <div class="card bring" id="bring"></div>
-      <div class="field"><nav class="places" id="places"></nav><div style="min-width:0"><pre class="view" id="came" hidden style="border-left:3px solid var(--line);padding-left:.8rem;margin-bottom:1rem"></pre><pre class="view" id="fview"></pre></div></div>`;
+      <div class="field"><nav class="chans" id="chans"></nav><div style="min-width:0"><pre class="view" id="came" hidden style="border-left:3px solid var(--line);padding-left:.8rem;margin-bottom:1rem"></pre><pre class="view" id="fview"></pre></div></div>`;
     $("hint").textContent = f0.hint;
     const bar = $("buttons"); bar.innerHTML = "";
     const [slabel, stip] = f0.send;
@@ -326,7 +326,7 @@ async function field(){
     citeIds();
   }
   fieldUpto = f.upto || fieldUpto;
-  paintPlaces(); paintWhere();
+  paintChans(); paintWhere();
 }
 
 async function post(prefix){

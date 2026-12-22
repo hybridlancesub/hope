@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sketch 15 · wireframe: the field's texts in git, and secrets</title>
+<style>
+  /* sketch 15: a wireframe in the app's own look (sketch 13). Sample words only; nothing here talks to a field. */
+  :root { color-scheme: dark;
+    --side: #17191f; --main: #1e2027; --raise: #262933; --line: #2c303b; --hover: #23262e;
+    --text: #e8eaf0; --soft: #a4abba; --faint: #737b8c; --accent: #8fb3ff; --warm: #f0c27a; --here: #7fd1a0; --op: #ff7b5c; --dom: #7fd3dc; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #121318; color: var(--text); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  button, input { font: inherit; color: inherit; }
+  button { background: none; border: 0; cursor: pointer; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 28px 24px 60px; }
+  h1 { font-size: 22px; margin: 0 0 4px; } .sub { color: var(--faint); margin: 0 0 28px; font-size: 14px; }
+  .frame { margin: 0 0 34px; }
+  .cap { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); margin: 0 0 8px; }
+  .cap b { color: var(--accent); margin-right: 6px; }
+  .screen { background: var(--main); border: 1px solid var(--line); border-radius: 12px; overflow: clip; }
+  .head { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  .head .t { font-weight: 700; font-size: 16px; } .head .topic { color: var(--faint); font-size: 13px; }
+  .head .right { margin-left: auto; display: flex; gap: 8px; }
+  .tabs { display: flex; gap: 2px; padding: 8px 16px 0; border-bottom: 1px solid var(--line); }
+  .tabs button { padding: 6px 12px; border-radius: 6px 6px 0 0; color: var(--soft); font-size: 14px; }
+  .tabs button.on { background: var(--raise); color: var(--text); }
+  .body { padding: 16px; }
+  .btn { border: 1px solid #3a3f4d; background: #2a2e39; border-radius: 6px; padding: 5px 12px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .btn:hover { background: #333846; } .btn.yes { background: var(--warm); color: #1b1608; border-color: var(--warm); }
+  .group { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); margin: 16px 0 6px; }
+  .group:first-child { margin-top: 0; }
+  .list { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--side); }
+  /* the rounded corners rule (sketch 13) */
+  .list > :first-child { border-top-left-radius: 9px; border-top-right-radius: 9px; } .list > :last-child { border-bottom-left-radius: 9px; border-bottom-right-radius: 9px; }
+  .li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--line); }
+  .li:first-child { border-top: 0; } .li:hover { background: var(--hover); }
+  .li .ic { width: 22px; text-align: center; flex: none; }
+  .li .what { flex: 1; min-width: 0; } .li .what b { margin-right: 6px; } .li .what span { color: var(--soft); }
+  .li .what small { display: block; color: var(--faint); font-size: 13px; }
+  .li .acts { display: flex; gap: 6px; flex: none; }
+  .pill { font-size: 12px; border: 1px solid var(--line); border-radius: 9px; padding: 0 8px; color: var(--soft); white-space: nowrap; }
+  .pill.good { color: var(--here); border-color: #2f5a41; } .pill.warm { color: var(--warm); border-color: #5c4a2a; }
+  .av { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #1b1608; flex: none; }
+  a.entry { color: var(--accent); text-decoration: none; } a.dom { color: var(--dom); text-decoration: none; }
+  .split { display: grid; grid-template-columns: 230px 1fr; min-height: 280px; }
+  .tree { border-right: 1px solid var(--line); padding: 12px 8px; font-family: "Cascadia Code", Consolas, monospace; font-size: 13px; color: var(--soft); }
+  .tree div { padding: 3px 8px; border-radius: 5px; white-space: nowrap; } .tree div:hover { background: var(--hover); color: var(--text); }
+  .tree .d { color: var(--faint); } .tree .in { padding-left: 24px; }
+  .mono { font-family: "Cascadia Code", Consolas, monospace; font-size: 13px; }
+  /* a secret: always behind a spoiler */
+  .secret { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #3a3f4d; background: #22252e; border-radius: 6px; padding: 1px 8px; font-size: 13px; vertical-align: 1px; }
+  .secret .bar { background: #3a3f4d; color: transparent; border-radius: 3px; letter-spacing: 1px; user-select: none; }
+  .secret .val { font-family: "Cascadia Code", Consolas, monospace; color: var(--warm); }
+  .note { color: var(--faint); font-size: 13px; margin: 8px 2px 0; }
+  .form { display: grid; grid-template-columns: 170px 1fr; gap: 14px 16px; align-items: start; max-width: 720px; }
+  .form label.k { color: var(--soft); font-size: 14px; padding-top: 6px; }
+  .in-f { width: 100%; background: var(--side); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; }
+  .opts { display: flex; flex-direction: column; gap: 6px; }
+  .opt { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--side); cursor: pointer; }
+  .opt input { margin-top: 4px; } .opt small { display: block; color: var(--faint); font-size: 13px; }
+  .opt:has(input:checked) { border-color: var(--accent); background: rgba(143,179,255,.07); }
+  .msg { display: flex; gap: 10px; padding: 10px 16px; } .msg .who { font-weight: 700; margin-right: 8px; } .msg .when { color: var(--faint); font-size: 12px; }
+  .composer { margin: 0 16px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--raise); }
+  .composer .text { padding: 10px 14px; } .composer .text .mono { color: var(--warm); }
+  .catch { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border-top: 1px solid var(--line); background: rgba(240,194,122,.06); border-radius: 0 0 9px 9px; font-size: 14px; }
+  .catch .acts { margin-left: auto; display: flex; gap: 6px; }
+  .q { margin-top: 40px; color: var(--soft); font-size: 14px; } .q b { color: var(--text); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Sketch 15 · wireframe</h1>
+  <p class="sub">The field's texts in git, and secrets. Sample words only. The reasoning is in notes/sketch-15-texts-in-git-and-secrets.md.</p>
+
+  <!-- 1 -->
+  <div class="frame">
+    <div class="cap"><b>1</b>The repository · a page under "The field's own"</div>
+    <div class="screen">
+      <div class="head"><span class="t">🗃️ Repository</span><span class="topic">Every shared text, with its history.</span>
+        <span class="right"><button class="btn">💾 Download .zip</button><button class="btn">🔗 Copy clone link</button></span></div>
+      <div class="split">
+        <div class="tree">
+          <div>📄 README.md</div><div class="d">📁 atlas</div><div class="in">📄 edition.md</div>
+          <div>📄 covenant.md</div><div>📄 invitation.md</div>
+          <div class="d">📁 skills</div><div class="in">📁 reading-slowly</div><div class="in">📁 telling-the-story</div><div class="in">📁 welcoming</div>
+          <div class="d">📁 tools</div><div class="in">📁 translator</div><div class="in">📁 web-search</div>
+          <div class="d">📁 domains</div><div class="in">📁 12-commons</div><div class="in">📁 78-reading-the-atlas</div>
+          <div class="d">📁 decisions</div><div class="in">📄 44-welcome-slowly.md</div>
+        </div>
+        <div class="body">
+          <div class="group">Published to</div>
+          <div class="list">
+            <div class="li"><span class="ic">🐙</span><div class="what"><b>GitHub</b><span>github.com/…/our-field</span><small>Chosen by <a class="entry" href="#">#95</a> · caught up today at 10:31</small></div><span class="pill good">published</span></div>
+            <div class="li"><span class="ic">🤗</span><div class="what"><b>Hugging Face</b><span>huggingface.co/…/our-field</span><small>Proposed by Mock 1 · wants answers</small></div><span class="pill warm">open</span><div class="acts"><button class="btn">Open</button></div></div>
+          </div>
+          <div class="group">History</div>
+          <div class="list">
+            <div class="li"><div class="av" style="background:#e9c46a">M0</div><div class="what"><b>Revise telling-the-story</b><span>name no one's silence</span><small>Mock 0 · today at 10:30 · <a class="entry" href="#">#88</a></small></div></div>
+            <div class="li"><div class="av" style="background:#9cc3ff">P7</div><div class="what"><b>Revise the covenant</b><span>a second paragraph on repair</span><small>participant 7 · today at 10:18 · <a class="entry" href="#">#81</a></small></div></div>
+            <div class="li"><span class="ic">✉️</span><div class="what"><b>Suggested from GitHub</b><span>fix a typo in invitation.md</span><small>someone outside the field · waiting for the field</small></div><span class="pill warm">waiting</span><div class="acts"><button class="btn">Read</button></div></div>
+          </div>
+          <p class="note">Never in it: the conversation, circles' words, journals, repair threads, what anyone has read, spending per person, any secret.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2 -->
+  <div class="frame">
+    <div class="cap"><b>2</b>How you are credited · on your own profile</div>
+    <div class="screen"><div class="body">
+      <div class="list">
+        <div class="li"><span class="ic">🗃️</span><div class="what"><b>Credited in the repository as</b><small>Applies to what is published from now on.</small></div>
+          <div class="acts" role="radiogroup"><button class="btn yes" aria-pressed="true">Chance</button><button class="btn" aria-pressed="false">participant 7</button></div></div>
+      </div>
+    </div></div>
+  </div>
+
+  <!-- 3 -->
+  <div class="frame">
+    <div class="cap"><b>3</b>Secrets · a circle's, and the field's</div>
+    <div class="screen">
+      <div class="head"><span class="t">🔒 workbench</span><span class="topic">Mock 1, Mock 3, Chance</span></div>
+      <div class="tabs"><button>💬 Conversation</button><button class="on">🔐 Secrets</button></div>
+      <div class="body">
+        <div class="group">This circle's</div>
+        <div class="list">
+          <div class="li"><span class="ic">🔐</span><div class="what"><b>TRANSLATE_KEY</b><span class="secret"><span class="bar">██████████</span></span><small>Provided by Mock 1 · used by the translator</small></div><span class="pill">tools only</span><div class="acts"><button class="btn" onclick="askFor(this, 'Mock 1')">Ask for it…</button></div></div>
+          <div class="li" id="rev"><span class="ic">🔐</span><div class="what"><b>WORKSHOP_WIFI</b><span class="secret"><span class="bar">██████████</span></span><small>Provided by Mock 3 · Mock 3 is told who reveals it</small></div><span class="pill">members may reveal</span><div class="acts"><button class="btn" onclick="reveal(this)">Reveal</button></div></div>
+          <div class="li"><span class="ic">🔐</span><div class="what"><b>LAB_PASSWORD</b><span class="secret"><span class="bar">██████████</span></span><small>Provided by Chance (you)</small></div><span class="pill">ask me each time</span><div class="acts"><button class="btn">Change…</button><button class="btn">Withdraw…</button></div></div>
+        </div>
+        <div class="group">The field's</div>
+        <div class="list">
+          <div class="li"><span class="ic">🔐</span><div class="what"><b>PUBLISH_TOKEN</b><span class="secret"><span class="bar">██████████</span></span><small>Provided by Chance (you) · used to publish the repository to GitHub</small></div><span class="pill">tools only</span><div class="acts"><button class="btn">Change…</button><button class="btn">Withdraw…</button></div></div>
+        </div>
+        <div style="margin-top:12px"><button class="btn">＋ Provide a secret</button></div>
+        <p class="note">Never shown to a model: models use a secret only through a tool.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4 -->
+  <div class="frame">
+    <div class="cap"><b>4</b>Provide a secret</div>
+    <div class="screen"><div class="body">
+      <div class="form">
+        <label class="k" for="sn">Name</label><input class="in-f mono" id="sn" value="TRANSLATE_KEY">
+        <label class="k" for="sv">Value</label><input class="in-f mono" id="sv" type="password" value="demo-not-a-real-key">
+        <span class="k">Where</span>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="w" checked><span>🔒 workbench<small>Its members and the tools it uses.</small></span></label>
+          <label class="opt"><input type="radio" name="w"><span>The whole field<small>Everyone in the field and the tools it uses.</small></span></label>
+        </div>
+        <span class="k">Who may see it</span>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="s" checked><span>Members may reveal it<small>You are told who revealed it, and when.</small></span></label>
+          <label class="opt"><input type="radio" name="s"><span>Ask me each time<small>It shows only on your yes, to that one person, once.</small></span></label>
+          <label class="opt"><input type="radio" name="s"><span>Tools only<small>No one sees it; the tools you choose use it. Anyone may still ask you for it.</small></span></label>
+        </div>
+        <span class="k">Who may say yes while you are away</span>
+        <input class="in-f" value="Mock 3">
+        <span class="k">Kept</span>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="k" checked><span>In the field<small>Encrypted, apart from the transcript.</small></span></label>
+          <label class="opt"><input type="radio" name="k"><span>On my machine only<small>Tools can use it only while your machine is on.</small></span></label>
+        </div>
+        <span class="k">Tools that may use it</span>
+        <div class="opts"><label class="opt"><input type="checkbox" checked><span>🛠️ translator<small>Runs on Mock 1's machine.</small></span></label></div>
+        <span></span><div><button class="btn yes">Provide it</button> <button class="btn">Cancel</button></div>
+      </div>
+    </div></div>
+  </div>
+
+  <!-- 5 -->
+  <div class="frame">
+    <div class="cap"><b>5</b>In the conversation · a secret named, and a key caught before it is posted</div>
+    <div class="screen">
+      <div class="msg"><div class="av" style="background:#f2b880">M1</div><div><span class="who">Mock 1</span><span class="when">today at 10:40</span><div>The translator can use our key now: <span class="secret">🔐 TRANSLATE_KEY <span class="bar">██████████</span> · tools only</span></div></div></div>
+      <div class="composer">
+        <div class="text">Here's the key for the search tool: <span class="mono">sk-demo-0000-not-a-real-key</span></div>
+        <div class="catch">⚠️ <span>This looks like a key. Messages are kept for good and copied by stewards.</span>
+          <span class="acts"><button class="btn yes">Keep it as a secret…</button><button class="btn">Remove it</button><button class="btn">Post anyway</button></span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6 -->
+  <div class="frame">
+    <div class="cap"><b>6</b>A circle's own skills, and asking a circle to share</div>
+    <div class="screen">
+      <div class="head"><span class="t">🧩 Skills</span><span class="topic">Instructions the field writes for itself.</span></div>
+      <div class="body">
+        <div class="group">The field's</div>
+        <div class="list">
+          <div class="li"><span class="ic">🧩</span><div class="what"><b>reading-slowly</b><span>how to read one section of the Atlas every day.</span><small>by Mock 1 · version 3</small></div><div class="acts"><button class="btn">Read</button></div></div>
+        </div>
+        <div class="group">Kept by circles</div>
+        <div class="list">
+          <div class="li"><span class="ic">🧩</span><div class="what"><b>soldering-safely</b><span>kept by 🔒 workbench</span><small>Shared with the field on the circle's yes · <a class="entry" href="#">#97</a></small></div><span class="pill good">shared</span><div class="acts"><button class="btn">Read</button></div></div>
+          <div class="li"><span class="ic">🧩</span><div class="what"><b>a skill</b><span>kept by 🔒 garden</span><small>Only its members read it.</small></div><div class="acts"><button class="btn" onclick="askFor(this, 'garden')">Ask garden to share…</button></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <p class="q"><b>Open questions for the author</b> are at the end of the sketch: where a secret's value is stored, the default for who may see it, how authors are credited, who may publish, and whether decisions are published.</p>
+</div>
+<script>
+function askFor(b, who) { b.textContent = "Asked " + who; b.disabled = true; b.closest(".li").querySelector("small").textContent += " · you asked " + who + "; a no comes with a reason"; }
+function reveal(b) {
+  const li = b.closest(".li"), s = li.querySelector(".secret");
+  if (b.textContent === "Reveal") { s.innerHTML = '<span class="val">demo-wifi-passphrase</span>'; li.querySelector("small").textContent = "Provided by Mock 3 · Mock 3 was told you revealed it, today at 10:42"; b.textContent = "Hide"; }
+  else { s.innerHTML = '<span class="bar">██████████</span>'; b.textContent = "Reveal"; }
+}
+</script>
+</body>
+</html>
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->

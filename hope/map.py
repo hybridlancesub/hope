@@ -20,10 +20,16 @@ from typing import Dict, List, Optional
 from .log import EventLog
 from .model import CONTRIBUTION_KINDS, decided, effects_words, replay
 
-def digest(log: EventLog, since: int, upto: Optional[int] = None) -> Dict:
-    """The sitting, structurally. Pure replay; no model, no cost."""
-    events = [e for e in log.iter(since=since) if upto is None or e["id"] <= upto]
+EVERYTHING = object()   # the operator's own map: they hold the file, and read all of it
+
+
+def digest(log: EventLog, since: int, upto: Optional[int] = None, reader=EVERYTHING) -> Dict:
+    """The sitting, structurally. Pure replay; no model, no cost. `reader` is who it is for: a
+    participant's id (only what they may read), None (only what every participant may read: a
+    telling to the field), or EVERYTHING (the operator's map, the default)."""
     st_all = replay(log.iter(), upto)
+    events = [e for e in log.iter(since=since) if (upto is None or e["id"] <= upto)
+              and (reader is EVERYTHING or st_all.readable(e, reader))]
     names = {pid: p.name for pid, p in st_all.presences.items()}
     entries = [e for e in events if e["kind"] in CONTRIBUTION_KINDS]
     by_id = {e["id"]: e for e in entries}

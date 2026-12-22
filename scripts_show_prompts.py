@@ -51,7 +51,7 @@ def sample_room():
     room.set_budget(5.0)
     room.seed_covenant("Consent is the one piece the Atlas says every covenant shares (Section 30).")
     room.run_invitation()
-    room.brief("Shared frame: the Atlas of Coordination. (A short stand-in here; the real briefing is "
+    room.brief("The Atlas of Coordination. (A short stand-in here; the real one is "
                "briefings/atlas-of-coordination.md, which rides in each view by reference because it is long.)")
     room.run_delivery()
     room.run_opt_in()

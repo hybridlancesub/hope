@@ -37,6 +37,7 @@ attaches their own (hope/tools.py).
 from __future__ import annotations
 
 import json
+import pickle
 import re
 import secrets
 import threading
@@ -72,7 +73,7 @@ HUMAN_TEMPO = ("human", "remote")   # seats that post for themselves: a person a
 PARTICIPANT_ACTIONS = {"contribute", "remember", "let_go", "covenant", "recall", "rest", "declare", "offer",
                        "clock", "relabel", "pass", "quiet", "withdraw",
                        # channels: domains and circles (notes/sketch-3-channels.md)
-                       "chat", "follow", "unfollow", "pause", "wake", "form_circle", "join_circle", "leave_circle", "ask",
+                       "chat", "follow", "unfollow", "join_domain", "step_away", "pause", "wake", "form_circle", "join_circle", "leave_circle", "ask",
                        "knock", "answer", "ask_circle", "reply_circle", "privacy", "harvest", "quiet_for",
                        # tools and skills (notes/sketch-4-tools.md)
                        "use_tool", "read", "offer_tool", "flag_tool", "unflag_tool", "remove_tool", "skill",
@@ -143,6 +144,7 @@ class Room:
         self.runway_notice = float(runway_notice)   # minutes: the field is told when about this much funding time remains
         self.tick = float(tick)                 # how often the scheduler looks, at most, when nothing nudges it
         self.log = log
+        self._st, self._st_last, self._st_v, self._st_lock = None, 0, None, threading.Lock()   # the state so far, kept
         self.connectors = connectors
         self.seat_of: Dict[str, tuple] = {}      # presence id -> (connector, seat)
         self.alert_every = alert_every_usd
@@ -194,7 +196,20 @@ class Room:
 
     # -- helpers ----------------------------------------------------------------
     def state(self, upto: Optional[int] = None) -> RoomState:
-        return replay(self.log.iter(), upto)
+        """The field's state, replayed from the record. The state so far is kept and only new entries are
+        applied to it, unless anything already read may have changed (an erasure, a filled row, another
+        program writing to the file), when it is replayed in full. Each caller gets its own copy."""
+        if upto is not None:
+            return replay(self.log.iter(), upto)
+        with self._st_lock:
+            v = self.log.version()
+            if self._st is None or v != self._st_v:
+                self._st, self._st_last = RoomState(), 0
+            for ev in self.log.iter(since=self._st_last):
+                self._st.apply(ev)
+                self._st_last = ev["id"]
+            self._st_v = v
+            return pickle.loads(pickle.dumps(self._st, pickle.HIGHEST_PROTOCOL))
 
     def emit(self, actor: str, kind: str, payload: Optional[dict] = None) -> dict:
         ev = self.log.append(actor, kind, payload)
@@ -298,14 +313,15 @@ class Room:
         no one here said these things. Reachable by `recall`, shown to no one otherwise."""
         self.emit(OPERATOR, "prior", prior)
 
-    def brief(self, text: str, source: str = "", firm=FIRM_DEFAULT) -> None:
+    def brief(self, text: str, source: str = "", firm=FIRM_DEFAULT, title: str = "") -> None:
         """(b) BRIEFING: the shared frame is recorded once, then each accepted presence is marked briefed.
         `source` is where the text lives outside the field (a URL), for attribution. `firm` names its
         pinned sections, by heading (for the Atlas, its Maxims): a revision to those changes the
         field's edition only past the pinned sections' friction, which the field may change, as it
-        may pin and unpin sections. Only the titles the text really has are recorded."""
+        may pin and unpin sections. Only the titles the text really has are recorded. `title` is the
+        document's name as models are told it ("the Atlas of Coordination" when none is given)."""
         titles = [t for t in (firm or ()) if firm_ranges(text, [t])]
-        self.emit(OPERATOR, "brief", {"text": text, "source": source, "firm": titles})
+        self.emit(OPERATOR, "brief", {"text": text, "source": source, "firm": titles, **({"title": title} if title else {})})
         self.mark_briefed()
 
     def brief_page(self, text: str) -> None:
@@ -670,7 +686,7 @@ class Room:
         pending = [p for p in st.presences.values() if p.state == BRIEFED and (only is None or p.id in only)]
         return self._gate(pending, prompts.SYSTEM_DELIVERY,
                           lambda p: prompts.delivery_user(st.briefing, p, st.documentation or "", st.briefing_page or "",
-                                                          revisions=len(st.briefing_history),
+                                                          revisions=len(st.briefing_history), title=st.briefing_title or "",
                                                           beside=bool(p.invited_by or p.returning)),
                           DELIVERY_ACTIONS, "received", "delivery", "no acknowledgement of the briefing received",
                           yes_field="note")
@@ -1224,7 +1240,7 @@ class Room:
             return "\n\n".join(f"Told by {teller(t)} (#{t['id']}):\n{t['story']}" for t in told[-4:])
         if st.last_event <= since:
             return ""
-        d = digest(self.log, since, st.last_event)
+        d = digest(self.log, since, st.last_event, reader=p.id)     # only what they may read
         return mechanical_story(d)
 
     def _listen_to_people(self) -> None:
@@ -1247,7 +1263,7 @@ class Room:
         told = st.field_tellings()
         since = told[-1]["upto"] if told else 0
         upto = self.log.last_id()
-        d = digest(self.log, since, upto)
+        d = digest(self.log, since, upto, reader=None)              # a telling to the field: what everyone may read
         if not any(d[k] for k in ("entries", "covenant", "memories", "statements", "arrivals", "departures")):
             return None
         try:
@@ -1335,7 +1351,7 @@ class Room:
         self._apply_action(pid, json.dumps(act))
 
     def _where(self, st: RoomState, pid: str, key: Optional[str]) -> Dict[str, Any]:
-        """Where plain words, or a contribution naming no place, go: the channel the participant was woken
+        """Where plain words, or a contribution naming no channel, go: the channel the participant was woken
         for or is looking at, if they may speak there, else their current domain."""
         pr = st.presences.get(pid)
         if key and key.startswith("c:"):
@@ -1379,7 +1395,7 @@ class Room:
             payload = {"domain": labels.display(_label(act.get("domain"), DOMAIN_LIMIT)),
                        "content": _clean(act.get("content"), CONTRIBUTION_LIMIT)}
             if not payload["domain"] and act.get("circle") in (None, ""):
-                payload.update(self._where(st, pid, where))     # no place named: where it was woken, or is looking
+                payload.update(self._where(st, pid, where))     # no channel named: where it was woken, or is looking
             said = _clean(act.get("said"), CONTRIBUTION_LIMIT) if act.get("plain") else ""
             if act.get("circle") not in (None, "") and said and _circle_ref(st, act.get("circle"), pid)[0] is None:
                 act = {k: v for k, v in act.items() if k != "circle"}       # "In short: ..." names no circle: words as written
@@ -1569,7 +1585,7 @@ class Room:
             where = _clean(act.get("from"), 20) or "briefing"
             if where not in RECALL_SOURCES:
                 where = "briefing"
-            passage, label = self._recall_from(self.state(), where, q)
+            passage, label = self._recall_from(self.state(), where, q, pid)
             self.emit(pid, "recall", {"query": q, "from": where, "chars": len(passage), "found": bool(passage)})
             self.recalled[pid] = (f"From {label}:\n{passage}" if passage else f"(nothing in {label} matched {q!r})")
 
@@ -1590,6 +1606,20 @@ class Room:
                 if key in st.presences[pid].follows:
                     return "you already follow that"
             self.emit(pid, a, {"channel": key})
+        elif a in ("join_domain", "step_away"):
+            # saying you are in a domain, or no longer: shown in it and in the domains above it.
+            # Joining follows it, stepping away unfollows it; following alone stays quiet.
+            d = _label(act.get("domain"), DOMAIN_LIMIT)
+            if d.lower().lstrip("#").strip() in ("", "the field", "field", "root", "/", "commons", "the commons"):
+                return "everyone is in the commons: it cannot be joined or stepped away from. Name a domain."
+            pth = labels.path(d)
+            inside = pid in st.in_domain(pth)
+            if a == "join_domain" and inside:
+                return f"you are already in {st.domain_display(pth) or d!r}"
+            if a == "step_away" and not inside:
+                return f"you are not in {st.domain_display(pth) or d!r}; nothing to step away from"
+            known = st.domain_display(pth) if pth in st.domain_names else labels.display(d)
+            self.emit(pid, "domain_join" if a == "join_domain" else "domain_away", {"domain": known, "note": _clean(act.get("note"), 300)})
         elif a == "pause":
             payload = {"note": _clean(act.get("note"), 600)}
             secs = act.get("for", act.get("seconds"))
@@ -1818,17 +1848,17 @@ class Room:
                     return why
                 if pid not in c["members"] or c["dispersed_at"] is not None:
                     return f"you are not in the circle {c['name']!r}"
-                place = {"circle": c["id"], "domain": ""}
+                chan = {"circle": c["id"], "domain": ""}
             elif _label(act.get("domain"), DOMAIN_LIMIT):
-                place = {"domain": labels.display(_label(act.get("domain"), DOMAIN_LIMIT))}
+                chan = {"domain": labels.display(_label(act.get("domain"), DOMAIN_LIMIT))}
             else:
-                place = self._where(st, pid, where)
-            private = place.get("circle") is not None and st.circles[place["circle"]]["private"]
+                chan = self._where(st, pid, where)
+            private = chan.get("circle") is not None and st.circles[chan["circle"]]["private"]
             args = act.get("arguments", act.get("args", act.get("input")))
             args = {} if args is None else args
             if ctx is not None:
                 ctx["steps"] += 1
-            call = self.emit(pid, "tool_call", {**place, "tool": name, "arguments": args, "runner": s["runner"],
+            call = self.emit(pid, "tool_call", {**chan, "tool": name, "arguments": args, "runner": s["runner"],
                                                 "sends_to": s["sends_to"],
                                                 **({"despite_flag": [f["id"] for f in flags]} if flags else {})})
             try:
@@ -1839,11 +1869,11 @@ class Room:
                 text, is_err = f"the tool failed: {e}", True
             if price:
                 self._charge_raw(pid, f"tool:{s['server']}", 0, 0, price)
-            there = place if private else {"domain": f"tools / {name}"}
+            there = chan if private else {"domain": f"tools / {name}"}
             res = self.emit(pid, "tool_result", {**there, "call": call["id"], "tool": name, "text": text,
                                                  "error": bool(is_err), "chars": len(text), "cost": price,
                                                  "runner": s["runner"], "sends_to": s["sends_to"], "arguments": args,
-                                                 "used_in": st.channel_key({"id": call["id"], "payload": place})})
+                                                 "used_in": st.channel_key({"id": call["id"], "payload": chan})})
             self._out(pid, prompts.result_block(res, names, self.tool_view))
         elif a == "read":
             if ctx is not None:
@@ -2020,7 +2050,7 @@ class Room:
             if key is None:
                 return why
             if key == "d:":
-                return "tag a domain or a circle; a tag on the field itself would hold for everything"
+                return "tag a domain or a circle; a tag on the commons would hold for everything"
             mine = [t for t in st.play_tags.values() if t["key"] == key and t["schema_key"] == labels.normalize(schema)]
             if a == "tag":
                 if mine:
@@ -2163,7 +2193,7 @@ class Room:
 
     # -- the field's instruments (notes/sketch-7-instruments.md) ------------------------------------------
     def _instrument_action(self, st: RoomState, pid: str, a: str, act: dict) -> Optional[str]:
-        """Write an instrument, raise a question under one in force, answer one (or a declaration, or
+        """Write an instrument, raise a question under one in practice, answer one (or a declaration, or
         a revision to a pinned section), or withdraw one you raised. A question settles by its
         instrument's own rule once its pause is over, and the software carries it out (_timers)."""
         names = prompts.names_of(st)
@@ -2223,8 +2253,8 @@ class Room:
             i = st.instruments.get(labels.normalize(str(act.get("instrument") or "")))
             if not i:
                 return "there is no instrument by that name; your view lists the field's instruments"
-            if i["status"] != "in force":
-                return (f"{i['name']!r} is not in force; an instrument comes into force when a declaration brings it "
+            if i["status"] != "in practice":
+                return (f"{i['name']!r} is not in practice; an instrument is put into practice when a declaration brings it "
                         f"in (\"bring\"), or a question under an instrument for adopting")
             question = _clean(act.get("question", act.get("text")), 2000)
             if not question:
@@ -2251,15 +2281,15 @@ class Room:
                 if act.get("adopt") not in (None, ""):
                     other = st.instruments.get(labels.normalize(str(act["adopt"])))
                     if not other:
-                        return "there is no instrument by that name to bring into force"
+                        return "there is no instrument by that name to bring into practice"
                     payload["adopt"] = other["latest"]
                 elif act.get("put_down") not in (None, ""):
                     key = labels.normalize(str(act["put_down"]))
-                    if key not in st.instruments or st.instruments[key]["status"] != "in force":
-                        return "there is no instrument in force by that name to put down"
+                    if key not in st.instruments or st.instruments[key]["status"] != "in practice":
+                        return "there is no instrument in practice by that name to put down"
                     payload["put_down"] = key
                 else:
-                    return "a question under an instrument for adopting names one to bring into force (\"adopt\") or to put down (\"put_down\")"
+                    return "a question under an instrument for adopting names one to bring into practice (\"adopt\") or to put down (\"put_down\")"
             else:
                 subject, unknown = _presences_ref(st, act.get("about", act.get("subject")))
                 if not subject:
@@ -2618,7 +2648,7 @@ class Room:
             if ev is None or ev["actor"] not in st.presences or not prompts.render_event(ev, names, width=None):
                 return f"there is no entry #{eid} a participant wrote"
         if not st.readable(ev, pid):
-            return f"#{eid} was written in a private circle you are not in"
+            return f"there is no entry #{eid} that you may read"     # said without saying where it was written
         part = max(1, _int(act.get("part")) or 1)
         self.emit(pid, "recall", {"query": f"#{eid}" + (f" part {part}" if part > 1 else ""), "from": "entry",
                                   "chars": 0, "found": True})
@@ -2626,9 +2656,12 @@ class Room:
                                           {cid: c["name"] for cid, c in st.circles.items()}))
         return None
 
-    def _recall_from(self, st: RoomState, where: str, q: str):
-        """A pure text lookup, no model call: what a participant would find by re-reading."""
-        names = {pid: p.name for pid, p in st.presences.items()}
+    def _recall_from(self, st: RoomState, where: str, q: str, pid: Optional[str] = None):
+        """A pure text lookup, no model call: what a participant would find by re-reading. Only what
+        `pid` may read (RoomState.readable): words in a private circle, a repair thread or a journal stay
+        with those who may read them, in recall as in every view. With no `pid`, only what every
+        participant may read."""
+        names = {p.id: p.name for p in st.presences.values()}
         wanted = re.fullmatch(r"\s*#?(\d+)\s*", q or "")
         if wanted:
             # One entry by its number, in full, whatever the source: how a headline is read. A memory
@@ -2636,6 +2669,9 @@ class Room:
             eid = int(wanted.group(1))
             for ev in self.log.iter(since=eid - 1):
                 if ev["id"] == eid and ev["actor"] in st.presences:
+                    if not st.readable(ev, pid):
+                        # not there for them, said without saying where it was written
+                        return f"There is no entry #{eid} that you may read.", "the transcript"
                     line = prompts.render_event(ev, names, width=None)
                     if line:
                         return line.strip()[:RECALL_LIMIT], f"entry #{eid}"
@@ -2655,7 +2691,7 @@ class Room:
         if where == "transcript":
             paras = []
             for ev in self.log.iter():
-                if ev["actor"] not in st.presences:
+                if ev["actor"] not in st.presences or not st.readable(ev, pid):
                     continue
                 line = prompts.render_event(ev, names, width=None)
                 if line and ev["kind"] not in ("note",):
@@ -3058,7 +3094,7 @@ def _versions(versions: List[dict], names: Dict[str, str], query: str, limit: in
     return "\n\n".join(out)
 
 
-CHANNEL_ACTIONS = {"chat", "follow", "unfollow", "pause", "wake", "form_circle", "join_circle", "leave_circle", "ask",
+CHANNEL_ACTIONS = {"chat", "follow", "unfollow", "join_domain", "step_away", "pause", "wake", "form_circle", "join_circle", "leave_circle", "ask",
                    "knock", "answer", "ask_circle", "reply_circle", "privacy", "harvest", "quiet_for"}
 TOOL_ACTIONS = {"use_tool", "read", "offer_tool", "flag_tool", "unflag_tool", "remove_tool", "skill"}
 STEP4_ACTIONS = {"journal", "role", "tell", "tag", "untag", "revise_briefing", "withdraw_declaration",
@@ -3176,7 +3212,7 @@ def _presences_ref(st: RoomState, v: Any):
 
 
 def _channel_key_ref(st: RoomState, act: dict, pid: Optional[str] = None):
-    """A channel named by "circle" or "domain" ("" or "the field" is the root), or, to follow,
+    """A channel named by "circle" or "domain" ("", "commons" or "the field" is the root), or, to follow,
     "everything": true, or "play": a play schema."""
     if act.get("everything") is True:
         return "all", None
@@ -3187,9 +3223,9 @@ def _channel_key_ref(st: RoomState, act: dict, pid: Optional[str] = None):
         return (f"c:{c['id']}", None) if c else (None, why)
     d = act.get("domain")
     if d is None:
-        return None, "name a \"domain\" (\"\" for the field itself) or a \"circle\""
+        return None, "name a \"domain\" (\"\" for the commons) or a \"circle\""
     d = _label(d, DOMAIN_LIMIT)
-    if d.lower() in ("the field", "field", "root", "/"):
+    if d.lower().lstrip("#").strip() in ("the field", "field", "root", "/", "commons", "the commons"):
         d = ""
     return "d:" + labels.path(d), None
 
@@ -3268,7 +3304,7 @@ def _effects(st: RoomState, act: dict, body: str, floor: float):
     for x in _as_list(act.get("bring")):
         i = st.instruments.get(labels.normalize(str(x)))
         if not i:
-            return None, f"there is no instrument called {x!r} to bring into force"
+            return None, f"there is no instrument called {x!r} to bring into practice"
         bring.append(i["latest"])
     for r in [_int(x) for x in _as_list(act.get("refs"))]:
         if r in st.instrument_versions:
@@ -3279,9 +3315,9 @@ def _effects(st: RoomState, act: dict, body: str, floor: float):
     if bring:
         fx["bring"] = sorted(set(bring))
     down = [labels.normalize(str(x)) for x in _as_list(act.get("put_down"))]
-    unknown = [x for x in down if x not in st.instruments or st.instruments[x]["status"] != "in force"]
+    unknown = [x for x in down if x not in st.instruments or st.instruments[x]["status"] != "in practice"]
     if unknown:
-        return None, f"there is no instrument in force called {', '.join(unknown)} to put down"
+        return None, f"there is no instrument in practice called {', '.join(unknown)} to put down"
     if down:
         fx["put_down"] = down
     for key in ("pin", "unpin"):
