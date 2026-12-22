@@ -49,6 +49,7 @@
   .tstop .dot { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--line); background: var(--side); font-weight: 700; font-size: 13px; }
   .tstop.done { color: var(--soft); } .tstop.done .dot { background: #2f5a41; border-color: var(--here); color: var(--here); }
   .tstop.now { color: var(--text); font-weight: 650; } .tstop.now .dot { border-color: var(--op); color: var(--op); box-shadow: 0 0 0 4px #ff7b5c22; }
+  .tstop .dot i { width: 10px; height: 10px; border-radius: 50%; background: var(--op); }   /* drawn, not a glyph, so it sits in the middle */
   .tline { flex: 1; height: 2px; background: var(--line); margin-bottom: 20px; }
   .tstop.done + .tline { background: var(--here); }
   .tl { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; position: relative; padding-bottom: 14px; }
@@ -1728,7 +1729,7 @@ function opRun(o){
   const L = o.life, running = o.busy && o.phase === "run";
   const steps = [["Prepare", L.prepared], ["Invite", L.invited], ["Doorway", L.entered], ["Live", L.closed], ["Close", L.closed]];
   const now = steps.findIndex(s => !s[1]);
-  const track = `<div class="track">${steps.map(([n, done], i) => `<div class="tstop ${done ? "done" : i === now ? "now" : ""}"><span class="dot">${done ? "✓" : i === now ? "●" : i + 1}</span><span>${n}</span></div>`).join('<div class="tline"></div>')}</div>`;
+  const track = `<div class="track">${steps.map(([n, done], i) => `<div class="tstop ${done ? "done" : i === now ? "now" : ""}"><span class="dot">${done ? "✓" : i === now ? "<i></i>" : i + 1}</span><span>${n}</span></div>`).join('<div class="tline"></div>')}</div>`;
   const phaseBtn = (ph, label, primary) => `<button class="btn${primary ? " yes" : ""}" type="button" data-opphase="${ph}"${o.busy ? " disabled" : ""}>${label}</button>`;
   const busyNote = o.busy ? `<p class="tl-now">● ${esc({open: "Putting the invitation and the Atlas to whoever is ready", enter: "Asking who enters", run: "Running"}[o.phase] || o.phase)}…</p>` : "";
   const step = (i, ico, name, body, acts) => `<div class="tl ${steps[i][1] ? "done" : i === now ? "now" : ""}"><div class="tl-ico">${steps[i][1] ? "✅" : i === now ? "🟠" : "⚪"}</div><div class="tl-body"><div class="tl-head"><b>${name}</b></div>${body}${acts ? `<div class="tl-acts">${acts}</div>` : ""}</div></div>`;
