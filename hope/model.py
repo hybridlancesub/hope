@@ -14,6 +14,7 @@ defaults are the author's, and loose.
 What IS here, and why:
   - the consent gates (invitation, briefing, entry) and withdrawal;
   - the covenant page: one shared text any participant may revise, every revision attributed;
+  - the invitation: held like the covenant page; anyone in the field may revise it, and whoever said yes keeps the version they read;
   - memories: a few sentences any participant may add for the field to carry forward, shared with
     everyone, which only their author may let go of (Atlas Sec. 22);
   - rest: a participant may step out for some rounds and come back;
@@ -84,6 +85,7 @@ INVITED, ACCEPTED, BRIEFED, RECEIVED, IN, OUT = "INVITED", "ACCEPTED", "BRIEFED"
 
 UNREACHABLE_AFTER = 3        # consecutive connector failures before a seat is skipped: a dead endpoint, not a rule about anyone
 COVENANT_LIMIT = 6000        # characters; the page rides in every member's view, so its length is everyone's cost
+INVITATION_LIMIT = 6000      # characters; the invitation rides in every invitee's view at the gate
 MEMORY_LIMIT = 600           # characters per memory: a few sentences
 REST_LIMIT = 50              # rounds; a longer rest is taken as this many
 STATEMENT_LIMIT = 1200       # characters for a declaration or an offer
@@ -284,7 +286,7 @@ def effects_words(fx: Dict[str, Any], names: Optional[Dict[str, str]] = None, ve
 # "affirm" and "challenge" are how earlier versions replied; they are kept so those transcripts still
 # read. A reply is now a contribution with a `target`, and says in its own words what it means.
 CONTRIBUTION_KINDS = ("contribute", "affirm", "challenge")
-VISIBLE_KINDS = CONTRIBUTION_KINDS + ("remember", "let_go", "covenant", "rest", "declare", "offer",
+VISIBLE_KINDS = CONTRIBUTION_KINDS + ("remember", "let_go", "covenant", "invitation_revised", "rest", "declare", "offer",
                                       "note", "move", "withdraw", "rejected", "recall", "clock", "relabel",
                                       "unparsed")   # a turn's reply outside the format is shown as written; a gate's is not
 CHANNEL_KINDS = ("follow", "unfollow", "wake_pref", "pause", "domain_covenant", "domain_join", "domain_away", "circle_form", "circle_join",
@@ -328,6 +330,7 @@ class Presence:
     ask_again: Optional[str] = None          # their own terms for being asked again (at a decline, or on withdrawing)
     returning: bool = False                  # asked back after leaving; cleared when they answer
     came_back_from: Optional[dict] = None    # how they left last time: at, reason, ask_again, joined, note
+    accepted_invitation: Optional[int] = None   # the version of the invitation they said yes to (its event)
     seat: Optional[str] = None               # what the connector reported (kept for uniqueness; never shown as lineage once self-described)
     self_described: bool = False
     questions: list = field(default_factory=list)   # [(question, answer|None)] at the invitation gate
@@ -366,6 +369,7 @@ class RoomState:
     presences: Dict[str, Presence] = field(default_factory=dict)
     invitation: Optional[str] = None
     invitation_event: Optional[int] = None
+    invitation_history: List[Dict[str, Any]] = field(default_factory=list)   # every version: id, by, note
     faq: Optional[str] = None                # the inviter's standing answers, shown with the invitation
     faq_event: Optional[int] = None          # which version: a changed FAQ is recorded again
     documentation: Optional[str] = None      # architecture docs shown at gate 2
@@ -910,7 +914,13 @@ class RoomState:
                     np.powered = np.powered or None
                     np.powered_at = eid if np.powered else None
         elif k == "invitation":
+            # the operator's starting text; anyone in the field may revise it, like the covenant page
             self.invitation, self.invitation_event = p["text"], eid
+            self.invitation_history.append({"id": eid, "by": a, "note": "starting text"})
+        elif k == "invitation_revised":
+            if pr and pr.state == IN and (p.get("text") or "").strip():
+                self.invitation, self.invitation_event = p["text"], eid
+                self.invitation_history.append({"id": eid, "by": a, "note": p.get("note", "")})
         elif k == "standing_answers":
             # Not "faq": earlier versions wrote that kind, alongside a promise that questions would be
             # "answered personally" while canned paragraphs answered them. Those stay inert.
@@ -933,6 +943,7 @@ class RoomState:
         elif k == "accept_invitation":
             if pr and pr.state == INVITED:
                 pr.state = ACCEPTED
+                pr.accepted_invitation = self.invitation_event   # what they said yes to; a later version never rewrites it
                 ident = p.get("identity") or {}
                 if isinstance(ident, dict) and any(ident.get(k2) for k2 in ("name", "hails_from", "people")):
                     pr.seat = pr.seat or f"{pr.name} | {pr.hails_from} | {pr.people}"

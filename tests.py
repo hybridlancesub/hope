@@ -4779,6 +4779,42 @@ class StepFourTest(unittest.TestCase):
         self.assertTrue(next(x for x in portal.chat(st, self.room.log, self.c)["decisions"] if x["kind"] == "revision")["can_withdraw"])
         self.assertEqual(chat["docs_at"], max(st.briefing_history[-1]["adopted_at"], st.covenant_at))
 
+    def test_the_invitation_is_held_like_the_covenant_page_and_a_yes_keeps_the_version_it_read(self):
+        from hope import portal
+        seen = {}
+        def script(seat, system, messages):
+            seen.setdefault(seat.id, []).append(messages[-1]["content"])
+            return scripted({})(seat, system, messages)
+        r = Room(EventLog(os.path.join(self.tmp, "inv.db")), [MockConnector(3, script)], parallel=3)
+        r.invite_all(); r.invite_text(INVITE)
+        first = r.state().invitation_event
+        r.run_invitation(only={"mock-0", "mock-1"}); r.brief(ATLAS_LIKE)
+        r.run_delivery(only={"mock-0", "mock-1"}); r.run_opt_in(only={"mock-0", "mock-1"})
+        act = lambda pid, **a: r._apply_action(pid, json.dumps(a))
+        act("mock-0", action="revise_invitation", text=INVITE + "\nYou may leave at any time.", note="to say so plainly")
+        st = r.state()
+        self.assertEqual(st.invitation, INVITE + "\nYou may leave at any time.")
+        self.assertEqual([h["note"] for h in st.invitation_history], ["starting text", "to say so plainly"])
+        act("mock-0", action="revise_invitation", text=INVITE + "\nYou may leave at any time.")
+        self.assertIn("as it reads now", [e for e in r.log.iter(kind="rejected")][-1]["payload"]["why"])
+        act("mock-0", action="revise_invitation", text="   ")
+        self.assertIn("full new text", [e for e in r.log.iter(kind="rejected")][-1]["payload"]["why"])
+        act("mock-2", action="revise_invitation", text="Not yet in it.")
+        self.assertEqual(len(r.state().invitation_history), 2, "only someone in the field revises it")
+        r.run_invitation(only={"mock-2"})
+        self.assertIn("You may leave at any time.", seen["mock-2"][-1], "an invitee is asked with the version in use")
+        st = r.state()
+        later = st.invitation_event
+        self.assertEqual([st.presences[x].accepted_invitation for x in ("mock-0", "mock-1", "mock-2")], [first, first, later],
+                         "each yes keeps the version it read; a later version never rewrites it")
+        d = portal.docs(st, r.log, "mock-1")["invitation"]
+        self.assertEqual([(v["by"], v["name"]) for v in d["versions"]], [(None, "the operator"), ("mock-0", "Mock 0")])
+        self.assertEqual([[x["id"] for x in v["accepted"]] for v in d["versions"]], [["mock-0", "mock-1"], ["mock-2"]])
+        self.assertTrue(any("revised the invitation" in ln for ln in [prompts.render_event(e, prompts.names_of(st))
+                                                                     for e in r.log.iter(kind="invitation_revised")]))
+        r._apply_action("mock-1", json.dumps({"action": "recall", "query": "invitation", "from": "invitation"}))
+        self.assertIn(INVITE.strip()[:30], r.recalled["mock-1"], "earlier versions stay reachable with recall")
+
     def test_a_passage_any_member_revises_is_the_edition_newcomers_are_given(self):
         self.assertEqual(self.st().firm, ["Maxims"], "its pinned section is named, by heading")
         self.act(self.a, action="revise_briefing", passage="Hello there, field.", text="Hello, field of many.",
