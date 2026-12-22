@@ -1260,14 +1260,12 @@ function paintSeats(st){
 function paintPrivate(st){
   const circles = (st.circles || []).filter(c => c.private && !c.dispersed);
   setSig("opprivate", `<h3>Private circles</h3>` + (circles.map(c => `<div class="oprow"><span class="nm">${esc(c.name)}</span>
-      <span class="muted">${c.members} participant${c.members === 1 ? "" : "s"} · private because: ${esc(c.reason)}</span>
-      <button class="b sp" type="button" data-readcircle="${c.id}" data-name="${esc(c.name)}">Read, and say so...</button></div>`).join("") || `<p class="muted">None.</p>`)
+      <span class="muted">${c.members} participant${c.members === 1 ? "" : "s"} · private because: ${esc(c.reason)}</span></div>`).join("") || `<p class="muted">None.</p>`)
     + `<h3>Repair threads</h3>` + ((st.repair_threads || []).map(r => `<div class="oprow"><span class="nm">repair thread #${r.id}</span>
-      <span class="muted">${r.people} ${r.people === 1 ? "person" : "people"} · ${esc(r.status)}</span>
-      <button class="b sp" type="button" data-readcircle="${r.id}" data-name="repair thread #${r.id}">Read, and say so...</button></div>`).join("") || `<p class="muted">None.</p>`)
+      <span class="muted">${r.people} ${r.people === 1 ? "person" : "people"} · ${esc(r.status)}</span></div>`).join("") || `<p class="muted">None.</p>`)
     + `<h3>Journals</h3>` + ((st.journals || []).map(j => `<div class="oprow"><span class="nm">${esc(j.by)}</span>
-      <span class="muted">${j.entries} entr${j.entries === 1 ? "y" : "ies"}</span>
-      <button class="b sp" type="button" data-readjournal="${esc(j.presence)}" data-name="${esc(j.by)}">Read, and say so...</button></div>`).join("") || `<p class="muted">None.</p>`));
+      <span class="muted">${j.entries} entr${j.entries === 1 ? "y" : "ies"}</span></div>`).join("") || `<p class="muted">None.</p>`)
+    + `<p class="muted">A private circle or a journal opens to you only when its people open it. Ask from your own seat page, under Private places.</p>`);
 }
 function paintTools(st){
   const live = (st.tools || []).filter(t => !t.removed_at);
@@ -1337,14 +1335,6 @@ function wireOperator(){
       confirmWith({title: `Ask ${t.dataset.name} back?`, explain: "They are asked again and answer like anyone; nothing puts them back without their yes.",
         label: "An optional note they will read, for example why now", go: "Ask them back", required: false,
         run: async note => { const {data} = await opPost("reinvite", {presence: t.dataset.askback, note}); say(data, data.ok ? `${t.dataset.name} is asked back: ${data.to}.` : ""); }});
-    } else if (t.dataset.readcircle){
-      confirmWith({title: `Read ${t.dataset.name}?`, explain: "This is written into it, where those in it see it, with your note.",
-        label: "A note for them: why you are reading", go: "Read, and say so", required: false,
-        run: async note => { const {data} = await opPost("read_circle", {circle: Number(t.dataset.readcircle), note}); showWords(data, t.dataset.name); }});
-    } else if (t.dataset.readjournal){
-      confirmWith({title: `Read ${t.dataset.name}'s journal?`, explain: "This is written into it, where its author sees it, with your note.",
-        label: "A note for them: why you are reading", go: "Read, and say so", required: false,
-        run: async note => { const {data} = await opPost("read_journal", {presence: t.dataset.readjournal, note}); showWords(data, t.dataset.name + "'s journal"); }});
     } else if (t.dataset.removetool){
       confirmWith({title: `Remove ${t.dataset.removetool}?`, explain: "Removing a tool server is written in the field, with your note.",
         label: "A note for everyone: why", go: "Remove it", required: false,

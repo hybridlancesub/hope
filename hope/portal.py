@@ -284,10 +284,25 @@ def _field_items(st: RoomState, log: EventLog, p, names: Dict[str, str], add) ->
             what = (f"{who} knocks on {cname}" if kind == "knock" else f"{by} asks {who} into {cname}") + note
         elif x["kind"] == "harvest":
             kind, what = "harvest", f"{by} wrote a harvest for {cname}, to go to the field once everyone in it says yes: {_line(x['text'])}"
+        elif x["kind"] == "read":
+            who = names.get(x["subject"], x["subject"])
+            kind = "read_ask"
+            what = (f"{who} asks to read {cname} without joining it, because: {_line(x['note'])}" if x.get("via") == "ask"
+                    else f"{by} would open {cname} to {who} to read{note}")
         else:
             kind, what = "privacy", f"{by} asks that {cname} become {'private' if x.get('private') else 'open'}"
         add(kind, what, x["id"], entry=x["id"], by=x["by"], ts=x.get("ts"), circle=f"c:{x['circle']}",
-            answer=_post("answer", to=x["id"], yes=True, reason=""), note="A no needs a reason; silence is never a yes.")
+            answer=_post("answer", to=x["id"], yes=True, reason=""),
+            note=("It opens on every participant's yes. No, or silence, keeps it closed; a no needs no reason. Each reading is written here."
+                  if kind == "read_ask" else "A no needs a reason; silence is never a yes."))
+    j = st.journals.get(pid) or {}
+    for ask in j.get("asks") or []:
+        if ask["by"] in (j.get("open_to") or []) or j.get("everyone") or ask["by"] not in st.presences:
+            continue
+        add("journal_ask", f"{names.get(ask['by'], ask['by'])} asks to read your journal, because: {_line(ask['reason'])}",
+            ask["id"], entry=ask["id"], by=ask["by"], ts=ask.get("ts"),
+            answer=_post("journal", open_to=[*(j.get("open_to") or []), ask["by"]]),
+            note="Only you answer. Opening it lets them read it until you close it again; saying nothing keeps it closed.")
     for c in st.live_circles():
         if pid not in c["members"]:
             continue
@@ -969,13 +984,20 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
         if not st.knows(c, pid):
             continue
         member = pid is not None and pid in c["members"]
-        if c["private"] and not member and key not in asked_in:
-            continue          # a private circle is listed for its participants, and for whoever it asks in
+        reader = ((c.get("readers") or {}).get(pid) or {}) if pid else {}
+        if c["private"] and not member and key not in asked_in and not reader.get("reads") and not reader.get("open"):
+            continue          # a private circle is listed for its participants, whoever it asks in, and whoever it was opened to
         row = {"key": key, "kind": "circle", "name": c["name"], "private": bool(c["private"]),
                "repair": bool(c.get("repair")), "member": member,
                "about": _line(c.get("purpose") or "", 300), "reason": _line(c.get("reason") or "", 300)}
         if member or not c["private"]:
             row["members"] = [names.get(m, m) for m in c["members"]]
+        if member and c["private"]:
+            row["readers"] = [{"id": x, "name": names.get(x, x), "open": r["open"], "reads": len(r["reads"]),
+                               "last": r["reads"][-1]["id"] if r["reads"] else None}
+                              for x, r in (c.get("readers") or {}).items() if r["open"] or r["reads"]]
+        if not member and c["private"]:
+            row["reader"] = {"open": bool(reader.get("open")), "upto": reader.get("upto") or 0}
         channels.append(row)
     for owner, j in sorted(st.journals.items()):
         if owner == pid or j.get("everyone") or (pid is not None and pid in (j.get("open_to") or [])):
@@ -1003,6 +1025,18 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
             "for_me": pid is not None and pid in (pl.get("to") or []), "play": pl.get("play") or None,
             "announce": bool(pl.get("announce")), "how_it_went": pl.get("how_it_went") or None,
             **_help_row(st, pl, eid, pid, names)})
+    # asks to read a private circle, openings, closings and readings: said in the circle, where its people see them
+    for kind in ("circle_read_ask", "circle_read_open", "circle_read_close", "circle_read"):
+        for ev in log.iter(kind=kind):
+            pl = ev["payload"]
+            key = f"c:{pl.get('circle')}"
+            if key not in known or not st.readable(ev, pid):
+                continue
+            who = ev["actor"] if kind in ("circle_read_ask", "circle_read") else pl.get("presence")
+            by_place.setdefault(key, []).append({
+                "id": ev["id"], "by": ev["actor"], "name": names.get(ev["actor"], ev["actor"]), "ts": ev.get("ts"),
+                "text": pl.get("reason") or pl.get("note") or "", "reply_to": None, "to": [], "ask": False, "for_me": False,
+                "readnote": kind.replace("circle_read_", "").replace("circle_read", "read"), "reader": names.get(who, who)})
     for owner, j in st.journals.items():
         key = f"j:{owner}"
         if key not in known:
@@ -1051,8 +1085,31 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
         if x["joined"]:
             people.append({k: x.get(k) for k in ("id", "name", "kind", "presence", "pause_note", "roles",
                                                  "runs_the_software", "brought_by_name", "hails_from")})
+    private_places = []
+    for c in st.live_circles():
+        if not c["private"] or c.get("repair") or not st.knows(c, pid):
+            continue
+        r = ((c.get("readers") or {}).get(pid) or {}) if pid else {}
+        asked = [x for x in st.awaiting.values() if x["circle"] == c["id"] and x["kind"] == "read" and x["subject"] == pid]
+        last = asked[-1] if asked else None
+        stand = ("member" if pid in c["members"] else "open" if r.get("open") else "asked" if last and last["status"] == "waiting"
+                 else "closed" if r.get("reads") or (last and last["status"] == "closed") else "")
+        private_places.append({"key": f"c:{c['id']}", "name": c["name"], "reason": _line(c.get("reason") or "", 300),
+                               "members": [names.get(m, m) for m in c["members"]], "stand": stand,
+                               "reads": [x["id"] for x in r.get("reads") or []],
+                               "said_yes": len(last["yes"]) if last and last["status"] == "waiting" else 0,
+                               "said_no": len(last["no"]) if last and last["status"] == "waiting" else 0})
+    journals = []
+    for owner, jj in sorted(st.journals.items()):
+        if owner == pid or owner not in st.presences or not (jj.get("entries") or jj.get("asks")):
+            continue
+        open_ = bool(jj.get("everyone")) or (pid is not None and pid in (jj.get("open_to") or []))
+        mine = [a_ for a_ in jj.get("asks") or [] if a_["by"] == pid]
+        journals.append({"key": f"j:{owner}", "owner": owner, "name": names.get(owner, owner), "open": open_,
+                         "asked": bool(mine) and not open_})
     return {"tab": "chat", "viewer": _viewer_json(st, pid, op), "upto": st.last_event, "channels": channels,
             "messages": by_place, "waiting": waiting, "memories": memories, "people": people,
+            "private_places": private_places, "journals": journals,
             "decisions": decisions, "instruments": instruments, **shelf,
             "docs_at": max([st.briefing_event or 0, st.invitation_event or 0, st.covenant_at or 0]
                            + [h.get("adopted_at") or 0 for h in st.briefing_history]
