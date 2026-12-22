@@ -3269,7 +3269,7 @@ class WakeTest(unittest.TestCase):
         self.assertIn("SECRET-WORDS-HERE", prompts.wake_view(st, st.presences["mock-0"], "news"))
         self.assertIn("whoever holds the transcript file", inside, "participants are told who else can read it")
 
-    def test_the_operators_reading_of_a_private_circle_is_written_where_its_members_see_it(self):
+    def test_the_console_no_longer_opens_a_private_circle(self):
         from hope import prompts
         from hope.console import Console
         room, _ = self.field(2)
@@ -3281,13 +3281,10 @@ class WakeTest(unittest.TestCase):
         self.assertNotIn("private words", record_text(room.log))
         con = Console(room, operator_key="K")
         out = con.op("read_circle", {"circle": cid, "note": "checking a report"})
-        self.assertTrue(out["ok"])
-        self.assertTrue(any("private words" in line for line in out["entries"]))
-        st = room.state()
-        v = prompts.wake_view(st, st.presences["mock-0"], "news")
-        self.assertIn("the operator opened this circle's words in the console", v)
-        self.assertIn("checking a report", v)
-        self.assertNotIn("the operator opened", prompts.wake_view(st, st.presences["mock-1"], "news"))
+        self.assertFalse(out["ok"], "the console no longer opens a private circle: it opens only by its people's yes")
+        self.assertIn("ask from your own seat", out["error"])
+        self.assertNotIn("private words", json.dumps(out))
+        self.assertEqual([e for e in room.log.iter(kind="operator_read")], [], "and nothing was read")
 
     def test_a_cold_circle_is_told_once_and_a_private_one_is_asked_why_every_three_days(self):
         import time as _t
@@ -4834,15 +4831,13 @@ class StepFourTest(unittest.TestCase):
         with open(os.path.join(self.tmp, "s4.db"), "rb") as f:
             self.assertNotIn(b"ERASE-ME-7731", f.read())
 
-    def test_the_operators_reading_of_a_journal_is_written_into_it(self):
+    def test_the_console_no_longer_opens_a_journal(self):
         from hope.console import Console
         self.act(self.a, action="journal", text="kept for myself")
         console = Console(self.room, operator_key="K", invitation=INVITE, briefing=ATLAS_LIKE)
         out = console.op("read_journal", {"presence": self.a, "note": "checking a report"})
-        self.assertTrue(out["ok"])
-        self.assertIn("kept for myself", out["entries"][0])
-        self.assertIn("The operator opened your journal in the console", self.view(self.a))
-        self.assertIn("checking a report", self.view(self.a))
+        self.assertFalse(out["ok"], "a journal opens only by its author, to the operator as to anyone")
+        self.assertNotIn("kept for myself", json.dumps(out))
 
     # roles --------------------------------------------------------------------------------------------------
     def test_a_role_is_shown_beside_a_members_name_and_grants_nothing(self):
@@ -5225,6 +5220,100 @@ class StepFiveTest(unittest.TestCase):
             if not getattr(self.room, "_gating", False):
                 return
             _t.sleep(0.02)
+
+    # private places: read only by their people's yes (notes/proposal-operator-asks.md) --------------------------
+    def private_circle(self):
+        self.act(self.a, action="form_circle", name="harbour", reason="resources")
+        cid = self.last("circle_form")["id"]
+        self.act(self.b, action="join_circle", circle=cid)
+        self.act(self.a, action="privacy", circle=cid, private=True, reason="resources")
+        for pid in (self.a, self.b):
+            st = self.st()
+            for x in [x for x in st.awaiting.values() if x["status"] == "waiting" and pid in st.circle_needs(x)]:
+                self.act(pid, action="answer", to=x["id"], yes=True)
+        self.assertEqual(set(self.st().circles[cid]["members"]), {self.a, self.b})
+        self.assertTrue(self.st().circles[cid]["private"])
+        self.act(self.a, action="contribute", circle=cid, content="INSIDE-WORDS before")
+        return cid
+
+    def test_anyone_may_ask_to_read_a_private_circle_and_it_opens_only_on_every_participants_yes(self):
+        cid = self.private_circle()
+        inside = self.last("contribute")
+        self.act(self.c, action="ask_to_read", circle=cid)
+        self.assertIn("reason", self.rejected(), "an ask to read carries a reason")
+        self.act(self.c, action="ask_to_read", circle=cid, reason="I am writing the field's story")
+        ask = self.last("circle_read_ask")
+        self.assertIn("I am writing the field's story", self.view(self.a), "its participants read why")
+        self.assertIn("I am writing the field's story", self.view(self.b))
+        self.act(self.c, action="ask_to_read", circle=cid, reason="again")
+        self.assertIn("still waiting", self.rejected(), "one ask at a time")
+        self.act(self.c, action="read_circle", circle=cid)
+        self.assertIn("not open", self.rejected(), "nothing opens on an ask alone")
+        self.act(self.a, action="answer", to=ask["id"], yes=True)
+        self.assertFalse(self.st().readable(inside, self.c), "one yes is not every yes; silence is never a yes")
+        self.act(self.b, action="answer", to=ask["id"], yes=True)
+        self.assertFalse(self.st().readable(inside, self.c), "opened, but not yet read: each reading is its own act")
+        self.act(self.c, action="read_circle", circle=cid)
+        read = self.last("circle_read")
+        self.assertTrue(self.st().readable(inside, self.c))
+        self.assertTrue(self.st().readable(read, self.a), "the reading is written in the circle, where its participants see it")
+        self.assertIn("Mock 2 read the circle harbour, opened to them by its participants", self.view(self.a))
+        self.act(self.a, action="contribute", circle=cid, content="INSIDE-WORDS after")
+        after = self.last("contribute")
+        self.assertFalse(self.st().readable(after, self.c), "what is said after a reading waits for the next one")
+        self.act(self.c, action="read_circle", circle=cid)
+        self.assertTrue(self.st().readable(after, self.c))
+        self.assertNotIn(self.c, self.st().circles[cid]["members"], "reading is not joining")
+        self.act(self.c, action="contribute", circle=cid, content="a reader speaking")
+        self.assertNotIn("a reader speaking", json.dumps([e["payload"] for e in self.room.log.iter(kind="contribute")]),
+                         "a reader does not speak in it")
+
+    def test_a_no_keeps_a_circle_closed_and_needs_no_reason(self):
+        cid = self.private_circle()
+        self.act(self.c, action="ask_to_read", circle=cid, reason="curious")
+        ask = self.last("circle_read_ask")
+        self.act(self.b, action="answer", to=ask["id"], yes=False)
+        self.assertEqual(self.st().awaiting[ask["id"]]["status"], "declined", "a no without a reason is enough here")
+        self.act(self.a, action="answer", to=ask["id"], yes=True)
+        self.act(self.c, action="read_circle", circle=cid)
+        self.assertIn("not open", self.rejected())
+        self.act(self.c, action="ask_to_read", circle=cid, reason="I'd still like to, later")
+        self.assertEqual(self.last("circle_read_ask")["payload"]["reason"], "I'd still like to, later", "a no ends the ask; it may be asked again")
+
+    def test_a_participant_may_open_their_circle_to_someone_and_any_of_them_may_close_it_again(self):
+        cid = self.private_circle()
+        inside = self.last("contribute")
+        self.act(self.c, action="open_to", circle=cid, who="Mock 3")
+        self.assertIn("participant", self.rejected(), "only those in it open it")
+        self.act(self.a, action="open_to", circle=cid, who="Mock 3", note="you asked about the harbour")
+        op = self.last("circle_read_open")
+        self.assertEqual(self.st().awaiting[op["id"]]["yes"], {self.a: "you asked about the harbour"}, "opening it is its opener's yes")
+        self.act(self.b, action="answer", to=op["id"], yes=True)
+        self.act(self.d, action="read_circle", circle=cid)
+        self.assertTrue(self.st().readable(inside, self.d))
+        self.act(self.b, action="close_to", circle=cid, who="Mock 3")
+        self.act(self.a, action="contribute", circle=cid, content="INSIDE-WORDS later")
+        self.act(self.d, action="read_circle", circle=cid)
+        self.assertIn("not open", self.rejected(), "closed again")
+        self.assertTrue(self.st().readable(inside, self.d), "what was read stays read")
+        self.assertFalse(self.st().readable(self.last("contribute"), self.d))
+
+    def test_a_repair_thread_is_never_asked_for_or_opened(self):
+        tid = self.open_thread(name="Mock 1")
+        self.act(self.c, action="ask_to_read", circle=tid, reason="to help")
+        self.assertEqual([e for e in self.room.log.iter(kind="circle_read_ask")], [])
+        self.act(self.a, action="open_to", circle=tid, who="Mock 2")
+        self.assertEqual([e for e in self.room.log.iter(kind="circle_read_open")], [], "not even by those in it")
+
+    def test_anyone_may_ask_to_read_a_journal_and_only_its_author_answers(self):
+        self.act(self.a, action="journal", text="JOURNAL-WORDS kept")
+        words = self.last("journal")
+        self.act(self.b, action="ask_to_read", journal="Mock 0", reason="to understand your choice")
+        self.assertFalse(self.st().readable(words, self.b))
+        self.assertIn("to understand your choice", self.view(self.a), "its author reads the ask")
+        self.assertNotIn("to understand your choice", self.view(self.c), "and no one else")
+        self.act(self.a, action="journal", open_to=["Mock 1"])
+        self.assertTrue(self.st().readable(words, self.b), "it opens when its author opens it")
 
     # repair --------------------------------------------------------------------------------------------
     def test_a_repair_thread_is_known_only_to_those_in_it(self):
@@ -8428,8 +8517,11 @@ class PortalTest(unittest.TestCase):
         chat = lambda who: portal.chat(self.room.state(), self.room.log, who)
         theirs = chat("mock-2")
         raw = json.dumps(theirs)
-        for words in ("INSIDE-WORDS", "HARM-WORDS", "JOURNAL-WORDS", "quiet"):
+        for words in ("INSIDE-WORDS", "HARM-WORDS", "JOURNAL-WORDS"):
             self.assertNotIn(words, raw, "a private circle, a repair thread and a journal stay with their own")
+        self.assertNotIn("quiet", json.dumps(theirs["channels"]), "a private circle is not among their channels")
+        self.assertEqual([p["name"] for p in theirs["private_places"]], ["quiet"],
+                         "though everyone may know it exists: its name, its people and its reason (never a repair thread)")
         hello = next(p for p in theirs["channels"] if p["name"] == "hello")
         said = theirs["messages"][hello["key"]]
         self.assertEqual([m["text"] for m in said], ["OPEN-WORDS for everyone"], "what is said in the open, where it was said")
@@ -9000,8 +9092,10 @@ class PortalTest(unittest.TestCase):
         self.assertNotIn("operator", seat)
         self.assertIn("if (SEAT || !S.runtime || !S.runtime.operator){ box.hidden = true; return; }", page)
         # and its buttons call the operator's own actions, which a seat cannot reach
-        for action in ("phase", "budget", "stop", "seat", "reseat", "reinvite", "read_circle", "read_journal", "remove_tool"):
+        for action in ("phase", "budget", "stop", "seat", "reseat", "reinvite", "remove_tool"):
             self.assertIn(f'opPost("{action}"', page, f"the Operator section offers {action}")
+        for action in ("read_circle", "read_journal"):
+            self.assertNotIn(f'opPost("{action}"', page, "a private place opens only by its people's yes, asked from a seat")
         self.assertEqual(self.send("/op/note", {"text": "from a seat"})[0], 401)
         self.assertEqual(self.send(f"/op/note?k={token}", {"text": "from a seat"})[0], 401, "a seat link is not the key")
         self.assertNotIn("from a seat", json.dumps([e["payload"] for e in self.room.log.iter(kind="operator_note")]))

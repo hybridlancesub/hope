@@ -303,7 +303,8 @@ def draft_fields(text: str) -> Dict[str, str]:
     return out
 CHANNEL_KINDS = ("follow", "unfollow", "wake_pref", "pause", "domain_covenant", "domain_join", "domain_away", "circle_form", "circle_join",
                  "circle_leave", "circle_ask", "circle_knock", "circle_answer", "circle_question", "circle_reply",
-                 "circle_privacy", "circle_covenant", "circle_quiet", "harvest")
+                 "circle_privacy", "circle_covenant", "circle_quiet", "harvest",
+                 "circle_read_ask", "circle_read_open", "circle_read_close", "circle_read", "journal_ask")
 VISIBLE_KINDS = VISIBLE_KINDS + tuple(k for k in CHANNEL_KINDS if k not in ("follow", "unfollow", "wake_pref"))
 # Tools (notes/sketch-4-tools.md). A use is two entries in the channels, like contributions: the call,
 # where it was made, and what came back, in "tools / <tool>". What came back is words from outside the field.
@@ -722,6 +723,9 @@ class RoomState:
             return False                      # the harbor's words among itself, not written to the one it concerns
         if pid in c["members"]:
             return True
+        r = (c.get("readers") or {}).get(pid)
+        if r and ev["id"] <= r["upto"]:
+            return True                       # opened to them, up to their last reading, which is written into the circle
         return any(leave is not None and ev["id"] < leave for _, leave in c["spans"].get(pid, []))
 
     def news_for(self, pid: str, since: int) -> List[Dict[str, Any]]:
@@ -905,6 +909,10 @@ class RoomState:
                     r["surrogates"].append(prop["subject"])
             elif prop["kind"] == "privacy":
                 self._set_private(c, bool(prop.get("private")), eid, prop.get("reason") or "", prop["by"], self.now_ts)
+            elif prop["kind"] == "read":
+                old = c.setdefault("readers", {}).get(prop["subject"]) or {"upto": 0, "reads": []}
+                c["readers"][prop["subject"]] = {"open": True, "opened_at": eid, "closed_at": None,
+                                                 "upto": old["upto"], "reads": old["reads"]}
 
     def _join(self, c: Dict[str, Any], pid: str, eid: int) -> None:
         if pid not in c["members"]:
@@ -1610,10 +1618,49 @@ class RoomState:
                 if p.get("yes"):
                     prop["yes"][a] = p.get("note") or ""
                     prop["no"].pop(a, None)
-                elif p.get("reason"):              # a no always has a reason
-                    prop["no"][a] = p["reason"]
+                elif p.get("reason") or prop["kind"] == "read":   # a no always has a reason, but to an ask to read it needs none
+                    prop["no"][a] = p.get("reason") or ""
                     prop["yes"].pop(a, None)
+                    if prop["kind"] == "read":
+                        prop["status"] = "declined"   # an ask to read ends on a no; it may be asked again later
                 self._settle(prop["circle"], eid)
+        elif k in ("circle_read_ask", "circle_read_open"):
+            # someone asks to read a private circle without joining it, with a reason; or a participant opens it to them
+            c = self.circles.get(p.get("circle"))
+            subject = a if k == "circle_read_ask" else p.get("presence")
+            ok = bool(pr and pr.state == IN and c and c["dispersed_at"] is None and c["private"] and not c.get("repair")
+                      and subject in self.presences and subject not in c["members"])
+            ok = ok and (a in c["members"] if k == "circle_read_open" else True)
+            if ok:
+                self.scoped[eid] = {"circle": c["id"], "also": [subject]}
+                self.awaiting[eid] = {"id": eid, "circle": c["id"], "kind": "read", "by": a, "subject": subject,
+                                      "via": "ask" if k == "circle_read_ask" else "open",
+                                      "note": p.get("reason") or p.get("note") or "", "yes": {} if k == "circle_read_ask" else {a: p.get("note") or ""},
+                                      "no": {}, "status": "waiting", "ts": ts, "agreed_at": None}
+                self._settle(c["id"], eid)
+        elif k == "circle_read_close":
+            c = self.circles.get(p.get("circle"))
+            who = p.get("presence")
+            if c and a in c["members"]:
+                self.scoped[eid] = {"circle": c["id"], "also": [who]}
+                r = c.setdefault("readers", {}).get(who)
+                if r and r["open"]:
+                    r["open"], r["closed_at"] = False, eid     # what was read stays read
+                for x in self.awaiting.values():
+                    if x["circle"] == c["id"] and x["kind"] == "read" and x["subject"] == who and x["status"] == "waiting":
+                        x["status"] = "closed"
+        elif k == "circle_read":
+            c = self.circles.get(p.get("circle"))
+            r = (c or {}).get("readers", {}).get(a)
+            if c and r and r["open"]:
+                self.scoped[eid] = {"circle": c["id"], "also": [a]}   # written into the circle, where its participants see it
+                r["upto"] = eid
+                r["reads"].append({"id": eid, "ts": ts})
+        elif k == "journal_ask":
+            j = self.journals.setdefault(p.get("journal"), _journal())
+            if p.get("journal") in self.presences:
+                self.scoped[eid] = {"journal": p["journal"], "also": [a]}
+                j.setdefault("asks", []).append({"id": eid, "by": a, "reason": p.get("reason") or "", "ts": ts})
         elif k == "circle_question":
             c = self.circles.get(p.get("circle"))
             if pr and pr.state == IN and c and p.get("text"):

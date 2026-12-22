@@ -55,7 +55,7 @@ What the operator can do here is deliberately smaller than what a terminal can d
     reinvite        ask back someone who left: a former participant is asked the entry question
                     again, someone who declined the invitation again; they answer like anyone
     budget          change what the field may spend; participants are told in time, not dollars
-    read_circle     open a private circle's words; this is written in the circle, where its participants see it
+    read_circle     refused: a private circle opens to the operator only by its people's yes, from their own seat
     reopen          open a closed field again, when its participants ask (needs words the field will read)
     stop            pause the software -- which decides nothing in the field
 
@@ -386,41 +386,14 @@ class Console:
             # Many waiting invitation questions answered at once, labelled so: a shared answer.
             return self.room.answer_many(payload.get("text") or "", payload.get("presences"))
 
-        if action == "read_journal":
-            # A journal is its author's. The operator holds the file; in the console, reading one is
-            # written into it, where its author sees it, as they were told it would be.
-            st = self.room.state()
-            if st.moved:
-                return {"ok": False, "error": "the field moved to its steward's machine; its journals are opened here no more"}
-            pid = str(payload.get("presence") or "")
-            j = st.journals.get(pid)
-            if not j or not j["entries"]:
-                return {"ok": False, "error": "no journal with entries for that participant"}
-            self.room.emit("operator", "operator_read", {"journal": pid, "note": (payload.get("note") or "").strip()[:600]})
-            from .prompts import render_event
-            names = {q: pr.name for q, pr in st.presences.items()}
-            words = [render_event(ev, names, width=None) for ev in self.room.log.iter() if ev["id"] in set(j["entries"])]
-            self._say(f"you opened {names.get(pid, pid)}'s journal; that is now written in it, where they see it")
-            return {"ok": True, "entries": words}
-
-        if action == "read_circle":
-            # The operator holds the file and could read it with other tools; in the console, reading a
-            # private circle is written into it, where its members see it, as they were told it would be.
-            st = self.room.state()
-            if st.moved:
-                return {"ok": False, "error": "the field moved to its steward's machine; its private circles are opened here no more"}
-            c = st.circles.get(_int(payload.get("circle")) or -1)
-            if not c:
-                return {"ok": False, "error": "no such circle"}
-            if not c["private"] and not any(st.scoped.get(e, {}).get("circle") == c["id"] for e in st.scoped):
-                return {"ok": False, "error": f"{c['name']!r} is open; its words are in the transcript views already"}
-            self.room.emit("operator", "operator_read", {"circle": c["id"], "note": (payload.get("note") or "").strip()[:600]})
-            from .prompts import render_event
-            names = {pid: p.name for pid, p in st.presences.items()}
-            words = [render_event(ev, names, width=None) for ev in self.room.log.iter()
-                     if st.scoped.get(ev["id"], {}).get("circle") == c["id"]]
-            self._say(f"you opened the private circle {c['name']!r}; that is now written in it, where its participants see it")
-            return {"ok": True, "circle": c["name"], "entries": [w for w in words if w]}
+        if action in ("read_journal", "read_circle"):
+            # Through hope the operator reads a private circle or a journal only once its people open it to them,
+            # as anyone does: from their own seat, asking with a reason. The file on this machine still holds every
+            # word; hope cannot stop other tools opening it, and cannot record it if they do.
+            return {"ok": False, "error": "a private circle or a journal opens to you only when its people open it: ask from "
+                                          "your own seat, with a reason (ask_to_read), and read it there once it is opened. "
+                                          "The file on your machine still holds every word; hope cannot stop other tools "
+                                          "opening it, and cannot record it if they do."}
 
         return {"ok": False, "error": f"unknown action {action!r}"}
 

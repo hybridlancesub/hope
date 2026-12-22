@@ -518,6 +518,59 @@ async function postJSON(url, body){
   finally { kick(); }
 }
 // Every act goes through the seat's own /post: an action object, or plain words in the grammar every seat shares.
+function readNote(m){   // an ask to read this private circle, an opening, a closing, or a reading, said where its people see it
+  const r = esc(m.reader || "");
+  const [tag, tip, words] = {ask: ["asks to read", "Asks to read this circle without joining it. It opens on every participant's yes", `${r} asks to read this circle, because: `],
+    open: ["opening", "Would open this circle to someone to read. It opens on every participant's yes", `Would open this circle to ${r} to read`],
+    close: ["closed again", "Closed this circle to a reader again. What they read stays read", `Closed this circle to ${r} again`],
+    read: ["read it", "Read this circle, opened to them by its participants. They saw what was said up to here", `${r} read this circle, up to here`]}[m.readnote] || ["", "", ""];
+  return pill(tag, "info", tip) + " " + words + (m.readnote === "open" && m.text ? ": " : "");
+}
+function privWaiting(){   // asks to read that wait on you: for a circle you're in, or your journal
+  return (S.data.waiting || []).filter(x => x.kind === "read_ask" || x.kind === "journal_ask").length;
+}
+async function sendRead(body, okWords){
+  const data = await act(body, okWords);
+  if (data && data.ok){ S.opForm = null; kick(); }
+  return data;
+}
+function privatePage(){
+  const d = S.data, places = d.private_places || [], journals = d.journals || [];
+  const mineIn = places.filter(p => p.stand === "member"), others = places.filter(p => p.stand !== "member");
+  const ask = (key, what, body) => opForm(key, what, "Why you'd like to read it (they read this)", "Ask", v => sendRead({...body, reason: v}, "Asked. It opens only on their yes."), {required: true});
+  const placeRow = p => {
+    const st = p.stand, fk = "ask:" + p.key;
+    const line = esc((p.members.length ? "In it: " + p.members.join(", ") : "No one in it") + (p.reason ? " · private because: " + p.reason : ""));
+    const tag = st === "open" ? pill("open to you", "good") : st === "asked" ? pill("asked", "warm") : st === "closed" ? pill("closed again", "") : "";
+    const acts = st === "open" ? `<button class="btn yes" type="button" data-readcircle="${esc(p.key)}">Read it</button>`
+      : st === "asked" ? `<span class="hint">${p.said_yes} yes${p.said_no ? ", " + p.said_no + " no" : ""} so far</span>`
+      : opBtn(fk, "Ask to read…");
+    return li({ic: "🔒", key: p.key, tag, name: esc(p.name), line, acts, below: ask(fk, `Ask to read ${esc(p.name)}`, {action: "ask_to_read", circle: p.key.slice(2)})});
+  };
+  const yours = p => {
+    const c = chanOf(p.key) || {}, readers = c.readers || [], fk = "open:" + p.key;
+    const people = (d.people || []).filter(x => !p.members.includes(x.name) && !readers.some(r => r.open && r.id === x.id));
+    const line = esc(readers.length ? "Open to read for " + readers.map(r => r.name + (r.open ? "" : " (closed again)")).join(", ") : "Read only by those in it");
+    return li({ic: "🔒", key: p.key, name: `<a href="#${esc(p.key)}" data-go="${esc(p.key)}">${esc(p.name)}</a>`, line,
+      acts: people.length ? opBtn(fk, "Open to someone…") : "",
+      below: opForm(fk, `Open ${esc(p.name)} to`, "", "Ask the others", v => sendRead({action: "open_to", circle: p.key.slice(2), who: v}, "Asked. It opens on every participant's yes."),
+                    {kind: "pick", options: people.map(x => [x.id, x.name])})});
+  };
+  const journalRow = j => {
+    const fk = "askj:" + j.owner;
+    return li({ic: "📓", key: j.key, tag: j.open ? pill("open to you", "good") : j.asked ? pill("asked", "warm") : "", name: esc(j.name) + "'s journal",
+      line: j.open ? "Opened to you by its author" : "Only its author answers",
+      acts: j.open ? `<button class="btn yes" type="button" data-go="${esc(j.key)}">Read it</button>` : j.asked ? "" : opBtn(fk, "Ask to read…"),
+      below: ask(fk, `Ask to read ${esc(j.name)}'s journal`, {action: "ask_to_read", journal: j.owner})});
+  };
+  const waiting = (d.waiting || []).filter(x => x.kind === "read_ask" || x.kind === "journal_ask");
+  return `<div class="intro"><div class="big">🗝️</div><h2>Private places</h2><p>Everyone may know a private circle exists, who is in it and why. Its words open to someone else only on every participant's yes; a journal, only on its author's. Each reading is written where they see it.</p></div><div class="page">`
+    + (waiting.length ? `<h3>Asking you</h3>` + waiting.map(askCard).join("") : "")
+    + (mineIn.length ? `<h3>Circles you're in</h3>` + list(mineIn.map(yours)) : "")
+    + `<h3>Other private circles</h3>` + (list(others.map(placeRow)) || `<p class="none">None.</p>`)
+    + `<h3>Journals</h3>` + (list(journals.map(journalRow)) || `<p class="none">None with anything in them.</p>`)
+    + (isOp() ? `<p class="none">ℹ️ The record on your machine still holds every word. hope can't stop other tools opening that file, and can't record it if they do.</p>` : "") + `</div>`;
+}
 async function act(body, okWords){
   const {data} = await postJSON(BASE + "post", {...body, channel: body.channel || (/^[dc]:/.test(S.here) ? S.here : undefined)});
   if (data.private) toast(data.private);
@@ -606,7 +659,7 @@ function who(idOrName, label){
 }
 const whoList = names => names.map(n => who(n)).join(", ");
 const PAGES = {map: ["🗺️", "Map"], activity: ["🔔", "Activity"], story: ["📖", "The story so far"], skills: ["🧩", "Skills"], tools: ["🛠️", "Tools"], threads: ["🧵", "Threads"], memories: ["💭", "Memories"], covenant: ["🤝", "Covenant page"],
-  decisions: ["📜", "Everything decided"], holding: ["📌", "What we all hold"], atlas: ["🌍", "The Atlas"], invitation: ["✉️", "Invitation"], hope: ["📐", "How hope works"]};
+  decisions: ["📜", "Everything decided"], holding: ["📌", "What we all hold"], atlas: ["🌍", "The Atlas"], invitation: ["✉️", "Invitation"], hope: ["📐", "How hope works"], private: ["🗝️", "Private places"]};
 const STATE_TIP = {quiet: "Quiet: people are in it, and nothing was written in the last day", resting: "Resting: no one is in it now. It is not closed: anyone may join"};
 function tipOf(p){
   if (p.kind === "root") return "The commons: the field's root, open to everyone in it";
@@ -1303,7 +1356,7 @@ function paintSide(){
     return row(p, {label, kids: ks.length, folded, waits}) + (ks.length ? `<div class="kids${folded ? " folded" : ""}">${ks.map(k => tree(k, p)).join("")}</div>` : "");
   };
   const threadsNew = myThreads().some(t => t.fresh);
-  const top = [page("map"), page("activity", acts), page("story"), page("threads", 0, threadsNew), mine ? row({...mine, name: "Your journal"}) : "", page("memories")];
+  const top = [page("map"), page("activity", acts), page("story"), page("threads", 0, threadsNew), mine ? row({...mine, name: "Your journal"}) : "", page("memories"), page("private", privWaiting())];
   const decRows = (d.decisions || []).filter(isOpen).map(x => {
     const fresh = x.can_answer && !x.answers.some(a => a.id === me().id) && !S.lastRead["dec:" + x.id];
     return `<button class="item ${S.here === "dec:" + x.id ? "on" : ""} ${fresh ? "unread" : ""}" type="button" data-go="dec:${x.id}"><span class="ico" data-tip="${esc(x.kind === "question" ? "A question under an instrument" : "A declaration")}">⚖️</span><span class="label">${esc(decTitle(x))}</span><span class="sub">${fresh ? "new" : x.held ? "held" : "open"}</span></button>`; });
@@ -1353,7 +1406,7 @@ function msgRow(m, prev, opts = {}){
     ${quote}
     <div class="gutter">${grouped ? `<span class="time-sm">${esc(when(m.ts).replace(/^.* at /, ""))}</span>` : avatar(m.by, m.name, false, null, true)}</div>
     <div>${grouped ? "" : `<div class="head"><button class="name" type="button" data-person="${esc(m.by)}">${esc(m.name)}</button>${author.kind === "model" ? '<span class="tag" data-tip="A language model, taking part as a participant">model</span>' : ""}${author.runs_the_software ? '<span class="tag" data-tip="Runs the software this field is held on, and takes part as anyone does">runs the field</span>' : ""}<span class="time">${esc(when(m.ts))}</span></div>`}
-      ${m.docrev ? docRevCard(m) : m.offer ? offerCard(m) : m.decision && decOf(m.decision) ? decisionCard(decOf(m.decision)) : `<div class="words">${to}${m.stance ? stanceTag(m.stance, isOpen(decOf(m.reply_to) || {status: "open"})) + " " : ""}${m.how_it_went ? pill("how it went", "debut", `How using the skill ${m.how_it_went} went, said by someone who used it`) + " " : ""}${helpTags(m)}${m.debutnote ? pill(m.debutnote === "settled" ? "debut settled" : "debut opened again", "debut", m.debutnote === "settled" ? `Said the debut of ${m.skill} has settled` : `Opened the debut of ${m.skill} again, after a change large enough to make it new`) + " " : ""}${m.title ? `<b>${esc(m.title)}</b> · ` : ""}${linkify(m.text)}</div>${helpActs(m)}`}${thread}${card}</div>
+      ${m.docrev ? docRevCard(m) : m.offer ? offerCard(m) : m.decision && decOf(m.decision) ? decisionCard(decOf(m.decision)) : `<div class="words">${to}${m.stance ? stanceTag(m.stance, isOpen(decOf(m.reply_to) || {status: "open"})) + " " : ""}${m.how_it_went ? pill("how it went", "debut", `How using the skill ${m.how_it_went} went, said by someone who used it`) + " " : ""}${helpTags(m)}${m.readnote ? readNote(m) : ""}${m.debutnote ? pill(m.debutnote === "settled" ? "debut settled" : "debut opened again", "debut", m.debutnote === "settled" ? `Said the debut of ${m.skill} has settled` : `Opened the debut of ${m.skill} again, after a change large enough to make it new`) + " " : ""}${m.title ? `<b>${esc(m.title)}</b> · ` : ""}${linkify(m.text)}</div>${helpActs(m)}`}${thread}${card}</div>
     ${opts.noTools ? "" : `<div class="tools"><button type="button" data-thread="${m.id}">💬 Reply in thread</button><button type="button" data-remember="${m.id}" data-tip="Ask the field to keep these words">💭 Remember</button><button type="button" data-copy="${m.id}" data-tip="Copy its #id, to cite it">#${m.id}</button></div>`}
   </div>`;
 }
@@ -1366,7 +1419,7 @@ function intro(p){
   if (p.draft) body = "This domain starts with the first thing said in it. Anyone in the field will be able to read and speak here.";
   if (k === "circle"){
     body = (p.repair ? "A repair thread: known only to those in it, and whoever it asks in. " : p.private ? "A private circle: only its members read what is said here. " : "An open circle: anyone may join. ")
-      + (p.about ? "Its purpose: " + p.about + " " : "") + (p.private && p.reason ? "Why it is private: " + p.reason + " " : "")
+      + (p.about ? "Its purpose: " + p.about + " " : "") + (p.private && p.reason ? "Why it is private: " + p.reason + (/[.!?…]$/.test(p.reason.trim()) ? " " : ". ") : "")
       ;
   }
   let inIt = k === "circle" && p.members ? " In it: " + whoList(p.members) + "." : "";
@@ -1379,13 +1432,26 @@ function intro(p){
     action = `<div class="act"><button class="btn go" type="button" data-${p.me_in ? "awaydom" : "joindom"}="${esc(p.name)}">${p.me_in ? "Step away" : "Join this domain"}</button></div>`;
   }
   if (k === "circle" && !p.member && !p.private) action = `<div class="act"><button class="btn go" type="button" data-join="${esc(p.name)}">Join this circle</button></div>`;
+  if (k === "circle" && p.private && !p.repair && p.member){
+    const rs = p.readers || [];
+    if (rs.length) inIt += " Open to read for " + rs.map(r => esc(r.name) + (r.open ? "" : " (closed again)")).join(", ") + ".";
+    action = `<div class="act">${rs.filter(r => r.open).map(r => `<button class="btn" type="button" data-closeto="${esc(p.key)}" data-who="${esc(r.id)}">Close to ${esc(r.name)}</button>`).join("")}<button class="btn" type="button" data-go="private">Open to someone…</button></div>`;
+  }
+  if (k === "circle" && p.private && !p.member && p.reader){
+    body += p.reader.open ? " It is opened to you to read. Each reading is written here, where those in it see it." : " It was closed to you again. What you read stays read.";
+    if (p.reader.open) action = `<div class="act"><button class="btn yes" type="button" data-readcircle="${esc(p.key)}">${p.reader.upto ? "Read what's new" : "Read it"}</button></div>`;
+  }
   return `<div class="intro"><div class="big">${big}</div><h2>${esc(head)}</h2><p>${esc(body.trim())}${inIt}</p>${action}</div>`;
 }
 
 function askCard(x){
   const t = (x.answer || {}).template || {};
   let buttons = "";
-  if (t.action === "answer" || ["steward", "host", "travel"].includes(t.action))
+  if (x.kind === "read_ask")
+    buttons = `<button class="btn yes" type="button" data-yes="${x.entry}">Yes, open it</button><button class="btn" type="button" data-readno="${x.entry}">No</button>`;
+  else if (x.kind === "journal_ask")
+    buttons = `<button class="btn yes" type="button" data-openjournal="${x.entry}">Open my journal to them</button>`;
+  else if (t.action === "answer" || ["steward", "host", "travel"].includes(t.action))
     buttons = `<button class="btn yes" type="button" data-yes="${x.entry}">Yes</button><button class="btn" type="button" data-no="${x.entry}">No…</button>`;
   else if (t.action === "respond" && decOf(x.entry))
     buttons = openBtn("dec:" + x.entry, "Read it and say where you stand", true);
@@ -1438,6 +1504,9 @@ function paintMain(keepScroll){
     const list = myThreads();
     html = `<div class="intro"><div class="big">🧵</div><h2>Threads</h2>${list.length ? "" : "<p>No threads yet.</p>"}</div>`
       + list.map(t => `<div class="tgroup"><div class="where">${esc(titleOf(chanOf(t.k)))}</div>${msgRow(t.m, null, {noTools: true, noAsk: true})}</div>`).join("");
+  } else if (key === "private"){
+    title = "🗝️ Private places"; topic = "Private circles and journals, and who they are opened to";
+    html = privatePage();
   } else if (key === "memories"){
     title = "💭 Memories"; topic = "Words someone asked the field to keep. Shared with everyone; only a memory's author can let it go.";
     html = `<div class="intro"><div class="big">💭</div><h2>Memories the field holds</h2><p>Hover any message and choose 💭 Remember to keep it, or write one below.</p></div>`
@@ -1638,6 +1707,7 @@ function paintRight(){
       + k(pill("new version", "info"), "Someone revised the invitation or the covenant page; every earlier version is kept")
       + k("💬", "Feedback", "On hope itself, from wherever you are: it starts or joins an effort in #how hope works, and joining it lets you follow the change.")
       + k("📐", "How hope works", "DESIGN, GUIDE and README from the copy of hope this field runs. Read only: suggest a change, and it is made with the code.")
+      + k("🗝️", "Private places", "Private circles and journals. Anyone may ask to read one, with a reason. A circle opens on every participant's yes, a journal on its author's; each reading is written where they see it.")
       + `<div class="mgroup">Skills and tools</div>`
       + k(pill("debut", "debut"), "In its debut: in use, and expected to change", "A skill's or a built tool's first use opens it; someone in its effort says when it has settled. How many used it is shown, never who.")
       + k(pill("how it went", "debut"), "Someone who used a skill or tool says how it went, in its domain")
@@ -1713,7 +1783,7 @@ function opSection(page){
 function opForm(key, q, ph, yes, send, o = {}){
   OPF[key] = {send, required: !!o.required, kind: o.kind || "text"};
   if (S.opForm !== key) return "";
-  return `<div class="li-confirm opform"><span class="q">${q}</span>${o.kind === "none" ? "<span></span>" : `<input id="opin" placeholder="${esc(ph)}"${o.kind === "number" ? ' inputmode="decimal"' : ""} maxlength="1000"${o.value != null ? ` value="${esc(o.value)}"` : ""}>`}<span class="li-acts"><button class="btn ${o.warn ? "opwarn" : "yes"}" type="button" data-opsend="${esc(key)}">${yes}</button><button class="btn" type="button" data-opcancel="1">Cancel</button></span></div>`;
+  return `<div class="li-confirm opform"><span class="q">${q}</span>${o.kind === "none" ? "<span></span>" : o.kind === "pick" ? `<select id="opin">${o.options.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("")}</select>` : `<input id="opin" placeholder="${esc(ph)}"${o.kind === "number" ? ' inputmode="decimal"' : ""} maxlength="1000"${o.value != null ? ` value="${esc(o.value)}"` : ""}>`}<span class="li-acts"><button class="btn ${o.warn ? "opwarn" : "yes"}" type="button" data-opsend="${esc(key)}">${yes}</button><button class="btn" type="button" data-opcancel="1">Cancel</button></span></div>`;
 }
 const opBtn = (key, label, primary) => `<button class="btn${primary ? " yes" : ""}" type="button" data-opform="${esc(key)}" aria-expanded="${S.opForm === key}">${label}</button>`;
 const ago = ts => { if (!ts) return ""; const m = Math.max(0, (Date.now() / 1000 - ts) / 60); return m < 1 ? "just now" : m < 60 ? Math.round(m) + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; };
@@ -2030,7 +2100,7 @@ function circleForm(){
 document.addEventListener("click", e => {
   if (S.hopeLit != null && !e.target.closest("[data-hopesec]")){ S.hopeLit = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
   if (S.litSection != null && !e.target.closest("[data-sec]")){ S.litSection = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
-  const t = e.target.closest("[data-offerhelp],[data-helpmet],[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],[data-hopesec],[data-hopedoc],[data-hopesuggest],[data-debut],[data-tdedit],[data-copyof],#tdsave,#cpsend,[data-audit],[data-retire],[data-domtab],[data-opendom],#debutsend,#retiresend,#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#onmapbtn,#fbbtn,#fbsend,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend,[data-opform],[data-opsend],[data-opcancel],[data-opphase],[data-opfilter],[data-opcheck],[data-copylink],[data-oplinkdone]");
+  const t = e.target.closest("[data-readno],[data-openjournal],[data-readcircle],[data-closeto],[data-offerhelp],[data-helpmet],[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],[data-hopesec],[data-hopedoc],[data-hopesuggest],[data-debut],[data-tdedit],[data-copyof],#tdsave,#cpsend,[data-audit],[data-retire],[data-domtab],[data-opendom],#debutsend,#retiresend,#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#onmapbtn,#fbbtn,#fbsend,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend,[data-opform],[data-opsend],[data-opcancel],[data-opphase],[data-opfilter],[data-opcheck],[data-copylink],[data-oplinkdone]");
   if (!e.target.closest(".menu") && !e.target.closest("#fieldbtn,#doorbtn,[data-add='circle']")) closeMenus();
   if (!e.target.closest(".composer")) $("pop").hidden = true;
   if (!t) return;
@@ -2102,6 +2172,11 @@ document.addEventListener("click", e => {
   if (ds.object) return answerObject(ds.object);
   if (ds.textanswer) return answerText(ds.textanswer);
   if (ds.join) return act({action: "join_circle", circle: ds.join}, "You joined the circle.");
+  if (ds.readcircle) return sendRead({action: "read_circle", circle: ds.readcircle.slice(2)}, "Read. It is written in the circle.")
+    .then(r => { if (r && r.ok){ S.here = ds.readcircle; paintAll(); } });
+  if (ds.readno){ const x = waitingItem(+ds.readno); return x && act({...x.answer.template, yes: false, reason: ""}, "Answered: no. It stays closed."); }
+  if (ds.openjournal){ const x = waitingItem(+ds.openjournal); return x && act(x.answer.template, "Your journal is open to them until you close it."); }
+  if (ds.closeto) return sendRead({action: "close_to", circle: ds.closeto.slice(2), who: ds.who}, "Closed again. What was read stays read.");
   if (ds.joindom) return act({action: "join_domain", domain: ds.joindom}, "You are in " + ds.joindom + ". You follow it now.");
   if (ds.awaydom) return act({action: "step_away", domain: ds.awaydom}, "You stepped away from " + ds.awaydom + ".");
   if (ds.letgo) return act({action: "let_go", memory: +ds.letgo}, "Let go.");
@@ -2303,7 +2378,7 @@ async function loop(){
         $("door").hidden = true; $("app").hidden = false;
         // the stream waits only while words are being written inside it (the covenant, a card's answer) or a menu is open: the main
         // box and a thread's box sit outside it and keep their words when it is redrawn, so new words, your own too, show at once
-        const typing = document.activeElement && document.activeElement.id === "covtext" || document.querySelector("#stream .card input, #decreason, #stream .revform, #stream .opform, .menu");
+        const typing = document.activeElement && document.activeElement.id === "covtext" || document.querySelector("#stream .card input, #decreason, #stream .revform, .menu") || S.opForm && document.querySelector("#stream .opform");
         if (first || !typing) paintAll(!first); else { paintSide(); paintMe(); paintRight(); }
         opRefresh();
         setOffline(false);
