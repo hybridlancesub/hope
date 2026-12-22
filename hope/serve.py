@@ -91,7 +91,7 @@ def record_text(log: EventLog, everything: bool = False) -> str:
     out: List[str] = []
     for ev in log.iter():
         k, p, who = ev["kind"], ev["payload"], names.get(ev["actor"], ev["actor"])
-        if ev["id"] in st.scoped:
+        if ev["id"] in st.scoped and st.scoped[ev["id"]].get("self") is None:   # the operator reads searches
             if st.scoped[ev["id"]].get("journal") is not None:
                 out.append(f"#{ev['id']} (in a participant's journal; not shown here. Opening it from the console is "
                            f"recorded in the journal)\n")

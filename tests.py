@@ -871,6 +871,26 @@ class RoomTest(unittest.TestCase):
         self.assertIn("The rest, told:", v)
         self.assertIn("2 contributions in this stretch", v)
 
+    def test_a_plain_account_tells_no_one_what_they_may_not_read(self):
+        from hope.narrator import MechanicalNarrator
+        room = Room(EventLog(os.path.join(self.tmp, "plain-private.db")), [MockConnector(3, scripted({}))],
+                    alert_fn=self.alerts.append, parallel=3, narrator=MechanicalNarrator())
+        self.open(room)
+        room.person_view("mock-0")                      # mock-0 has looked; what follows is new to them
+        self.act(room, "mock-1", action="form_circle", name="harbour", private=True, reason="a question of our own")
+        cid = [e for e in room.log.iter(kind="circle_form")][-1]["id"]
+        self.act(room, "mock-1", action="contribute", circle=cid, content="PRIVATE-WORDS among us")
+        self.act(room, "mock-2", action="contribute", content="OPEN-WORDS for everyone")
+        v = room.person_view("mock-0")
+        self.assertIn("The rest, told:", v)
+        self.assertIn("OPEN-WORDS", v)
+        self.assertNotIn("PRIVATE-WORDS", v, "a person's plain account holds only what they may read")
+        telling = room.tell()
+        self.assertIsNotNone(telling)
+        self.assertIn("OPEN-WORDS", telling["payload"]["story"])
+        self.assertNotIn("PRIVATE-WORDS", telling["payload"]["story"],
+                         "the software's telling to the field holds only what everyone may read")
+
     # tellings -------------------------------------------------------------------------------------
     def test_a_telling_says_which_earlier_entry_a_reply_answers(self):
         from hope.narrator import MechanicalNarrator
@@ -4699,6 +4719,44 @@ class StepFiveTest(unittest.TestCase):
         answer = self.last("contribute")
         for pid in (self.a, self.b):
             self.assertTrue(self.st().readable(answer, pid), "and their answer is read by everyone in the thread")
+
+    def test_recall_never_shows_what_the_reader_may_not_read(self):
+        def recall(pid, query):
+            self.act(pid, action="recall", query=query, **{"from": "transcript"})
+            return self.room.recalled[pid]
+        self.act(self.a, action="form_circle", name="harbour", private=True, reason="a question of our own")
+        cid = self.last("circle_form")["id"]
+        self.act(self.a, action="contribute", circle=cid, content="CIRCLE-WORDS kept among us.")
+        circle = self.last("contribute")["id"]
+        self.act(self.a, action="journal", text="JOURNAL-WORDS for myself.")
+        journal = self.last("journal")["id"]
+        thread = self.open_thread(ask=["Mock 1"])
+        self.yes(self.b)
+        self.act(self.a, action="repair", thread=thread, name="Mock 3")
+        self.yes(self.d)
+        account = [e for e in self.room.log.iter(kind="contribute") if "HARM-WORDS" in e["payload"].get("content", "")][0]["id"]
+        for eid, words in ((circle, "CIRCLE-WORDS"), (journal, "JOURNAL-WORDS"), (account, "HARM-WORDS")):
+            told = recall(self.d, f"#{eid}")
+            self.assertNotIn(words, told, f"recalling #{eid} by its number")
+            self.assertIn(f"There is no entry #{eid} that you may read", told, "said without saying where it was written")
+            self.assertNotIn(words, recall(self.d, words.lower()), "and searching the transcript does not find it")
+        self.assertIn("CIRCLE-WORDS", recall(self.a, f"#{circle}"), "its own participants still recall it")
+        self.assertIn("JOURNAL-WORDS", recall(self.a, f"#{journal}"), "as a journal's author recalls their own")
+        self.assertIn("HARM-WORDS", recall(self.b, f"#{account}"), "and those brought in to hear a repair, its words")
+
+    def test_a_search_is_shown_to_its_asker_and_only_them(self):
+        self.act(self.a, action="form_circle", name="harbour", private=True, reason="a word of our own")
+        cid = self.last("circle_form")["id"]
+        self.act(self.a, action="contribute", circle=cid, content="our word is zephyrine")
+        self.act(self.a, action="recall", query="zephyrine", **{"from": "transcript"})
+        search = self.last("recall")
+        self.assertTrue(self.st().readable(search, self.a), "the one who searched sees their own search")
+        for pid in (self.b, self.c, self.d):
+            self.assertFalse(self.st().readable(search, pid), "a search can carry a private circle's word")
+            out = self.room.post(pid, {"action": "read", "entry": search["id"]})
+            self.assertNotIn("zephyrine", json.dumps(out))
+            self.assertIn(f"there is no entry #{search['id']} that you may read", out["error"],
+                          "refused without saying where it was written")
 
     def test_through_a_surrogate_the_harmed_persons_own_words_never_reach_the_one_it_concerns(self):
         cid = self.open_thread(surrogate="Mock 4")
