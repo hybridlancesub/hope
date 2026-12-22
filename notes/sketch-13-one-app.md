@@ -560,8 +560,8 @@ circles, journals and repair threads together, which only that word names.
 - While a thread is open, its message is marked in the channel; closing the panel clears it.
 - 🧵 Threads, under Activity: the threads you started, replied in or follow, newest unread
   first, each opening in place. It reads bold while one has replies you haven't seen.
-The seat page (hope/static/chat.html) still shows a reply both in its thread and in the
-channel; it should follow this once the author says build.
+The seat page (hope/static/chat.html) follows this since phase 1 of the integration
+(2026-12-22), except "Also send to #hello", which needs the engine to mark such a reply.
 
 ### Tension, not disagreement (decided)
 
@@ -781,3 +781,19 @@ The search at the top was only drawn; it now works. As Slack and Discord have it
   the side panel, grouped, newest message first, 20 to a group. A message opens at its entry. A circle's own skills
   are not searched until it shares them. Nothing is recorded.
 - **Find a participant** (top of Participants) narrows the list by name or role.
+
+
+## Integration into hope (from 2026-12-22)
+
+The author said build. The mockup comes into hope's real seat page (hope/static/chat.html) in
+phases, one pull request each, each checked in a browser against a practice field:
+  1. The frame (built): the sidebar's emojis and sections; domains nested under their parents with
+     fold arrows and grey guides; Jump to (Ctrl+K); threads as Slack and Discord keep them, with a
+     🧵 Threads page; a name opens a profile (status, how they take part, who invited them, roles,
+     the domains and circles they are in) with Ask…; tooltips on marks and icons; the 🗝️ Key;
+     search grouped into messages, domains and circles, and participants; one thin scrollbar.
+     Not yet: a custom status, and a profile card beside the name (the panel does it for now).
+  2. Decisions. 3. The documents (the Atlas, Invitation, Covenant). 4. The story so far, skills
+     and tools. 5. The map, drawn per reader. 6. The operator's section, and retiring the older
+     pages. 7. Later, each its own decision: muting and watching, status, secrets and git, the
+     Working tab's steps, stable domain ids.
