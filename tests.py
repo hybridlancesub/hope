@@ -7988,7 +7988,9 @@ class PagesParseTest(unittest.TestCase):
         pages = sorted(glob.glob(os.path.join(here, "*.html")))
         self.assertTrue(pages)
         for f in pages:
-            for js in re.findall(r"<script(?![^>]*src)[^>]*>(.*?)</script>", open(f, encoding="utf-8").read(), re.S):
+            with open(f, encoding="utf-8") as fh:
+                page = fh.read()
+            for js in re.findall(r"<script(?![^>]*src)[^>]*>(.*?)</script>", page, re.S):
                 r = subprocess.run(["node", "--check", "-"], input=js, capture_output=True, text=True, encoding="utf-8")
                 self.assertEqual(r.returncode, 0, f"{os.path.basename(f)}: {r.stderr[:400]}")
 
