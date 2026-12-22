@@ -77,6 +77,7 @@ PARTICIPANT_ACTIONS = {"contribute", "remember", "let_go", "covenant", "revise_i
                        "knock", "answer", "ask_circle", "reply_circle", "privacy", "harvest", "quiet_for",
                        # tools and skills (notes/sketch-4-tools.md)
                        "use_tool", "read", "offer_tool", "flag_tool", "unflag_tool", "remove_tool", "skill",
+                       "settled", "debut", "how_it_went",   # a skill's debut (notes/sketch-18-building-together.md)
                        # step 4 (notes/sketch-5-small-pieces.md)
                        "journal", "role", "tell", "tag", "untag", "revise_briefing", "withdraw_declaration",
                        "withdraw_revision", "steward", "host", "travel",
@@ -1943,6 +1944,31 @@ class Room:
                 return "you have no flag there; only its author withdraws a flag"
             for f in mine:
                 self.emit(pid, "tool_unflag", {"flag": f["id"]})
+        elif a in ("settled", "debut", "how_it_went"):
+            if act.get("tool") not in (None, ""):
+                return "a tool's debut is not recorded yet; for now this is for skills, as \"skill\""
+            sk = st.skills.get(_skill_name(act.get("skill", act.get("name"))) or "")
+            if not sk or not sk.get("text"):
+                return f"there is no skill {str(act.get('skill') or '')[:80]!r}; your view lists the field's skills"
+            if a == "how_it_went":
+                text = _clean(act.get("text", act.get("content")), CONTRIBUTION_LIMIT)
+                if not text:
+                    return "say how it went, as \"text\""
+                if pid not in (sk.get("users") or []):
+                    return f"only someone who used {sk['name']} says how it went; read it with {{\"action\":\"read\",\"skill\":\"{sk['name']}\"}} to use it"
+                self.emit(pid, "contribute", {"domain": sk["effort"], "content": text, "how_it_went": sk["name"]})
+                return None
+            if not st.in_effort(pid, sk):
+                return (f"only someone in its effort, #{sk['effort']}, says this: whoever wrote a version of it, "
+                        f"joined it, or wrote there")
+            d = sk.get("debut")
+            if a == "settled" and (not d or d.get("settled")):
+                return f"{sk['name']} is not in its debut" + ("" if d else ": its debut begins with its first use")
+            if a == "debut" and d and not d.get("settled"):
+                return f"{sk['name']} is in its debut already"
+            self.emit(pid, "skill_settled" if a == "settled" else "skill_debut",
+                      {"name": sk["name"], "note": _clean(act.get("note"), 300), "domain": sk["effort"]})
+            return None
         elif a == "skill":
             name = _skill_name(act.get("name"))
             if not name:
@@ -3112,7 +3138,7 @@ def _versions(versions: List[dict], names: Dict[str, str], query: str, limit: in
 
 CHANNEL_ACTIONS = {"chat", "follow", "unfollow", "join_domain", "step_away", "pause", "wake", "form_circle", "join_circle", "leave_circle", "ask",
                    "knock", "answer", "ask_circle", "reply_circle", "privacy", "harvest", "quiet_for"}
-TOOL_ACTIONS = {"use_tool", "read", "offer_tool", "flag_tool", "unflag_tool", "remove_tool", "skill"}
+TOOL_ACTIONS = {"use_tool", "read", "offer_tool", "flag_tool", "unflag_tool", "remove_tool", "skill", "settled", "debut", "how_it_went"}
 STEP4_ACTIONS = {"journal", "role", "tell", "tag", "untag", "revise_briefing", "withdraw_declaration",
                  "withdraw_revision", "repair", "announce", "invite", "answer_question",
                  "instrument", "raise", "respond", "withdraw_question", "steward", "host", "travel"}

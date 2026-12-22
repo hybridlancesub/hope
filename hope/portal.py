@@ -38,6 +38,7 @@ for it. Nothing in an inbox holds anyone up: a request waits, and no, not now, o
 """
 from __future__ import annotations
 
+import re
 import time
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
@@ -707,9 +708,19 @@ def _shelf(st: RoomState, log: EventLog, pid: Optional[str], names: Dict[str, st
     for sk in sorted(st.skills.values(), key=lambda s: s["name"]):
         if not sk.get("text"):
             continue                          # retired: its versions stay in the transcript
+        d = sk.get("debut") or None
         skills.append({"name": sk["name"], "description": sk.get("description") or "", "by": sk.get("by"),
                        "by_name": names.get(sk.get("by"), "the operator"), "authors": [names.get(a, a) for a in sk.get("authors") or []],
-                       "versions": len(sk.get("revisions") or []), "ts": sk.get("ts")})
+                       "versions": len(sk.get("revisions") or []), "ts": sk.get("ts"),
+                       "effort": "d:" + labels.path(sk.get("effort") or ""), "effort_name": sk.get("effort") or "",
+                       # how many have used it, never who; whether you did, for "Say how it went"
+                       "uses": sk.get("uses") or 0, "used_by_me": pid in (sk.get("users") or []), "last_use_ts": sk.get("last_use_ts"),
+                       "in_effort": pid is not None and st.in_effort(pid, sk),
+                       "debut": None if not d else {"open": not d.get("settled"), "since_ts": d.get("since_ts"), "uses": d.get("uses") or 0,
+                                                    "revisions": d.get("revisions") or 0, "again": bool(d.get("again")),
+                                                    "settled": None if not d.get("settled") else
+                                                    {"by": d["settled"]["by"], "name": names.get(d["settled"]["by"], d["settled"]["by"]),
+                                                     "note": d["settled"].get("note") or "", "ts": d["settled"].get("ts")}}})
     used: Dict[str, set] = {}
     for eid, ev in st.contributions.items():
         if ev["kind"] == "tool_call" and st.readable(ev, pid):
@@ -725,7 +736,48 @@ def _shelf(st: RoomState, log: EventLog, pid: Optional[str], names: Dict[str, st
                       "sends_to": s.get("sends_to") or "", "price": s.get("price") or 0.0, "description": s.get("description") or "",
                       "tools": [str(t.get("tool") or "").split(".", 1)[-1] for t in s.get("tools") or []],
                       "flags": flags, "uses": s.get("uses") or 0, "domains": sorted(used.get(s["server"], ())), "ts": s.get("ts")})
-    return {"tellings": tellings[-TELLINGS_KEEP:], "skills": skills, "tools": tools}
+    # a debut settled, or opened again, is said in the skill's own domain
+    for kind in ("skill_settled", "skill_debut"):
+        for ev in log.iter(kind=kind):
+            sk = st.skills.get(ev["payload"].get("name"))
+            key = "d:" + labels.path((sk or {}).get("effort") or "")
+            if sk and key in known and ev["actor"] in st.presences:
+                by_place.setdefault(key, []).append({"id": ev["id"], "by": ev["actor"], "name": names.get(ev["actor"], ev["actor"]),
+                                                     "ts": ev.get("ts"), "text": ev["payload"].get("note") or "", "reply_to": None,
+                                                     "to": [], "ask": False, "for_me": False,
+                                                     "debutnote": "settled" if kind == "skill_settled" else "again", "skill": sk["name"]})
+    return {"tellings": tellings[-TELLINGS_KEEP:], "skills": skills, "tools": tools,
+            "skills_audit": _skills_audit(st, names, skills)}
+
+
+AUDIT_UNUSED_DAYS = 14
+_STOP = set("a an and are as at be by for from in into is it its of on or that the this to was what when with you your "
+            "their them they our we us how use used".split())
+
+
+def _skills_audit(st: RoomState, names: Dict[str, str], skills: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Tending the shelf (sketch 18): a starting list worked out from the record, with no model reading anything.
+    What each skill costs every view to carry, skills whose descriptions share most of their words, and skills
+    not used in a while. It decides nothing; the conversation does."""
+    cost = {}
+    for line in prompts.skills_block(st, names)[1:]:
+        m = line.strip()
+        if m.startswith("- "):
+            cost[m[2:].split(" (", 1)[0]] = len(line)
+    words = {s["name"]: {w for w in re.findall(r"[a-z]{3,}", (s["description"] + " " + s["name"].replace("-", " ")).lower())
+                         if w not in _STOP} for s in skills}
+    overlaps = []
+    xs = [s["name"] for s in skills]
+    for i, a in enumerate(xs):
+        for b in xs[i + 1:]:
+            u = words[a] | words[b]
+            share = len(words[a] & words[b]) / len(u) if u else 0.0
+            if share >= 0.4:
+                overlaps.append({"a": a, "b": b, "share": round(share, 2)})
+    now = time.time()
+    unused = [s["name"] for s in skills if (now - (s["last_use_ts"] or s["ts"] or now)) > AUDIT_UNUSED_DAYS * 86400]
+    return {"cost": cost, "overlaps": overlaps, "unused": unused, "unused_days": AUDIT_UNUSED_DAYS,
+            "carried": sum(cost.values())}
 
 
 def _decisions(st: RoomState, log: EventLog, pid: Optional[str], names: Dict[str, str], known: set,
@@ -859,7 +911,7 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
             "text": pl.get("content") or "", "title": pl.get("title") or None, "reply_to": pl.get("target"),
             "to": [names.get(x, x) for x in (pl.get("to") or [])], "ask": bool(pl.get("ask")) and bool(pl.get("to")),
             "for_me": pid is not None and pid in (pl.get("to") or []), "play": pl.get("play") or None,
-            "announce": bool(pl.get("announce"))})
+            "announce": bool(pl.get("announce")), "how_it_went": pl.get("how_it_went") or None})
     for owner, j in st.journals.items():
         key = f"j:{owner}"
         if key not in known:
