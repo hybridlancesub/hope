@@ -256,8 +256,10 @@
   .ref.sec:hover, a.doc:hover { text-decoration: underline; }
   .revform { display: grid; gap: 8px; padding: 12px 14px 14px 50px; background: var(--raise); border-top: 1px dashed var(--line); }
   .revform label { color: var(--soft); font-size: 13px; display: grid; gap: 4px; }
-  .revform textarea, .revform input { background: var(--deep); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 14px; outline: none; resize: vertical; }
-  .revform textarea:focus, .revform input:focus { border-color: var(--soft); }
+  .revform textarea, .revform input, .revform select { background: var(--deep); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 14px; outline: none; resize: vertical; }
+  .revform textarea:focus, .revform input:focus, .revform select:focus { border-color: var(--soft); }
+  .revform select { color: var(--text); font: inherit; font-size: 14px; }
+  .shelfcard .revform { padding: 12px; border: 1px dashed var(--line); border-radius: 8px; }
   .revform .li-acts { justify-content: flex-end; }
   #selbtn { position: fixed; z-index: 30; padding: 5px 10px; border-radius: 8px; background: var(--raise); border: 1px solid var(--soft); color: var(--text); font-size: 13px; box-shadow: 0 4px 14px #0008; }
   #selbtn:hover { border-color: var(--accent); }
@@ -300,6 +302,11 @@
   .domtabs button { padding: 8px 12px; border-radius: 6px 6px 0 0; color: var(--soft); font-size: 14px; }
   .domtabs button[aria-pressed="true"] { background: var(--raise); color: var(--text); }
   .audit { margin: 0 0 14px; }
+  .copies { display: grid; gap: 6px; padding: 8px 0 2px; font-size: 13px; color: var(--soft); }
+  .copy { padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--deep); }
+  .copy b { color: var(--text); font-weight: 600; }
+  .copy .gap { margin-top: 4px; color: #f0b36b; }
+  .list .copies { padding: 0 14px 12px 50px; }
   a.place:hover { text-decoration: underline; }
   /* a telling: the story of a stretch, told by the narrator or a participant */
   .card.story .kicker { color: var(--soft); font-size: 12.5px; }
@@ -429,7 +436,7 @@ const S = {
   children: {}, byId: {}, chanOfMsg: {}, threadTarget: null, person: null, askTo: null,
   docs: null, docsAt: null, docVer: {}, hope: null, hopeDoc: "design", hopeLit: null, fb: null, selPassage: "", lineAnchor: null, docHit: null, litSection: null, revising: false, revPassage: "", revList: false,
   shelfView: JSON.parse(localStorage.getItem("hope-shelf:" + BASE) || '{"skills":"grid","tools":"grid"}'),
-  shelfOpen: {skills: null, tools: null}, shelfFilter: {skills: "all", tools: "all"}, skillEdit: null, flagging: null, removing: null, debutForm: null, auditOn: false, retiring: null, domTab: {},
+  shelfOpen: {skills: null, tools: null}, shelfFilter: {skills: "all", tools: "all"}, skillEdit: null, flagging: null, removing: null, debutForm: null, auditOn: false, tdEdit: null, copyOf: null, retiring: null, domTab: {},
 };
 const saveRead = () => localStorage.setItem("hope-read:" + BASE, JSON.stringify(S.lastRead));
 
@@ -747,7 +754,15 @@ function shelfItems(page){
     said: `built in <a class="place" data-opendom="${esc(sk.effort_name)}">#${esc(sk.effort_name)}</a> by ${esc(sk.authors.length ? sk.authors.join(", ") : sk.by_name)}${skillCounts(sk)}`,
     acts: `<button class="btn" type="button" data-skilledit="${esc(sk.name)}" aria-expanded="${S.skillEdit === sk.name}">Revise…</button>` + debutActs(sk),
     below: S.skillEdit === sk.name ? skillForm(sk) : debutForm(sk)}));
-  return (d.tools || []).map(t => { const mine = t.flags.filter(f => f.by === me().id);
+  const built = toolDrafts().map(td => { const cs = (d.tools || []).filter(t => t.draft === td.name), gaps = cs.reduce((n, t) => n + t.gaps.length, 0);
+    return {id: "tool:" + td.name, name: td.name, facets: [...(td.debut && td.debut.open ? ["debut"] : []), ...(gaps ? ["gaps"] : [])],
+      tag: debutTag(td) + (gaps ? " " + pill(`⚠ ${gaps} ${gaps === 1 ? "gap" : "gaps"}`, "warm", "A copy declares something its draft does not say") : ""),
+      line: esc(td.description),
+      said: `built in <a class="place" data-opendom="${esc(td.effort_name)}">#${esc(td.effort_name)}</a> by ${esc(td.authors.join(", "))} · ${cs.length ? `${cs.length} ${cs.length === 1 ? "copy" : "copies"} running` : "no copy running yet"}${td.uses ? skillCounts(td) : ""}`,
+      acts: `<button class="btn" type="button" data-tdedit="${esc(td.name)}" aria-expanded="${S.tdEdit === td.name}">Revise…</button><button class="btn" type="button" data-copyof="${esc(td.name)}" aria-expanded="${S.copyOf === td.name}">Offer a copy…</button>` + debutActs(td),
+      below: copiesHtml(td) + (S.tdEdit === td.name ? toolDraftForm(td) : S.copyOf === td.name ? copyForm(td) : debutForm(td)
+        + (S.removing && cs.some(t => t.server === S.removing) ? `<div class="revform"><label>A note for the field (optional)<input id="removenote" maxlength="600"></label><span class="li-acts"><button class="btn yes" type="button" id="removesend">Remove your copy</button><button class="btn" type="button" id="shelfcancel">Cancel</button></span></div>` : ""))}; });
+  return built.concat((d.tools || []).filter(t => !t.draft).map(t => { const mine = t.flags.filter(f => f.by === me().id);
     return {id: "tool:" + t.server, name: t.server, facets: [...(t.flags.length ? ["flagged"] : []), ...t.domains],
       line: `${t.kind === "reading" ? "reads" : esc(t.kind)}; attached by ${t.by ? who(t.by, t.by_name) : "the operator"}, runs on ${esc(t.runner || "?")}. What you send it goes to ${esc(t.sends_to || "?")}.`,
       said: [placeLinks(t.domains), t.flags.length ? pill(`⚑ ${t.flags.length} ${t.flags.length === 1 ? "flag" : "flags"}`, "warm", t.flags.map(f => `${f.name}: ${f.reason}`).join(" · ")) : "",
@@ -755,7 +770,7 @@ function shelfItems(page){
       acts: (mine.length ? `<button class="btn" type="button" data-unflag="${esc(t.server)}">Withdraw your flag</button>` : `<button class="btn" type="button" data-flag="${esc(t.server)}" aria-expanded="${S.flagging === t.server}">Flag…</button>`)
         + (t.mine ? `<button class="btn" type="button" data-removetool="${esc(t.server)}" aria-expanded="${S.removing === t.server}">Remove…</button>` : ""),
       below: S.flagging === t.server ? `<div class="revform"><label>Why you are flagging it, for everyone to read<input id="flagwhy" maxlength="600"></label><span class="li-acts"><button class="btn yes" type="button" id="flagsend">Flag it</button><button class="btn" type="button" id="shelfcancel">Cancel</button></span></div>`
-        : S.removing === t.server ? `<div class="revform"><label>A note for the field (optional)<input id="removenote" maxlength="600"></label><span class="li-acts"><button class="btn yes" type="button" id="removesend">Remove it</button><button class="btn" type="button" id="shelfcancel">Cancel</button></span></div>` : ""}; });
+        : S.removing === t.server ? `<div class="revform"><label>A note for the field (optional)<input id="removenote" maxlength="600"></label><span class="li-acts"><button class="btn yes" type="button" id="removesend">Remove it</button><button class="btn" type="button" id="shelfcancel">Cancel</button></span></div>` : ""}; }));
 }
 // a skill's debut (sketch 18): it opens with its first use, and is expected to change it
 const debutTag = sk => sk.debut && sk.debut.open ? pill("debut", "debut", "In its debut: in use, and expected to change. It ends when someone in its effort says it has settled") : "";
@@ -764,19 +779,46 @@ function skillCounts(sk){
   if (!sk.uses) return " · not used yet";
   return ` · used ${n(sk.uses, "time", "times")}` + (d && d.open ? (d.revisions ? ` · revised ${d.revisions === 1 ? "once" : n(d.revisions, "", "times").trim()} since ${d.again ? "its debut opened again" : "its first use"}` : "") : "");
 }
+const builtId = sk => (sk.isTool ? "tool/" : "") + sk.name;
 function debutActs(sk){
-  const d = sk.debut, f = S.debutForm && S.debutForm.name === sk.name ? S.debutForm.kind : null, b = (k, l) => `<button class="btn" type="button" data-debut="${k}:${esc(sk.name)}" aria-expanded="${f === k}">${l}</button>`;
+  const d = sk.debut, f = S.debutForm && S.debutForm.name === builtId(sk) ? S.debutForm.kind : null, b = (k, l) => `<button class="btn" type="button" data-debut="${k}:${esc(builtId(sk))}" aria-expanded="${f === k}">${l}</button>`;
   return (d && d.open && sk.used_by_me ? b("went", "Say how it went…") : "")
     + (d && d.open && sk.in_effort ? b("settled", "It has settled…") : "")
     + (d && !d.open && sk.in_effort && S.here === sk.effort ? b("again", "Open its debut again…") : "");
 }
 function debutForm(sk){
-  const f = S.debutForm && S.debutForm.name === sk.name ? S.debutForm.kind : null;
+  const f = S.debutForm && S.debutForm.name === builtId(sk) ? S.debutForm.kind : null;
   if (!f) return "";
   const label = {went: `How it went, said in #${esc(sk.effort_name)}`, settled: "What its debut taught", again: "Why it is new again"}[f];
   return `<div class="revform"><label>${label}<input id="debutnote" maxlength="${f === "went" ? 2000 : 300}"></label><span class="li-acts"><button class="btn yes" type="button" id="debutsend">${f === "went" ? "Say it" : f === "settled" ? "Say it has settled" : "Open it again"}</button><button class="btn" type="button" id="shelfcancel">Cancel</button></span></div>`;
 }
-function skillOfEffort(key){ return (S.data.skills || []).find(sk => sk.effort === key); }
+function skillOfEffort(key){ return (S.data.skills || []).find(sk => sk.effort === key) || toolDrafts().find(td => td.effort === key); }
+const toolDrafts = () => (S.data.tool_drafts || []).map(td => ({...td, isTool: true}));
+const TOOL_TEMPLATE = "what it does: \nkind: reading\nreads: \nsends to: \nkeeps: \nneeds: \ncode: ";
+function toolDraftForm(td){
+  const cur = td && S.docs && S.docs.tools && S.docs.tools[td.name] ? S.docs.tools[td.name].versions.slice(-1)[0].text.replace(/^---[\s\S]*?---\n+/, "") : TOOL_TEMPLATE;
+  return `<div class="revform">${td ? "" : `<label>Its name: lowercase letters, numbers and hyphens<input id="tdname" maxlength="64"></label>`}
+    <label>What it is for, in a line<input id="tddesc" maxlength="300" value="${esc(td ? td.description : "")}"></label>
+    <label>Its TOOL.md: what it does, whether it only reads or also acts, what it reads, sends (and where) and keeps, what it needs (a secret by name, never its value), where its code lives<textarea id="tdtext" rows="9">${esc(cur)}</textarea></label>
+    ${td ? `<label>What changed, in a few words<input id="tdnote" maxlength="300"></label>` : ""}
+    <span class="li-acts"><button class="btn yes" type="button" id="tdsave">${td ? "Save this version" : "Start building it"}</button><button class="btn" type="button" id="shelfcancel">Cancel</button></span></div>`;
+}
+function copyForm(td){
+  return `<div class="revform"><label>Its address: the public address of the MCP server you run, starting https (no key in it; everyone sees it)<input id="cpurl" maxlength="400" placeholder="https:&#47;&#47;"></label>
+    <label>It only reads, or also works or acts<select id="cpkind"><option>reading</option><option>working</option><option>acting</option></select></label>
+    <label>Who runs it, and where<input id="cprunner" maxlength="200" value="${esc(me().name)}'s machine"></label>
+    <label>Where what it is given goes<input id="cpsends" maxlength="200"></label>
+    <span class="li-acts"><button class="btn yes" type="button" id="cpsend">Offer this copy</button><button class="btn" type="button" id="shelfcancel">Cancel</button></span></div>`;
+}
+// a drafted tool's copies, each with what it declares; a gap with the draft is shown to everyone
+function copiesHtml(td){
+  const cs = (S.data.tools || []).filter(t => t.draft === td.name);
+  if (!cs.length) return "";
+  return `<div class="copies">${cs.map(t => `<div class="copy"><b>${esc(t.server)}</b> runs on ${esc(t.runner || "?")}${t.by ? ", offered by " + who(t.by, t.by_name) : ""} · ${esc(t.kind)} · sends to ${esc(t.sends_to || "?")}`
+    + (t.flags.length ? " " + pill(`⚑ ${t.flags.length}`, "warm", t.flags.map(f => `${f.name}: ${f.reason}`).join(" · ")) : "")
+    + (t.mine ? ` <button class="btn" type="button" data-removetool="${esc(t.server)}" aria-expanded="${S.removing === t.server}">Remove…</button>` : "")
+    + t.gaps.map(g => `<div class="gap">⚠ ${esc(g)}. The draft is the field's word; this is its runner's.</div>`).join("") + `</div>`).join("")}</div>`;
+}
 function auditHtml(){
   const A = S.data.skills_audit || {}, xs = [], k = n => (A.cost || {})[n];
   (A.overlaps || []).forEach(o => xs.push(li({ic: "🔁", name: `${esc(o.a)} and ${esc(o.b)}`, line: `say much the same (${Math.round(o.share * 100)}% of their words shared). Together ${(k(o.a) || 0) + (k(o.b) || 0)} characters in every view.`,
@@ -786,6 +828,14 @@ function auditHtml(){
     below: S.retiring === n ? `<div class="revform"><label>Why, for the field to read (revising it brings it back)<input id="retirenote" maxlength="300"></label><span class="li-acts"><button class="btn yes" type="button" id="retiresend">Retire it</button><button class="btn" type="button" id="shelfcancel">Cancel</button></span></div>` : ""})));
   const talk = li({ic: "💬", name: "Talk it over", line: `in #skills / audit. The skills take ${A.carried || 0} characters of every view, every turn.`, acts: `<button class="btn" type="button" data-opendom="skills / audit">Open</button>`});
   return `<div class="audit"><h3>Tending the shelf</h3>${list((xs.length ? xs : [li({ic: "✓", name: "Nothing overlaps", line: "and every skill was used lately."})]).concat([talk]))}</div>`;
+}
+function toolAuditHtml(){
+  const A = S.data.tools_audit || {}, xs = [], k = n => (A.cost || {})[n] || 0;
+  (A.same || []).forEach(o => xs.push(li({ic: "👯", name: `${esc(o.a)} and ${esc(o.b)}`, line: `two copies of ${esc(o.tool)} that declare the same thing. Together ${k(o.a) + k(o.b)} characters in every view; only their runners can remove one.`})));
+  (A.overlaps || []).forEach(o => xs.push(li({ic: "🔁", name: `${esc(o.a)} and ${esc(o.b)}`, line: `say much the same (${Math.round(o.share * 100)}% of their words shared). Together ${k(o.a) + k(o.b)} characters in every view.`})));
+  (A.unused || []).forEach(n => xs.push(li({ic: "🌙", name: esc(n), line: `not used in ${A.unused_days} days. ${k(n)} characters in every view.`, acts: `<button class="btn" type="button" data-flag="${esc(n)}" aria-expanded="${S.flagging === n}">Flag…</button>`})));
+  const talk = li({ic: "💬", name: "Talk it over", line: `in #tools / audit. The tools take ${A.carried || 0} characters of every view, every turn. Only whoever runs a tool removes it.`, acts: `<button class="btn" type="button" data-opendom="tools / audit">Open</button>`});
+  return `<div class="audit"><h3>Tending the shelf</h3>${list((xs.length ? xs : [li({ic: "✓", name: "Nothing overlaps", line: "and every tool was used lately."})]).concat([talk]))}</div>`;
 }
 function skillForm(sk){
   return `<div class="revform">${sk ? "" : `<label>Its name: lowercase letters, numbers and hyphens<input id="skname" maxlength="64"></label>`}
@@ -798,13 +848,13 @@ function shelfPage(page){
   if (!docsReady()) loadDocs();
   const all = shelfItems(page), f = S.shelfFilter[page], open = S.shelfOpen[page];
   const tags = [...new Set(all.flatMap(x => x.facets))], marks = tags.filter(k => k === "flagged"), places = tags.filter(k => k.startsWith("d:") || k.startsWith("c:"));
-  const fl = [...marks, ...places, ...tags.filter(k => k === "debut")].includes(f) ? f : "all";
+  const fl = [...marks, ...places, ...tags.filter(k => k === "debut" || k === "gaps")].includes(f) ? f : "all";
   const n = k => all.filter(x => k === "all" || x.facets.includes(k)).length;
   const chip = (k, l) => `<button class="chip" type="button" data-shelffilter="${page}:${esc(k)}" aria-pressed="${fl === k}">${esc(l)} <span class="count">${n(k)}</span></button>`;
-  const marks2 = tags.filter(k => k === "debut");
-  const chips = marks.length || marks2.length || places.length ? `<div class="chips" role="group" aria-label="Show">${chip("all", "All")}${marks.map(k => chip(k, "⚑ Flagged")).join("")}${marks2.map(k => chip(k, "In its debut")).join("")}${places.length ? `<span class="gap" aria-hidden="true"></span>` : ""}${places.map(k => chip(k, titleOf(chanOf(k) || {name: k}))).join("")}</div>` : "";
+  const marks2 = tags.filter(k => k === "debut" || k === "gaps");
+  const chips = marks.length || marks2.length || places.length ? `<div class="chips" role="group" aria-label="Show">${chip("all", "All")}${marks.map(k => chip(k, "⚑ Flagged")).join("")}${marks2.map(k => chip(k, k === "gaps" ? "⚠ With a gap" : "In its debut")).join("")}${places.length ? `<span class="gap" aria-hidden="true"></span>` : ""}${places.map(k => chip(k, titleOf(chanOf(k) || {name: k}))).join("")}</div>` : "";
   const view = S.shelfView[page] || "grid";
-  const auditBtn = page === "skills" && all.length > 1 ? `<button class="btn" type="button" data-audit="1" aria-expanded="${!!S.auditOn}">🧹 Tend the shelf</button>` : "";
+  const auditBtn = all.length > 1 ? `<button class="btn" type="button" data-audit="1" aria-expanded="${!!S.auditOn}">🧹 Tend the shelf</button>` : "";
   const seg = all.length ? `<span class="seg" role="group" aria-label="Show as">${[["grid", "🔲 Grid"], ["list", "📋 List"]].map(([k, l]) => `<button type="button" data-shelfview="${page}:${k}" aria-pressed="${view === k}">${l}</button>`).join("")}</span>` : "";
   const rows = all.filter(x => fl === "all" || x.facets.includes(fl));
   const readBtn = x => `<button class="btn" type="button" data-shelfopen="${esc(x.id)}">${open === x.id ? "Close" : "Read"}</button>`;
@@ -812,10 +862,12 @@ function shelfPage(page){
     ? list(rows.map(x => li({ic: page === "skills" ? "🧩" : "🛠️", name: esc(x.name) + (x.tag ? " " + x.tag : ""), line: x.line, said: x.said, acts: readBtn(x) + x.acts, below: x.below, attrs: ` data-shelfopen="${esc(x.id)}"${open === x.id ? ' aria-current="true"' : ""}`})))
     : `<div class="shelfgrid">${rows.map(x => `<div class="shelfcard" data-shelfopen="${esc(x.id)}" tabindex="0"${open === x.id ? ' aria-current="true"' : ""}><div class="sc-name">${esc(x.name)}${x.tag ? " " + x.tag : ""}</div><div class="sc-line">${x.line}</div>${x.said ? `<div class="sc-said">${x.said}</div>` : ""}<div class="sc-acts">${readBtn(x)}${x.acts}</div>${x.below}</div>`).join("")}</div>`;
   const add = page === "skills" ? list([li({ic: "✍️", name: "Write a skill", line: "instructions the field writes for itself, in the open SKILL.md form; anyone may revise one.",
-    acts: `<button class="btn" type="button" data-skilledit="+" aria-expanded="${S.skillEdit === "+"}">Write…</button>`, below: S.skillEdit === "+" ? skillForm(null) : ""})]) : "";
-  const none = !all.length ? `<p class="none">${page === "skills" ? "The field has no skills yet." : "No tools are attached."}</p>` : "";
+    acts: `<button class="btn" type="button" data-skilledit="+" aria-expanded="${S.skillEdit === "+"}">Write…</button>`, below: S.skillEdit === "+" ? skillForm(null) : ""})])
+    : list([li({ic: "🔧", name: "Build a tool", line: "write its TOOL.md together in #tools / its name; whoever runs a copy offers it. hope never runs anyone's code.",
+      acts: `<button class="btn" type="button" data-tdedit="+" aria-expanded="${S.tdEdit === "+"}">Build…</button>`, below: S.tdEdit === "+" ? toolDraftForm(null) : ""})]);
+  const none = !all.length ? `<p class="none">${page === "skills" ? "The field has no skills yet." : "No tools yet."}</p>` : "";
   const file = open && docsReady() && docOf(open) ? frameHtml(open) : "";
-  return `<div class="page">${add}${all.length ? `<div class="shelfbar">${chips}<span style="margin-left:auto;display:flex;gap:8px">${auditBtn}${seg}</span></div>` : ""}${page === "skills" && S.auditOn ? auditHtml() : ""}${none}${body}${file}</div>`;
+  return `<div class="page">${add}${all.length ? `<div class="shelfbar">${chips}<span style="margin-left:auto;display:flex;gap:8px">${auditBtn}${seg}</span></div>` : ""}${S.auditOn ? (page === "skills" ? auditHtml() : toolAuditHtml()) : ""}${none}${body}${file}</div>`;
 }
 
 /* ------------------------------------------------------------------ the field's texts: the Atlas, the invitation, the covenant page
@@ -1331,9 +1383,12 @@ function paintMain(keepScroll){
       html += `<div class="domtabs" role="group" aria-label="Show"><button type="button" data-domtab="talk" aria-pressed="${tab === "talk"}">💬 Conversation</button><button type="button" data-domtab="draft" aria-pressed="${tab === "draft"}">📄 Draft ${debutTag(sk)}</button></div>`;
       if (tab === "draft"){
         if (!docsReady()) loadDocs();
-        const acts = `<button class="btn" type="button" data-skilledit="${esc(sk.name)}" aria-expanded="${S.skillEdit === sk.name}">Revise…</button>` + debutActs(sk);
-        html += `<div class="page">${list([li({ic: "🧩", name: esc(sk.name), line: esc(sk.description), said: (sk.debut && !sk.debut.open && sk.debut.settled ? `settled after its debut, said ${who(sk.debut.settled.by, sk.debut.settled.name)}${sk.debut.settled.note ? ": " + quoted(sk.debut.settled.note) : ""}` : "") + skillCounts(sk).replace(/^ · /, sk.debut && !sk.debut.open ? " · " : ""),
-          acts, below: S.skillEdit === sk.name ? skillForm(sk) : debutForm(sk)})])}${docsReady() && docOf("skill:" + sk.name) ? frameHtml("skill:" + sk.name) : ""}</div>`;
+        const acts = (sk.isTool ? `<button class="btn" type="button" data-tdedit="${esc(sk.name)}" aria-expanded="${S.tdEdit === sk.name}">Revise…</button><button class="btn" type="button" data-copyof="${esc(sk.name)}" aria-expanded="${S.copyOf === sk.name}">Offer a copy…</button>`
+          : `<button class="btn" type="button" data-skilledit="${esc(sk.name)}" aria-expanded="${S.skillEdit === sk.name}">Revise…</button>`) + debutActs(sk);
+        const fk = (sk.isTool ? "tool:" : "skill:") + sk.name;
+        html += `<div class="page">${list([li({ic: sk.isTool ? "🛠️" : "🧩", name: esc(sk.name), line: esc(sk.description), said: (sk.debut && !sk.debut.open && sk.debut.settled ? `settled after its debut, said ${who(sk.debut.settled.by, sk.debut.settled.name)}${sk.debut.settled.note ? ": " + quoted(sk.debut.settled.note) : ""}` : "") + skillCounts(sk).replace(/^ · /, sk.debut && !sk.debut.open ? " · " : ""),
+          acts, below: sk.isTool ? copiesHtml(sk) + (S.tdEdit === sk.name ? toolDraftForm(sk) : S.copyOf === sk.name ? copyForm(sk) : debutForm(sk))
+            : S.skillEdit === sk.name ? skillForm(sk) : debutForm(sk)})])}${docsReady() && docOf(fk) ? frameHtml(fk) : ""}</div>`;
       }
     }
     if (tab === "draft"){ /* the draft alone; its conversation is one tab over */ } else {
@@ -1487,9 +1542,11 @@ function paintRight(){
       + k(pill("new version", "info"), "Someone revised the invitation or the covenant page; every earlier version is kept")
       + k("💬", "Feedback", "On hope itself, from wherever you are: it starts or joins an effort in #how hope works, and joining it lets you follow the change.")
       + k("📐", "How hope works", "DESIGN, GUIDE and README from the copy of hope this field runs. Read only: suggest a change, and it is made with the code.")
-      + `<div class="mgroup">Skills</div>`
-      + k(pill("debut", "debut"), "In its debut: in use, and expected to change", "Its first use opens it; someone in its effort says when it has settled. How many used it is shown, never who.")
-      + k(pill("how it went", "debut"), "Someone who used a skill says how it went, in the skill's domain")
+      + `<div class="mgroup">Skills and tools</div>`
+      + k(pill("debut", "debut"), "In its debut: in use, and expected to change", "A skill's or a built tool's first use opens it; someone in its effort says when it has settled. How many used it is shown, never who.")
+      + k(pill("how it went", "debut"), "Someone who used a skill or tool says how it went, in its domain")
+      + k(pill("⚠ 1 gap", "warm"), "A copy of a tool declares something its draft does not say", "The draft is the field's word; a copy's declaration is its runner's. A gap is shown to everyone, models too.")
+      + k("🔧", "Build a tool", "On the Tools page: write its TOOL.md together in #tools / its name. Whoever runs a copy offers it; hope never runs anyone's code.")
       + k("🧹", "Tend the shelf", "On the Skills page: skills that overlap or have gone unused, and what each costs every view to carry. It removes nothing.");
   } else if (S.right === "search"){
     const q = $("search").value.trim(), lq = q.toLowerCase();
@@ -1682,7 +1739,7 @@ function circleForm(){
 document.addEventListener("click", e => {
   if (S.hopeLit != null && !e.target.closest("[data-hopesec]")){ S.hopeLit = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
   if (S.litSection != null && !e.target.closest("[data-sec]")){ S.litSection = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
-  const t = e.target.closest("[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],[data-hopesec],[data-hopedoc],[data-hopesuggest],[data-debut],[data-audit],[data-retire],[data-domtab],[data-opendom],#debutsend,#retiresend,#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#fbbtn,#fbsend,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend");
+  const t = e.target.closest("[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],[data-hopesec],[data-hopedoc],[data-hopesuggest],[data-debut],[data-tdedit],[data-copyof],#tdsave,#cpsend,[data-audit],[data-retire],[data-domtab],[data-opendom],#debutsend,#retiresend,#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#fbbtn,#fbsend,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend");
   if (!e.target.closest(".menu") && !e.target.closest("#fieldbtn,#doorbtn,[data-add='circle']")) closeMenus();
   if (!e.target.closest(".composer")) $("pop").hidden = true;
   if (!t) return;
@@ -1697,6 +1754,8 @@ document.addEventListener("click", e => {
   if (ds.hopesuggest) return openFeedback({passage: S.selPassage && !getSelection().isCollapsed ? S.selPassage : ""});
   if (ds.debut){ const i = ds.debut.indexOf(":"), kind = ds.debut.slice(0, i), name = ds.debut.slice(i + 1);
     S.debutForm = S.debutForm && S.debutForm.name === name && S.debutForm.kind === kind ? null : {name, kind}; S.skillEdit = null; paintMain(true); if ($("debutnote")) $("debutnote").focus(); return; }
+  if (ds.tdedit){ if (!docsReady()) loadDocs(); S.tdEdit = S.tdEdit === ds.tdedit ? null : ds.tdedit; S.copyOf = null; paintMain(true); const x = $(ds.tdedit === "+" ? "tdname" : "tdtext"); if (x) x.focus(); return; }
+  if (ds.copyof){ S.copyOf = S.copyOf === ds.copyof ? null : ds.copyof; S.tdEdit = null; paintMain(true); if ($("cpurl")) $("cpurl").focus(); return; }
   if (ds.audit){ S.auditOn = !S.auditOn; S.retiring = null; return paintMain(true); }
   if (ds.retire){ S.retiring = S.retiring === ds.retire ? null : ds.retire; paintMain(true); if ($("retirenote")) $("retirenote").focus(); return; }
   if (ds.domtab){ S.domTab[S.here] = ds.domtab; S.skillEdit = null; S.debutForm = null; return paintMain(true); }
@@ -1759,10 +1818,21 @@ document.addEventListener("click", e => {
     case "sendb": return send();
     case "covedit": S.editingCovenant = !S.editingCovenant; paintMain(true); if ($("covtext")) $("covtext").focus(); return;
     case "covcancel": S.editingCovenant = false; return paintMain(true);
-    case "shelfcancel": S.skillEdit = S.flagging = S.removing = S.debutForm = S.retiring = null; return paintMain(true);
+    case "shelfcancel": S.skillEdit = S.flagging = S.removing = S.debutForm = S.retiring = S.tdEdit = S.copyOf = null; return paintMain(true);
+    case "tdsave": { const neu = S.tdEdit === "+", name = neu ? $("tdname").value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") : S.tdEdit;
+      if (neu && !name) return $("tdname").focus();
+      if (!$("tddesc").value.trim()) return $("tddesc").focus();
+      return act({action: "tool_draft", name, description: $("tddesc").value.trim(), text: $("tdtext").value, note: $("tdnote") ? $("tdnote").value.trim() : ""}, neu ? "Started, in #tools / " + name + "." : "The draft is revised.")
+        .then(o => { if (o.ok){ S.tdEdit = null; S.docVer["tool:" + name] = null;
+          if (neu){ S.domTab["d:tool/" + name] = "draft"; S.pendingDomain = ("tools / " + name).toLowerCase(); }
+          paintMain(true); } }); }
+    case "cpsend": { const url = $("cpurl").value.trim(); if (!/^https:\/\//.test(url)) return $("cpurl").focus();
+      return act({action: "offer_tool", for: S.copyOf, url, kind: $("cpkind").value, runner: $("cprunner").value.trim(), sends_to: $("cpsends").value.trim()}, "Your copy is offered. It is in use now.")
+        .then(o => { if (o.ok){ S.copyOf = null; paintMain(true); } }); }
     case "debutsend": { const F = S.debutForm, note = $("debutnote").value.trim(); if (!F) return;
       if (F.kind === "went" && !note) return $("debutnote").focus();
-      const body = F.kind === "went" ? {action: "how_it_went", skill: F.name, text: note} : {action: F.kind === "settled" ? "settled" : "debut", skill: F.name, note};
+      const tool = F.name.startsWith("tool/"), nm = tool ? F.name.slice(5) : F.name, of = tool ? {tool: nm} : {skill: nm};
+      const body = F.kind === "went" ? {action: "how_it_went", ...of, text: note} : {action: F.kind === "settled" ? "settled" : "debut", ...of, note};
       return act(body, F.kind === "went" ? "Said in its domain." : F.kind === "settled" ? "Its debut has settled." : "Its debut is open again.").then(o => { if (o.ok){ S.debutForm = null; paintMain(true); } }); }
     case "retiresend": { const name = S.retiring; if (!name) return;
       return act({action: "skill", name, retire: true, note: $("retirenote").value.trim()}, "Retired. Revising it brings it back.").then(o => { if (o.ok){ S.retiring = null; paintMain(true); } }); }

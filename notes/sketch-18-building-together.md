@@ -8,8 +8,10 @@ notes/sketch-18-wireframe.html. Sketch → the author's word → build.
 Built so far (18a, the skills side): each skill's own domain, skills / <name>, with a Draft tab on the
 seat page; debut, opened by a skill's first use and settled or opened again by someone in its effort;
 use counts (never who); "Say how it went…" for those who used it; and Tend the shelf for skills
-(overlap, unused, what each costs every view). Not yet built (18b, the tools side): TOOL.md drafts
-in #tools, several running copies with gaps shown, a tool's debut, and the audit for tools.
+(overlap, unused, what each costs every view). Built too (18b, the tools side): TOOL.md drafts in
+#tools / <name>, Build a tool and Offer a copy on the Tools page, copies under the draft's name with
+every gap shown (to models too, never cut for space), a tool's debut opened by its first call, and
+Tend the shelf for tools (overlap, unused, copies declaring the same thing, what each costs).
 
 What the author asked for
 -------------------------

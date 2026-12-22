@@ -70,6 +70,7 @@ What IS here, and why:
 from __future__ import annotations
 
 import re
+from urllib.parse import urlparse
 
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
@@ -289,7 +290,17 @@ CONTRIBUTION_KINDS = ("contribute", "affirm", "challenge")
 VISIBLE_KINDS = CONTRIBUTION_KINDS + ("remember", "let_go", "covenant", "invitation_revised", "rest", "declare", "offer",
                                       "note", "move", "withdraw", "rejected", "recall", "clock", "relabel",
                                       "unparsed")   # a turn's reply outside the format is shown as written; a gate's is not
-SKILL_DEBUT_KINDS = ("skill_settled", "skill_debut")
+SKILL_DEBUT_KINDS = ("skill_settled", "skill_debut", "tool_draft")
+
+
+def draft_fields(text: str) -> Dict[str, str]:
+    """The plain lines of a TOOL.md draft: "kind:", "reads:", "sends to:", "keeps:", "needs:", "code:"."""
+    out: Dict[str, str] = {}
+    for line in (text or "").splitlines():
+        m = re.match(r"\s*(?:[-*]\s*)?(kind|reads|sends to|keeps|needs|code|what it does)\s*:\s*(.*)$", line, re.I)
+        if m and m.group(1).lower() not in out:
+            out[m.group(1).lower()] = m.group(2).strip()
+    return out
 CHANNEL_KINDS = ("follow", "unfollow", "wake_pref", "pause", "domain_covenant", "domain_join", "domain_away", "circle_form", "circle_join",
                  "circle_leave", "circle_ask", "circle_knock", "circle_answer", "circle_question", "circle_reply",
                  "circle_privacy", "circle_covenant", "circle_quiet", "harvest")
@@ -430,6 +441,7 @@ class RoomState:
     now_ts: float = 0.0                      # when the latest entry was written
     tools: Dict[str, Dict[str, Any]] = field(default_factory=dict)        # tool servers by name: who attached, who runs, flags
     skills: Dict[str, Dict[str, Any]] = field(default_factory=dict)       # the field's skills by name, every revision attributed
+    tool_drafts: Dict[str, Dict[str, Any]] = field(default_factory=dict)  # TOOL.md drafts by name, built in #tools / <name> (sketch 18)
     journals: Dict[str, Dict[str, Any]] = field(default_factory=dict)     # presence id -> its entries, and whom it is open to
     play_tags: Dict[int, Dict[str, Any]] = field(default_factory=dict)    # by event: a play schema on a domain or circle
     briefing_original: Optional[str] = None  # the briefing as the operator gave it; the field's edition is `briefing`
@@ -710,6 +722,28 @@ class RoomState:
         keys = list(p.follows) + (list(p.written_in) if p.wake.get("written", True) else [])
         return any(self.in_channel(ev, k) for k in keys)
 
+    def tool_gaps(self, s: Dict[str, Any]) -> List[str]:
+        """Where a running copy declares what its draft does not say: a kind that does more than the draft's,
+        or somewhere it sends that the draft's "sends to" line does not name. Worked out from the two texts;
+        the draft is the field's word, the declaration its runner's, and a gap is never silent."""
+        td = self.tool_drafts.get(s.get("draft") or "")
+        if not td:
+            return []
+        fields = draft_fields(td.get("text") or "")
+        gaps = []
+        rank = {"reading": 0, "working": 1, "acting": 2}
+        dk = fields.get("kind", "").split()[0].lower() if fields.get("kind") else ""
+        if dk in rank and rank.get(s.get("kind") or "reading", 0) > rank[dk]:
+            gaps.append(f"it is {s.get('kind')}; the draft says {dk}")
+        said = (fields.get("sends to") or "").lower()
+        host = (urlparse(s.get("url") or "").hostname or "").lower()
+        dest = (s.get("sends_to") or "").lower()
+        if not said:
+            gaps.append(f"it sends to {s.get('sends_to') or 'somewhere'}; the draft does not say where it sends")
+        elif not ((host and host in said) or (dest and dest in said)) and not (said.startswith(("nowhere", "nothing", "none")) and not host and not dest):
+            gaps.append(f"it sends to {s.get('sends_to') or host}; the draft says: {fields['sends to'][:120]}")
+        return gaps
+
     def live_tools(self) -> List[Dict[str, Any]]:
         return [s for s in self.tools.values() if s["removed_at"] is None]
 
@@ -805,7 +839,7 @@ class RoomState:
                 node(pth)["circles"].append(c["id"])
         for pth in self.domain_in:
             node(pth)
-        for sk in self.skills.values():   # each live skill has its own domain from the moment it is written (sketch 18)
+        for sk in list(self.skills.values()) + list(self.tool_drafts.values()):   # each has its own domain from the start (sketch 18)
             if sk.get("text") and sk.get("effort"):
                 node(labels.path(sk["effort"]))
         for n in nodes.values():
@@ -1064,6 +1098,9 @@ class RoomState:
                 if s is not None and k == "tool_call":
                     s["uses"] += 1
                     s["last_use"] = eid
+                    td = self.tool_drafts.get(s.get("draft") or "")
+                    if td is not None and pr is not None:
+                        self._used(td, a, eid, ts)
                 self._end_pauses(ev)
         elif k == "tool_attach":
             # A tool server attached: by the operator, or offered by a member. Available once announced.
@@ -1077,7 +1114,8 @@ class RoomState:
                                     "url": p.get("url") or "", "description": p.get("description") or "",
                                     "tools": list(p.get("tools") or []), "flags": keep["flags"] if keep else {},
                                     "removed_at": None, "removed_by": None, "note": "",
-                                    "uses": keep["uses"] if keep else 0, "last_use": keep["last_use"] if keep else None}
+                                    "uses": keep["uses"] if keep else 0, "last_use": keep["last_use"] if keep else None,
+                                    "draft": p.get("draft") if p.get("draft") in self.tool_drafts else None}
         elif k == "tool_remove":
             s = self.tools.get(p.get("server"))
             if s and s["removed_at"] is None and (a in ("operator", "room") or a == s["by"]):
@@ -1108,9 +1146,26 @@ class RoomState:
                 who = p.get("author") if a == "operator" and p.get("author") else a
                 if who not in sk["authors"]:
                     sk["authors"].append(who)
+        elif k == "tool_draft":
+            # A TOOL.md draft, written or revised by anyone in the field: what a tool does, what it reads,
+            # sends and keeps, what it needs, where its code lives. hope never runs it; copies are offered
+            # by whoever runs them, each naming this draft (sketch 18)
+            name = _line(p.get("name"))
+            if name and pr and pr.state == IN and p.get("text"):
+                td = self.tool_drafts.setdefault(name, {"name": name, "revisions": [], "authors": [], "uses": 0, "users": [],
+                                                        "last_use_ts": None, "debut": None, "kind": "tool"})
+                td.update({"description": p.get("description") or td.get("description") or "", "text": p["text"],
+                           "by": a, "at": eid, "ts": ts, "effort": f"tools / {name}"})
+                self._name_domain(td["effort"])
+                if td["debut"] and not td["debut"].get("settled"):
+                    td["debut"]["revisions"] += 1
+                td["revisions"].append({"id": eid, "by": a, "chars": len(p["text"]), "note": p.get("note") or ""})
+                if a not in td["authors"]:
+                    td["authors"].append(a)
         elif k in ("skill_settled", "skill_debut"):
-            # A debut ends when someone in its effort says it has settled; anyone there may open it again
-            sk = self.skills.get(p.get("name"))
+            # A debut ends when someone in its effort says it has settled; anyone there may open it again.
+            # A tool's draft has a debut too ("tool" in place of "name")
+            sk = self.tool_drafts.get(p.get("tool")) if p.get("tool") else self.skills.get(p.get("name"))
             if pr and pr.state == IN and sk and sk.get("text") and self.in_effort(a, sk):
                 if k == "skill_settled" and sk["debut"] and not sk["debut"].get("settled"):
                     sk["debut"]["settled"] = {"by": a, "at": eid, "ts": ts, "note": p.get("note") or ""}
@@ -1693,14 +1748,7 @@ class RoomState:
             if sk is not None and pr is not None and sk.get("text"):
                 # reading a skill to act on it is a use: counted for everyone, who read it known only for
                 # "Say how it went" and to themselves (sketch 18). Its first use opens its debut.
-                sk["uses"] = sk.get("uses", 0) + 1
-                sk["last_use_ts"] = ts
-                if a not in sk.setdefault("users", []):
-                    sk["users"].append(a)
-                if sk.get("debut") is None:
-                    sk["debut"] = {"since": eid, "since_ts": ts, "revisions": 0, "uses": 0, "settled": None, "again": False}
-                if not sk["debut"].get("settled"):
-                    sk["debut"]["uses"] += 1
+                self._used(sk, a, eid, ts)
         # rejected / unparsed / note / recall: recorded for attribution, no state change.
         # propose / consent / revoke_consent / reflection: written by earlier versions' voting
         # machinery, which no longer exists. faq: earlier versions' standing answers, shown beside a
@@ -1708,8 +1756,25 @@ class RoomState:
         # `standing_answers`. All of these stay in those transcripts and change nothing.
 
 
+    def _used(self, sk: Dict[str, Any], a: str, eid: int, ts: float) -> None:
+        """A skill read, or a drafted tool called: counted for everyone; who, known only for "Say how it went"
+        and to themselves. Its first use opens its debut."""
+        sk["uses"] = sk.get("uses", 0) + 1
+        sk["last_use_ts"] = ts
+        if a not in sk.setdefault("users", []):
+            sk["users"].append(a)
+        if sk.get("debut") is None:
+            sk["debut"] = {"since": eid, "since_ts": ts, "revisions": 0, "uses": 0, "settled": None, "again": False}
+        if not sk["debut"].get("settled"):
+            sk["debut"]["uses"] += 1
+
+    def copies_of(self, draft: str) -> List[Dict[str, Any]]:
+        """The running copies of a drafted tool, each offered by whoever runs it."""
+        return [s for s in self.live_tools() if s.get("draft") == draft]
+
     def in_effort(self, pid: str, sk: Dict[str, Any]) -> bool:
-        """Whether someone is in a skill's effort: they wrote a version of it, joined #skills / <name>, or wrote there."""
+        """Whether someone is in a skill's or tool draft's effort: they wrote a version of it, joined its
+        domain (#skills / <name>, #tools / <name>), or wrote there."""
         pth = labels.path(sk.get("effort") or "")
         pr = self.presences.get(pid)
         return (pid in (sk.get("authors") or []) or pid in self.domain_in.get(pth, [])

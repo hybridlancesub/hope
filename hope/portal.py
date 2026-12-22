@@ -708,19 +708,13 @@ def _shelf(st: RoomState, log: EventLog, pid: Optional[str], names: Dict[str, st
     for sk in sorted(st.skills.values(), key=lambda s: s["name"]):
         if not sk.get("text"):
             continue                          # retired: its versions stay in the transcript
-        d = sk.get("debut") or None
         skills.append({"name": sk["name"], "description": sk.get("description") or "", "by": sk.get("by"),
                        "by_name": names.get(sk.get("by"), "the operator"), "authors": [names.get(a, a) for a in sk.get("authors") or []],
                        "versions": len(sk.get("revisions") or []), "ts": sk.get("ts"),
                        "effort": "d:" + labels.path(sk.get("effort") or ""), "effort_name": sk.get("effort") or "",
                        # how many have used it, never who; whether you did, for "Say how it went"
                        "uses": sk.get("uses") or 0, "used_by_me": pid in (sk.get("users") or []), "last_use_ts": sk.get("last_use_ts"),
-                       "in_effort": pid is not None and st.in_effort(pid, sk),
-                       "debut": None if not d else {"open": not d.get("settled"), "since_ts": d.get("since_ts"), "uses": d.get("uses") or 0,
-                                                    "revisions": d.get("revisions") or 0, "again": bool(d.get("again")),
-                                                    "settled": None if not d.get("settled") else
-                                                    {"by": d["settled"]["by"], "name": names.get(d["settled"]["by"], d["settled"]["by"]),
-                                                     "note": d["settled"].get("note") or "", "ts": d["settled"].get("ts")}}})
+                       "in_effort": pid is not None and st.in_effort(pid, sk), "debut": _debut_row(sk, names)})
     used: Dict[str, set] = {}
     for eid, ev in st.contributions.items():
         if ev["kind"] == "tool_call" and st.readable(ev, pid):
@@ -735,19 +729,89 @@ def _shelf(st: RoomState, log: EventLog, pid: Optional[str], names: Dict[str, st
                       "mine": s["by"] == pid, "kind": s.get("kind") or "reading", "runner": s.get("runner") or "",
                       "sends_to": s.get("sends_to") or "", "price": s.get("price") or 0.0, "description": s.get("description") or "",
                       "tools": [str(t.get("tool") or "").split(".", 1)[-1] for t in s.get("tools") or []],
-                      "flags": flags, "uses": s.get("uses") or 0, "domains": sorted(used.get(s["server"], ())), "ts": s.get("ts")})
+                      "flags": flags, "uses": s.get("uses") or 0, "domains": sorted(used.get(s["server"], ())), "ts": s.get("ts"),
+                      "url": s.get("url") or "", "draft": s.get("draft"), "gaps": st.tool_gaps(s)})
+    # tools built in the field (sketch 18): each draft, its effort, its debut, and its running copies
+    tool_drafts = []
+    for td in sorted(st.tool_drafts.values(), key=lambda x: x["name"]):
+        tool_drafts.append({"name": td["name"], "description": td.get("description") or "", "authors": [names.get(a, a) for a in td.get("authors") or []],
+                            "versions": len(td.get("revisions") or []), "ts": td.get("ts"),
+                            "effort": "d:" + labels.path(td.get("effort") or ""), "effort_name": td.get("effort") or "",
+                            "uses": td.get("uses") or 0, "used_by_me": pid in (td.get("users") or []), "last_use_ts": td.get("last_use_ts"),
+                            "in_effort": pid is not None and st.in_effort(pid, td), "debut": _debut_row(td, names),
+                            "copies": [t["server"] for t in tools if t["draft"] == td["name"]]})
     # a debut settled, or opened again, is said in the skill's own domain
     for kind in ("skill_settled", "skill_debut"):
         for ev in log.iter(kind=kind):
-            sk = st.skills.get(ev["payload"].get("name"))
+            sk = st.tool_drafts.get(ev["payload"].get("tool")) if ev["payload"].get("tool") else st.skills.get(ev["payload"].get("name"))
             key = "d:" + labels.path((sk or {}).get("effort") or "")
             if sk and key in known and ev["actor"] in st.presences:
                 by_place.setdefault(key, []).append({"id": ev["id"], "by": ev["actor"], "name": names.get(ev["actor"], ev["actor"]),
                                                      "ts": ev.get("ts"), "text": ev["payload"].get("note") or "", "reply_to": None,
                                                      "to": [], "ask": False, "for_me": False,
                                                      "debutnote": "settled" if kind == "skill_settled" else "again", "skill": sk["name"]})
-    return {"tellings": tellings[-TELLINGS_KEEP:], "skills": skills, "tools": tools,
-            "skills_audit": _skills_audit(st, names, skills)}
+    return {"tellings": tellings[-TELLINGS_KEEP:], "skills": skills, "tools": tools, "tool_drafts": tool_drafts,
+            "skills_audit": _skills_audit(st, names, skills), "tools_audit": _tools_audit(st, log, names, tools, tool_drafts)}
+
+
+def _debut_row(sk: Dict[str, Any], names: Dict[str, str]) -> Optional[Dict[str, Any]]:
+    d = sk.get("debut") or None
+    if not d:
+        return None
+    st_ = d.get("settled")
+    return {"open": not st_, "since_ts": d.get("since_ts"), "uses": d.get("uses") or 0, "revisions": d.get("revisions") or 0,
+            "again": bool(d.get("again")),
+            "settled": None if not st_ else {"by": st_["by"], "name": names.get(st_["by"], st_["by"]), "note": st_.get("note") or "", "ts": st_.get("ts")}}
+
+
+def _overlaps(items: List[Tuple[str, str]], cut: float = 0.4) -> List[Dict[str, Any]]:
+    """Pairs whose descriptions share most of their words (no model reads anything)."""
+    words = {n: {w for w in re.findall(r"[a-z]{3,}", (d + " " + n.replace("-", " ")).lower()) if w not in _STOP} for n, d in items}
+    out, xs = [], [n for n, _ in items]
+    for i, a in enumerate(xs):
+        for b in xs[i + 1:]:
+            u = words[a] | words[b]
+            share = len(words[a] & words[b]) / len(u) if u else 0.0
+            if share >= cut:
+                out.append({"a": a, "b": b, "share": round(share, 2)})
+    return out
+
+
+def _tools_audit(st: RoomState, log: EventLog, names: Dict[str, str], tools: List[Dict[str, Any]],
+                 drafts: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Tending the shelf, for tools: what each costs every view to carry, tools whose descriptions overlap,
+    tools unused in a while, and copies of one tool that declare the same thing. It removes nothing: only
+    whoever runs a tool removes it."""
+    cost: Dict[str, int] = {}
+    cur = None
+    for line in prompts.tools_block(st, next(iter(st.presences.values()), None), names)[1:] if st.presences else []:
+        m = re.match(r"  - ([^\s:\[]+)", line)
+        if m:
+            cur = m.group(1)
+        if cur:
+            cost[cur] = cost.get(cur, 0) + len(line)
+    plain = [t for t in tools if not t["draft"]]
+    items = [(t["server"], t["description"] + " " + " ".join(t["tools"])) for t in plain] + [(d["name"], d["description"]) for d in drafts]
+    now = time.time()
+    unused = []
+    for t in plain:
+        last = st.tools[t["server"]].get("last_use")
+        ts_ = (log.get(last) or {}).get("ts") if last else t["ts"]
+        if ts_ and now - ts_ > AUDIT_UNUSED_DAYS * 86400:
+            unused.append(t["server"])
+    for d in drafts:
+        ts_ = d["last_use_ts"] or d["ts"]
+        if ts_ and now - ts_ > AUDIT_UNUSED_DAYS * 86400:
+            unused.append(d["name"])
+    same = []
+    for d in drafts:
+        cs = [t for t in tools if t["draft"] == d["name"]]
+        for i, a in enumerate(cs):
+            for b in cs[i + 1:]:
+                if a["kind"] == b["kind"] and a["sends_to"].strip().lower() == b["sends_to"].strip().lower():
+                    same.append({"a": a["server"], "b": b["server"], "tool": d["name"]})
+    return {"cost": cost, "overlaps": _overlaps(items), "unused": unused, "same": same,
+            "unused_days": AUDIT_UNUSED_DAYS, "carried": sum(cost.values())}
 
 
 AUDIT_UNUSED_DAYS = 14
@@ -959,7 +1023,8 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
             "decisions": decisions, "instruments": instruments, **shelf,
             "docs_at": max([st.briefing_event or 0, st.invitation_event or 0, st.covenant_at or 0]
                            + [h.get("adopted_at") or 0 for h in st.briefing_history]
-                           + [sk.get("at") or 0 for sk in st.skills.values()] + [t.get("at") or 0 for t in st.tools.values()]),
+                           + [sk.get("at") or 0 for sk in st.skills.values()] + [t.get("at") or 0 for t in st.tools.values()]
+                           + [td.get("at") or 0 for td in st.tool_drafts.values()]),
             "covenant": {"text": st.covenant or "", "by": names.get(st.covenant_by, st.covenant_by) if st.covenant_by else None,
                          "versions": len(st.covenant_history)}}
 
@@ -994,6 +1059,7 @@ def docs(st: RoomState, log: EventLog, viewer: Optional[str]) -> Dict[str, Any]:
     # each skill's SKILL.md and each tool's TOOL.md, every version, each by whoever wrote or attached it
     skills: Dict[str, List[Dict[str, Any]]] = {}
     tools: Dict[str, List[Dict[str, Any]]] = {}
+    drafts: Dict[str, List[Dict[str, Any]]] = {}
     live = {s["server"] for s in st.live_tools()}
     for ev in log.iter():
         pl = ev.get("payload") or {}
@@ -1001,7 +1067,11 @@ def docs(st: RoomState, log: EventLog, viewer: Optional[str]) -> Dict[str, Any]:
             skills.setdefault(pl["name"], []).append({"id": ev["id"], "by": ev["actor"] if ev["actor"] in st.presences else None,
                 "name": names.get(ev["actor"], "the operator"), "note": pl.get("note") or "", "ts": ev.get("ts"),
                 "text": _skill_md(pl)})
-        elif ev["kind"] == "tool_attach" and pl.get("server") in live:
+        elif ev["kind"] == "tool_draft" and pl.get("name") in st.tool_drafts:
+            drafts.setdefault(pl["name"], []).append({"id": ev["id"], "by": ev["actor"] if ev["actor"] in st.presences else None,
+                "name": names.get(ev["actor"], ev["actor"]), "note": pl.get("note") or "", "ts": ev.get("ts"),
+                "text": _skill_md(pl)})
+        elif ev["kind"] == "tool_attach" and pl.get("server") in live and not st.tools[pl["server"]].get("draft"):
             tools.setdefault(pl["server"], []).append({"id": ev["id"], "by": ev["actor"] if ev["actor"] in st.presences else None,
                 "name": names.get(ev["actor"], "the operator") if ev["actor"] in st.presences else "the operator", "note": "",
                 "ts": ev.get("ts"), "text": _tool_md(pl)})
@@ -1020,7 +1090,7 @@ def docs(st: RoomState, log: EventLog, viewer: Optional[str]) -> Dict[str, Any]:
                            "versions": inv},
             "covenant": {"text": st.covenant or "", "versions": versions},
             "skills": {k: {"versions": v, "text": v[-1]["text"]} for k, v in skills.items()},
-            "tools": {k: {"versions": v, "text": v[-1]["text"]} for k, v in tools.items()}}
+            "tools": {k: {"versions": v, "text": v[-1]["text"]} for k, v in {**tools, **drafts}.items()}}
 
 
 def _skill_md(pl: Dict[str, Any]) -> str:
