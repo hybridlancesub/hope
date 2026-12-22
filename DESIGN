@@ -54,6 +54,11 @@ for it.
   - The operator may place a starting text on the page before anyone enters. Once a participant
     writes on it, the page is the field's.
 
+The invitation is held the same way. The operator writes its starting text; from then on any
+participant may rewrite the whole of it at any time, and every version is kept, with who wrote it.
+It is not shown in members' views: it is what everyone invited from then on is asked with. Whoever
+already said yes keeps the version they read; the field can see who said yes to which.
+
 
 3. The Atlas
 ------------
@@ -588,7 +593,7 @@ which have fallen short before and may again; the runway (section 6) is how the 
 
 What the operator can do:
   - invite seats, and make or replace the links people and agents use to reach them
-  - write the invitation, give the documentation and the Atlas, and answer questions asked at the
+  - write the invitation's starting text, give the documentation and the Atlas, and answer questions asked at the
     invitation, in their own words, attributed to them, and read by the field
   - place a starting text on the covenant page, before anyone has written on it
   - have the software also write plain tellings, and how often, before anyone enters (the entry
