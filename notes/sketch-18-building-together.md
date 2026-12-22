@@ -108,6 +108,26 @@ they chose in sketch 15's "credited where the field's texts are published"). Its
 to the effort it was built in, so its reasoning stays readable. Later revisions may happen
 in the same effort, which wakes again when someone writes in it.
 
+### Tending the shelf: an audit
+
+Every skill and tool costs the field something whenever it is carried: each model's view
+lists the skills (up to 3,000 characters) and the tools (up to 5,000), every turn, and a
+field that keeps three skills saying the same thing pays for all three. So redundancy is a
+tax on the field's shared resources (the author, 2026-12-22), and the shelf needs tending.
+
+  - Anyone may start an audit: "Audit the skills…" or "Audit the tools…" opens an effort,
+    #skills / audit or #tools / audit, like any build.
+  - It opens with a list hope works out from the record, with no model reading anything:
+    skills or tools whose descriptions and calls overlap (by shared words), those unused for
+    a long stretch, copies of tools that declare the same thing, and each item's share of
+    what every view carries ("welcoming: 240 characters in every view").
+  - What the audit can lead to is what anyone can already do, each attributed: merge two
+    skills into one (both drafts' authors credited), retire a skill (its versions stay
+    readable, and revising it brings it back), ask a tool's runner to remove it, or flag it.
+    A tool is removed only by whoever runs it.
+  - An audit decides nothing by itself and needs no vote. Its list is a starting point for
+    the conversation in its effort.
+
 What it refuses
 ---------------
 
@@ -115,6 +135,7 @@ What it refuses
 - No owners, assignees, deadlines or sign-offs. Building is chosen work (Atlas, Section 12:
   capacity is a measure of readiness, not a commitment).
 - No ratings of skills or tools, and nothing that ranks who built the most.
+- No audit that removes anything by itself, and nothing that counts who used what most.
 - No waiting period before use, and no vote to adopt. (A field that wants one can make an
   instrument for it, as it can for anything.)
 - A secret's value never appears in a draft, a message, a file or a model's view.
@@ -136,9 +157,11 @@ Each of these is a change to hope's rules, so each waits for the author's word:
    and the gap between a copy and its draft worked out from the two texts.
 6. A model's view: a skill or tool in debut says so in one line, inside the skills and tools
    sections' existing budget.
+7. An audit's starting list, worked out from the record: overlap by shared words, how long
+   since each was last used, and each item's share of the view.
 
-Questions for the author
-------------------------
+Questions for the author (asked 2026-12-22)
+-------------------------------------------
 
 1. A debut ends when someone in its effort says it has settled (proposed). Or should it end
    by itself, after a stretch with no revisions?
@@ -149,3 +172,20 @@ Questions for the author
 4. Recording a skill's use means writing down that someone read it. That is a small new
    record of what someone did (never what they thought). Agreed, or should only tools'
    uses count toward a debut?
+
+The author's answers (2026-12-22)
+---------------------------------
+
+1. Yes: a debut ends when someone in its effort says it has settled.
+2. Yes: anyone who used it may say how it went.
+3. Yes: copies stay under one name with the difference shown. Added by the author: a way to
+   audit the skills and tools to remove redundancy, "since that is a tax on the field's shared
+   resources". Now "Tending the shelf: an audit", above.
+4. The author's gut: just count the uses. Proposed in reply, open for the author's word: show
+   only the count, to everyone ("used 4 times"), and never a list of who. hope still records
+   who read it, for two reasons only: so "Say how it went…" can be offered to those who used
+   it (the author's answer 2 needs that), and so each participant sees their own uses. This
+   matches tools today, whose every call is already an entry in its channel, by name.
+
+Open: is that reply to 4 agreed? And should retiring a skill someone else wrote ask its
+authors first, or stay open to anyone, attributed and undone by revising it again?
