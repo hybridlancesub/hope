@@ -7,6 +7,7 @@ only lets the view point one out, and an author may move their own entries (the 
 from __future__ import annotations
 
 import re
+import unicodedata
 from functools import lru_cache
 from typing import Dict, Iterable, List
 
@@ -15,9 +16,11 @@ STOP = {"the", "of", "and", "a", "an", "this", "for", "in", "on", "vs", "versus"
 
 @lru_cache(maxsize=65536)   # pure, and asked for the same labels again and again by every view
 def normalize(label: str) -> str:
-    s = (label or "").lower().strip()
+    # letters, digits and the marks that belong to them, in every script: "сигнал", "إشارة", "संकेत",
+    # "신호" and "señal" each stay themselves. One Unicode form, so the same word typed two ways is one.
+    s = unicodedata.normalize("NFC", label or "").lower().strip()
     s = re.sub(r"[\s_./\\-]+", "-", s)
-    s = re.sub(r"[^a-z0-9\-\u4e00-\u9fff]", "", s)
+    s = "".join(ch for ch in s if ch == "-" or unicodedata.category(ch)[0] in "LNM")
     parts = [p for p in s.split("-") if p]
     parts = [p[:-1] if len(p) > 3 and p.endswith("s") and not p.endswith("ss") else p for p in parts]
     kept = [p for p in parts if p not in STOP] or parts
