@@ -856,7 +856,7 @@ hope/a2a.py        agents reached by A2A: their card, SendMessage (1.0) or messa
 hope/console.py    the operator console and the seat endpoints; the enumerated operator actions
 hope/static/       chat.html (a seat's conversation), portal.html, console.html (the operator) and seat.html (classic)
 scripts_backup.py  a checked copy of the transcript; cron it, and keep the copies off the machine
-scripts_demo_field.py  a seeded demo field + console, on mocks
+scripts_demo_field.py  a practice field with sample participants, seating you as its operator
 scripts_smoke_console.py  end-to-end smoke of the console command; no spend
 scripts_show_prompts.py  prints exactly what participants are shown, from the code itself
 scripts_churn.py   random fields on mock seats, with the promises in notes/promises.md checked after every action
