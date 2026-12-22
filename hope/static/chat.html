@@ -235,6 +235,12 @@
   .ln:hover { background: #ffffff07; }
   .ln .no { color: #4b5263; text-align: right; padding-right: 16px; user-select: none; }
   .ln .tx { white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 16px; min-height: 1.6em; }
+  /* hope's own files keep each line whole, as an editor does, and scroll sideways */
+  .md.nowrap { display: grid; grid-template-columns: minmax(max-content, 1fr); overflow-x: auto; }
+  .md.nowrap .ln { grid-template-columns: 56px max-content; }
+  .md.nowrap .ln .no { position: sticky; left: 0; background: var(--deep); z-index: 1; }
+  .md.nowrap .ln.lit .no { background: linear-gradient(#6d8cff24, #6d8cff24), var(--deep); }
+  .md.nowrap .ln .tx { white-space: pre; overflow-wrap: normal; }
   .ln.h .tx { color: var(--accent); font-weight: 650; }
   .ln.sep .tx { color: #4b5263; }
   .ln.lit { background: #6d8cff24; }
@@ -253,6 +259,21 @@
   .revform textarea, .revform input { background: var(--deep); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 14px; outline: none; resize: vertical; }
   .revform textarea:focus, .revform input:focus { border-color: var(--soft); }
   .revform .li-acts { justify-content: flex-end; }
+  #selbtn { position: fixed; z-index: 30; padding: 5px 10px; border-radius: 8px; background: var(--raise); border: 1px solid var(--soft); color: var(--text); font-size: 13px; box-shadow: 0 4px 14px #0008; }
+  #selbtn:hover { border-color: var(--accent); }
+  .md.nowrap .ln .no { cursor: pointer; }
+  .md.nowrap .ln .no:hover { color: var(--soft); }
+  .fbform { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 4px 16px 16px; }
+  .fbform input[type=text], .fbform textarea { width: 100%; box-sizing: border-box; min-width: 0; }
+  .fbform label { color: var(--soft); font-size: 13px; display: grid; gap: 4px; }
+  .fbform textarea, .fbform input[type=text] { background: var(--deep); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 14px; outline: none; resize: vertical; color: var(--text); }
+  .fbform textarea:focus, .fbform input[type=text]:focus { border-color: var(--soft); }
+  .fbform .quote { margin: 0; white-space: pre-wrap; max-height: 160px; overflow: auto; }
+  .fbform .eff { display: flex; align-items: center; gap: 0; }
+  .fbform .eff span { color: var(--soft); padding: 6px 0 6px 8px; background: var(--deep); border: 1px solid var(--line); border-right: 0; border-radius: 6px 0 0 6px; font-size: 14px; white-space: nowrap; }
+  .fbform .eff input { flex: 1; border-radius: 0 6px 6px 0 !important; }
+  .fbform .check { display: flex; gap: 8px; align-items: center; color: var(--text); }
+  .fbform .acts { display: flex; justify-content: flex-end; gap: 8px; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 16px 0 4px; }
   .chips .gap { width: 1px; align-self: stretch; background: var(--line); margin: 0 4px; }
   /* skills and tools: a grid of cards, or the same rows as a list; a card or row opens its file below */
@@ -366,6 +387,7 @@
       <div class="topic" id="topic"></div>
       <label class="sr" for="search">Search what you can read</label>
       <input class="search" id="search" placeholder="Search" autocomplete="off" data-tip="Searches only what you may read. Nothing is recorded.">
+      <button class="tbtn" id="fbbtn" type="button" data-tip="Suggest a change to hope itself, from wherever you are, and follow it">💬 Feedback</button>
       <button class="tbtn" id="keybtn" type="button" data-tip="What the marks, colours and icons mean">🗝️ Key</button>
       <button class="tbtn on" id="peoplebtn" type="button" data-tip="Participants"></button>
     </div>
@@ -405,7 +427,7 @@ const S = {
   closed: JSON.parse(localStorage.getItem("hope-closed:" + BASE) || "{}"),
   fold: JSON.parse(localStorage.getItem("hope-fold:" + BASE) || "{}"),
   children: {}, byId: {}, chanOfMsg: {}, threadTarget: null, person: null, askTo: null,
-  docs: null, docsAt: null, docVer: {}, docHit: null, litSection: null, revising: false, revPassage: "", revList: false,
+  docs: null, docsAt: null, docVer: {}, hope: null, hopeDoc: "design", hopeLit: null, fb: null, selPassage: "", lineAnchor: null, docHit: null, litSection: null, revising: false, revPassage: "", revList: false,
   shelfView: JSON.parse(localStorage.getItem("hope-shelf:" + BASE) || '{"skills":"grid","tools":"grid"}'),
   shelfOpen: {skills: null, tools: null}, shelfFilter: {skills: "all", tools: "all"}, skillEdit: null, flagging: null, removing: null, debutForm: null, auditOn: false, retiring: null, domTab: {},
 };
@@ -475,6 +497,7 @@ const dayLabel = ts => { const d = new Date(ts * 1000), n = new Date(); if (d.to
 function linkify(text){
   // (only a # that starts a word: the escaping above writes an apostrophe as &#39;, which is not a citation)
   return esc(text).replace(/(^|[^&\w])#(\d+)/g, (m, pre, n) => `${pre}<span class="ref" data-ref="${n}">#${n}</span>`)
+    .replace(/\b(DESIGN|GUIDE|README)(?:\s?§\s?(\d{1,2}))?/g, (m, d, n) => `<a class="doc" data-hopesec="${d.toLowerCase()}:${n || ""}" tabindex="0">${d}${n ? " &sect;" + n : ""}</a>`)
     // a section of the Atlas opens the Atlas there; the Atlas, the invitation and the covenant page open their pages
     .replace(/\b(Sections?|§)\s?(\d{1,2})\b/g, (m, w, n) => `<a class="ref sec" data-sec="${n}" tabindex="0">${m}</a>`)
     .replace(/\b(the Atlas(?: of Coordination)?|Atlas of Coordination)\b/g, m => `<a class="doc" data-go="atlas" tabindex="0">${m}</a>`)
@@ -513,7 +536,7 @@ function who(idOrName, label){
 }
 const whoList = names => names.map(n => who(n)).join(", ");
 const PAGES = {activity: ["🔔", "Activity"], story: ["📖", "The story so far"], skills: ["🧩", "Skills"], tools: ["🛠️", "Tools"], threads: ["🧵", "Threads"], memories: ["💭", "Memories"], covenant: ["🤝", "Covenant page"],
-  decisions: ["📜", "Everything decided"], holding: ["📌", "What we all hold"], atlas: ["🌍", "The Atlas"], invitation: ["✉️", "Invitation"]};
+  decisions: ["📜", "Everything decided"], holding: ["📌", "What we all hold"], atlas: ["🌍", "The Atlas"], invitation: ["✉️", "Invitation"], hope: ["📐", "How hope works"]};
 const STATE_TIP = {quiet: "Quiet: people are in it, and nothing was written in the last day", resting: "Resting: no one is in it now. It is not closed: anyone may join"};
 function tipOf(p){
   if (p.kind === "root") return "The commons: the field's root, open to everyone in it";
@@ -679,6 +702,7 @@ function holdingPage(){
   const keepers = [...new Set(d.memories.map(m => m.by))];
   const rows = [li({ic: "🌍", name: "The Atlas", line: "the Atlas of Coordination, as this field holds it.", acts: openBtn("atlas")}),
     li({ic: "✉️", name: "The invitation", line: "what everyone is asked before coming in.", acts: openBtn("invitation")}),
+    li({ic: "📐", name: "How hope works", line: "what the software this field runs promises and does: DESIGN, GUIDE and README.", acts: openBtn("hope")}),
     li({ic: "🤝", name: "The covenant page", line: d.covenant.text ? `last written by ${esc(d.covenant.by || "")}.` : "no one has written on it yet.", acts: openBtn("covenant")}),
     li({ic: "💭", name: `${d.memories.length} ${d.memories.length === 1 ? "memory" : "memories"}`, line: keepers.length ? `kept by ${keepers.map(k => who(k, k === me().id ? "you" : null)).join(", ")}.` : "none kept yet.", acts: openBtn("memories")}),
     ...ins.map(i => li({ic: "🧭", name: esc(i.name), line: `an instrument for ${esc(PURPOSE[i.purpose] || i.purpose)}.`, acts: openBtn("ins:" + i.key)}))];
@@ -845,12 +869,13 @@ function mdHtml(text, marks, o = {}){
   if (cur) buf += "</mark>";
   out.push(buf);
   const raw = text.split("\n"), pinned = (o.pinned || []).map(x => x.toLowerCase()), sep = /^\s*[-*]{2,}\s*$/;
-  return `<div class="md">` + out.map((h, i) => {
+  return `<div class="md${o.nowrap ? " nowrap" : ""}">` + out.map((h, i) => {
     const r = raw[i] || "", sm = o.sections && /^(\d{1,2})\s+(\S.*)$/.exec(r.trim());
     const head = sm && (i === 0 || sep.test(raw[i - 1] || "") || (raw[i - 1] || "").trim() === "");
-    const cls = ["ln", head || /^#{1,6}\s/.test(r) ? "h" : "", sep.test(r) ? "sep" : "", o.lines && o.lines[i] ? o.lines[i] : "", head && S.litSection === +sm[1] ? "lit" : ""].join(" ").trim();
+    const hh = o.heads && o.heads[i];
+    const cls = ["ln", head || hh || /^#{1,6}\s/.test(r) ? "h" : "", sep.test(r) ? "sep" : "", o.lines && o.lines[i] ? o.lines[i] : "", (head && S.litSection === +sm[1]) || (hh && S.hopeLit === hh) ? "lit" : ""].join(" ").trim();
     const pin = head && pinned.includes(sm[2].trim().toLowerCase()) ? `<span class="pin" data-tip="Pinned: it changes only past the field's friction for pinned sections">📌</span>` : "";
-    return `<div class="${cls}"${head ? ` id="sec-${sm[1]}"` : ""}><span class="no">${i + 1}</span><span class="tx">${h || ""}${pin}</span></div>`;
+    return `<div class="${cls}"${head ? ` id="sec-${sm[1]}"` : hh ? ` id="${hh}"` : ""}><span class="no">${i + 1}</span><span class="tx">${h || ""}${pin}</span></div>`;
   }).join("") + `</div>`;
 }
 function atlasSections(text){
@@ -957,6 +982,133 @@ function underBar(el, middle){
   const below = bar ? bar.getBoundingClientRect().height : 0;
   st.scrollTop += middle ? r.top - top - (st.clientHeight + below) / 2 + r.height / 2 : r.top - top - below - 12;
 }
+// How hope works: DESIGN, GUIDE and README from the copy of hope this field runs. Read only; a change is
+// suggested in the domain how hope works, and made with the code
+async function loadHope(){
+  if (S.hopeLoading) return; S.hopeLoading = true;
+  try { const {data} = await getJSON(BASE + "portal/hope.json"); if (data && data.docs) S.hope = data; } finally { S.hopeLoading = false; }
+  if (S.here === "hope") paintMain(true);
+}
+const hopeDoc = k => S.hope && S.hope.docs.find(d => d.key === k);
+const hopeId = (k, sec) => `hs-${k}-${sec.i}`;
+function hopeSectionAt(D, at){   // the section a place in the text falls in
+  const line = D.text.slice(0, Math.max(0, at)).split("\n").length - 1;
+  return D.sections.filter(x => x.line <= line).pop() || null;
+}
+function hopePage(){
+  if (!S.hope){ loadHope(); return `<div class="page"><p class="none" style="margin-top:20px">Opening…</p></div>`; }
+  const H = S.hope, D = hopeDoc(S.hopeDoc) || H.docs[0];
+  if (!D) return `<div class="page"><p class="none">These files are not with this copy of hope.</p></div>`;
+  const heads = {}; D.sections.forEach(x => heads[x.line] = hopeId(D.key, x));
+  const fx = hopeEfforts();
+  const rows = [li({ic: "💬", name: "Suggest a change", line: "select words or click a line number in the text, or start here. It is talked over in #how hope works; the words change only with the code.",
+      acts: `<button class="btn" type="button" data-hopesuggest="1">Suggest…</button>`}),
+    li({ic: "🏷️", name: H.version ? `hope ${esc(H.version)}` : "This copy of hope", line: "the version this field runs; these words describe it.",
+      acts: `<a class="btn" style="text-decoration:none" href="${esc(H.url)}" target="_blank" rel="noopener">On GitHub ↗</a>`})];
+  if (fx.length) rows.push(li({ic: "🌱", name: `Being worked on: ${fx.length}`, line: fx.map(p => `<a class="place" data-go="${esc(p.key)}">#${esc(p.name)}</a>${p.state ? ` <span style="color:var(--faint)">${esc(p.state)}</span>` : ""}`).join(", ")}));
+  const tabs = `<div class="domtabs" role="group" aria-label="Document">${H.docs.map(x => `<button type="button" data-hopedoc="${x.key}" aria-pressed="${x.key === D.key}" data-tip="${esc(x.about)}">📄 ${esc(x.file)}</button>`).join("")}</div>`;
+  const secs = D.sections.filter(x => x.i > 1);
+  return `<div class="page">${list(rows)}${tabs}<div class="frame" data-frame="hope"><div class="fbar">
+      <div class="fhead"><span class="fname">📄 ${esc(D.file)}</span><span class="meta">${esc(D.about)}${H.version ? " · hope " + esc(H.version) : ""} · read only</span></div>
+    </div>${secs.length ? `<div class="fcont">${secs.map(x => `<button type="button" data-hopesec="${D.key}:#${x.i}">${esc(x.title)}</button>`).join("")}</div>` : ""}${mdHtml(D.text, [], {heads, nowrap: true})}</div></div>`;
+}
+// feedback on hope itself, from anywhere: it starts (or joins) an effort inside #how hope works, so whoever
+// gave it can follow the change
+function hopeRoot(){ return (S.data.channels || []).find(p => p.kind === "domain" && p.name.toLowerCase() === "how hope works"); }
+function hopeEfforts(){ const r = hopeRoot(); return r ? S.data.channels.filter(p => p.key.startsWith(r.key + "/")) : []; }
+function hereLabel(){
+  if (S.here === "hope"){ const D = hopeDoc(S.hopeDoc); return D ? D.file : "How hope works"; }
+  if (PAGES[S.here]) return PAGES[S.here][1];
+  const p = chanOf(S.here); if (p) return titleOf(p).replace(/^#\s*/, "#");
+  return ($("title").textContent || "").replace(/^\S+\s/, "");
+}
+const effortSlug = w => w.toLowerCase().replace(/^#/, "").replace(/[^\p{L}\p{N}\s-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 40) || "general";
+function openFeedback(o = {}){
+  const D = o.passage != null && S.hope ? hopeDoc(S.hopeDoc) : null;
+  const sec = D && o.passage && D.text.includes(o.passage) ? hopeSectionAt(D, D.text.indexOf(o.passage)) : null;
+  const about = D ? D.file + (sec ? (sec.n ? " §" + sec.n : ", " + sec.title) : "") : hereLabel();
+  S.fb = {about, passage: o.passage || "", doc: D ? D.key : null, effort: effortSlug(D ? D.file : hereLabel())};
+  S.right = "feedback"; S.fbFresh = true; hideSelBtn(); paintRight();
+  setTimeout(() => { const x = $("fbtext"); if (x) x.focus(); }, 0);
+}
+function feedbackPanel(body, foot){
+  $("rtitle").textContent = "💬 Feedback on hope";
+  if (!S.fbFresh && $("fbform")) return;     // what is being written stays as it is while the panel is redrawn
+  S.fbFresh = false;
+  const F = S.fb || {about: hereLabel(), passage: "", effort: effortSlug(hereLabel())}, root = hopeRoot();
+  const exists = n => (root ? hopeEfforts() : []).find(p => p.name.toLowerCase() === ("how hope works / " + effortSlug(n)).toLowerCase());
+  body.innerHTML = `<div class="fbform" id="fbform">
+    <label>About<input type="text" id="fbabout" value="${esc(F.about)}" maxlength="120"></label>
+    ${F.passage ? `<label>The passage<div class="quote">${esc(F.passage)}</div></label>` : ""}
+    <label>What you would change, and why<textarea id="fbtext" rows="6"></textarea></label>
+    <label>Talked over in<div class="eff"><span>#how hope works /</span><input type="text" id="fbname" value="${esc(F.effort)}" maxlength="40"></div><small id="fbexists" class="reach">${exists(F.effort) ? "Already there: yours joins it." : "A new effort, started by yours."}</small></label>
+    <label class="check"><input type="checkbox" id="fbjoin" checked> Join it, to follow the change</label>
+    <div class="acts"><button class="btn" type="button" id="rclose">Cancel</button><button class="btn yes" type="button" id="fbsend">Send</button></div>
+  </div>`;
+  $("fbname").addEventListener("input", e => { $("fbexists").textContent = exists(e.target.value.trim()) ? "Already there: yours joins it." : "A new effort, started by yours."; });
+}
+async function sendFeedback(){
+  const F = S.fb || {}, words = $("fbtext").value.trim(), about = $("fbabout").value.trim(), name = effortSlug($("fbname").value);
+  if (!words) return $("fbtext").focus();
+  const domain = "how hope works / " + name;
+  const content = `Feedback on ${about || "hope"}${S.hope && S.hope.version ? ` (hope ${S.hope.version})` : ""}:` + (F.passage ? `\n> ${F.passage.replace(/\n/g, "\n> ")}` : "") + `\n\n${words}`;
+  const o = await act({action: "contribute", domain, content}, "Sent, in #" + domain + ".");
+  if (!o.ok) return;
+  if ($("fbjoin").checked){
+    const p = S.data.channels.find(x => x.name.toLowerCase() === domain.toLowerCase());
+    if (!(p && p.me_in)) await act({action: "join_domain", domain}, "You are in #" + domain + ". You follow it now.");
+  }
+  S.fb = null; S.right = null; S.pendingDomain = domain.toLowerCase(); paintRight();
+}
+// select words, or click a line number (shift-click for a range), and a button offers to suggest a change there
+function hideSelBtn(){ const b = $("selbtn"); if (b) b.hidden = true; }
+function showSelBtn(rect, passage){
+  let b = $("selbtn");
+  if (!b){ b = document.createElement("button"); b.id = "selbtn"; b.type = "button"; b.textContent = "💬 Suggest a change"; document.body.appendChild(b);
+    b.addEventListener("mousedown", e => e.preventDefault()); b.addEventListener("click", () => openFeedback({passage: S.selPassage})); }
+  S.selPassage = passage; b.hidden = false;
+  b.style.top = Math.min(innerHeight - 40, rect.bottom + 6) + "px"; b.style.left = Math.max(8, Math.min(innerWidth - 190, rect.left)) + "px";
+}
+function hopeSelection(){
+  if (S.here !== "hope") return hideSelBtn();
+  const sel = getSelection(), D = hopeDoc(S.hopeDoc);
+  if (!sel || sel.isCollapsed || !D) return hideSelBtn();
+  const md = document.querySelector("#stream .md.nowrap"), r = sel.getRangeAt(0);
+  if (!md || !md.contains(r.commonAncestorContainer)) return hideSelBtn();
+  const text = String(sel).replace(/\r/g, "").trim();
+  if (!text) return hideSelBtn();
+  showSelBtn(r.getBoundingClientRect(), text);
+}
+function selectLines(a, b){
+  const D = hopeDoc(S.hopeDoc); if (!D) return;
+  const lo = Math.min(a, b), hi = Math.max(a, b), lines = [...document.querySelectorAll("#stream .md.nowrap .ln")];
+  const r = document.createRange(); r.setStartBefore(lines[lo].querySelector(".tx")); r.setEndAfter(lines[hi].querySelector(".tx"));
+  const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+  showSelBtn(lines[hi].getBoundingClientRect(), D.text.split("\n").slice(lo, hi + 1).join("\n").trim());
+}
+document.addEventListener("mouseup", e => { const t = e.target.closest ? e.target : null; if (!(t && (t.closest("#selbtn") || t.closest(".ln .no")))) setTimeout(hopeSelection, 0); });
+document.addEventListener("selectionchange", () => { if (getSelection().isCollapsed) hideSelBtn(); });
+document.addEventListener("click", e => {
+  const no = e.target.closest("#stream .md.nowrap .ln .no"); if (!no) return;
+  const i = [...document.querySelectorAll("#stream .md.nowrap .ln")].indexOf(no.parentElement);
+  if (e.shiftKey && S.lineAnchor != null) selectLines(S.lineAnchor, i); else { S.lineAnchor = i; selectLines(i, i); }
+});
+function showHope(ref){   // "design:5" (its own number), "design:#3" (its place), or "design:" (the top)
+  const [k, at] = ref.split(":"), D0 = S.hope && hopeDoc(k);
+  S.hopeDoc = k;
+  const lightUp = () => {
+    const D = hopeDoc(k); if (!D) return false;
+    const sec = !at ? null : at.startsWith("#") ? D.sections.find(x => x.i === +at.slice(1)) : D.sections.find(x => x.n === at);
+    S.hopeLit = sec ? hopeId(k, sec) : null;
+    if (S.here !== "hope") go("hope"); else paintMain(true);
+    const el = sec && $(S.hopeLit);
+    if (el){ underBar(el); return true; }
+    if (!sec){ $("stream").scrollTop = 0; return true; }
+    return false;
+  };
+  if (!D0){ loadHope().then(() => lightUp()); if (S.here !== "hope") go("hope"); return; }
+  if (!lightUp()){ let tries = 0; const t = setInterval(() => { if ((S.hopeLit && $(S.hopeLit) && (underBar($(S.hopeLit)), true)) || ++tries > 40) clearInterval(t); }, 100); }
+}
 function showSection(n){
   S.litSection = +n;
   if (S.here !== "atlas") go("atlas"); else paintMain(true);
@@ -1025,7 +1177,7 @@ function paintSide(){
     + sec("domains", "Domains", (root ? [row(root)] : []).concat(tops.map(p => tree(p, null))), `<button class="item add" type="button" data-add="domain"><span class="ico">+</span>Start a domain</button><div class="addform" id="adddomain" hidden><input placeholder="A name for the domain, then Enter" maxlength="80"></div>`)
     + sec("circles", "Circles", circles.map(p => row(p)), `<button class="item add" type="button" data-add="circle"><span class="ico">+</span>Form a circle</button>`)
     + sec("decisions", "Decisions", decRows.concat([page("decisions")]), `<button class="item add" type="button" data-propose="1"><span class="ico">+</span>Propose something</button>`)
-    + sec("own", "The field's own", [page("holding"), page("atlas"), page("invitation"), page("covenant"), page("skills"), page("tools")])
+    + sec("own", "The field's own", [page("holding"), page("atlas"), page("invitation"), page("covenant"), page("skills"), page("tools"), page("hope")])
     + (journals.length ? sec("journals", "Journals opened to you", journals.map(p => row(p))) : "");
 }
 
@@ -1162,6 +1314,9 @@ function paintMain(keepScroll){
     if (!ii){ S.here = "decisions"; return paintAll(); }
     title = "🧭 " + ii.name; topic = "An instrument: one of the field's own ways of deciding";
     html = instrumentPage(ii);
+  } else if (key === "hope"){
+    title = "📐 How hope works"; topic = "What the software this field runs promises and does, from its own files";
+    html = hopePage();
   } else if (key === "atlas" || key === "invitation" || key === "covenant"){
     title = PAGES[key][0] + " " + PAGES[key][1];
     topic = {atlas: "The Atlas of Coordination, as this field holds it", invitation: "What everyone is asked before coming in. Anyone in the field may revise it; every version is kept.", covenant: "The field's own page. Anyone in it may revise it; every version is kept."}[key];
@@ -1224,9 +1379,10 @@ function paintRight(){
   const r = $("right"), body = $("rbody"), foot = $("rfoot");
   // a reply being written in a thread stays as it is while the panel is redrawn
   const tt = $("threadtext"), kept = tt ? {v: tt.value, focus: document.activeElement === tt, a: tt.selectionStart, b: tt.selectionEnd} : null;
-  r.hidden = !S.right; r.classList.toggle("wide", ["thread", "search", "person", "key"].includes(S.right));
+  r.hidden = !S.right; r.classList.toggle("wide", ["thread", "search", "person", "key", "feedback"].includes(S.right));
   $("peoplebtn").classList.toggle("on", S.right === "people");
   $("keybtn").classList.toggle("on", S.right === "key");
+  $("fbbtn").classList.toggle("on", S.right === "feedback");
   document.querySelectorAll(".msg.open").forEach(x => x.classList.remove("open"));
   foot.innerHTML = "";
   if (!S.right) return;
@@ -1276,6 +1432,8 @@ function paintRight(){
       + (inDomains.length ? prow("#", "In domains", links(inDomains)) : "")
       + (inCircles.length ? prow("⭕", "In circles", links(inCircles)) : "")
       + (x.hails_from ? prow("📍", "From", esc(x.hails_from)) : "");
+  } else if (S.right === "feedback"){
+    feedbackPanel(body, foot);
   } else if (S.right === "key"){
     $("rtitle").textContent = "🗝️ Key";
     const k = (sample, what, more) => `<div class="prow keyrow"><span class="i">${sample}</span><span class="v">${what}${more ? `<small>${more}</small>` : ""}</span></div>`;
@@ -1327,6 +1485,8 @@ function paintRight(){
       + `<div class="mgroup">Cards</div>`
       + k(pill("asks you", "warm"), "Someone asks you something") + k(pill("for you to know", "info"), "Something for you to know")
       + k(pill("new version", "info"), "Someone revised the invitation or the covenant page; every earlier version is kept")
+      + k("💬", "Feedback", "On hope itself, from wherever you are: it starts or joins an effort in #how hope works, and joining it lets you follow the change.")
+      + k("📐", "How hope works", "DESIGN, GUIDE and README from the copy of hope this field runs. Read only: suggest a change, and it is made with the code.")
       + `<div class="mgroup">Skills</div>`
       + k(pill("debut", "debut"), "In its debut: in use, and expected to change", "Its first use opens it; someone in its effort says when it has settled. How many used it is shown, never who.")
       + k(pill("how it went", "debut"), "Someone who used a skill says how it went, in the skill's domain")
@@ -1430,7 +1590,7 @@ async function decSend(id){
   if (out.ok){ S.decAsk = null; S.decAgain = null; paintMain(true); }
 }
 document.addEventListener("change", e => { const sel = e.target.closest && e.target.closest("[data-docsel]"); if (!sel) return; const k = sel.dataset.docsel, i = +sel.value; S.docVer[k] = i === docVersion(k).labels.length - 1 ? null : i; S.docHit = null; paintMain(true); });
-document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches && e.target.matches("[data-sec],a[data-go],a[data-ref],.shelfcard,.li[data-shelfopen]")){ e.preventDefault(); e.target.click(); } });
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches && e.target.matches("[data-hopesec],[data-sec],a[data-go],a[data-ref],.shelfcard,.li[data-shelfopen]")){ e.preventDefault(); e.target.click(); } });
 document.addEventListener("keydown", e => { if (e.target.id === "decreason" && e.key === "Enter"){ e.preventDefault(); const b = document.querySelector("[data-decsend]"); if (b) b.click(); } if (e.target.id === "decreason" && e.key === "Escape"){ S.decAsk = null; paintMain(true); } });
 
 /* ------------------------------------------------------------------ answering what waits */
@@ -1520,8 +1680,9 @@ function circleForm(){
 
 /* ------------------------------------------------------------------ events */
 document.addEventListener("click", e => {
+  if (S.hopeLit != null && !e.target.closest("[data-hopesec]")){ S.hopeLit = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
   if (S.litSection != null && !e.target.closest("[data-sec]")){ S.litSection = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
-  const t = e.target.closest("[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],[data-debut],[data-audit],[data-retire],[data-domtab],[data-opendom],#debutsend,#retiresend,#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend");
+  const t = e.target.closest("[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],[data-hopesec],[data-hopedoc],[data-hopesuggest],[data-debut],[data-audit],[data-retire],[data-domtab],[data-opendom],#debutsend,#retiresend,#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#fbbtn,#fbsend,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend");
   if (!e.target.closest(".menu") && !e.target.closest("#fieldbtn,#doorbtn,[data-add='circle']")) closeMenus();
   if (!e.target.closest(".composer")) $("pop").hidden = true;
   if (!t) return;
@@ -1531,6 +1692,9 @@ document.addEventListener("click", e => {
   if (ds.skilledit){ S.skillEdit = S.skillEdit === ds.skilledit ? null : ds.skilledit; paintMain(true); const x = $(ds.skilledit === "+" ? "skname" : "sktext"); if (x) x.focus(); return; }
   if (ds.flag){ S.flagging = S.flagging === ds.flag ? null : ds.flag; S.removing = null; paintMain(true); if ($("flagwhy")) $("flagwhy").focus(); return; }
   if (ds.removetool){ S.removing = S.removing === ds.removetool ? null : ds.removetool; S.flagging = null; return paintMain(true); }
+  if (ds.hopesec != null) return showHope(ds.hopesec);
+  if (ds.hopedoc){ S.hopeDoc = ds.hopedoc; S.hopeLit = null; paintMain(true); $("stream").scrollTop = 0; return; }
+  if (ds.hopesuggest) return openFeedback({passage: S.selPassage && !getSelection().isCollapsed ? S.selPassage : ""});
   if (ds.debut){ const i = ds.debut.indexOf(":"), kind = ds.debut.slice(0, i), name = ds.debut.slice(i + 1);
     S.debutForm = S.debutForm && S.debutForm.name === name && S.debutForm.kind === kind ? null : {name, kind}; S.skillEdit = null; paintMain(true); if ($("debutnote")) $("debutnote").focus(); return; }
   if (ds.audit){ S.auditOn = !S.auditOn; S.retiring = null; return paintMain(true); }
@@ -1587,6 +1751,8 @@ document.addEventListener("click", e => {
     case "doorbtn": return doorMenu();
     case "peoplebtn": S.right = S.right === "people" ? null : "people"; return paintRight();
     case "keybtn": S.right = S.right === "key" ? null : "key"; return paintRight();
+    case "fbbtn": if (S.right === "feedback"){ S.right = null; return paintRight(); } return openFeedback();
+    case "fbsend": return sendFeedback();
     case "rclose": S.right = null; return paintRight();
     case "cancelreply": S.askTo = null; return paintReplying();
     case "plus": $("text").value = "/"; $("text").focus(); return syncPop();

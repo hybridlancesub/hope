@@ -4558,6 +4558,27 @@ class ToolTest(unittest.TestCase):
         self.assertIn("sends to: a program on the operator's machine", d["tools"]["fake"]["text"])
         self.assertEqual(chat["docs_at"], max(chat["docs_at"], st.skills["reading-slowly"]["at"]), "a revised skill is fetched again")
 
+    def test_the_field_reads_how_hope_works_from_the_copy_it_runs_by_section_and_never_writes_it(self):
+        """DESIGN, GUIDE and README, for everyone with a seat and for models on request, read only."""
+        from hope import howitworks, portal
+        room = self.field()
+        self.act(room, "mock-0", action="read", doc="design", section="5")
+        out = [e for e in room.log.iter(kind="recall")][-1]["payload"]
+        self.assertEqual((out["from"], out["query"]), ("hope", "DESIGN 5"))
+        self.assertIn("5. What is kept, and who can read it", howitworks.read("design", "5"))
+        self.assertIn("Read one with", howitworks.read("guide"))
+        self.assertIn("8. Pausing", howitworks.read("guide", "pausing"))
+        self.act(room, "mock-0", action="read", doc="secrets")
+        self.assertIn("design, guide or readme", self.rejected(room))
+        page = portal.how_hope_works(room.state(), "mock-1")
+        self.assertEqual([d["file"] for d in page["docs"]], ["DESIGN", "GUIDE", "README"])
+        design = page["docs"][0]
+        with open(os.path.join(howitworks.ROOT, "DESIGN"), encoding="utf-8") as f:
+            self.assertEqual(design["text"], f.read().replace("\r\n", "\n"), "the file as it is, never a copy the field edits")
+        self.assertIn("5", [x["n"] for x in design["sections"]])
+        self.assertNotIn("```", "".join(x["title"] for d in page["docs"] for x in d["sections"]), "code is not a heading")
+        self.assertIn("hope", portal.TABS)
+
     def test_a_skill_debuts_at_its_first_use_and_only_its_users_say_how_it_went_counted_never_named(self):
         """Sketch 18: each skill has its own domain; its first use opens its debut; how many used it is
         shown, never who; only someone who used it says how it went; someone in its effort says it settled."""
