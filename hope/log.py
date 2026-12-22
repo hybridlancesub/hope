@@ -326,9 +326,9 @@ class EventLog:
             yield {"id": r[0], "ts": r[1], "actor": r[2], "kind": r[3], "payload": json.loads(r[4])}
 
     def get(self, event_id: int) -> Optional[Dict[str, Any]]:
-        for ev in self.iter(since=event_id - 1):
-            return ev if ev["id"] == event_id else None
-        return None
+        with self.lock:
+            r = self.conn.execute("select id, ts, actor, kind, payload from events where id = ?", (event_id,)).fetchone()
+        return {"id": r[0], "ts": r[1], "actor": r[2], "kind": r[3], "payload": json.loads(r[4])} if r else None
 
     def version(self) -> tuple:
         """Changes whenever what has been read may no longer hold: a row rewritten here (erase, fill),

@@ -2812,7 +2812,7 @@ class ChannelTest(unittest.TestCase):
         self.assertNotIn("follow", __import__("hope.model", fromlist=["VISIBLE_KINDS"]).VISIBLE_KINDS, "following is not shown")
 
     def test_everyone_is_in_the_commons_so_it_cannot_be_joined_or_left(self):
-        for d in ("", "commons", "the field"):
+        for d in ("", "commons", "the field", "Common", "The Commons / ", "#commons"):
             self.act(self.a, action="join_domain", domain=d)
             self.assertIn("everyone is in the commons", self.rejected())
         self.act(self.a, action="step_away", domain="")
@@ -2861,6 +2861,22 @@ class ChannelTest(unittest.TestCase):
         self.assertEqual(translate("join #reading / glossary: I can help"), {"action": "join_domain", "domain": "reading / glossary", "note": "I can help"})
         self.assertEqual(translate("step away #reading: resting"), {"action": "step_away", "domain": "reading", "note": "resting"})
         self.assertEqual(translate("join tempo"), {"action": "join_circle", "circle": "tempo"}, "a circle is joined as before")
+        self.assertEqual(translate("step away from domain reading")["action"], "step_away")
+        for said in ("Step away from the idea that we need a chair", "step away, I need air"):
+            self.assertNotEqual((translate(said) or {}).get("action"), "step_away", "an ordinary sentence is said, not done")
+
+    def test_a_domain_written_under_the_commons_is_named_as_itself(self):
+        self.say(self.a, "A word.", domain="Commons / Timing")
+        st = self.st()
+        self.assertEqual(st.domain_names.get("timing"), "Timing")
+        self.assertNotIn("common", st.domain_names)
+        self.assertNotIn("common/timing", st.domain_names)
+        self.assertEqual(st.domain_display("timing"), "Timing")
+
+    def test_one_event_is_read_by_its_id(self):
+        ev = self.say(self.a, "Find me.", domain="timing")
+        self.assertEqual(self.room.log.get(ev["id"])["payload"]["content"], "Find me.")
+        self.assertIsNone(self.room.log.get(ev["id"] + 10_000))
 
     def test_what_someone_who_follows_everything_reads_has_a_ceiling(self):
         self.act(self.a, action="follow", everything=True)
