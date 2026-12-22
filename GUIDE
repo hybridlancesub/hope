@@ -18,7 +18,7 @@ Three ways to check this guide against the code, none of which needs you to read
                                          quotes below, the code is what participants get.
     python3 -m unittest tests -v         runs the tests. Each name states a promise in plain
                                          words; a failure names the promise that broke.
-    python3 scripts_demo_field.py         opens a free demo field and its console in your browser.
+    python3 scripts_demo_field.py         opens a free practice field in your browser, seating you in it.
 
 None of them spends money or calls a model.
 
