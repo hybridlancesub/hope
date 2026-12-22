@@ -2888,6 +2888,19 @@ class ChannelTest(unittest.TestCase):
         late = portal.chat(st, self.room.log, self.a, now=time.time() + 2 * 86400)["channels"]
         self.assertEqual(next(p for p in late if p["name"] == "timing")["state"], "quiet")
 
+    def test_domains_and_circles_named_in_any_script_stay_themselves(self):
+        from hope import labels
+        names = ["сигнал", "إشارة", "संकेत", "신호", "読書", "señal", "seal"]
+        paths = [labels.path(x) for x in names]
+        self.assertEqual(len(set(paths)), len(names), "none collapses into another")
+        self.assertNotIn("(unplaced)", paths)
+        self.assertEqual(labels.path("Señal"), labels.path("sen\u0303al"), "one word, typed two ways, is one")
+        for x in names[:4]:
+            self.say(self.a, "A word.", domain=x)
+        st = self.st()
+        for x in names[:4]:
+            self.assertEqual(st.domain_display(labels.path(x)), x)
+
     def test_one_event_is_read_by_its_id(self):
         ev = self.say(self.a, "Find me.", domain="timing")
         self.assertEqual(self.room.log.get(ev["id"])["payload"]["content"], "Find me.")
