@@ -63,24 +63,25 @@ def near_pairs(names: Dict[str, str]) -> Dict[str, List[str]]:
 # commons, is "", and "commons" names it, so "commons / timing" is "timing". Domains flow down, as folders do: what is in "timing / clocks" is also in
 # "timing", and what belongs to "timing" (its covenant page, following it) reaches all of it.
 
+ROOT_NAME = "commons"   # the root's name: every field's commons, which begins with it
+
+
 def segments(label: str) -> List[str]:
-    """The label's parts, each on one line, as its author wrote them."""
-    return [" ".join(s.split()) for s in str(label or "").split("/") if s.strip()]
+    """The label's parts, each on one line, as its author wrote them; a leading "commons" names the
+    root, so it is not a part: "Commons / Timing" is "Timing"."""
+    parts = [" ".join(s.split()) for s in str(label or "").split("/") if s.strip()]
+    while parts and normalize(parts[0]) == normalize(ROOT_NAME):
+        parts = parts[1:]
+    return parts
 
 
 def display(label: str) -> str:
     return " / ".join(segments(label))
 
 
-ROOT_NAME = "commons"   # the root's name: every field's commons, which begins with it
-
-
 @lru_cache(maxsize=65536)
 def path(label: str) -> str:
-    parts = [normalize(s) for s in segments(label)]
-    while parts and parts[0] == normalize(ROOT_NAME):
-        parts = parts[1:]
-    return "/".join(parts)
+    return "/".join(normalize(s) for s in segments(label))
 
 
 def parents(p: str) -> List[str]:

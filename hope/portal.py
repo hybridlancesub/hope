@@ -764,11 +764,13 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
                 for m in sorted(st.memories.values(), key=lambda m: m["id"])
                 if st.readable({"id": m["id"], "actor": m["by"], "payload": {}}, pid)]
     people = []
-    for r in agents(st, log, viewer)["agents"]:
-        for x in [r] + r.get("brought", []):
-            if x["joined"]:
-                people.append({k: x.get(k) for k in ("id", "name", "kind", "presence", "pause_note", "roles",
-                                                     "runs_the_software", "brought_by_name", "hails_from")})
+    walk = list(agents(st, log, viewer)["agents"])
+    while walk:
+        x = walk.pop(0)
+        walk[:0] = x.get("brought") or []
+        if x["joined"]:
+            people.append({k: x.get(k) for k in ("id", "name", "kind", "presence", "pause_note", "roles",
+                                                 "runs_the_software", "brought_by_name", "hails_from")})
     return {"tab": "chat", "viewer": _viewer_json(st, pid, op), "upto": st.last_event, "channels": channels,
             "messages": by_place, "waiting": waiting, "memories": memories, "people": people,
             "covenant": {"text": st.covenant or "", "by": names.get(st.covenant_by, st.covenant_by) if st.covenant_by else None,
