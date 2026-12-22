@@ -4558,6 +4558,42 @@ class ToolTest(unittest.TestCase):
         self.assertIn("sends to: a program on the operator's machine", d["tools"]["fake"]["text"])
         self.assertEqual(chat["docs_at"], max(chat["docs_at"], st.skills["reading-slowly"]["at"]), "a revised skill is fetched again")
 
+    def test_a_skill_debuts_at_its_first_use_and_only_its_users_say_how_it_went_counted_never_named(self):
+        """Sketch 18: each skill has its own domain; its first use opens its debut; how many used it is
+        shown, never who; only someone who used it says how it went; someone in its effort says it settled."""
+        from hope import portal
+        room = self.field()
+        self.act(room, "mock-0", action="skill", name="welcoming", description="Greet someone new.", text="Say hello.")
+        st = room.state()
+        self.assertIn("skill/welcoming", st.domain_names, "a skill names its own domain")
+        self.assertIsNone(st.skills["welcoming"]["debut"], "no debut before its first use")
+        self.act(room, "mock-1", action="how_it_went", skill="welcoming", text="fine")
+        self.assertIn("only someone who used", [e for e in room.log.iter(kind="rejected")][-1]["payload"]["why"])
+        self.act(room, "mock-1", action="read", skill="welcoming")
+        self.act(room, "mock-1", action="how_it_went", skill="welcoming", text="It felt warm.")
+        said = [e for e in room.log.iter(kind="contribute")][-1]["payload"]
+        self.assertEqual((said["domain"], said["how_it_went"]), ("skills / welcoming", "welcoming"))
+        self.act(room, "mock-2", action="settled", skill="welcoming", note="too soon")
+        self.assertIn("only someone in its effort", [e for e in room.log.iter(kind="rejected")][-1]["payload"]["why"])
+        self.act(room, "mock-0", action="skill", name="welcoming", text="Say hello by name.", note="by name")
+        st = room.state()
+        self.assertEqual((st.skills["welcoming"]["uses"], st.skills["welcoming"]["debut"]["revisions"]), (1, 1))
+        self.assertIn("in its debut", "\n".join(prompts.skills_block(st, prompts.names_of(st))))
+        for pid, used in (("mock-1", True), ("mock-2", False)):
+            sk = portal.chat(st, room.log, pid)["skills"][0]
+            self.assertEqual((sk["uses"], sk["used_by_me"], sk["debut"]["open"]), (1, used, True))
+            self.assertNotIn("users", sk, "the count is shown, never who")
+        self.assertNotIn("mock-1", json.dumps(portal.chat(st, room.log, "mock-2")["skills"]))
+        self.act(room, "mock-1", action="settled", skill="welcoming", note="people stay longer")
+        d = room.state().skills["welcoming"]["debut"]
+        self.assertEqual((d["settled"]["by"], d["settled"]["note"]), ("mock-1", "people stay longer"), "a user who spoke there is in its effort")
+        self.act(room, "mock-2", action="contribute", domain="skills / welcoming", content="I would ask what brought them.")
+        self.act(room, "mock-2", action="debut", skill="welcoming", note="rewritten")
+        d = room.state().skills["welcoming"]["debut"]
+        self.assertTrue(d["again"] and d["settled"] is None, "someone who wrote in its domain opens it again")
+        audit = portal.chat(room.state(), room.log, "mock-2")["skills_audit"]
+        self.assertGreater(audit["cost"]["welcoming"], 0)
+
 
 ATLAS_LIKE = ("1 Greetings\nHello there, field.\n\n2 Purpose\nTo coordinate, together.\n\n29 Maxims\n"
               "Maxim 1 — Choice\nChoice is first.\n\n30 Covenant\nA promise, made and remade.")

@@ -617,6 +617,15 @@ The participant instructions, word for word (hope/prompts.py, SYSTEM_MEMBER):
           is your yes to its words being published in hope's repository, as
           skills/<name>/SKILL.md, attributed to you, for anyone to read and for another field to
           take up.
+          Each skill is built in its own domain, skills / <name>, where anyone may talk it over.
+          Its first use (a read) opens its debut: it is in use, and expected to change.
+      {"action":"how_it_went","skill":"<a skill you used>","text":"<a line on how it went>"}
+          Said in the skill's domain. Only someone who used it says how it went; how many have
+          used it is shown, never who.
+      {"action":"settled","skill":"<name>","note":"<what its debut taught>"}    {"action":"debut","skill":"<name>","note":"<why it is new again>"}
+          Someone in its effort (who wrote a version of it, joined its domain, or wrote there)
+          says its debut has settled, or opens it again after a change large enough to make it
+          new.
       {"action":"journal","text":"<an entry in your journal>"}    {"action":"journal","open_to":["<participants>"]} or "open_to":"everyone"    {"action":"journal","close":true}    {"action":"journal","erase":<an entry's #id>}
           Your own page. Closing it makes it yours alone again (the operator still holds the
           file). An erased entry's words leave the file.
@@ -1263,6 +1272,15 @@ attributed. Views list skills by name and description; read brings one in full. 
 author's yes, told in the participant instructions, to its publication in the software's repository.
 `hope skills` writes them to skills/<name>/SKILL.md with their authors, for the operator to commit
 (or the field, if the operator lends it GitHub); `--skills skills/` gives them to a new field.
+
+A skill's debut (sketch 18). Each skill has its own domain, skills / <name>, named when the skill is
+first written. A read of a skill by a participant is a use: hope counts uses and keeps who used it,
+so that only they are offered how_it_went (said in the skill's domain). The seat page and views show
+the count only. The first use opens the debut; revisions during it are counted; settled ends it and
+debut opens it again, both said by someone in the effort (an author, a member of its domain, or
+someone who wrote there). The seat page's Tend the shelf list (portal._skills_audit) is worked out
+from the record: shared description words, uses older than AUDIT_UNUSED_DAYS, and each skill's line
+in skills_block.
 
 What the operator does. Attach tools with --tools FILE (tools.example.json has a starting list,
 each off until turned on), and name any key by its environment variable, never in the file. A
