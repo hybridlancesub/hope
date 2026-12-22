@@ -47,7 +47,7 @@ from .log import EventLog
 from .model import ACTED_KINDS, IN, OUT, RoomState, acts_as_model, effects_words
 
 OPERATOR = "operator"
-TABS = ("inbox", "agents", "runtime", "activity", "chat", "docs")
+TABS = ("inbox", "agents", "runtime", "activity", "chat", "docs", "hope")
 AWAKE_FOR = 300.0     # seconds after a wake during which an agent is shown as awake
 ACTIVE_FOR = 60.0     # seconds after its own act, or after it was shown the field, during which it is active
 WINDOW = 120.0        # seconds a woken model has to answer, unless the field's engine says otherwise
@@ -962,6 +962,15 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
                            + [sk.get("at") or 0 for sk in st.skills.values()] + [t.get("at") or 0 for t in st.tools.values()]),
             "covenant": {"text": st.covenant or "", "by": names.get(st.covenant_by, st.covenant_by) if st.covenant_by else None,
                          "versions": len(st.covenant_history)}}
+
+
+def how_hope_works(st: RoomState, viewer: Optional[str]) -> Dict[str, Any]:
+    """DESIGN, GUIDE and README from the copy of hope this field runs, with its version: what the software
+    promises and does, for everyone in the field to read. Read only; a change is suggested in the domain
+    how hope works, and made with the code. Fetched only when the page is opened. Open to anyone with a seat,
+    in the field or still deciding at its door: all three are public in hope's repository."""
+    from . import howitworks
+    return howitworks.page()
 
 
 def docs(st: RoomState, log: EventLog, viewer: Optional[str]) -> Dict[str, Any]:
