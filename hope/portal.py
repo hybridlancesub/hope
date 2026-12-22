@@ -698,10 +698,16 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
 
     channels: List[Dict[str, Any]] = [{"key": "d:", "kind": "root", "name": "commons", "depth": 0,
                                      "about": "The field's commons: here since it began, open to everyone in it. What concerns the whole field is said here."}]
-    tree = st.tree()
+    tree = st.tree(time.time() if now is None else now)
     for pth in sorted((q for q in tree if q), key=lambda q: st.domain_display(q).lower()):
-        channels.append({"key": f"d:{pth}", "kind": "domain", "name": st.domain_display(pth), "depth": pth.count("/") + 1,
-                       "about": "An open domain: anyone in the field can read and speak here."})
+        n = tree[pth]
+        row = {"key": f"d:{pth}", "kind": "domain", "name": st.domain_display(pth), "depth": pth.count("/") + 1,
+               "about": "An open domain: anyone in the field can read and speak here."}
+        if pth in st.domain_in:   # an effort: someone has said they are in it. Its state, and who is in it now:
+            # active, quiet (people in it, nothing written for a day), resting (no one in it, and anyone may join)
+            row.update({"state": n.get("state"), "in": [names.get(x, x) for x in n.get("in") or []],
+                        "me_in": pid is not None and pid in (n.get("in") or [])})
+        channels.append(row)
     for c in st.live_circles():
         key = f"c:{c['id']}"
         if not st.knows(c, pid):
