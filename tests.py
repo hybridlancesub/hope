@@ -4754,6 +4754,31 @@ class StepFourTest(unittest.TestCase):
         self.assertEqual(self.st().play_tags, {})
 
     # the field's edition of the briefing --------------------------------------------------------------------------
+    def test_the_seat_page_reads_the_fields_texts_with_every_version(self):
+        from hope import portal
+        self.act(self.a, action="revise_briefing", passage="Hello there, field.", text="Hello, field of many.", note="warmer")
+        self.act(self.b, action="revise_briefing", passage="To coordinate, together.", text="To coordinate.", note="shorter")
+        self.act(self.c, action="revise_briefing", passage="Choice is first.", text="Choice comes later.", note="to try it")
+        self.act(self.a, action="covenant", text="We listen.", note="a start")
+        self.act(self.b, action="covenant", text="We listen.\nWe repair.", note="and this")
+        st = self.st()
+        d = portal.docs(st, self.room.log, self.d)
+        a = d["atlas"]
+        self.assertEqual((a["text"], a["original"], a["pinned"]), (st.briefing, ATLAS_LIKE, ["Maxims"]))
+        self.assertEqual([c["note"] for c in a["changes"]], ["warmer", "shorter"], "only what was adopted")
+        rebuilt = a["original"]
+        for c in a["changes"]:
+            rebuilt = rebuilt.replace(c["passage"], c["text"], 1)
+        self.assertEqual(rebuilt, a["text"], "every earlier version can be rebuilt from the original and its revisions")
+        self.assertEqual([v["text"] for v in d["covenant"]["versions"]], ["We listen.", "We listen.\nWe repair."])
+        self.assertEqual(d["invitation"]["text"], INVITE)
+        chat = portal.chat(st, self.room.log, self.d)
+        rev = next(x for x in chat["decisions"] if x["kind"] == "revision")
+        self.assertEqual((rev["passage"], rev["new"], rev["text"], rev["status"]), ("Choice is first.", "Choice comes later.", "to try it", "waiting"))
+        self.assertTrue(rev["can_answer"], "a revision to a pinned section is answered as any decision is")
+        self.assertTrue(next(x for x in portal.chat(st, self.room.log, self.c)["decisions"] if x["kind"] == "revision")["can_withdraw"])
+        self.assertEqual(chat["docs_at"], max(st.briefing_history[-1]["adopted_at"], st.covenant_at))
+
     def test_a_passage_any_member_revises_is_the_edition_newcomers_are_given(self):
         self.assertEqual(self.st().firm, ["Maxims"], "its pinned section is named, by heading")
         self.act(self.a, action="revise_briefing", passage="Hello there, field.", text="Hello, field of many.",
