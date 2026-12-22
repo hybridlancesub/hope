@@ -21,7 +21,7 @@ from typing import Any, Dict, List, Optional
 
 from . import labels
 from .labels import canonical, near
-from .model import (BREATH, CONTRIBUTION_KINDS, COVENANT_LIMIT, FLOOR, MEMORY_LIMIT, PRIVACY_EVERY, TOOL_ENTRY_KINDS,
+from .model import (BREATH, CONTRIBUTION_KINDS, COVENANT_LIMIT, INVITATION_LIMIT, FLOOR, MEMORY_LIMIT, PRIVACY_EVERY, TOOL_ENTRY_KINDS,
                     WAKE_ACTIONS, Presence, RoomState, decided)
 from .model import EVERYONE, duration, effects_words, friction_target, friction_words
 from .model import PLAY_SCHEMAS, PLAY_WORDS
@@ -510,7 +510,9 @@ How to answer. Nothing at all is a full answer: say nothing, and nothing is writ
   {{"action":"let_go","memory":<event id of a memory you added>}}
   {{"action":"covenant","text":"<the full new text of the page, at most {COVENANT_LIMIT} characters>","note":"<what you changed and why, optional>","domain":"<optional: that domain's own page>","circle":"<optional: that circle's page>"}}
       This replaces the whole page. Everyone who can read it sees who changed it, and earlier versions stay reachable with recall.
-  {{"action":"recall","query":"<a few words, or an entry's #id>","from":"briefing|original|transcript|memory|covenant|prior"}}
+  {{"action":"revise_invitation","text":"<the full new text of the invitation, at most {INVITATION_LIMIT} characters>","note":"<what you changed and why, optional>"}}
+      What everyone is asked before coming in, held like the covenant page. It replaces the whole text for whoever is invited from now on; whoever already said yes keeps the version they read. Earlier versions stay reachable with recall.
+  {{"action":"recall","query":"<a few words, or an entry's #id>","from":"briefing|original|transcript|memory|covenant|invitation|prior"}}
       Matching passages are shown to you, and only you, the next time you are woken. An #id brings back that one entry in full.
   {{"action":"relabel","from":"<a domain you used>","to":"<the domain to move your entries to>"}}
       Moves your own entries from one domain to another, for example to join a conversation under a near label. Everyone else's entries stay as they wrote them, and the transcript keeps what you first wrote.
@@ -882,6 +884,9 @@ def _render_event(ev: dict, names: Dict[str, str], width: Optional[int] = 300,
     if k == "covenant":
         note = f": {cut(p.get('note'))}" if p.get("note") else ""
         return f"#{i} covenant page revised by {who} ({len(p.get('text') or '')} characters){note}"
+    if k == "invitation_revised":
+        note = f": {cut(p.get('note'))}" if p.get("note") else ""
+        return f"#{i} {who} revised the invitation ({len(p.get('text') or '')} characters){note}"
     if k == "rest":
         why = f": {cut(p.get('reason'))}" if p.get("reason") else ""
         return f"#{i} {who} rested (an earlier version's pause){why}"

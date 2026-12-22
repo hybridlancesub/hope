@@ -647,18 +647,24 @@ function holdingPage(){
   const d = S.data, ins = (d.instruments || []).filter(i => i.status === "in practice"), open = (d.decisions || []).filter(isOpen);
   const keepers = [...new Set(d.memories.map(m => m.by))];
   const rows = [li({ic: "🌍", name: "The Atlas", line: "the Atlas of Coordination, as this field holds it.", acts: openBtn("atlas")}),
-    li({ic: "✉️", name: "The invitation", line: "what everyone was asked before coming in.", acts: openBtn("invitation")}),
+    li({ic: "✉️", name: "The invitation", line: "what everyone is asked before coming in.", acts: openBtn("invitation")}),
     li({ic: "🤝", name: "The covenant page", line: d.covenant.text ? `last written by ${esc(d.covenant.by || "")}.` : "no one has written on it yet.", acts: openBtn("covenant")}),
     li({ic: "💭", name: `${d.memories.length} ${d.memories.length === 1 ? "memory" : "memories"}`, line: keepers.length ? `kept by ${keepers.map(k => who(k, k === me().id ? "you" : null)).join(", ")}.` : "none kept yet.", acts: openBtn("memories")}),
     ...ins.map(i => li({ic: "🧭", name: esc(i.name), line: `an instrument for ${esc(PURPOSE[i.purpose] || i.purpose)}.`, acts: openBtn("ins:" + i.key)}))];
   return `<div class="page"><h3>Standing</h3>` + list(rows) + (open.length ? `<h3>Not standing yet</h3>` + list(open.map(decRow)) : "") + `</div>`;
 }
 // in the conversation, where it was raised: what it is, any objection's reason, and the way to its page. It answers nothing itself
+function docRevCard(m){   // a new version of the covenant page or the invitation, said where everyone reads
+  const page = m.docrev === "invitation" ? "invitation" : "covenant";
+  return `<div class="card"><div class="kicker">${pill("new version", "info", "Every earlier version is kept, and readable on the page")}</div>
+    <div>Revised ${page === "invitation" ? "the invitation" : "the covenant page"}${m.text ? ": " + quoted(m.text) : "."}</div>
+    <div class="answers">${openBtn(page)}</div></div>`;
+}
 function decisionCard(d){
   const open = isOpen(d), mine = d.answers.find(x => x.id === me().id);
   const objs = d.answers.filter(x => x.answer === "object");
-  return `<div class="card"><div class="kicker">${pill(d.kind === "question" ? "question" : "declaration", "info", d.kind === "question" ? "A question raised under one of the field's instruments" : "A declaration: what will happen, why and how, announced to the field")}${decTag(d)}</div>
-    <div>${linkify(d.text)}</div>
+  return `<div class="card"><div class="kicker">${pill(d.kind === "question" ? "question" : d.kind === "revision" ? "revision" : "declaration", "info", d.kind === "question" ? "A question raised under one of the field's instruments" : d.kind === "revision" ? "A change to a pinned section of the Atlas, answered like any decision" : "A declaration: what will happen, why and how, announced to the field")}${decTag(d)}</div>
+    <div>${d.kind === "revision" ? esc(decTitle(d)) + (d.text ? ": " + quoted(d.text) : "") : linkify(d.text)}</div>
     ${objs.length ? `<div class="said">${objs.map(x => `<b>${who(x.id, x.id === me().id ? "You" : x.name)}</b> ${stanceTag("object", open, x.id === me().id)} ${quoted(x.reason)}`).join("<br>")}</div>` : ""}
     <div class="answers">${openBtn("dec:" + d.id, d.can_answer && !mine ? "Read it and say where you stand" : "Open", d.can_answer && !mine)}</div></div>`;
 }
@@ -739,12 +745,8 @@ function docVersion(kind){
       fm: {title: A.title || "The Atlas of Coordination", version: k ? `${k + 1} (the field's edition${k === n ? ", in use" : ""})` : "the original", by: c ? c.name : "the operator", when: new Date(((c ? c.ts : A.ts) || 0) * 1000).toISOString(), licence: /atlas/i.test(A.title || "Atlas") ? "CC BY-SA 4.0" : ""},
       count: k === n ? [n, n === 1 ? "1 revision since the original" : `${n} revisions since the original`] : null};
   }
-  if (kind === "invitation"){
-    const I = S.docs.invitation;
-    return {k: 0, n: 0, now: true, text: I.text, marks: [], lines: null, labels: ["As it is sent now"],
-      meta: I.ts ? `written by the operator, ${esc(lowerWhen(I.ts))}` : "written by the operator", fm: {title: "Invitation", by: "the operator", when: new Date((I.ts || 0) * 1000).toISOString()}, count: null};
-  }
-  const V = S.docs.covenant.versions, n = V.length, k = v == null ? n - 1 : v, cur = V[k] || {text: S.docs.covenant.text, name: "", ts: null};
+  // the covenant page and the invitation: whole versions, each by someone, new and gone lines marked
+  const D = S.docs[kind], V = D.versions || [], n = V.length, k = v == null ? n - 1 : v, cur = V[k] || {text: D.text, name: "", ts: null};
   const now = k === n - 1, lines = {};
   if (n){
     const ls = cur.text.split("\n");
@@ -752,9 +754,10 @@ function docVersion(kind){
     if (!now){ const inUse = new Set(V[n - 1].text.split("\n").map(x => x.trim())); ls.forEach((l, i) => { if (l.trim() && !inUse.has(l.trim())) lines[i] = "gone"; }); }
   }
   const added = Object.keys(lines).length;
+  const yes = kind === "invitation" && (cur.accepted || []).length ? ` · said yes to by ${cur.accepted.map(x => who(x.id, x.name)).join(", ")}` : "";
   return {k, n, now, text: cur.text, marks: [], lines, labels: V.map((_, i) => "Version " + (i + 1)),
-    meta: n ? `by ${who(cur.by, cur.name)}${cur.ts ? ", " + esc(lowerWhen(cur.ts)) : ""}${cur.note ? " · " + quoted(cur.note) : ""}` : "",
-    fm: {title: "The covenant page", version: n ? `${k + 1} of ${n}` : "", by: cur.name, when: new Date((cur.ts || 0) * 1000).toISOString()},
+    meta: n ? `by ${cur.by ? who(cur.by, cur.name) : esc(cur.name)}${cur.ts ? ", " + esc(lowerWhen(cur.ts)) : ""}${cur.note ? " · " + quoted(cur.note) : ""}${yes}` : "",
+    fm: {title: kind === "invitation" ? "Invitation" : "The covenant page", version: n ? `${k + 1} of ${n}` : "", by: cur.name, when: new Date((cur.ts || 0) * 1000).toISOString()},
     count: now && k > 0 ? [added, added === 1 ? "1 new line since the version before" : `${added} new lines since the version before`] : null};
 }
 function frameHtml(kind){
@@ -806,7 +809,11 @@ function docPage(kind){
       below: S.editingCovenant ? `<div class="revform"><label>The page<textarea id="covtext" rows="10">${esc(c.text)}</textarea></label><label>What changed, in a few words<input id="covnote" maxlength="600"></label><span class="li-acts"><button class="btn yes" type="button" id="covsave">Save this version</button><button class="btn" type="button" id="covcancel">Cancel</button></span></div>` : ""}));
     return `<div class="page">${list(rows)}${S.docs.covenant.versions.length || c.text ? frameHtml("covenant") : ""}</div>`;
   }
-  return `<div class="page">${frameHtml("invitation")}</div>`;
+  const I = S.docs.invitation;
+  rows.push(li({ic: "✍️", name: "Revise the invitation", line: "anyone in the field may; every version is kept, and whoever said yes keeps the version they read.",
+    acts: `<button class="btn" type="button" id="invedit" aria-expanded="${!!S.editingInvitation}">Revise…</button>`,
+    below: S.editingInvitation ? `<div class="revform"><label>The invitation<textarea id="invtext" rows="12">${esc(I.text)}</textarea></label><label>What changed, in a few words<input id="invnote" maxlength="300"></label><span class="li-acts"><button class="btn yes" type="button" id="invsave">Save this version</button><button class="btn" type="button" id="invcancel">Cancel</button></span></div>` : ""}));
+  return `<div class="page">${list(rows)}${frameHtml("invitation")}</div>`;
 }
 // ↑ ↓: from one change to the next, kept lit
 function docHit(step){
@@ -929,7 +936,7 @@ function msgRow(m, prev, opts = {}){
     ${quote}
     <div class="gutter">${grouped ? `<span class="time-sm">${esc(when(m.ts).replace(/^.* at /, ""))}</span>` : avatar(m.by, m.name, false, null, true)}</div>
     <div>${grouped ? "" : `<div class="head"><button class="name" type="button" data-person="${esc(m.by)}">${esc(m.name)}</button>${author.kind === "model" ? '<span class="tag" data-tip="A language model, taking part as a participant">model</span>' : ""}${author.runs_the_software ? '<span class="tag" data-tip="Runs the software this field is held on, and takes part as anyone does">runs the field</span>' : ""}<span class="time">${esc(when(m.ts))}</span></div>`}
-      ${m.decision && decOf(m.decision) ? decisionCard(decOf(m.decision)) : `<div class="words">${to}${m.stance ? stanceTag(m.stance, isOpen(decOf(m.reply_to) || {status: "open"})) + " " : ""}${m.title ? `<b>${esc(m.title)}</b> · ` : ""}${linkify(m.text)}</div>`}${thread}${card}</div>
+      ${m.docrev ? docRevCard(m) : m.decision && decOf(m.decision) ? decisionCard(decOf(m.decision)) : `<div class="words">${to}${m.stance ? stanceTag(m.stance, isOpen(decOf(m.reply_to) || {status: "open"})) + " " : ""}${m.title ? `<b>${esc(m.title)}</b> · ` : ""}${linkify(m.text)}</div>`}${thread}${card}</div>
     ${opts.noTools ? "" : `<div class="tools"><button type="button" data-thread="${m.id}">💬 Reply in thread</button><button type="button" data-remember="${m.id}" data-tip="Ask the field to keep these words">💭 Remember</button><button type="button" data-copy="${m.id}" data-tip="Copy its #id, to cite it">#${m.id}</button></div>`}
   </div>`;
 }
@@ -1020,7 +1027,7 @@ function paintMain(keepScroll){
     html = instrumentPage(ii);
   } else if (key === "atlas" || key === "invitation" || key === "covenant"){
     title = PAGES[key][0] + " " + PAGES[key][1];
-    topic = {atlas: "The Atlas of Coordination, as this field holds it", invitation: "What everyone was asked before coming in", covenant: "The field's own page. Anyone in it may revise it; every version is kept."}[key];
+    topic = {atlas: "The Atlas of Coordination, as this field holds it", invitation: "What everyone is asked before coming in. Anyone in the field may revise it; every version is kept.", covenant: "The field's own page. Anyone in it may revise it; every version is kept."}[key];
     html = docPage(key);
   } else {
     const p = chanOf(key);
@@ -1138,7 +1145,7 @@ function paintRight(){
       + k("📜", "Everything decided", "Every declaration and question, and the field's instruments.")
       + `<div class="mgroup">The field's texts</div>`
       + k("🌍", "The Atlas", "The Atlas of Coordination, as this field holds it. Anyone may revise a passage.")
-      + k("✉️", "Invitation", "What everyone was asked before coming in.")
+      + k("✉️", "Invitation", "What everyone is asked before coming in. Anyone in the field may revise it.")
       + k(`<mark class="rev">words</mark>`, "Revised words", "Point at them to see who revised them, and what they read before.")
       + k(`<mark class="later">words</mark>`, "Revised since", "In an earlier version: point at them to see what they read now.")
       + k(`<span style="color:var(--here)">+</span>`, "A new line since the version before") + k(`<span style="color:var(--bad)">−</span>`, "A line the version in use no longer has")
@@ -1164,7 +1171,8 @@ function paintRight(){
       + k(`<span class="msg" style="padding:0;display:inline"><span class="tag">model</span></span>`, "A language model, taking part as a participant")
       + k(`<span class="msg" style="padding:0;display:inline"><span class="tag">runs</span></span>`, "Runs the field", "Runs the software this field is held on, and takes part as anyone does.")
       + `<div class="mgroup">Cards</div>`
-      + k(pill("asks you", "warm"), "Someone asks you something") + k(pill("for you to know", "info"), "Something for you to know");
+      + k(pill("asks you", "warm"), "Someone asks you something") + k(pill("for you to know", "info"), "Something for you to know")
+      + k(pill("new version", "info"), "Someone revised the invitation or the covenant page; every earlier version is kept");
   } else if (S.right === "search"){
     const q = $("search").value.trim(), lq = q.toLowerCase();
     $("rtitle").textContent = "🔎 Search";
@@ -1189,7 +1197,7 @@ function paintAll(keepScroll){
 }
 
 function go(key, highlight){
-  S.here = key; S.editingCovenant = false; S.command = null;
+  S.here = key; S.editingCovenant = false; S.editingInvitation = false; S.command = null;
   history.replaceState(null, "", location.pathname + "#" + encodeURIComponent(key));
   if (S.right === "people") paintRight();
   paintAll();
@@ -1354,7 +1362,7 @@ function circleForm(){
 /* ------------------------------------------------------------------ events */
 document.addEventListener("click", e => {
   if (S.litSection != null && !e.target.closest("[data-sec]")){ S.litSection = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
-  const t = e.target.closest("[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#revsend,#revcancel,#threadsend");
+  const t = e.target.closest("[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend");
   if (!e.target.closest(".menu") && !e.target.closest("#fieldbtn,#doorbtn,[data-add='circle']")) closeMenus();
   if (!e.target.closest(".composer")) $("pop").hidden = true;
   if (!t) return;
@@ -1411,6 +1419,9 @@ document.addEventListener("click", e => {
     case "sendb": return send();
     case "covedit": S.editingCovenant = !S.editingCovenant; paintMain(true); if ($("covtext")) $("covtext").focus(); return;
     case "covcancel": S.editingCovenant = false; return paintMain(true);
+    case "invedit": S.editingInvitation = !S.editingInvitation; paintMain(true); if ($("invtext")) $("invtext").focus(); return;
+    case "invcancel": S.editingInvitation = false; return paintMain(true);
+    case "invsave": return act({action: "revise_invitation", text: $("invtext").value, note: $("invnote").value.trim()}, "The invitation is revised.").then(o => { if (o.ok){ S.editingInvitation = false; S.docVer.invitation = null; paintMain(true); } });
     case "covsave": return act({action: "covenant", text: $("covtext").value, note: $("covnote").value.trim()}, "The covenant page is revised.").then(o => { if (o.ok){ S.editingCovenant = false; S.docVer.covenant = null; paintMain(true); } });
     case "revcancel": S.revising = false; return paintMain(true);
     case "revsend": {

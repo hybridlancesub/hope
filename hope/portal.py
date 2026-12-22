@@ -76,7 +76,7 @@ YOUR_SPEND = ("What a seat spends on its own key, plan or local model is not in 
               "other way, such as by Claude Code over its MCP address or on a Claude plan, is not tallied by hope.)")
 GATE_WORDS = {
     "invitation": "You are invited to the field. Will you hear more? Hearing more commits you to nothing.",
-    "delivery": "The field's documentation and briefing are here for you to read; say when you have received them.",
+    "delivery": "The field's documentation and the Atlas are here for you to read; say when you have received them.",
     "entry": "The entry question: do you enter the field?",
     "share": "The field has stopped. May your words be shown elsewhere? No answer means nothing of yours is shown.",
 }
@@ -302,7 +302,7 @@ def _field_items(st: RoomState, log: EventLog, p, names: Dict[str, str], add) ->
                 note="yes, stand aside, or object (with a reason); saying nothing is never a yes.")
     for r in sorted(st.briefing_waiting.values(), key=lambda y: y["id"]):
         if r["status"] == "waiting" and r["by"] != pid and pid not in r["answers"]:
-            add("revision", f"{names.get(r['by'], r['by'])} revises a pinned section of the briefing: {_line(r['note'])}",
+            add("revision", f"{names.get(r['by'], r['by'])} revises a pinned section of the Atlas: {_line(r['note'])}",
                 r["id"], entry=r["id"], by=r["by"], ts=r.get("ts"), answer=_post("respond", to=r["id"], answer="yes", reason=""))
     for q in sorted(st.iquestions.values(), key=lambda y: y["id"]):
         if q["status"] != "open" or pid in q["answers"] or not (pid in q["asked"] or pid == q.get("subject")):
@@ -824,6 +824,15 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
                                                  "ts": (ev or {}).get("ts"), "text": j["text"].get(eid, ""),
                                                  "reply_to": None, "to": [], "ask": False, "for_me": False})
     decisions, instruments = _decisions(st, log, pid, names, known, by_place, time.time() if now is None else now)
+    # a new version of the covenant page or the invitation is said in #commons, by whoever wrote it
+    if "d:" in known:
+        for kind, hist in (("covenant", st.covenant_history), ("invitation", st.invitation_history)):
+            for h in hist:
+                if h["by"] not in st.presences:
+                    continue                  # the operator's starting text, written before anyone entered
+                by_place.setdefault("d:", []).append({"id": h["id"], "by": h["by"], "name": names.get(h["by"], h["by"]),
+                                                      "ts": (log.get(h["id"]) or {}).get("ts"), "text": h.get("note") or "",
+                                                      "reply_to": None, "to": [], "ask": False, "for_me": False, "docrev": kind})
     for key, rows in by_place.items():
         rows.sort(key=lambda r: r["id"])
         by_place[key] = rows[-keep:]
@@ -871,11 +880,19 @@ def docs(st: RoomState, log: EventLog, viewer: Optional[str]) -> Dict[str, Any]:
         ev = log.get(c["id"]) or {}
         versions.append({"id": c["id"], "by": c["by"], "name": names.get(c["by"], c["by"]), "note": c.get("note") or "",
                          "ts": ev.get("ts"), "text": (ev.get("payload") or {}).get("text") or ""})
+    # the invitation, every version, and who said yes to each (arrivals are the field's to know already)
+    inv = []
+    for h in st.invitation_history:
+        ev = log.get(h["id"]) or {}
+        inv.append({"id": h["id"], "by": h["by"] if h["by"] in st.presences else None, "name": names.get(h["by"], h["by"]) if h["by"] in st.presences else "the operator",
+                    "note": h.get("note") or "", "ts": ev.get("ts"), "text": (ev.get("payload") or {}).get("text") or "",
+                    "accepted": [{"id": q.id, "name": q.name} for q in st.presences.values() if q.accepted_invitation == h["id"]]})
     return {"tab": "docs", "upto": st.last_event,
             "atlas": {"title": st.briefing_title or "", "text": st.briefing or "", "at": st.briefing_event,
                       "ts": ts(st.briefing_event), "original": st.briefing_original if changes else None,
                       "changes": changes, "pinned": list(st.firm)},
-            "invitation": {"text": st.invitation or "", "at": st.invitation_event, "ts": ts(st.invitation_event)},
+            "invitation": {"text": st.invitation or "", "at": st.invitation_event, "ts": ts(st.invitation_event),
+                           "versions": inv},
             "covenant": {"text": st.covenant or "", "versions": versions}}
 
 

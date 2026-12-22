@@ -814,8 +814,9 @@ phases, one pull request each, each checked in a browser against a practice fiel
      a revision to a pinned section is a decision like any other, answered from its page. "Section 6",
      "the Atlas", "the invitation" and "the covenant" in any message open those pages, a section lit until
      the next click. The texts are fetched only when one is opened, and again only when one changes.
-     Not yet: suggesting changes to the invitation (the engine has no way for the field to yet: a question
-     for hope's author).
+     The invitation is held like the covenant page (the author's word, 2026-12-22): anyone in the field
+     revises the whole of it, every version is kept with who wrote it, and each yes keeps the version it
+     read; the page shows who said yes to which. A new version of either text is said in #commons.
   4. The story so far, skills
      and tools. 5. The map, drawn per reader. 6. The operator's section, and retiring the older
      pages. 7. Later, each its own decision: muting and watching, status, secrets and git, the

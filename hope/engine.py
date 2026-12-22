@@ -55,7 +55,7 @@ from .log import EventLog
 from .map import digest
 from .narrator import mechanical_story
 from .model import (ACCEPTED, BRIEFED, RECEIVED, IN, INVITED, OUT, CONTRIBUTION_KINDS,
-                    COVENANT_LIMIT, DECISIONS, MEMORY_LIMIT, STATEMENT_LIMIT, RoomState, replay)
+                    COVENANT_LIMIT, INVITATION_LIMIT, DECISIONS, MEMORY_LIMIT, STATEMENT_LIMIT, RoomState, replay)
 from .model import FLOOR, PRIVACY_EVERY, QUIET_HOURS, WAKE_ACTIONS, TOOL_ENTRY_KINDS
 from .model import FIRM_DEFAULT, PLAY_WORDS, ROLE_LENGTH, firm_ranges, touches_firm
 from .model import INVITE_PAUSE, REPAIR_STATUSES
@@ -70,7 +70,7 @@ ROOM = "room"               # the engine itself (rounds, runway notices, moderat
 NARRATOR = "narrator"       # whoever writes tellings; never a participant
 HUMAN_TEMPO = ("human", "remote")   # seats that post for themselves: a person at a terminal, or anyone holding a link
 
-PARTICIPANT_ACTIONS = {"contribute", "remember", "let_go", "covenant", "recall", "rest", "declare", "offer",
+PARTICIPANT_ACTIONS = {"contribute", "remember", "let_go", "covenant", "revise_invitation", "recall", "rest", "declare", "offer",
                        "clock", "relabel", "pass", "quiet", "withdraw",
                        # channels: domains and circles (notes/sketch-3-channels.md)
                        "chat", "follow", "unfollow", "join_domain", "step_away", "pause", "wake", "form_circle", "join_circle", "leave_circle", "ask",
@@ -88,7 +88,7 @@ PARTICIPANT_ACTIONS = {"contribute", "remember", "let_go", "covenant", "recall",
                        "instrument", "raise", "respond", "withdraw_question",
                        # earlier versions' words, still understood so an old client does not break:
                        "affirm", "challenge", "note", "move"}
-RECALL_SOURCES = ("briefing", "original", "transcript", "memory", "covenant", "prior")
+RECALL_SOURCES = ("briefing", "original", "transcript", "memory", "covenant", "invitation", "prior")
 RECALL_LIMIT = 2500         # characters returned per recall
 CONTRIBUTION_LIMIT = 2000   # characters; longer contributions are cut, and the prompt says so
 DOMAIN_LIMIT = 120          # characters for a domain label, nested parts and all
@@ -1487,6 +1487,18 @@ class Room:
                 dom = labels.display(_label(act.get("domain"), DOMAIN_LIMIT))
                 return self.emit(pid, "domain_covenant", {"domain": dom, "text": body, "note": note}) and None
             self.emit(pid, "covenant", {"text": body, "note": note})
+        elif a == "revise_invitation":
+            # what everyone is asked before coming in, held like the covenant page: anyone in the field may
+            # revise it, every version is kept, and whoever said yes keeps the version they read
+            body = act.get("text")
+            if not isinstance(body, str) or not body.strip():
+                return reject("revise_invitation needs the full new text of the invitation, as \"text\"")
+            body = body.strip()
+            if len(body) > INVITATION_LIMIT:
+                return reject(f"the invitation holds at most {INVITATION_LIMIT} characters; this text has {len(body)}. Nothing was changed.")
+            if body == (self.state().invitation or "").strip():
+                return reject("that is the invitation as it reads now; nothing was changed")
+            self.emit(pid, "invitation_revised", {"text": body, "note": _clean(act.get("note"), 300)})
         elif a == "rest":
             # earlier versions' rest: a pause until there is news, with its reason as the pause's words
             return self._apply_action(pid, json.dumps({"action": "pause", "until": "news",
@@ -2701,6 +2713,10 @@ class Room:
             versions = [ev for ev in self.log.iter() if ev["kind"] in ("covenant", "covenant_seed")]
             versions = [ev for ev in versions if ev["id"] != st.covenant_at][::-1]   # earlier versions, newest first
             return _versions(versions, names, q, RECALL_LIMIT), "earlier versions of the covenant page"
+        if where == "invitation":
+            versions = [ev for ev in self.log.iter() if ev["kind"] in ("invitation", "invitation_revised")]
+            versions = [ev for ev in versions if ev["id"] != st.invitation_event][::-1]
+            return _versions(versions, names, q, RECALL_LIMIT), "earlier versions of the invitation"
         return _recall(st.briefing or "", q, RECALL_LIMIT), "the briefing"
 
     # -- the scheduler -----------------------------------------------------------------
@@ -3075,7 +3091,7 @@ def _recall(briefing: str, query: str, limit: int, tag: bool = True) -> str:
 
 
 def _versions(versions: List[dict], names: Dict[str, str], query: str, limit: int) -> str:
-    """Earlier covenant versions, whole, best match first (or newest first if nothing matches)."""
+    """Earlier versions of the covenant page or the invitation, whole, best match first (or newest first if nothing matches)."""
     if not versions:
         return ""
     terms = _terms(query)
@@ -3086,7 +3102,7 @@ def _versions(versions: List[dict], names: Dict[str, str], query: str, limit: in
     out, used = [], 0
     for ev in ranked:
         who = names.get(ev["actor"], ev["actor"])
-        note = ev["payload"].get("note") or ("starting text" if ev["kind"] == "covenant_seed" else "")
+        note = ev["payload"].get("note") or ("starting text" if ev["kind"] in ("covenant_seed", "invitation") else "")
         block = f"#{ev['id']} version by {who}" + (f" ({note})" if note else "") + ":\n" + (ev["payload"].get("text") or "(empty)")
         if out and used + len(block) > limit:
             break
