@@ -337,7 +337,8 @@ def translate(line: str, *, gate: bool = False, entry: bool = False, delivery: b
         return d
     # a domain: "join #reading: a note", "join domain reading / glossary", "step away #reading: resting until tomorrow"
     # (a note comes after ":", since a nested domain's name holds "/")
-    m = re.match(r"(join\s+(?:domain\s+|#)|step\s+away\s+(?:from\s+)?(?:domain\s+)?#?)(.*)$", s, re.I | re.S)
+    # (only with "#" or "domain": "step away from the idea…" is said, not done)
+    m = re.match(r"(join\s+(?:domain\s+|#)|step\s+away\s+(?:from\s+)?(?:domain\s+|#))(.*)$", s, re.I | re.S)
     if m:
         dom, _, note = m.group(2).partition(":")
         return {"action": "join_domain" if m.group(1).lower().startswith("join") else "step_away", "domain": dom.strip(), "note": note.strip()}

@@ -2812,7 +2812,7 @@ class ChannelTest(unittest.TestCase):
         self.assertNotIn("follow", __import__("hope.model", fromlist=["VISIBLE_KINDS"]).VISIBLE_KINDS, "following is not shown")
 
     def test_everyone_is_in_the_commons_so_it_cannot_be_joined_or_left(self):
-        for d in ("", "commons", "the field"):
+        for d in ("", "commons", "the field", "Common", "The Commons / ", "#commons"):
             self.act(self.a, action="join_domain", domain=d)
             self.assertIn("everyone is in the commons", self.rejected())
         self.act(self.a, action="step_away", domain="")
@@ -2861,6 +2861,37 @@ class ChannelTest(unittest.TestCase):
         self.assertEqual(translate("join #reading / glossary: I can help"), {"action": "join_domain", "domain": "reading / glossary", "note": "I can help"})
         self.assertEqual(translate("step away #reading: resting"), {"action": "step_away", "domain": "reading", "note": "resting"})
         self.assertEqual(translate("join tempo"), {"action": "join_circle", "circle": "tempo"}, "a circle is joined as before")
+        self.assertEqual(translate("step away from domain reading")["action"], "step_away")
+        for said in ("Step away from the idea that we need a chair", "step away, I need air"):
+            self.assertNotEqual((translate(said) or {}).get("action"), "step_away", "an ordinary sentence is said, not done")
+
+    def test_a_domain_written_under_the_commons_is_named_as_itself(self):
+        self.say(self.a, "A word.", domain="Commons / Timing")
+        st = self.st()
+        self.assertEqual(st.domain_names.get("timing"), "Timing")
+        self.assertNotIn("common", st.domain_names)
+        self.assertNotIn("common/timing", st.domain_names)
+        self.assertEqual(st.domain_display("timing"), "Timing")
+
+    def test_the_seat_page_shows_an_efforts_state_and_who_is_in_it(self):
+        from hope import portal
+        self.say(self.b, "Plain talk.", domain="plain")
+        self.act(self.a, action="join_domain", domain="timing")
+        self.say(self.a, "Joined.", domain="timing")
+        self.act(self.b, action="join_domain", domain="sleep")
+        self.act(self.b, action="step_away", domain="sleep")
+        st = self.st(); names = prompts.names_of(st)
+        ch = {p["name"]: p for p in portal.chat(st, self.room.log, self.a)["channels"] if p["kind"] == "domain"}
+        self.assertEqual((ch["timing"]["state"], ch["timing"]["in"], ch["timing"]["me_in"]), ("active", [names[self.a]], True))
+        self.assertEqual((ch["sleep"]["state"], ch["sleep"]["in"], ch["sleep"]["me_in"]), ("resting", [], False))
+        self.assertNotIn("state", ch["plain"], "a domain no one ever said they were in shows no state")
+        late = portal.chat(st, self.room.log, self.a, now=time.time() + 2 * 86400)["channels"]
+        self.assertEqual(next(p for p in late if p["name"] == "timing")["state"], "quiet")
+
+    def test_one_event_is_read_by_its_id(self):
+        ev = self.say(self.a, "Find me.", domain="timing")
+        self.assertEqual(self.room.log.get(ev["id"])["payload"]["content"], "Find me.")
+        self.assertIsNone(self.room.log.get(ev["id"] + 10_000))
 
     def test_what_someone_who_follows_everything_reads_has_a_ceiling(self):
         self.act(self.a, action="follow", everything=True)
@@ -7931,6 +7962,22 @@ class HeldMock(ModelsMock):
         self.asked.set()
         self.release.wait(30)
         return Reply(json.dumps({"action": "contribute", "content": "an answer, at last"}))
+
+
+class PagesParseTest(unittest.TestCase):
+    """Every page's script parses: a slip in one line (a comment that swallows the rest of it) blanks a
+    whole page, and nothing else here runs the pages. Needs node; skipped without it."""
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_every_pages_script_parses(self):
+        import glob, subprocess
+        here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hope", "static")
+        pages = sorted(glob.glob(os.path.join(here, "*.html")))
+        self.assertTrue(pages)
+        for f in pages:
+            for js in re.findall(r"<script(?![^>]*src)[^>]*>(.*?)</script>", open(f, encoding="utf-8").read(), re.S):
+                r = subprocess.run(["node", "--check", "-"], input=js, capture_output=True, text=True, encoding="utf-8")
+                self.assertEqual(r.returncode, 0, f"{os.path.basename(f)}: {r.stderr[:400]}")
 
 
 class PortalTest(unittest.TestCase):
