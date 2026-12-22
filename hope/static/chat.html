@@ -258,7 +258,7 @@
   /* skills and tools: a grid of cards, or the same rows as a list; a card or row opens its file below */
   .shelfbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0 10px; flex-wrap: wrap; }
   .shelfbar .chips { margin: 0; }
-  .shelfbar .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-left: auto; }
+  .shelfbar .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
   .shelfbar .seg button { padding: 8px 11px; font-size: 12.5px; line-height: 1; color: var(--soft); border-left: 1px solid var(--line); text-box: trim-both cap alphabetic; }
   .shelfbar .seg button:first-child { border-left: 0; }
   .shelfbar .seg button[aria-pressed="true"] { background: #2d3240; color: var(--text); }
@@ -274,6 +274,11 @@
   .li[data-shelfopen] { cursor: pointer; }
   .li[aria-current="true"] { background: #232836; }
   a.place { color: var(--accent); cursor: pointer; text-decoration: none; }
+  .pill.debut { color: #e3b6ff; border-color: #5a3d6e; }
+  .domtabs { display: flex; gap: 2px; margin: 4px 0 12px; border-bottom: 1px solid var(--line); }
+  .domtabs button { padding: 8px 12px; border-radius: 6px 6px 0 0; color: var(--soft); font-size: 14px; }
+  .domtabs button[aria-pressed="true"] { background: var(--raise); color: var(--text); }
+  .audit { margin: 0 0 14px; }
   a.place:hover { text-decoration: underline; }
   /* a telling: the story of a stretch, told by the narrator or a participant */
   .card.story .kicker { color: var(--soft); font-size: 12.5px; }
@@ -402,7 +407,7 @@ const S = {
   children: {}, byId: {}, chanOfMsg: {}, threadTarget: null, person: null, askTo: null,
   docs: null, docsAt: null, docVer: {}, docHit: null, litSection: null, revising: false, revPassage: "", revList: false,
   shelfView: JSON.parse(localStorage.getItem("hope-shelf:" + BASE) || '{"skills":"grid","tools":"grid"}'),
-  shelfOpen: {skills: null, tools: null}, shelfFilter: {skills: "all", tools: "all"}, skillEdit: null, flagging: null, removing: null,
+  shelfOpen: {skills: null, tools: null}, shelfFilter: {skills: "all", tools: "all"}, skillEdit: null, flagging: null, removing: null, debutForm: null, auditOn: false, retiring: null, domTab: {},
 };
 const saveRead = () => localStorage.setItem("hope-read:" + BASE, JSON.stringify(S.lastRead));
 
@@ -713,11 +718,11 @@ function storyPage(){
 const placeLinks = keys => keys.map(k => { const p = chanOf(k); return p ? `<a class="place" data-go="${esc(k)}" tabindex="0">${esc(titleOf(p))}</a>` : ""; }).join(" ");
 function shelfItems(page){
   const d = S.data;
-  if (page === "skills") return (d.skills || []).map(sk => ({id: "skill:" + sk.name, name: sk.name, facets: [],
-    line: esc(sk.description),
-    said: `by ${esc(sk.authors.length ? sk.authors.join(", ") : sk.by_name)}${sk.versions > 1 ? ` · version ${sk.versions}` : ""}`,
-    acts: `<button class="btn" type="button" data-skilledit="${esc(sk.name)}" aria-expanded="${S.skillEdit === sk.name}">Revise…</button>`,
-    below: S.skillEdit === sk.name ? skillForm(sk) : ""}));
+  if (page === "skills") return (d.skills || []).map(sk => ({id: "skill:" + sk.name, name: sk.name, facets: sk.debut && sk.debut.open ? ["debut"] : [],
+    tag: debutTag(sk), line: esc(sk.description),
+    said: `built in <a class="place" data-opendom="${esc(sk.effort_name)}">#${esc(sk.effort_name)}</a> by ${esc(sk.authors.length ? sk.authors.join(", ") : sk.by_name)}${skillCounts(sk)}`,
+    acts: `<button class="btn" type="button" data-skilledit="${esc(sk.name)}" aria-expanded="${S.skillEdit === sk.name}">Revise…</button>` + debutActs(sk),
+    below: S.skillEdit === sk.name ? skillForm(sk) : debutForm(sk)}));
   return (d.tools || []).map(t => { const mine = t.flags.filter(f => f.by === me().id);
     return {id: "tool:" + t.server, name: t.server, facets: [...(t.flags.length ? ["flagged"] : []), ...t.domains],
       line: `${t.kind === "reading" ? "reads" : esc(t.kind)}; attached by ${t.by ? who(t.by, t.by_name) : "the operator"}, runs on ${esc(t.runner || "?")}. What you send it goes to ${esc(t.sends_to || "?")}.`,
@@ -727,6 +732,36 @@ function shelfItems(page){
         + (t.mine ? `<button class="btn" type="button" data-removetool="${esc(t.server)}" aria-expanded="${S.removing === t.server}">Remove…</button>` : ""),
       below: S.flagging === t.server ? `<div class="revform"><label>Why you are flagging it, for everyone to read<input id="flagwhy" maxlength="600"></label><span class="li-acts"><button class="btn yes" type="button" id="flagsend">Flag it</button><button class="btn" type="button" id="shelfcancel">Cancel</button></span></div>`
         : S.removing === t.server ? `<div class="revform"><label>A note for the field (optional)<input id="removenote" maxlength="600"></label><span class="li-acts"><button class="btn yes" type="button" id="removesend">Remove it</button><button class="btn" type="button" id="shelfcancel">Cancel</button></span></div>` : ""}; });
+}
+// a skill's debut (sketch 18): it opens with its first use, and is expected to change it
+const debutTag = sk => sk.debut && sk.debut.open ? pill("debut", "debut", "In its debut: in use, and expected to change. It ends when someone in its effort says it has settled") : "";
+function skillCounts(sk){
+  const n = (k, one, many) => `${k} ${k === 1 ? one : many}`, d = sk.debut;
+  if (!sk.uses) return " · not used yet";
+  return ` · used ${n(sk.uses, "time", "times")}` + (d && d.open ? (d.revisions ? ` · revised ${d.revisions === 1 ? "once" : n(d.revisions, "", "times").trim()} since ${d.again ? "its debut opened again" : "its first use"}` : "") : "");
+}
+function debutActs(sk){
+  const d = sk.debut, f = S.debutForm && S.debutForm.name === sk.name ? S.debutForm.kind : null, b = (k, l) => `<button class="btn" type="button" data-debut="${k}:${esc(sk.name)}" aria-expanded="${f === k}">${l}</button>`;
+  return (d && d.open && sk.used_by_me ? b("went", "Say how it went…") : "")
+    + (d && d.open && sk.in_effort ? b("settled", "It has settled…") : "")
+    + (d && !d.open && sk.in_effort && S.here === sk.effort ? b("again", "Open its debut again…") : "");
+}
+function debutForm(sk){
+  const f = S.debutForm && S.debutForm.name === sk.name ? S.debutForm.kind : null;
+  if (!f) return "";
+  const label = {went: `How it went, said in #${esc(sk.effort_name)}`, settled: "What its debut taught", again: "Why it is new again"}[f];
+  return `<div class="revform"><label>${label}<input id="debutnote" maxlength="${f === "went" ? 2000 : 300}"></label><span class="li-acts"><button class="btn yes" type="button" id="debutsend">${f === "went" ? "Say it" : f === "settled" ? "Say it has settled" : "Open it again"}</button><button class="btn" type="button" id="shelfcancel">Cancel</button></span></div>`;
+}
+function skillOfEffort(key){ return (S.data.skills || []).find(sk => sk.effort === key); }
+function auditHtml(){
+  const A = S.data.skills_audit || {}, xs = [], k = n => (A.cost || {})[n];
+  (A.overlaps || []).forEach(o => xs.push(li({ic: "🔁", name: `${esc(o.a)} and ${esc(o.b)}`, line: `say much the same (${Math.round(o.share * 100)}% of their words shared). Together ${(k(o.a) || 0) + (k(o.b) || 0)} characters in every view.`,
+    acts: `<button class="btn" type="button" data-shelfopen="skill:${esc(o.a)}">Read ${esc(o.a)}</button><button class="btn" type="button" data-shelfopen="skill:${esc(o.b)}">Read ${esc(o.b)}</button>`})));
+  (A.unused || []).forEach(n => xs.push(li({ic: "🌙", name: esc(n), line: `not used in ${A.unused_days} days. ${k(n) || 0} characters in every view.`,
+    acts: `<button class="btn" type="button" data-retire="${esc(n)}" aria-expanded="${S.retiring === n}">Retire…</button>`,
+    below: S.retiring === n ? `<div class="revform"><label>Why, for the field to read (revising it brings it back)<input id="retirenote" maxlength="300"></label><span class="li-acts"><button class="btn yes" type="button" id="retiresend">Retire it</button><button class="btn" type="button" id="shelfcancel">Cancel</button></span></div>` : ""})));
+  const talk = li({ic: "💬", name: "Talk it over", line: `in #skills / audit. The skills take ${A.carried || 0} characters of every view, every turn.`, acts: `<button class="btn" type="button" data-opendom="skills / audit">Open</button>`});
+  return `<div class="audit"><h3>Tending the shelf</h3>${list((xs.length ? xs : [li({ic: "✓", name: "Nothing overlaps", line: "and every skill was used lately."})]).concat([talk]))}</div>`;
 }
 function skillForm(sk){
   return `<div class="revform">${sk ? "" : `<label>Its name: lowercase letters, numbers and hyphens<input id="skname" maxlength="64"></label>`}
@@ -739,22 +774,24 @@ function shelfPage(page){
   if (!docsReady()) loadDocs();
   const all = shelfItems(page), f = S.shelfFilter[page], open = S.shelfOpen[page];
   const tags = [...new Set(all.flatMap(x => x.facets))], marks = tags.filter(k => k === "flagged"), places = tags.filter(k => k.startsWith("d:") || k.startsWith("c:"));
-  const fl = [...marks, ...places].includes(f) ? f : "all";
+  const fl = [...marks, ...places, ...tags.filter(k => k === "debut")].includes(f) ? f : "all";
   const n = k => all.filter(x => k === "all" || x.facets.includes(k)).length;
   const chip = (k, l) => `<button class="chip" type="button" data-shelffilter="${page}:${esc(k)}" aria-pressed="${fl === k}">${esc(l)} <span class="count">${n(k)}</span></button>`;
-  const chips = marks.length || places.length ? `<div class="chips" role="group" aria-label="Show">${chip("all", "All")}${marks.map(k => chip(k, "⚑ Flagged")).join("")}${places.length ? `<span class="gap" aria-hidden="true"></span>` : ""}${places.map(k => chip(k, titleOf(chanOf(k) || {name: k}))).join("")}</div>` : "";
+  const marks2 = tags.filter(k => k === "debut");
+  const chips = marks.length || marks2.length || places.length ? `<div class="chips" role="group" aria-label="Show">${chip("all", "All")}${marks.map(k => chip(k, "⚑ Flagged")).join("")}${marks2.map(k => chip(k, "In its debut")).join("")}${places.length ? `<span class="gap" aria-hidden="true"></span>` : ""}${places.map(k => chip(k, titleOf(chanOf(k) || {name: k}))).join("")}</div>` : "";
   const view = S.shelfView[page] || "grid";
+  const auditBtn = page === "skills" && all.length > 1 ? `<button class="btn" type="button" data-audit="1" aria-expanded="${!!S.auditOn}">🧹 Tend the shelf</button>` : "";
   const seg = all.length ? `<span class="seg" role="group" aria-label="Show as">${[["grid", "🔲 Grid"], ["list", "📋 List"]].map(([k, l]) => `<button type="button" data-shelfview="${page}:${k}" aria-pressed="${view === k}">${l}</button>`).join("")}</span>` : "";
   const rows = all.filter(x => fl === "all" || x.facets.includes(fl));
   const readBtn = x => `<button class="btn" type="button" data-shelfopen="${esc(x.id)}">${open === x.id ? "Close" : "Read"}</button>`;
   const body = view === "list"
-    ? list(rows.map(x => li({ic: page === "skills" ? "🧩" : "🛠️", name: esc(x.name), line: x.line, said: x.said, acts: readBtn(x) + x.acts, below: x.below, attrs: ` data-shelfopen="${esc(x.id)}"${open === x.id ? ' aria-current="true"' : ""}`})))
-    : `<div class="shelfgrid">${rows.map(x => `<div class="shelfcard" data-shelfopen="${esc(x.id)}" tabindex="0"${open === x.id ? ' aria-current="true"' : ""}><div class="sc-name">${esc(x.name)}</div><div class="sc-line">${x.line}</div>${x.said ? `<div class="sc-said">${x.said}</div>` : ""}<div class="sc-acts">${readBtn(x)}${x.acts}</div>${x.below}</div>`).join("")}</div>`;
+    ? list(rows.map(x => li({ic: page === "skills" ? "🧩" : "🛠️", name: esc(x.name) + (x.tag ? " " + x.tag : ""), line: x.line, said: x.said, acts: readBtn(x) + x.acts, below: x.below, attrs: ` data-shelfopen="${esc(x.id)}"${open === x.id ? ' aria-current="true"' : ""}`})))
+    : `<div class="shelfgrid">${rows.map(x => `<div class="shelfcard" data-shelfopen="${esc(x.id)}" tabindex="0"${open === x.id ? ' aria-current="true"' : ""}><div class="sc-name">${esc(x.name)}${x.tag ? " " + x.tag : ""}</div><div class="sc-line">${x.line}</div>${x.said ? `<div class="sc-said">${x.said}</div>` : ""}<div class="sc-acts">${readBtn(x)}${x.acts}</div>${x.below}</div>`).join("")}</div>`;
   const add = page === "skills" ? list([li({ic: "✍️", name: "Write a skill", line: "instructions the field writes for itself, in the open SKILL.md form; anyone may revise one.",
     acts: `<button class="btn" type="button" data-skilledit="+" aria-expanded="${S.skillEdit === "+"}">Write…</button>`, below: S.skillEdit === "+" ? skillForm(null) : ""})]) : "";
   const none = !all.length ? `<p class="none">${page === "skills" ? "The field has no skills yet." : "No tools are attached."}</p>` : "";
   const file = open && docsReady() && docOf(open) ? frameHtml(open) : "";
-  return `<div class="page">${add}${all.length ? `<div class="shelfbar">${chips}${seg}</div>` : ""}${none}${body}${file}</div>`;
+  return `<div class="page">${add}${all.length ? `<div class="shelfbar">${chips}<span style="margin-left:auto;display:flex;gap:8px">${auditBtn}${seg}</span></div>` : ""}${page === "skills" && S.auditOn ? auditHtml() : ""}${none}${body}${file}</div>`;
 }
 
 /* ------------------------------------------------------------------ the field's texts: the Atlas, the invitation, the covenant page
@@ -768,7 +805,7 @@ async function loadDocs(){
     const {data} = await getJSON(BASE + "portal/docs.json");
     if (data && data.atlas){ S.docs = data; S.docsAt = want; }
   } finally { docsLoading = false; }
-  if (["atlas", "invitation", "covenant", "skills", "tools"].includes(S.here)) paintMain(true);
+  if (["atlas", "invitation", "covenant", "skills", "tools"].includes(S.here) || (S.domTab[S.here] === "draft")) paintMain(true);
 }
 const docsReady = () => S.docs && S.docsAt === S.data.docs_at;
 // the Atlas after its first k revisions, with where each revision's new words sit now
@@ -1028,7 +1065,7 @@ function msgRow(m, prev, opts = {}){
     ${quote}
     <div class="gutter">${grouped ? `<span class="time-sm">${esc(when(m.ts).replace(/^.* at /, ""))}</span>` : avatar(m.by, m.name, false, null, true)}</div>
     <div>${grouped ? "" : `<div class="head"><button class="name" type="button" data-person="${esc(m.by)}">${esc(m.name)}</button>${author.kind === "model" ? '<span class="tag" data-tip="A language model, taking part as a participant">model</span>' : ""}${author.runs_the_software ? '<span class="tag" data-tip="Runs the software this field is held on, and takes part as anyone does">runs the field</span>' : ""}<span class="time">${esc(when(m.ts))}</span></div>`}
-      ${m.docrev ? docRevCard(m) : m.decision && decOf(m.decision) ? decisionCard(decOf(m.decision)) : `<div class="words">${to}${m.stance ? stanceTag(m.stance, isOpen(decOf(m.reply_to) || {status: "open"})) + " " : ""}${m.title ? `<b>${esc(m.title)}</b> · ` : ""}${linkify(m.text)}</div>`}${thread}${card}</div>
+      ${m.docrev ? docRevCard(m) : m.decision && decOf(m.decision) ? decisionCard(decOf(m.decision)) : `<div class="words">${to}${m.stance ? stanceTag(m.stance, isOpen(decOf(m.reply_to) || {status: "open"})) + " " : ""}${m.how_it_went ? pill("how it went", "debut", `How using the skill ${m.how_it_went} went, said by someone who used it`) + " " : ""}${m.debutnote ? pill(m.debutnote === "settled" ? "debut settled" : "debut opened again", "debut", m.debutnote === "settled" ? `Said the debut of ${m.skill} has settled` : `Opened the debut of ${m.skill} again, after a change large enough to make it new`) + " " : ""}${m.title ? `<b>${esc(m.title)}</b> · ` : ""}${linkify(m.text)}</div>`}${thread}${card}</div>
     ${opts.noTools ? "" : `<div class="tools"><button type="button" data-thread="${m.id}">💬 Reply in thread</button><button type="button" data-remember="${m.id}" data-tip="Ask the field to keep these words">💭 Remember</button><button type="button" data-copy="${m.id}" data-tip="Copy its #id, to cite it">#${m.id}</button></div>`}
   </div>`;
 }
@@ -1134,6 +1171,17 @@ function paintMain(keepScroll){
     if (!p){ S.here = "d:"; return paintAll(); }
     title = titleOf(p); topic = p.kind === "circle" ? (p.about || (p.private ? "A private circle" : "An open circle")) : p.about;
     html = intro(p);
+    const sk = skillOfEffort(key), tab = sk ? (S.domTab[key] || "talk") : "talk";
+    if (sk){
+      html += `<div class="domtabs" role="group" aria-label="Show"><button type="button" data-domtab="talk" aria-pressed="${tab === "talk"}">💬 Conversation</button><button type="button" data-domtab="draft" aria-pressed="${tab === "draft"}">📄 Draft ${debutTag(sk)}</button></div>`;
+      if (tab === "draft"){
+        if (!docsReady()) loadDocs();
+        const acts = `<button class="btn" type="button" data-skilledit="${esc(sk.name)}" aria-expanded="${S.skillEdit === sk.name}">Revise…</button>` + debutActs(sk);
+        html += `<div class="page">${list([li({ic: "🧩", name: esc(sk.name), line: esc(sk.description), said: (sk.debut && !sk.debut.open && sk.debut.settled ? `settled after its debut, said ${who(sk.debut.settled.by, sk.debut.settled.name)}${sk.debut.settled.note ? ": " + quoted(sk.debut.settled.note) : ""}` : "") + skillCounts(sk).replace(/^ · /, sk.debut && !sk.debut.open ? " · " : ""),
+          acts, below: S.skillEdit === sk.name ? skillForm(sk) : debutForm(sk)})])}${docsReady() && docOf("skill:" + sk.name) ? frameHtml("skill:" + sk.name) : ""}</div>`;
+      }
+    }
+    if (tab === "draft"){ /* the draft alone; its conversation is one tab over */ } else {
     for (const x of d.waiting) if (x.circle === key) html += `<div class="activity">${askCard(x)}</div>`;
     const rows = messages(key), seen = S.lastRead[key] || 0;
     let prev = null, newShown = false;
@@ -1151,6 +1199,7 @@ function paintMain(keepScroll){
         : "Read by <b>everyone in the field</b>";
     } else if (p.kind === "circle") reach = p.private ? "Only its members can read and speak here." : "Join the circle to speak here.";
     if (rows.length){ S.lastRead[key] = Math.max(S.lastRead[key] || 0, rows[rows.length - 1].id); saveRead(); }
+    }
   }
   $("title").textContent = title; $("topic").textContent = topic || "";
   s.innerHTML = html;
@@ -1277,7 +1326,11 @@ function paintRight(){
       + k(`<span class="msg" style="padding:0;display:inline"><span class="tag">runs</span></span>`, "Runs the field", "Runs the software this field is held on, and takes part as anyone does.")
       + `<div class="mgroup">Cards</div>`
       + k(pill("asks you", "warm"), "Someone asks you something") + k(pill("for you to know", "info"), "Something for you to know")
-      + k(pill("new version", "info"), "Someone revised the invitation or the covenant page; every earlier version is kept");
+      + k(pill("new version", "info"), "Someone revised the invitation or the covenant page; every earlier version is kept")
+      + `<div class="mgroup">Skills</div>`
+      + k(pill("debut", "debut"), "In its debut: in use, and expected to change", "Its first use opens it; someone in its effort says when it has settled. How many used it is shown, never who.")
+      + k(pill("how it went", "debut"), "Someone who used a skill says how it went, in the skill's domain")
+      + k("🧹", "Tend the shelf", "On the Skills page: skills that overlap or have gone unused, and what each costs every view to carry. It removes nothing.");
   } else if (S.right === "search"){
     const q = $("search").value.trim(), lq = q.toLowerCase();
     $("rtitle").textContent = "🔎 Search";
@@ -1468,7 +1521,7 @@ function circleForm(){
 /* ------------------------------------------------------------------ events */
 document.addEventListener("click", e => {
   if (S.litSection != null && !e.target.closest("[data-sec]")){ S.litSection = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
-  const t = e.target.closest("[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend");
+  const t = e.target.closest("[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],[data-debut],[data-audit],[data-retire],[data-domtab],[data-opendom],#debutsend,#retiresend,#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend");
   if (!e.target.closest(".menu") && !e.target.closest("#fieldbtn,#doorbtn,[data-add='circle']")) closeMenus();
   if (!e.target.closest(".composer")) $("pop").hidden = true;
   if (!t) return;
@@ -1478,6 +1531,13 @@ document.addEventListener("click", e => {
   if (ds.skilledit){ S.skillEdit = S.skillEdit === ds.skilledit ? null : ds.skilledit; paintMain(true); const x = $(ds.skilledit === "+" ? "skname" : "sktext"); if (x) x.focus(); return; }
   if (ds.flag){ S.flagging = S.flagging === ds.flag ? null : ds.flag; S.removing = null; paintMain(true); if ($("flagwhy")) $("flagwhy").focus(); return; }
   if (ds.removetool){ S.removing = S.removing === ds.removetool ? null : ds.removetool; S.flagging = null; return paintMain(true); }
+  if (ds.debut){ const i = ds.debut.indexOf(":"), kind = ds.debut.slice(0, i), name = ds.debut.slice(i + 1);
+    S.debutForm = S.debutForm && S.debutForm.name === name && S.debutForm.kind === kind ? null : {name, kind}; S.skillEdit = null; paintMain(true); if ($("debutnote")) $("debutnote").focus(); return; }
+  if (ds.audit){ S.auditOn = !S.auditOn; S.retiring = null; return paintMain(true); }
+  if (ds.retire){ S.retiring = S.retiring === ds.retire ? null : ds.retire; paintMain(true); if ($("retirenote")) $("retirenote").focus(); return; }
+  if (ds.domtab){ S.domTab[S.here] = ds.domtab; S.skillEdit = null; S.debutForm = null; return paintMain(true); }
+  if (ds.opendom){ const name = ds.opendom, ex = S.data.channels.find(p => p.name.toLowerCase() === name.toLowerCase()); if (ex) return go(ex.key);
+    const key = "draft:" + name; if (!S.drafts.some(x => x.key === key)) S.drafts.push({key, kind: "domain", name, depth: 1, draft: true, about: ""}); return go(key); }
   if (ds.unflag) return act({action: "unflag_tool", tool: ds.unflag}, "Your flag is withdrawn.").then(() => paintMain(true));
   if (ds.shelfview){ const [pg, v] = ds.shelfview.split(":"); S.shelfView[pg] = v; localStorage.setItem("hope-shelf:" + BASE, JSON.stringify(S.shelfView)); return paintMain(true); }
   if (ds.shelffilter){ const j = ds.shelffilter.indexOf(":"); S.shelfFilter[ds.shelffilter.slice(0, j)] = ds.shelffilter.slice(j + 1); return paintMain(true); }
@@ -1533,11 +1593,19 @@ document.addEventListener("click", e => {
     case "sendb": return send();
     case "covedit": S.editingCovenant = !S.editingCovenant; paintMain(true); if ($("covtext")) $("covtext").focus(); return;
     case "covcancel": S.editingCovenant = false; return paintMain(true);
-    case "shelfcancel": S.skillEdit = S.flagging = S.removing = null; return paintMain(true);
+    case "shelfcancel": S.skillEdit = S.flagging = S.removing = S.debutForm = S.retiring = null; return paintMain(true);
+    case "debutsend": { const F = S.debutForm, note = $("debutnote").value.trim(); if (!F) return;
+      if (F.kind === "went" && !note) return $("debutnote").focus();
+      const body = F.kind === "went" ? {action: "how_it_went", skill: F.name, text: note} : {action: F.kind === "settled" ? "settled" : "debut", skill: F.name, note};
+      return act(body, F.kind === "went" ? "Said in its domain." : F.kind === "settled" ? "Its debut has settled." : "Its debut is open again.").then(o => { if (o.ok){ S.debutForm = null; paintMain(true); } }); }
+    case "retiresend": { const name = S.retiring; if (!name) return;
+      return act({action: "skill", name, retire: true, note: $("retirenote").value.trim()}, "Retired. Revising it brings it back.").then(o => { if (o.ok){ S.retiring = null; paintMain(true); } }); }
     case "sksave": { const neu = S.skillEdit === "+", name = neu ? $("skname").value.trim().toLowerCase() : S.skillEdit;
       if (neu && !name) return $("skname").focus();
       return act({action: "skill", name, description: $("skdesc").value.trim(), text: $("sktext").value, note: $("sknote") ? $("sknote").value.trim() : ""}, neu ? "The skill is added." : "The skill is revised.")
-        .then(o => { if (o.ok){ S.skillEdit = null; S.shelfOpen.skills = "skill:" + name; S.docVer["skill:" + name] = null; paintMain(true); } }); }
+        .then(o => { if (o.ok){ S.skillEdit = null; S.shelfOpen.skills = "skill:" + name; S.docVer["skill:" + name] = null;
+          if (neu){ const key = "d:skill/" + name; S.domTab[key] = "draft"; S.pendingDomain = ("skills / " + name).toLowerCase(); }
+          paintMain(true); } }); }
     case "flagsend": { const why = $("flagwhy").value.trim(); if (!why) return $("flagwhy").focus();
       return act({action: "flag_tool", tool: S.flagging, reason: why}, "Your flag is on the tool, for everyone to see.").then(o => { if (o.ok){ S.flagging = null; paintMain(true); } }); }
     case "removesend": return act({action: "remove_tool", server: S.removing, note: $("removenote").value.trim()}, "The tool is removed.").then(o => { if (o.ok){ S.removing = null; S.shelfOpen.tools = null; paintMain(true); } });
