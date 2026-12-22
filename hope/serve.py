@@ -91,7 +91,7 @@ def record_text(log: EventLog, everything: bool = False) -> str:
     out: List[str] = []
     for ev in log.iter():
         k, p, who = ev["kind"], ev["payload"], names.get(ev["actor"], ev["actor"])
-        if ev["id"] in st.scoped:
+        if ev["id"] in st.scoped and st.scoped[ev["id"]].get("self") is None:   # the operator reads searches
             if st.scoped[ev["id"]].get("journal") is not None:
                 out.append(f"#{ev['id']} (in a participant's journal; not shown here. Opening it from the console is "
                            f"recorded in the journal)\n")
@@ -135,7 +135,7 @@ def record_text(log: EventLog, everything: bool = False) -> str:
         elif k == "propose":   # files from earlier versions only
             out.append(f"{head}: {p.get('kind')} value={p.get('value')!r}\n{p.get('reason', '')}\n")
         elif k == "tool_call":
-            where = p.get("domain") or (f"circle #{p['circle']}" if p.get("circle") is not None else "the field")
+            where = p.get("domain") or (f"circle #{p['circle']}" if p.get("circle") is not None else "the commons")
             out.append(f"{head} @ {where}: {p.get('tool')}, sending {json.dumps(p.get('arguments'), ensure_ascii=False)} "
                        f"(to {p.get('sends_to')})\n")
         elif k == "tool_result":

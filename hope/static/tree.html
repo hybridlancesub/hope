@@ -38,7 +38,7 @@
 <main>
   <div>
     <svg id="tree" viewBox="-500 -500 1000 1000" role="img" aria-label="The field's domains and circles, as a spiral tree"></svg>
-    <p class="muted">The field itself is at the centre. Each domain is a branch, grown in the order it began; the domains
+    <p class="muted">The commons is at the centre. Each domain is a branch, grown in the order it began; the domains
       inside it branch from it in turn. Circles are green, beside the domain they touch; a private circle is shown by its
       name only. Dots are the latest entries, in their authors' colours. Choose a branch to read it. Nothing here is
       summarized or judged: every line is someone's own words, by number.</p>
@@ -122,7 +122,7 @@ function showBranch(){
   const leaves = (b.leaves || []).slice().reverse().map(l =>
     `<div class="leaf"><b>#${l.id}</b> ${esc(l.who)}${l.play ? " (play)" : ""}: ${esc(l.title)}
        <span class="muted">${l.replies ? l.replies + (l.replies === 1 ? " reply" : " replies") : "no reply yet"}</span></div>`).join("");
-  $("branch").innerHTML = `<h2>${esc(b.kind === "circle" ? "A circle" : b.kind === "root" ? "The field itself" : "A domain")}</h2>
+  $("branch").innerHTML = `<h2>${esc(b.kind === "circle" ? "A circle" : b.kind === "root" ? "The commons" : "A domain")}</h2>
     <div>${esc(b.title)}</div>
     <div class="muted">${b.entries} entr${b.entries === 1 ? "y" : "ies"} you may read; voices: ${voices}
       ${(b.play || []).length ? "; play: " + b.play.map(esc).join(", ") : ""}${b.private && !b.leaves.length ? "; private: its words are its participants'" : ""}</div>
