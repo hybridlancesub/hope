@@ -1157,7 +1157,7 @@ function markNear(root) {
 function setLens(k) {
   if (RP) { cancelAnimationFrame(RP); RP = 0; }
   LENS = k; GT = null; if (k !== "pulse") VIEW = "map"; HL = k === "pulse" ? HL : null;
-  if (SEL && SEL.includes(":") && k !== "links") SEL = null;
+  if (SEL && k !== "links" && !S.circles.some(c => c.id === SEL)) SEL = null;   // a held thing is chosen only on Connections; a place stays chosen in every lens
   render();
 }
 document.addEventListener("click", e => {
