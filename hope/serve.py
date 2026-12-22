@@ -135,7 +135,7 @@ def record_text(log: EventLog, everything: bool = False) -> str:
         elif k == "propose":   # files from earlier versions only
             out.append(f"{head}: {p.get('kind')} value={p.get('value')!r}\n{p.get('reason', '')}\n")
         elif k == "tool_call":
-            where = p.get("domain") or (f"circle #{p['circle']}" if p.get("circle") is not None else "the field")
+            where = p.get("domain") or (f"circle #{p['circle']}" if p.get("circle") is not None else "the commons")
             out.append(f"{head} @ {where}: {p.get('tool')}, sending {json.dumps(p.get('arguments'), ensure_ascii=False)} "
                        f"(to {p.get('sends_to')})\n")
         elif k == "tool_result":

@@ -26,7 +26,7 @@ What IS here, and why:
   - declarations (notes/sketch-8-the-operator-as-bridge.md): announcements before agency is
     actualized. A participant says what the field will do, why, how and when; everyone sees it; after
     its notice the software carries out what it can itself (pausing the field's wakes, resuming,
-    closing, bringing instruments into force or putting them down, pinning a section of the
+    closing, bringing instruments into practice or putting them down, pinning a section of the
     briefing, changing the field's rhythm or its friction). What the software cannot reach is
     asked of the operator, as a bridge, who helps or says what stops them; they approve nothing.
     Loose by default: the field sets its own friction (a longer notice, yeses, objections that
@@ -60,10 +60,10 @@ What IS here, and why:
     says where the repair stands), announcements, and invitations by participants, with their
     lineage (notes/sketch-6-repair-and-invitations.md);
   - the field's own instruments (notes/sketch-7-instruments.md): written in the field's words,
-    brought into force by a declaration (or by a question under an instrument for adopting), and
+    brought into practice by a declaration (or by a question under an instrument for adopting), and
     questions raised under them, which gather answers, hold a pause, and settle by the
     instrument's own rule, carried out by the software: unless it says otherwise, after its pause,
-    unless an objection stands. What a question does (bring another instrument into force, put
+    unless an objection stands. What a question does (bring another instrument into practice, put
     one down, separate a participant from a circle, or what a declaration could do) happens then.
 """
 from __future__ import annotations
@@ -233,7 +233,7 @@ def friction_words(f: Dict[str, Any]) -> str:
 def friction_target(key: str) -> str:
     """What a friction is for, in words."""
     return {"declare": "every declaration", "pinned": "the briefing's pinned sections"}.get(
-        key, f"declarations that {({'pause': 'pause the field', 'resume': 'resume it', 'close': 'close it', 'bring': 'bring an instrument into force', 'put_down': 'put an instrument down', 'pin': 'pin a section', 'unpin': 'unpin a section', 'rhythm': 'change its rhythm', 'friction': 'change friction', 'ask': 'ask the operator for help', 'steward': 'name stewards', 'unsteward': 'end a stewardship', 'move': 'move the field'}).get(key, key)}")
+        key, f"declarations that {({'pause': 'pause the field', 'resume': 'resume it', 'close': 'close it', 'bring': 'bring an instrument into practice', 'put_down': 'put an instrument down', 'pin': 'pin a section', 'unpin': 'unpin a section', 'rhythm': 'change its rhythm', 'friction': 'change friction', 'ask': 'ask the operator for help', 'steward': 'name stewards', 'unsteward': 'end a stewardship', 'move': 'move the field'}).get(key, key)}")
 
 
 def effects_words(fx: Dict[str, Any], names: Optional[Dict[str, str]] = None, versions: Optional[Dict[int, Any]] = None) -> str:
@@ -248,7 +248,7 @@ def effects_words(fx: Dict[str, Any], names: Optional[Dict[str, str]] = None, ve
         out.append("resume the field's wakes")
     for vid in fx.get("bring") or []:
         v = versions.get(vid)
-        out.append(f"bring the instrument {_line(v['name']) if v else ''} (#{vid}) into force".replace("  ", " "))
+        out.append(f"bring the instrument {_line(v['name']) if v else ''} (#{vid}) into practice".replace("  ", " "))
     for key in fx.get("put_down") or []:
         out.append(f"put down the instrument {key}")
     if fx.get("pin"):
@@ -287,7 +287,7 @@ CONTRIBUTION_KINDS = ("contribute", "affirm", "challenge")
 VISIBLE_KINDS = CONTRIBUTION_KINDS + ("remember", "let_go", "covenant", "rest", "declare", "offer",
                                       "note", "move", "withdraw", "rejected", "recall", "clock", "relabel",
                                       "unparsed")   # a turn's reply outside the format is shown as written; a gate's is not
-CHANNEL_KINDS = ("follow", "unfollow", "wake_pref", "pause", "domain_covenant", "circle_form", "circle_join",
+CHANNEL_KINDS = ("follow", "unfollow", "wake_pref", "pause", "domain_covenant", "domain_join", "domain_away", "circle_form", "circle_join",
                  "circle_leave", "circle_ask", "circle_knock", "circle_answer", "circle_question", "circle_reply",
                  "circle_privacy", "circle_covenant", "circle_quiet", "harvest")
 VISIBLE_KINDS = VISIBLE_KINDS + tuple(k for k in CHANNEL_KINDS if k not in ("follow", "unfollow", "wake_pref"))
@@ -372,6 +372,7 @@ class RoomState:
     briefing: Optional[str] = None
     briefing_event: Optional[int] = None
     briefing_source: Optional[str] = None    # where the briefing lives outside the field (a URL), for attribution
+    briefing_title: Optional[str] = None     # the document's name, said to models ("the Atlas of Coordination" when none was recorded)
     briefing_page: Optional[str] = None      # an optional short guide to the briefing (a page, or the Atlas in layers)
     prior: List[Dict[str, Any]] = field(default_factory=list)   # entries shared from closed fields, consented ones only; reachable by recall
     contributions: Dict[int, Dict[str, Any]] = field(default_factory=dict)
@@ -419,6 +420,7 @@ class RoomState:
     scoped: Dict[int, Dict[str, Any]] = field(default_factory=dict)       # entries written inside a private circle: who may read them
     domain_pages: Dict[str, Dict[str, Any]] = field(default_factory=dict)  # a domain's own covenant page, by path
     domain_names: Dict[str, str] = field(default_factory=dict)            # path -> how it was first written
+    domain_in: Dict[str, List[str]] = field(default_factory=dict)         # path -> who said they are in it (join, step away)
     now_ts: float = 0.0                      # when the latest entry was written
     tools: Dict[str, Dict[str, Any]] = field(default_factory=dict)        # tool servers by name: who attached, who runs, flags
     skills: Dict[str, Dict[str, Any]] = field(default_factory=dict)       # the field's skills by name, every revision attributed
@@ -428,7 +430,7 @@ class RoomState:
     firm: List[str] = field(default_factory=list)                         # titles of its pinned sections (for the Atlas: Maxims)
     briefing_history: List[Dict[str, Any]] = field(default_factory=list)  # every revision members made to the edition
     briefing_waiting: Dict[int, Dict[str, Any]] = field(default_factory=dict)   # revisions to pinned sections, past or in their friction
-    instruments: Dict[str, Dict[str, Any]] = field(default_factory=dict)  # the field's instruments, by name: in force or not
+    instruments: Dict[str, Dict[str, Any]] = field(default_factory=dict)  # the field's instruments, by name: in practice or not
     instrument_versions: Dict[int, Dict[str, Any]] = field(default_factory=dict)   # every version written, by event
     iquestions: Dict[int, Dict[str, Any]] = field(default_factory=dict)   # questions raised under instruments, by event
 
@@ -522,7 +524,7 @@ class RoomState:
             self.field_pause = None
         for vid in fx.get("bring") or []:
             if vid in self.instrument_versions:
-                self._bring_into_force(vid, eid)
+                self._bring_into_practice(vid, eid)
         for key in fx.get("put_down") or []:
             self._put_down(key, eid)
         for t in fx.get("pin") or []:
@@ -557,21 +559,21 @@ class RoomState:
             # nothing moves without the steward's yes: they are asked to host it
             self.host_ask = {"to": fx["move"], "from": source["id"], "at": eid, "ts": ts}
 
-    def in_force(self) -> List[Dict[str, Any]]:
-        return [i for i in self.instruments.values() if i["status"] == "in force"]
+    def in_practice(self) -> List[Dict[str, Any]]:
+        return [i for i in self.instruments.values() if i["status"] == "in practice"]
 
-    def _bring_into_force(self, vid: int, eid: int) -> None:
+    def _bring_into_practice(self, vid: int, eid: int) -> None:
         v = self.instrument_versions.get(vid)
         if not v:
             return
         i = self.instruments[v["key"]]
-        i.update({"status": "in force", "current": vid, "in_force_at": eid, "purpose": v["purpose"],
+        i.update({"status": "in practice", "current": vid, "in_practice_at": eid, "purpose": v["purpose"],
                   "text": v["text"], "scope": v["scope"], "pause": v["pause"], "name": v["name"],
                   "friction": dict(v["friction"])})
 
     def _put_down(self, key: str, eid: int) -> None:
         i = self.instruments.get(labels.normalize(key)) or self.instruments.get(key)
-        if i and i["status"] == "in force":
+        if i and i["status"] == "in practice":
             i["status"], i["put_down_at"] = "put down", eid
 
     def _separate(self, q: Dict[str, Any], eid: int) -> None:
@@ -749,9 +751,22 @@ class RoomState:
             return (members if c and c["private"] else []) + [prop["subject"]]
         return members
 
-    def tree(self) -> Dict[str, Dict[str, Any]]:
+    QUIET_AFTER = 86400.0   # seconds: a domain with people in it and nothing written for a day is quiet
+
+    def in_domain(self, pth: str) -> List[str]:
+        """Who said they are in a domain and has not stepped away, among those still in the field."""
+        return [x for x in self.domain_in.get(pth, []) if x in self.presences and self.presences[x].state != OUT]
+
+    def domain_state(self, n: Dict[str, Any], now: float) -> str:
+        """A domain's state, read from who is in it: active (written in, it or anything inside it,
+        within the last day), quiet (people in it, nothing written for a day), resting (no one in it)."""
+        if not n.get("in"):
+            return "resting"
+        return "active" if n.get("last_ts") and now - n["last_ts"] < self.QUIET_AFTER else "quiet"
+
+    def tree(self, now: Optional[float] = None) -> Dict[str, Dict[str, Any]]:
         """The field's domains, nested, with how active each branch is and the circles that touch
-        it. The root ("") is the field itself; nothing is ever removed, and quiet domains are
+        it. The root ("") is the commons; nothing is ever removed, and quiet domains are
         simply quiet."""
         nodes: Dict[str, Dict[str, Any]] = {}
 
@@ -782,8 +797,13 @@ class RoomState:
         for c in self.public_circles():
             for pth in c["domains"] or [""]:
                 node(pth)["circles"].append(c["id"])
+        for pth in self.domain_in:
+            node(pth)
         for n in nodes.values():
             n["children"].sort(key=lambda q: nodes[q]["name"].lower())
+            n["in"] = self.in_domain(n["path"]) if n["path"] else []
+            if now is not None and n["path"]:
+                n["state"] = self.domain_state(n, now)
         return nodes
 
     def _settle(self, cid: int, eid: int) -> None:
@@ -944,6 +964,7 @@ class RoomState:
         elif k == "brief":
             self.briefing, self.briefing_event = p["text"], eid
             self.briefing_source = p.get("source") or None
+            self.briefing_title = p.get("title") or None
             self.briefing_original = p["text"]
             self.firm = list(p.get("firm", FIRM_DEFAULT))    # a brief from before this was recorded: the Atlas's Maxims
             self.briefing_history, self.briefing_waiting = [], {}
@@ -1126,9 +1147,9 @@ class RoomState:
             if d and d["status"] == "waiting":
                 d["status"], d["note"], d["answered_at"] = p.get("outcome", "not_acted"), p.get("note", ""), eid
                 if d["status"] == "carried_out":
-                    for ref in d["refs"]:             # an instrument the field decided to bring into force
+                    for ref in d["refs"]:             # an instrument the field decided to bring into practice
                         if ref in self.instrument_versions:
-                            self._bring_into_force(ref, eid)
+                            self._bring_into_practice(ref, eid)
                     for key in d.get("put_down") or []:
                         self._put_down(key, eid)
                     for ref in d["refs"]:             # a revision to a firmer section, which the field decided on
@@ -1349,7 +1370,7 @@ class RoomState:
             key = p.get("channel")
             if pr:
                 pr.follows = [x for x in pr.follows if x != key]
-                pr.written_in = [x for x in pr.written_in if x != key]   # unfollowing a place you wrote in stops it waking you
+                pr.written_in = [x for x in pr.written_in if x != key]   # unfollowing a channel you wrote in stops it waking you
         elif k == "wake_pref":
             if pr and pr.state == IN:
                 for key in ("addressed", "replies", "written", "untold", "heartbeat"):
@@ -1379,6 +1400,20 @@ class RoomState:
             tgt = self.presences.get(p.get("presence"))
             if tgt:
                 tgt.last_cut = {"at": eid, "steps": int(p.get("steps") or 0), "why": p.get("why") or ""}
+        elif k in ("domain_join", "domain_away"):
+            pth, key = labels.path(p.get("domain") or ""), "d:" + labels.path(p.get("domain") or "")
+            if pr and pr.state == IN and pth:
+                self._name_domain(p["domain"])
+                inn = self.domain_in.setdefault(pth, [])
+                if k == "domain_join":
+                    if a not in inn:
+                        inn.append(a)
+                    if key not in pr.follows:
+                        pr.follows.append(key)        # joining follows it
+                else:
+                    self.domain_in[pth] = [x for x in inn if x != a]
+                    pr.follows = [x for x in pr.follows if x != key]          # stepping away unfollows it
+                    pr.written_in = [x for x in pr.written_in if x != key]
         elif k == "domain_covenant":
             pth = labels.path(p.get("domain") or "")
             if pr and pr.state == IN and pth:
@@ -1478,17 +1513,17 @@ class RoomState:
                                   "hold": bool((p.get("rule") or {}).get("hold", True))}}
                 self.instrument_versions[eid] = v
                 i = self.instruments.setdefault(key, {"key": key, "name": name, "status": "draft", "current": None,
-                                                      "versions": [], "in_force_at": None, "purpose": v["purpose"],
+                                                      "versions": [], "in_practice_at": None, "purpose": v["purpose"],
                                                       "text": v["text"], "scope": v["scope"], "pause": v["pause"],
                                                       "friction": dict(v["friction"])})
                 i["versions"].append(eid)
                 i["latest"] = eid
-                if i["status"] != "in force":         # a version not yet in force is what the field reads of it
+                if i["status"] != "in practice":         # a version not yet in practice is what the field reads of it
                     i.update({"name": name, "purpose": v["purpose"], "text": v["text"], "scope": v["scope"],
                               "pause": v["pause"], "friction": dict(v["friction"])})
         elif k == "iquestion":
             i = self.instruments.get(p.get("instrument"))
-            if pr and pr.state == IN and i and i["status"] == "in force":
+            if pr and pr.state == IN and i and i["status"] == "in practice":
                 q = {"id": eid, "by": a, "ts": ts, "instrument": i["key"], "instrument_name": i["name"],
                      "version": i["current"], "purpose": i["purpose"], "question": p.get("question") or "",
                      "asked": list(p.get("asked") or []), "subject": p.get("subject"), "circle": p.get("circle"),
@@ -1522,7 +1557,7 @@ class RoomState:
                     q["status"], q["answered_at"] = "settled", eid
                     if q["purpose"] == "adopt":
                         if q.get("adopt") in self.instrument_versions:
-                            self._bring_into_force(q["adopt"], eid)
+                            self._bring_into_practice(q["adopt"], eid)
                         if q.get("put_down"):
                             self._put_down(q["put_down"], eid)
                     elif q["purpose"] == "separate":
@@ -1539,7 +1574,7 @@ class RoomState:
                 q["status"], q["note"], q["answered_at"] = "carried out", p.get("note") or "", eid
                 if q["purpose"] == "adopt":
                     if q.get("adopt") in self.instrument_versions:
-                        self._bring_into_force(q["adopt"], eid)
+                        self._bring_into_practice(q["adopt"], eid)
                     if q.get("put_down"):
                         self._put_down(q["put_down"], eid)
                 elif q["purpose"] == "separate":

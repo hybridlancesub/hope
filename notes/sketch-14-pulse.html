@@ -1,0 +1,1497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hope · sketch 14 · overview: pulse, connections, growth</title>
+<!-- A prototype to use, not the app. The field in it is made up and moves on its own. Nothing here is connected to a real field. -->
+<style>
+  :root {
+    --bg: #0f1015; --side: #16171d; --raise: #1d1f27; --line: #2c303b; --edge: #5b6273;
+    --text: #e8eaf0; --soft: #c3c8d3; --faint: #9aa1b0;
+    --energy: #7fd1a0; --need: #f0c27a; --decide: #8fb3ff; --ten: #e46fd0; --op: #ff7b5c; --act: #c9ced8;
+    --dom: #6cd4dc; --cir: #b69cf7;   /* a domain cyan, a circle violet: the two hues no other meaning uses */
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, "Segoe UI", sans-serif; display: grid; grid-template-rows: auto 1fr; }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--decide); outline-offset: 2px; }
+
+  /* the strip: energy first and largest, then what needs you, then the operator's acts, then controls */
+  .strip { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--side); flex-wrap: wrap; }
+  .title { font-size: 16px; font-weight: 700; line-height: 1.15; }
+  .title small { display: block; font-weight: 400; font-size: 12px; color: var(--faint); }
+  .energy { display: flex; align-items: center; gap: 12px; padding-right: 14px; border-right: 1px solid var(--line); }
+  .energy .big { font-size: 22px; font-weight: 700; color: var(--energy); line-height: 1; }
+  .energy .words { font-size: 13px; color: var(--soft); max-width: 240px; }
+  .runway { display: grid; gap: 3px; }
+  .energy .words b { color: var(--text); }
+  .money .big { color: var(--text); font-size: 18px; }
+  .money .words { max-width: 150px; }
+  .needsbtn { border: 1px solid var(--need); background: #2a2213; border-radius: 8px; padding: 5px 11px; cursor: pointer; }
+  .needsbtn b { color: var(--need); }
+  .opbtn { border: none; border-left: 3px solid var(--op); background: none; padding: 2px 10px; text-align: left; cursor: pointer; color: var(--soft); font-size: 13px; max-width: 210px; }
+  .opbtn small { display: block; color: var(--faint); font-size: 12px; }
+  .controls { font-size: 12.5px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: none; background: none; padding: 4px 10px; font-size: 12.5px; color: var(--soft); cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: #2d3240; color: var(--text); }
+  .seg.lens button { padding: 5px 12px; font-size: 13.5px; } .seg.lens button[aria-pressed="true"] { font-weight: 600; }
+  .grow { display: flex; align-items: center; gap: 10px; } .grow input { width: 220px; accent-color: var(--soft); } .grow span { color: var(--soft); font-size: 12.5px; min-width: 90px; }
+  .grow .ctl { border: 1px solid var(--line); border-radius: 8px; background: none; color: var(--soft); padding: 4px 10px; font-size: 12.5px; cursor: pointer; }
+  .hdot { fill: var(--raise); stroke-width: 2; } .hdot.st-open, .hdot.st-held { stroke-dasharray: 4.5 3.2; } .hdot.st-practice { fill: #1f2b44; stroke-width: 2.5; }
+  .stbadge circle { fill: var(--raise); stroke: var(--decide); stroke-width: 1.5; } .stbadge.st-practice circle { fill: var(--decide); } .stbadge.st-practice text { fill: #0f1524; font-weight: 800; } .hnode { cursor: pointer; } .hnode.sel .hdot { stroke-width: 3.5; fill: #2d3240; } .hnode:focus-visible { outline: none; } .hnode:focus-visible .hdot { stroke: var(--text); }
+  .far { opacity: .13; transition: opacity .2s; }
+  .hline { fill: none; stroke-opacity: .55; } .hline.on, .dline.on, .gline.on { stroke-opacity: 1; } .hline.fade, .gline.fade { stroke-opacity: .12; } .dline.fade { stroke-opacity: .25; }
+  .dline { fill: none; stroke: var(--ten); } .gline { fill: none; stroke: #8a93a6; stroke-opacity: .7; } .root { fill: #17201a; stroke: var(--soft); stroke-width: 1.5; }
+  .ctl { border: 1px solid var(--line); background: var(--raise); border-radius: 8px; padding: 4px 10px; font-size: 12.5px; cursor: pointer; }
+  .mapctl .ctl[aria-pressed="true"] { background: #2d3240; color: var(--text); border-color: var(--edge); }   /* a switch that is on */
+  select.ctl { color: var(--text); }
+
+  .body { display: grid; grid-template-columns: 320px 1fr; min-height: 0; }
+  .embed .side, .embed .title, .embed .needsbtn, .embed .opbtn, .embed .keybtn { display: none; }
+  /* inside the app, the app's colours: its page behind the map, its side colour for the panel, its words' greys */
+  body.embed { --bg: #1e2027; --side: #17191f; --raise: #262933; --soft: #a4abba; --faint: #8a92a3; }
+  .embed .strip { background: var(--bg); } .embed .mapbox { background: radial-gradient(ellipse at 50% 55%, #222a27 0, var(--bg) 70%); }
+  .embed .node .dot { fill: var(--raise); } .embed .root { fill: #223027; }
+  .embed .body, .embed.narrow .body { grid-template-columns: 1fr; }
+  .body { position: relative; overflow: hidden; }
+
+  /* side: what needs you, your attention, lately */
+  .side { border-right: 1px solid var(--line); background: var(--side); overflow-y: auto; padding: 12px 14px; }
+  h2 { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); margin: 14px 0 6px; font-weight: 600; }
+  h2:first-child { margin-top: 2px; }
+  .list { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--raise); }
+  /* ROUNDED CORNERS RULE: anything in a rounded box (a list, the Key's lists, a card) takes the box's inner corners,
+     first and last child alike, so a shade or outline on it (hover, lit, open, chosen) follows the curve.
+     Overflow clipping alone is not enough: an inset outline is cut at the curve, not bent round it.
+     Any new rounded box with rows inside it gets the same two lines. */
+  .list > :first-child { border-top-left-radius: 9px; border-top-right-radius: 9px; }
+  .list > :last-child { border-bottom-left-radius: 9px; border-bottom-right-radius: 9px; }
+  .li { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-top: 1px solid var(--line); cursor: pointer; }
+  .li:first-child { border-top: 0; }
+  .li:hover { background: #262a35; }
+  .li.on { background: #2a2f3c; box-shadow: inset 3px 0 0 var(--k); }
+  .li-ic { font-size: 16px; width: 20px; text-align: center; flex: none; }
+  .li-what { flex: 1; min-width: 0; font-size: 13.5px; }
+  .li-what span { display: block; color: var(--soft); font-size: 12.5px; }
+  .li.dim .li-what { color: var(--soft); } .li.dim .li-ic { opacity: .5; }
+  .li-acts .btn { padding: 3px 9px; font-size: 12.5px; }
+  .list.history .li { cursor: default; color: var(--soft); } .list.history .li:hover { background: none; }
+  .list.history .li-what span { color: var(--faint); }
+  .li.edit { cursor: default; } .li.edit:hover { background: none; }
+  .seg.mini { margin-top: 5px; display: flex; width: fit-content; flex-wrap: wrap; } .seg.mini button { padding: 2px 8px; font-size: 12px; }
+  .li.fresh { animation: arrive 1.2s ease-out 2; }
+  h2 .linkbtn { float: right; text-transform: none; letter-spacing: 0; font-weight: 400; }
+  .need { display: block; width: 100%; text-align: left; border: 1px solid var(--line); border-left: 3px solid var(--k); background: var(--raise); border-radius: 8px; padding: 7px 10px; margin: 6px 0; cursor: pointer; }
+  .need .kind { font-size: 12px; color: var(--k); font-weight: 600; }
+  .need .what { display: block; font-size: 13.5px; }
+  .need.on { background: #262a35; border-color: var(--k); }
+  .need.fresh { animation: arrive 1.2s ease-out 2; }
+  @keyframes arrive { 0% { box-shadow: 0 0 0 0 var(--need); } 100% { box-shadow: 0 0 0 8px transparent; } }
+  .att { font-size: 13px; color: var(--soft); display: flex; justify-content: space-between; padding: 2px 0; }
+  .att b { color: var(--text); font-weight: 600; }
+  .log { font-size: 13px; color: var(--soft); padding: 3px 0; }
+  .log span { color: var(--faint); }
+  .note { font-size: 12.5px; color: var(--faint); margin: 6px 0; }
+  .linkbtn { border: none; background: none; color: var(--decide); padding: 0; cursor: pointer; font-size: 12.5px; text-decoration: underline; }
+
+  /* the desk: one tile per circle, all the same size, in the order they began */
+  .desk { overflow: hidden; display: flex; flex-direction: column; min-height: 0; position: relative; }
+  .mainhead { padding: 8px 16px; border-bottom: 1px solid var(--line); }
+  .stage { flex: 1; position: relative; min-height: 0; }
+  .scroller { position: absolute; inset: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 12px 16px 70px; }
+  .deskhead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .deskhead h1 { font-size: 16px; margin: 0; min-width: 64px; }
+  .deskhead span { color: var(--faint); font-size: 13px; }
+  .split { margin: 2px 0 0; } .split:has(.splitbar[hidden]) { display: none; }
+  .splitbar { display: flex; gap: 2px; height: 22px; border-radius: 6px; overflow: hidden; }
+  .splitbar button { border: none; padding: 0 6px; font-size: 11.5px; color: #0f1015; background: var(--energy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; font-weight: 600; min-width: 3px; }
+  .splitbar button.private { background: repeating-linear-gradient(135deg, #59606e 0 5px, #4a505c 5px 10px); color: var(--text); cursor: default; }
+  .splitbar button.upkeep { background: #59606e; color: var(--text); cursor: default; }
+  .splitkey { font-size: 12.5px; color: var(--faint); margin-left: 4px; white-space: nowrap; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  .tile { text-align: left; border: 1px solid var(--line); background: var(--side); border-radius: 10px; padding: 10px 12px; cursor: pointer; display: grid; gap: 6px; align-content: start; min-height: 168px; }
+  .tile:hover { border-color: var(--edge); }
+  .tile.sel { border-color: var(--text); background: #1b1d25; }
+  .tile.hl { border: 2px solid var(--k); padding: 9px 11px; }
+  .tile.dim { opacity: .45; }
+  .tile .top { display: flex; align-items: baseline; gap: 6px; }
+  .tile .name { font-weight: 700; font-size: 14.5px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip { font-size: 11.5px; border-radius: 10px; padding: 1px 7px; border: 1px solid var(--line); color: var(--soft); white-space: nowrap; }
+  .chip.ask { border-color: var(--need); color: var(--need); }
+  .chip.decide { border-color: var(--decide); color: var(--decide); }
+  .chip.ten { border: 1px dashed var(--ten); color: var(--ten); }
+  .chip.lit { border-color: var(--soft); color: var(--text); }
+  .chip.st-open, .chip.st-held { border-color: #5b4a2a; color: var(--need); } .chip.st-practice { border-color: #2f5a41; color: var(--energy); }   /* the app's own tags for a decision's standing */
+  .drawer .own .chip { vertical-align: 2px; margin-right: 4px; }
+  .tile .own { font-size: 12.5px; color: var(--soft); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 36px; }
+  .row { display: grid; grid-template-columns: 64px 1fr 58px; align-items: center; gap: 6px; font-size: 12px; color: var(--faint); }
+  .row .val { text-align: right; color: var(--soft); }
+  .meter { display: flex; align-items: flex-end; gap: 1px; height: 18px; }
+  .meter i { flex: 1; background: var(--act); min-height: 1px; border-radius: 1px; }
+  .ebar { height: 8px; background: #2a2d38; border-radius: 4px; overflow: hidden; }
+  .ebar i { display: block; height: 100%; background: var(--energy); }
+  .people { display: flex; align-items: center; gap: 3px; font-size: 12px; color: var(--faint); }
+  .av { width: 20px; height: 20px; border-radius: 50%; background: #3a3f4c; color: var(--text); display: inline-grid; place-items: center; font-size: 9.5px; font-weight: 700; flex: none; }
+  .chips { display: flex; gap: 4px; flex-wrap: wrap; }
+  .mapbox { position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: none; background: radial-gradient(ellipse at 50% 55%, #141917 0, var(--bg) 70%); }
+  .mapbox.panning { cursor: grabbing; }
+  .mapbox .node { cursor: pointer; }
+  .mapbox svg { width: 100%; height: 100%; display: block; }
+  .rib { fill: none; stroke: var(--energy); stroke-opacity: .55; stroke-linecap: round; transition: stroke-opacity .15s; }
+  .ribcase { fill: none; stroke: var(--bg); stroke-opacity: .85; stroke-linecap: round; }
+  .rib.on { stroke-opacity: .95; } .rib.fade { stroke-opacity: .14; }
+  .help.on { stroke-width: 3; } .help.fade { opacity: .25; }
+  .rib.private { stroke: #7d8494; stroke-dasharray: 5 4; }
+  .rib.upkeep { stroke: #7d8494; }
+  .moving .rib { stroke-dasharray: 2 12; animation: flow 1.6s linear infinite; }
+  .moving .ribcase { display: none; }   /* moving: only the marching dashes, no dark line beneath them */
+  .paused .rib { animation-play-state: paused; }
+  @keyframes flow { to { stroke-dashoffset: -28; } }
+  .node { cursor: pointer; }
+  .dgo { cursor: pointer; } .dgo:hover .badge, .dgo:focus-visible .badge { stroke-width: 3; } .dgo:focus-visible { outline: none; }
+  .node.k-dom { --kf: #15262a; --kfs: #1f3a3f; --kt: #2a5a60; --kl: #3f8790; --kq: #4a9097; }
+  .node.k-cir { --kf: #1f1b2e; --kfs: #2d2645; --kt: #4a3d72; --kl: #6a58a6; --kq: #8574bf; }
+  .node .dot { fill: var(--kf, var(--side)); stroke: none; }
+  /* an effort: a domain inside a domain. Active: a ring and a lit centre; quiet: the ring alone, fainter; resting: a dashed grey ring, its name greyed */
+  .enode { cursor: pointer; } .enode .ehit { fill: transparent; } .enode:hover .ehit, .enode:focus-visible .ehit { fill: #ffffff10; } .enode:focus-visible { outline: none; }
+  .enode .edot { fill: var(--bg); stroke: var(--dom); stroke-width: 1.5; } .enode .ecore { fill: var(--dom); }
+  .enode.e-quiet .edot { stroke-opacity: .55; } .enode.e-resting .edot { stroke: var(--edge); stroke-dasharray: 2.5 2; }
+  .enode .ename { fill: var(--dom); font-size: 11.5px; paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; }   /* as the names do, so a line beneath never cuts the words */ .enode.e-quiet .ename, .enode.e-resting .ename { fill: var(--faint); }
+  .eline { stroke: var(--edge); stroke-width: 1; fill: none; } .elist.dim, .echip.dim { opacity: .3; }
+  .echip { cursor: pointer; } .echip rect { fill: var(--raise); stroke: var(--edge); } .echip text { fill: var(--soft); font-size: 11px; } .echip:hover rect, .echip:focus-visible rect { stroke: var(--text); } .echip:focus-visible { outline: none; }   /* the disc under the ring: no outline of its own */
+  .node .dot.quiet { fill: var(--bg); stroke: var(--kq, var(--edge)); stroke-width: 1.5; stroke-dasharray: 3 3; }
+  .node .track { fill: none; stroke: var(--kt, #2c303b); stroke-width: 4; }
+  .node .track.small { stroke: var(--kq, #7d8494); stroke-width: 1.5; stroke-dasharray: 2 4; }
+  .node .arc { fill: none; stroke: var(--act); stroke-width: 4; stroke-linecap: round; }
+  .node.sel .dot { fill: var(--kfs, #353b4a); } .node.sel .track { stroke: var(--kl, #4a5163); } .node.sel .dot.quiet, .node.sel .track.small { stroke: var(--text); }   /* chosen: the ring lightens a little, so its activity arc still reads; the glow and frame do the rest */
+  .selframe { fill: none; stroke: var(--text); stroke-width: 2.5; stroke-linecap: round; }
+  .node.hl .track, .node.hl .dot.quiet { stroke: var(--k); }
+  .node.dim { opacity: .55; }
+  .node:focus-visible { outline: none; } .node:focus-visible .track, .node:focus-visible .dot.quiet { stroke: var(--decide); }
+  .lbl { fill: var(--text); font-size: 13px; font-weight: 600; paint-order: stroke; stroke: var(--bg); stroke-width: 6px; stroke-linejoin: round; }
+  .lbl.k-dom { fill: var(--dom); } .lbl.k-cir { fill: var(--cir); }
+  .sub { fill: var(--soft); font-size: 12px; paint-order: stroke; stroke: var(--bg); stroke-width: 6px; stroke-linejoin: round; }
+  .sub.e { fill: var(--energy); }
+  .badge { stroke-width: 1.5; fill: var(--bg); }
+  .link { fill: none; stroke-width: 2; }
+  .hub rect { fill: var(--raise); stroke-width: 1.5; }
+  .hub text { fill: var(--text); font-size: 12px; }
+  .help { fill: none; stroke: var(--need); stroke-width: 2; stroke-dasharray: 6 5; }
+  .poollbl { fill: var(--energy); font-size: 15px; font-weight: 700; }
+  .mapnote { position: absolute; left: 12px; bottom: 10px; right: 12px; font-size: 12.5px; color: var(--faint); pointer-events: none; }
+  .foldbar { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; background: none; border: 0; border-top: 1px solid var(--line); margin-top: 4px; padding: 12px 4px 4px; color: var(--soft); font: inherit; text-align: left; cursor: pointer; border-radius: 0; }
+  .foldbar:hover .fh, .foldbar:focus-visible .fh { color: var(--text); }
+  .foldbar:focus-visible { outline: 2px solid #6d8cff; outline-offset: 2px; }
+  .foldbar .arr { width: 12px; color: var(--faint); }
+  .foldbar .fh { font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
+  .foldbar .fnames { font-size: 13px; color: var(--faint); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* a circle's panel, only when a circle is chosen */
+  .drawer { position: absolute; right: 0; top: var(--headh, 0px); bottom: 0; width: 360px; z-index: 4; box-shadow: -10px 0 30px #0008; border-left: 1px solid var(--line); background: var(--side); transition: transform .28s ease, box-shadow .28s; }
+  .drawer.tucked { transform: translateX(100%); box-shadow: none; }
+  .dbody { height: 100%; overflow-y: auto; scrollbar-gutter: stable; padding: 12px 8px 12px 16px; }   /* a thin 8px lane kept for the scrollbar: 16px of space on both sides, scrolling or not */
+  .dbody::-webkit-scrollbar { width: 8px; } .dbody::-webkit-scrollbar-thumb { background: #343846; border-radius: 4px; }
+  .dtab { position: absolute; left: -34px; top: 12px; width: 34px; padding: 12px 0; border: 1px solid var(--edge); border-right: none; border-radius: 9px 0 0 9px; background: var(--side); color: var(--soft); cursor: pointer;
+          writing-mode: vertical-rl; display: flex; align-items: center; gap: 8px; font-size: 12.5px; box-shadow: -6px 4px 14px #0006; max-height: 220px; overflow: hidden; white-space: nowrap; }
+  .dtab:hover { color: var(--text); border-color: var(--text); }
+  .dtab .arr { writing-mode: horizontal-tb; font-size: 11px; }
+  .drawer h3 { font-size: 18px; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  .dhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -12px -8px 12px -16px; padding: 12px 2px 12px 16px; border-bottom: 1px solid var(--line); }
+  .dhead .x { float: none; flex: none; width: 28px; height: 28px; border-radius: 6px; line-height: 1; } .dhead .x:hover { color: var(--text); background: #ffffff10; }
+  .drawer .own { color: var(--text); font-size: 14.5px; line-height: 1.45; margin: 0 0 4px; }
+  .origin { font-size: 12px; color: var(--faint); margin: 0; }
+  .inlink { background: none; border: 0; padding: 0; font: inherit; color: var(--decide); cursor: pointer; border-radius: 3px;
+            text-decoration: underline; text-underline-offset: 2px; text-decoration-color: color-mix(in srgb, currentColor 50%, transparent); }
+  .inlink:hover { text-decoration-color: currentColor; } .inlink:focus-visible { outline: 2px solid var(--decide); outline-offset: 2px; }
+  .dacts { display: grid; gap: 8px; margin: 16px 0 2px; } .dacts .btns, .dacts .lensseg { margin: 0; }
+  .btns { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 8px; }
+  .kindline { margin: 0 0 8px; line-height: 1.5; color: var(--faint); font-size: 12.5px; } .ktag { color: var(--soft); background: #ffffff10; border-radius: 4px; padding: 1px 6px; margin-right: 6px; font-weight: 650; font-size: 11.5px; }
+  .lensseg { margin: 0 0 8px; } .lensseg button { flex: 1 1 0; padding: 6px 4px; white-space: nowrap; }
+  .btn { border: 1px solid #4a5163; background: linear-gradient(#2e3240, #262a35); color: var(--text); border-radius: 7px; padding: 5px 12px; cursor: pointer; font-size: 13px; font-weight: 500;
+         box-shadow: inset 0 1px 0 #ffffff14, 0 1px 2px #0008; transition: background .12s, border-color .12s, transform .06s; }
+  .btn:hover { background: linear-gradient(#3a3f50, #313645); border-color: #7d8494; }
+  .btn:active { transform: translateY(1px); box-shadow: inset 0 1px 2px #0008; }
+  .btn:focus-visible { outline: 2px solid var(--decide); outline-offset: 2px; }
+  .btn.primary { background: linear-gradient(#eef0f5, #d9dde6); color: #14161c; border-color: #eef0f5; font-weight: 600; }
+  .btn.primary:hover { background: linear-gradient(#ffffff, #e6e9f0); }
+  .btn.yes { background: var(--need); color: #1b1407; border-color: var(--need); font-weight: 600; }
+  .who { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 13.5px; }
+  .who span { color: var(--faint); }
+  .x { float: right; border: none; background: none; color: var(--faint); font-size: 18px; cursor: pointer; }
+
+  .keybtn { position: absolute; left: 14px; bottom: 14px; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--edge); background: var(--raise); cursor: pointer; font-size: 17px; z-index: 3; box-shadow: 0 4px 14px #0007; }
+  .keybtn[aria-expanded="true"] { border-color: var(--text); }
+  .keypop { display: none; position: absolute; left: 14px; bottom: 62px; width: 410px; max-height: calc(100% - 80px); overflow-y: auto; background: var(--side); border: 1px solid var(--edge); border-radius: 12px; padding: 4px 12px 12px; z-index: 5; box-shadow: 0 10px 30px #000a; }
+  .keypop.show { display: block; }
+  .embed .keypop { bottom: 14px; }
+  .keypop .li { cursor: default; } .keypop .li:hover { background: none; }
+  .li-g { width: 48px; flex: none; display: grid; place-items: center; }
+  .mapctl { position: absolute; right: 14px; bottom: 14px; display: flex; gap: 6px; align-items: center; z-index: 3; }
+  .mapctl .ctl, .mapctl .seg { background: var(--raise); box-shadow: 0 4px 14px #0007; }
+  .mapctl .seg button { min-width: 30px; font-size: 14px; }
+  .body.open .mapctl { right: 374px; } .body.open.tucked .mapctl { right: 48px; }
+  .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
+  #selftest { position: absolute; width: 1px; height: 1px; overflow: hidden; white-space: pre-wrap; }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  @media (max-width: 1150px) {
+    .body { grid-template-columns: 260px 1fr; }
+  }
+</style>
+</head>
+<body>
+<header class="strip">
+  <div class="title">🗺️ Map<small>prototype · <select id="scen" aria-label="Which made-up field" style="background:none;border:none;color:var(--faint);font:inherit;padding:0">
+      <option value="today">today: six domains and circles</option><option value="burst">a busy burst</option><option value="big">twenty-three domains and circles</option><option value="huge">a very busy field: 140 domains and circles, 400 participants</option></select></small></div>
+  <div class="energy" id="energy"></div>
+  <div class="energy money" id="money"></div>
+  <button class="needsbtn" id="needsbtn"></button>
+  <button class="opbtn" id="opbtn"></button>
+</header>
+<div class="body" id="body">
+  <aside class="side" aria-label="What needs you, your attention, and lately">
+    <h2>Needs you</h2><div id="needs"></div>
+    <h2>Lately</h2><div id="lately"></div>
+    <h2>The operator's acts</h2><div id="ops"></div>
+  </aside>
+  <main class="desk" aria-label="The field">
+    <div class="mainhead">
+      <div class="deskhead"><div class="seg lens" role="group" aria-label="Lens" id="lens"></div>
+        <div class="seg" role="group" aria-label="View" id="view"></div>
+        <div class="grow" id="grow" hidden><button class="ctl" id="replay" aria-pressed="false">▶ Replay</button><input type="range" id="gt" min="0" step="1" aria-label="When in the field's life"><span id="gtl"></span></div>
+        <div class="seg" role="group" aria-label="How much to show around what you chose" id="near" hidden></div>
+        <div class="seg" role="group" aria-label="Time window" id="win"></div>
+        <div class="splitkey" id="splitkey"></div>
+      </div>
+      <div class="split" id="split"></div>
+    </div>
+    <div class="stage" id="stage">
+      <div class="mapbox" id="map"></div>
+      <div class="scroller" id="deskscroll"><div class="grid" id="grid"></div></div>
+      <button class="keybtn" id="keybtn" aria-expanded="false" aria-label="Key" title="Key">🎨</button>
+      <div class="keypop" id="legend" role="dialog" aria-label="Key"></div>
+      <div class="mapctl">
+        <span id="zoomctl" class="seg"><button id="zout" aria-label="Zoom out" title="Zoom out">−</button><button id="zin" aria-label="Zoom in" title="Zoom in">+</button><button id="zfit" aria-label="Fit the whole field" title="Fit the whole field">⤢</button></span>
+        <button class="ctl" id="effbtn" aria-pressed="true" hidden>🧭 Efforts</button>
+        <button class="ctl" id="flowbtn" aria-pressed="false">〰 Flow</button>
+        <button class="ctl" id="pause" aria-pressed="false">⏸ Pause</button>
+      </div>
+    </div>
+    <div id="selftest"></div>
+  </main>
+  <aside class="drawer" id="drawer" hidden aria-label="The chosen circle"><button class="dtab" id="dtab"></button><div class="dbody" id="dbody"></div></aside>
+</div>
+<script src="busy-field.js"></script>
+<script>
+"use strict";
+// ---------- made-up fields ----------
+let TUCKED = false, FOCUS = false, LATELY_ALL = false, EVERYONE = false, RENDERED_LABELS = [], MAPARGS = [], VIEW = "map", FLOWMOVE = false, PEOPLE = {}, S = null, CLOCK = 0, TICKS = 0, PAUSED = false, WIN = "hour", SEL = null, HL = null, FOLD_OPEN = false,
+    LENS = "pulse", GT = null, RP = 0, AROUND = 0;   // AROUND: in Connections, how many steps around the chosen thing stay lit (0: the whole field)
+      // the lens (pulse, links, growth); in Growth, the moment shown (minutes since the field began; null: now) and the replay running
+const P = id => PEOPLE[id] || { name: id, ini: id.slice(0, 2) };
+let EFFORTS = true;   // efforts (domains nested in a domain) drawn beside their parent: on unless switched off
+const EFF_NAMES = 1.5, EFF_KIDS = 2.5;   // zooms past which effort names, and the efforts inside efforts, show
+let WHO = null, WHO_OUT = null;   // a participant who shares where they take part, and what they leave out (null: their private circles)
+const whoAll = id => S.circles.filter(c => c.members.includes(id));
+const leftOut = c => WHO_OUT ? WHO_OUT.includes(c.id) : c.kind === "private";
+const whoIn = id => whoAll(id).filter(c => !leftOut(c));
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+let TOK = 2600;              // tokens per unit of activity (each made-up field sets its own scale)
+const PRICE = 3 / 1e6;       // dollars per token: in hope, the provider's own prices, which hope already records per call
+const toks = n => n >= 1e9 ? (n / 1e9).toFixed(n >= 1e10 ? 0 : 1) + "B" : n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + "M" : Math.round(n / 1000) + "k";   // tokens, short
+const usd = v => v < 10 ? "$" + v.toFixed(2) : "$" + Math.round(v).toLocaleString();
+const DAY = 1440;            // minutes kept in detail
+
+function baseToday() {
+  PEOPLE = { C: { name: "Chance", ini: "C" }, M0: { name: "Mock 0", ini: "M0" }, M1: { name: "Mock 1", ini: "M1" }, M2: { name: "Mock 2", ini: "M2" },
+             M3: { name: "Mock 3", ini: "M3" }, R: { name: "Riley", ini: "R" }, M5: { name: "Mock 5", ini: "M5" } };
+  return {
+    seed: 7, ageDays: 3, runwayH: 70, privateNames: ["garden", "lantern"],
+    circles: [
+      { id: "hello", name: "commons", own: "Welcoming whoever arrives", members: ["C","M0","M1","M2","M3","R"], rate: 0.9, born: 4300,
+        skills: [], tools: [], made: [{ what: "a welcome note", ago: 300 }], decisions: ["sundays","slowly"] },
+      { id: "atlas", from: "hello", name: "reading-the-atlas", own: "Writing a plain-words guide to sections 1–9", members: ["M1","C","M0","M3"], rate: 2.0, born: 3100,
+        ask: "We need someone to check sections 4 and 5 against the original.", helpers: ["M3"], helpFrom: "hello", cost: 1.7,
+        skills: [{ name: "reading-slowly", lit: true }], pages: ["Atlas § 6"], tools: [{ name: "web search", outside: true }],
+        made: [{ what: "a plain-words guide to §1–3", ago: 190 }], decisions: ["sundays"], ten: ["d1"] },
+      { id: "still", from: "hello", kind: "open", name: "stillness", own: "For saying less", members: ["M0","M5","R"], rate: 0.12, cost: 0.7, care: true, born: 2700, skills: [], tools: [], made: [], decisions: ["sundays"] },
+      { id: "tr", from: "atlas", name: "translations", own: "Atlas §1 into Spanish", members: ["M2","R"], rate: 0.5, born: 1900, skills: [], tools: [], made: [] },
+      { id: "desk", from: "hello", name: "welcome-desk", own: "Answering first questions", members: ["M1","M5","C"], rate: 0, born: 1400, skills: [], tools: [], made: [], decisions: ["slowly"] },
+      { id: "tools", name: "tools-and-skills", own: "Which skills the field keeps", members: ["M0","M3","M5"], rate: 0, born: 600, skills: [{ name: "reading-slowly" }], tools: [], made: [] },
+      { id: "garden", from: "hello", kind: "private", name: "garden", own: "To tend a question about rest", why: "A question they want to hold quietly first", members: ["M2","M3"], rate: 0.45, born: 2200, skills: [], tools: [], made: [] },
+      { id: "lantern", from: "atlas", kind: "private", name: "lantern", own: "The Atlas's section 9, slowly", why: "Thinking aloud before speaking to the field", members: ["M0","M1"], rate: 0.25, born: 1000, skills: [], tools: [], made: [] },
+    ],
+    privateRate: 0, upkeepRate: 0.35,
+    decisions: { sundays: { title: "Rest on Sundays", state: "wants answers", where: "hello", note: "starts in 2 days, if it passes", go: "d:sundays" },
+                 slowly: { title: "Welcome slowly", state: "in practice", go: "d:welcome" } },
+    ten: { d1: { a: "the skill reading-slowly", b: "Rest on Sundays", why: "the skill reads a section every day; the decision rests on Sundays", ha: "s:reading-slowly", hb: "d:sundays", app: "holding#ten-1" } },
+    needs: [
+      { k: "decide", ic: "⚖️", name: "Rest on Sundays", line: "wants your answer", act: "Answer", touches: ["hello","atlas","still"] },
+      { k: "decide", ic: "⚖️", name: "How we understand and share attention", line: "four options, proposed by Mock 0", act: "Answer", touches: [] },
+      { k: "need", ic: "🙋", name: "#reading-the-atlas", line: "asks someone to check §4–5 against the original", act: "Offer help", touches: ["atlas"] },
+      { k: "ten", ic: "⚡", name: "reading-slowly · Rest on Sundays", line: "in tension", act: "Look", touches: ["atlas"] },
+      { k: "soft", ic: "📌", name: "The covenant", line: "changed today, now version 3", act: "Read", touches: [] },
+    ],
+    lately: [["🚪", "Riley arrived", 20], ["🙌", "Mock 3 came to help in #reading-the-atlas", 22], ["⏸️", "Mock 2 is pausing", 75],
+             ["✓", "#reading-the-atlas made a plain-words guide to §1–3", 190], ["🌙", "Mock 4 left, with thanks", 1500]],
+    ops: [["added energy to the pool", "the pool", 60], ["read a private circle; its members were told", "a private circle", 1300], ["invited Riley", "the doorway", 1440]],
+  };
+}
+// the field in sketch 13's whole-app mockup: the same domains, circles and people, keyed as that app keys its pages
+function baseApp() {
+  PEOPLE = { C: { name: "Chance", ini: "C" }, M0: { name: "Mock 0", ini: "M0" }, M1: { name: "Mock 1", ini: "M1" }, M2: { name: "Mock 2", ini: "M2" }, M3: { name: "Mock 3", ini: "M3" } };
+  return {
+    seed: 13, ageDays: 1, ageMin: 250, runwayH: 210, tok: 420, privateNames: ["garden"],   // scaled to sketch 13's Spending page: about $4 a day, about 9 days left
+    circles: [
+      { id: "hello", name: "commons", own: "Here since the field began", members: ["C","M0","M1","M2","M3"], rate: 0.9, born: 240,
+        skills: [{ name: "welcoming" }, { name: "telling-the-story", lit: true }, { name: "soldering-safely" }], tools: [], made: [{ what: "a covenant, now version 2", ago: 40 }], decisions: ["sundays","slowly"] },
+      { id: "atlas", from: "hello", name: "reading-the-atlas", own: "Going through the Atlas section by section", members: ["M1","C","M3"], rate: 1.6, born: 50,
+        skills: [{ name: "reading-slowly", lit: true }], pages: ["Atlas § 9"], tools: [{ name: "web search", outside: true }, { name: "translator", outside: true }],
+        made: [], decisions: ["sundays"], ten: ["d1"],
+        efforts: [{ id: "atlas-6", name: "section-6", on: "One thing each, said about section 6", st: "active", n: 2, e: 9 },
+                  { id: "atlas-9", name: "translating-section-9", on: "Section 9 into Spanish and Yoruba, marked as translations", st: "active", n: 3, e: 21,
+                    kids: [{ id: "atlas-9-yo", name: "yoruba-tone-marks", on: "The Yoruba tone marks, word by word", st: "active", n: 1, e: 4 }] },
+                  { id: "atlas-aloud", name: "reading-aloud", on: "A recording of the Greetings, read slowly", st: "quiet", n: 1, e: 0 },
+                  { id: "atlas-gloss", name: "glossary", on: "The Atlas's terms, each in a line", st: "resting", n: 0, e: 0 }] },
+      { id: "stillness", from: "hello", kind: "open", name: "stillness", own: "For saying less", members: ["M0"], rate: 0.1, born: 25, skills: [], tools: [], made: [], decisions: ["sundays"] },
+      { id: "garden", from: "hello", kind: "private", name: "garden", own: "To tend a question about rest", why: "A question they want to hold quietly first", members: ["M2","M3"], rate: 0.5, born: 35, skills: [], tools: [], made: [] },
+      { id: "workbench", from: "hello", kind: "private", name: "workbench", own: "To draft the welcome letter together", why: "Drafts they would rather finish before the field reads them", members: ["M1","M2"], rate: 0.3, born: 20, skills: [], tools: [], made: [] },
+    ],
+    privateRate: 0, upkeepRate: 0.3,
+    decisions: { sundays: { title: "Rest on Sundays", state: "wants answers", where: "hello", held: true, note: "held by an objection from Mock 2, until it is talked through", go: "d:sundays" },
+                 slowly: { title: "Welcome slowly", state: "in practice", go: "d:welcome" } },
+    ten: { d1: { a: "the skill reading-slowly", b: "Rest on Sundays", why: "the skill reads a section every day; the decision rests on Sundays", ha: "s:reading-slowly", hb: "d:sundays", app: "holding#ten-1" } },
+    needs: [
+      { k: "decide", ic: "⚖️", name: "Rest on Sundays", line: "wants your answer", act: "Answer", touches: ["hello","atlas","stillness"] },
+      { k: "ten", ic: "⚡", name: "reading-slowly · Rest on Sundays", line: "in tension", act: "Look", touches: ["atlas"] },
+    ],
+    lately: [["🚪", "Riley is at the doorway", 15], ["⏸️", "Mock 2 is pausing", 30], ["#", "Mock 1 started #reading-the-atlas", 50]],
+    ops: [["invited Riley", "the doorway", 15]],
+  };
+}
+function baseBurst() { const s = baseToday(); s.seed = 11; s.burst = true; return s; }
+function baseBig() {
+  const r = rng(42); PEOPLE = { C: { name: "Chance", ini: "C" } };
+  const first = ["Ada","Bo","Cy","Di","Ezra","Fen","Gus","Hal","Ivy","Jo","Kit","Lu","Mo","Nia","Oz","Pip","Quin","Rae","Sol","Tam"];
+  for (let i = 1; i < 100; i++) { const n = first[i % 20] + " " + String.fromCharCode(65 + Math.floor(i / 20)); PEOPLE["p" + i] = { name: n, ini: n[0] + n.split(" ")[1][0] }; }
+  const ids = Object.keys(PEOPLE);
+  const names = [["commons","Welcoming whoever arrives",1.2],["reading-the-atlas","A plain-words guide to sections 1–9",2.4],["stillness","For saying less",0.1],
+    ["translations","Atlas §1 into Spanish",0.5],["welcome-desk","Answering first questions",0.6],["tools-and-skills","Which skills the field keeps",0],
+    ["atlas-10-15","Reading sections 10–15 together",1.1],["atlas-16-22","Reading sections 16–22",0],["atlas-23-33","Reading sections 23–33",0],
+    ["glossary","Words the field uses, defined",0.4],["questions","Anything anyone wants to ask",0.9],["field-notes","What we noticed this week",0.3],
+    ["music","Sounds for the field's tellings",0],["art","Pictures for the sky",0],["tests","Checking hope's promises",0.8],["budget","How the field spends",0.5],
+    ["onboarding","Helping newcomers find their feet",0],["translations-fr","Atlas §1 into French",0],["maths","The Atlas, mathematically",0.2],["rest","Doing less, on purpose",0]];
+  const FROM = [null, 0, 0, 1, 0, null, 1, 1, 1, 1, 0, 0, null, 12, 5, null, 4, 3, 9, 2];   // the domain or circle each grew from; null: from the field itself
+  const circles = names.map(([n, own, rate], i) => {
+    const k = 2 + Math.floor(r() * 14), mem = new Set(i < 2 ? ["C"] : []); while (mem.size < k) mem.add(ids[Math.floor(r() * ids.length)]);
+    return { id: "c" + i, from: FROM[i] == null ? null : "c" + FROM[i], name: n, own, members: [...mem], rate, skills: rate > 1 ? [{ name: "reading-slowly", lit: true }] : [], tools: i === 1 ? [{ name: "web search", outside: true }] : [],
+             made: r() < .4 ? [{ what: "a draft", ago: Math.floor(r() * 3000) }] : [], decisions: i % 4 === 0 ? ["sundays"] : [] };
+  });
+  circles[1].ask = "Someone to check §4–5 against the original."; circles[1].helpers = ["p7"]; circles[1].helpFrom = "c0"; circles[1].cost = 1.7; circles[14].cost = 1.4; circles[9].cost = 0.6;
+  circles[14].ask = "A second pair of eyes on the new tests."; circles[2].care = true; circles[1].ten = ["d1"];
+  [["lantern", "The Atlas, read aloud slowly", 0.5, 1], ["garden", "A question about rest", 0.4, 0], ["kiln", "Shaping a proposal before it is shared", 0.7, 14]].forEach(([n, own, rate, from], j) => {
+    const mem = new Set(); while (mem.size < 2 + j) mem.add(ids[1 + Math.floor(r() * (ids.length - 1))]);   // you are in none of them
+    circles.push({ id: "p" + j, from: "c" + from, kind: "private", name: n, own, why: "Their own reason, shown to the field", members: [...mem], rate, skills: [], tools: [], made: [], decisions: [] }); });
+  return { seed: 99, ageDays: 30, runwayH: 200, privateNames: ["lantern", "garden", "kiln"], circles, privateRate: 0, upkeepRate: 1.0,
+    decisions: { sundays: { title: "Rest on Sundays", state: "wants answers", where: "hello", note: "starts in 2 days, if it passes", go: "d:sundays" } },
+    ten: { d1: { a: "the skill reading-slowly", b: "Rest on Sundays", why: "the skill reads every day; the decision rests on Sundays", ha: "s:reading-slowly", hb: "d:sundays", app: "holding#ten-1" } },
+    needs: [{ k: "decide", ic: "⚖️", name: "Rest on Sundays", line: "wants your answer", act: "Answer", touches: circles.filter(c => c.decisions.includes("sundays")).map(c => c.id) },
+            { k: "decide", ic: "⚖️", name: "How we understand and share attention", line: "four options, proposed by Ada A", act: "Answer", touches: [] },
+            { k: "need", ic: "🙋", name: "#reading-the-atlas", line: "asks someone to check §4–5", act: "Offer help", touches: ["c1"] },
+            { k: "need", ic: "🙋", name: "#tests", line: "asks for a second pair of eyes on the new tests", act: "Offer help", touches: ["c14"] },
+            { k: "ten", ic: "⚡", name: "reading-slowly · Rest on Sundays", line: "in tension", act: "Look", touches: ["c1"] }],
+    lately: [["🚪", "Fen B arrived", 12], ["🚪", "Oz D arrived", 40], ["🙌", "Hal C came to help in #reading-the-atlas", 55], ["✓", "#glossary made 40 definitions", 200], ["🌙", "Lu A left, with thanks", 900], ["⏸️", "Ivy A is pausing", 1000]],
+    ops: [["added energy to the pool", "the pool", 180], ["paused the field for an hour", "everyone", 2900]] };
+}
+
+// a stress test: hundreds of participants, 150 domains and circles of every state, efforts, decisions
+function baseHuge() {   // the app's own field, grown very busy (busy-field.js, shared with the app's ?busy)
+  const b = baseApp(), F = busyField();
+  F.people.forEach((q, i) => { PEOPLE["q" + i] = { name: q.name, ini: q.name[0] + q.name.split(" ")[1][0] }; });
+  F.circles.forEach(c => { const members = c.members.map(i => "q" + i);
+    b.circles.push(c.private ? { id: c.id, from: c.from, kind: "private", name: c.name, own: "Kept to its members", why: "Their own reason, shown to the field", members, rate: c.rate, skills: [], tools: [], made: [], decisions: [] }
+      : { id: c.id, from: c.from, name: c.name, own: c.own, members, rate: c.rate, efforts: c.efforts,
+          skills: c.rate > 1.5 ? [{ name: "reading-slowly", lit: c.lit }] : [], tools: c.tool ? [{ name: "web search", outside: true }] : [],
+          made: c.made ? [{ what: "a draft", ago: c.made }] : [], decisions: c.dec ? ["sundays"] : [] });
+    if (c.private) b.privateNames.push(c.name); });
+  b.circles.forEach(c => { delete c.born; });
+  delete b.ageMin; delete b.tok; b.seed = 77; b.ageDays = 120; b.runwayH = 60;
+  return b;
+}
+
+// history: per-minute activity for the last day; daily totals before that
+function build(name) {
+  S = name === "huge" ? baseHuge() : name === "big" ? baseBig() : name === "burst" ? baseBurst() : name === "app" ? baseApp() : baseToday();
+  TOK = S.tok || 2600; const r = rng(S.seed); S.r = r; GT = null;
+  S.ageMin = S.ageMin || S.ageDays * DAY;
+  S.circles.forEach((c, i) => { if (c.born == null) c.born = Math.round(S.ageMin * .97 * (1 - i / S.circles.length)); }); CLOCK = 14 * 60; TICKS = 0; SEL = null; HL = null; FOLD_OPEN = false;
+  const draw = rate => r() < 0.35 ? 0 : Math.round(rate * (0.4 + 1.2 * r()) * 2 * r());
+  for (const c of S.circles) {
+    c.mins = Array.from({ length: DAY }, () => draw(c.rate));
+    c.days = Array.from({ length: S.ageDays - 1 }, () => Math.round(DAY * c.rate * (0.5 + r())));
+  }
+  S.privMins = Array.from({ length: DAY }, () => draw(S.privateRate)); S.upMins = Array.from({ length: DAY }, () => draw(S.upkeepRate));
+  S.privDays = Array.from({ length: S.ageDays - 1 }, () => Math.round(DAY * S.privateRate * (0.5 + r())));
+  S.upDays = Array.from({ length: S.ageDays - 1 }, () => Math.round(DAY * S.upkeepRate * (0.5 + r())));
+  S.budget = spentTotal() + hourAt(0) * S.runwayH;
+}
+function tick() {
+  if (PAUSED) return; TICKS++; CLOCK++;
+  const r = S.r, draw = rate => r() < 0.35 ? 0 : Math.round(rate * (0.4 + 1.2 * r()) * 2 * r());
+  for (const c of S.circles) {
+    let rate = c.rate;
+    if (S.burst && c.id === "atlas" && TICKS >= 3) rate = 30;
+    c.mins.push(draw(rate)); c.mins.shift();
+  }
+  S.privMins.push(draw(S.privateRate)); S.privMins.shift(); S.upMins.push(draw(S.upkeepRate)); S.upMins.shift();
+  if (S.burst && TICKS === 4) {
+    const atlas = S.circles.find(c => c.id === "atlas"); atlas.ask = "Busier than we can keep up with: a second helper, and someone to watch the energy.";
+    S.needs.unshift({ k: "need", ic: "🙋", name: "#reading-the-atlas", line: "asks for a second helper, and someone to watch the energy", act: "Offer help", touches: ["atlas"], fresh: true });
+    S.lately.unshift(["🙋", "#reading-the-atlas asked for a second helper", 0 - TICKS]);
+  }
+  if (looking()) { BEHIND = true; return; }
+  render();
+}
+let HOVER = false, BEHIND = false, POINT = null, RENDERED_RIBS = [];
+function focusWires() {
+  const f = POINT || SEL, m = document.getElementById("map"); if (!m) return;
+  m.querySelectorAll(".rib, .help, .hline, .dline, .gline").forEach(w => { const on = !!f && (w.dataset.to || "").split(" ").includes(f); w.classList.toggle("on", on); w.classList.toggle("fade", !!f && !on); });
+}
+const looking = () => HOVER || !!RP || !!(document.activeElement && document.activeElement.closest && document.activeElement.closest(".node, .hnode, .need, .tile, .drawer"));
+function catchUp() { if (BEHIND && !looking()) { BEHIND = false; render(); } }
+
+// ---------- reading the made-up field ----------
+const WINS = { m15: ["Last 15 min", 15], hour: ["Last hour", 60], today: ["Today", null], all: ["Since the start", null] };
+function winMinutes() { return WIN === "today" ? CLOCK : WIN === "all" ? DAY : WINS[WIN][1]; }
+const sum = a => a.reduce((x, y) => x + y, 0);
+function inWin(mins, days) { return WIN === "all" ? sum(mins) + sum(days) : sum(mins.slice(-Math.min(winMinutes(), DAY))); }
+function bars(mins, days) {
+  if (WIN === "all") return [...days, sum(mins)].slice(-30);
+  const w = Math.min(winMinutes(), DAY), seg = mins.slice(-w), n = Math.min(20, w), out = [];
+  for (let i = 0; i < n; i++) out.push(sum(seg.slice(Math.floor(i * w / n), Math.floor((i + 1) * w / n))));
+  return out;
+}
+const cost = c => c.cost || 1;
+function spentTotal() { return TOK * (sum(S.circles.map(c => cost(c) * (sum(c.mins) + sum(c.days)))) + sum(S.privMins) + sum(S.privDays) + sum(S.upMins) + sum(S.upDays)); }
+function hourAt(off) { const a = DAY - 60 - off, b = DAY - off; let t = 0; for (const c of S.circles) t += cost(c) * sum(c.mins.slice(a, b)); return TOK * (t + sum(S.privMins.slice(a, b)) + sum(S.upMins.slice(a, b))); }
+function totalWin() { return sum(S.circles.map(c => cost(c) * inWin(c.mins, c.days))) + inWin(S.privMins, S.privDays) + inWin(S.upMins, S.upDays) || 1; }
+function winSpan() { return WIN === "all" ? S.ageDays * DAY : WIN === "today" ? CLOCK : WINS[WIN][1]; }
+function usualPerMin() {   // the field's usual pace: the middle hour of the last day, in the same units as a circle's energy
+  const hrs = []; for (let o = 0; o + 60 <= DAY; o += 60) { const a = DAY - 60 - o, b = DAY - o; let t = 0; for (const c of S.circles) t += cost(c) * sum(c.mins.slice(a, b)); hrs.push(t + sum(S.privMins.slice(a, b)) + sum(S.upMins.slice(a, b))); }
+  hrs.sort((x, y) => x - y); return Math.max(1, hrs[Math.floor(hrs.length / 2)] / 60);
+}
+function words(h) {
+  if (!isFinite(h)) return "no end in sight";
+  if (h < 1) return "under an hour"; if (h < 20) return "about " + Math.round(h) + " hours";
+  const half = Math.round(h / 24 * 2) / 2, whole = Math.floor(half);
+  return "about " + (half % 1 ? (whole || "") + "½" : whole) + (half <= 1 ? " day" : " days");
+}
+function ago(m) { m = Math.max(0, m); if (m < 1) return "just now"; if (m < 60) return m + " min ago"; if (m < DAY) return Math.round(m / 60) + "h ago"; return Math.round(m / DAY) === 1 ? "yesterday" : Math.round(m / DAY) + " days ago"; }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const winWord = () => ({ m15: "in the last 15 minutes", hour: "in the last hour", today: "today", all: "since the start" })[WIN];
+const CKIND = { domain: ["#", "Domain", "Everyone in the field reads it and speaks in it."], open: ["⭕ ", "Open circle", "Anyone reads it; its members speak in it."] };
+CKIND.private = ["🔒 ", "Private circle", "Only its members read it."];
+// a private circle you are not in: known, not seen. Its energy shows (the pool is shared); nothing from inside does.
+const closed = c => c.kind === "private" && !c.members.includes("C");
+const kindOf = c => CKIND[c.kind || "domain"], nm = c => kindOf(c)[0] + c.name;   // "#commons", "⭕ stillness": as in the app's sidebar
+const KCOL = { decide: "var(--decide)", need: "var(--need)", ten: "var(--ten)", soft: "var(--soft)" };
+
+// ---------- a circle's marks: the same list draws the badges on the map and the rows in its panel ----------
+function marks(c) {
+  const out = [];
+  if (c.ask) out.push({ ic: "🙋", col: "var(--need)", what: "Asks for help", line: c.ask, act: "Offer help", app: c.id });
+  for (const h of c.helpers || []) out.push({ ic: "🙌", col: "var(--need)", what: P(h).name + " is helping", line: c.helpFrom ? "came from #" + (S.circles.find(x => x.id === c.helpFrom) || {}).name : "", map: false });
+  for (const d of c.decisions || []) if (S.decisions[d] && S.decisions[d].state === "wants answers")
+  { const D = S.decisions[d], w = D.where && D.where !== c.id && S.circles.find(x => x.id === D.where);
+    out.push({ ic: "⚖️", col: "var(--decide)", what: D.title + (D.held ? " is held by an objection" : " wants answers"), line: (w ? `It reaches here too; it is talked through in ${nm(w)}, where it was proposed. ` : "") + (D.note ? D.note[0].toUpperCase() + D.note.slice(1) + "." : ""), act: "Answer", app: D.go || "decisions" }); }
+  for (const d of c.ten || []) out.push({ ic: "⚡", col: "var(--ten)", what: S.ten[d].a + " is in tension with " + S.ten[d].b, line: S.ten[d].why, act: "Look", held: S.ten[d].ha });
+  if (c.care) out.push({ ic: "🫶", col: "var(--soft)", what: "Care is being given here", line: "shown because everyone in it chose to show it" });
+  return out;
+}
+
+// ---------- what we all hold: decisions, skills, pages and tools, and the circles each touches ----------
+// a decision's standing, drawn on the map: open (a dashed ring), held by an objection (dashed, with ✋), in practice (solid, with ✓)
+const standing = d => d.state === "wants answers" ? (d.held ? "held" : "open") : "practice";
+const STAND_BADGE = { held: "✋", practice: "✓" };
+const hid = (pre, name) => (pre + name).replace(/[^\w:-]+/g, "-");   // a held thing's id, as holdings() makes it
+const itemLink = (id, name) => `<button class="inlink" data-item="${id}" title="${EMBED ? "Open " + esc(name) : "Show " + esc(name) + " on the map"}">${esc(name)}</button>`;
+let HOLDS = null;   // while folded: held things worked out from every circle, touching what is shown
+function holdings() {
+  if (HOLDS) return HOLDS;
+  const out = [], add = (id, ic, name, col, line, go, touches) => { if (touches.length) out.push({ id: id.replace(/[^\w:-]+/g, "-"), ic, name, col, line, go, touches }); };   // ids without spaces, so a line can name both its ends
+  const uniq = f => [...new Set(S.circles.flatMap(f))];
+  for (const [k, d] of Object.entries(S.decisions)) { const st = standing(d);
+    add("d:" + k, "⚖️", d.title, "var(--decide)", { open: "a decision, open: it wants answers", held: "a decision, held by an objection until it is talked through", practice: "a decision in practice" }[st], d.go || "decisions", S.circles.filter(c => (c.decisions || []).includes(k)).map(c => c.id));
+    if (out.length && out[out.length - 1].id === ("d:" + k).replace(/[^\w:-]+/g, "-")) out[out.length - 1].st = st; }
+  for (const n of uniq(c => c.skills.map(x => x.name))) add("s:" + n, "🧩", n, "var(--soft)", S.circles.some(c => c.skills.some(x => x.name === n && x.lit)) ? "a skill, in use now" : "a skill the field keeps", "skills", S.circles.filter(c => c.skills.some(x => x.name === n)).map(c => c.id));
+  for (const n of uniq(c => c.pages || [])) add("p:" + n, "🌍", n, "var(--soft)", "a page being read", "briefing", S.circles.filter(c => (c.pages || []).includes(n)).map(c => c.id));
+  for (const n of uniq(c => c.tools.map(x => x.name))) add("t:" + n, "🛠️", n, "var(--soft)", "a tool that reaches outside the field", "tools", S.circles.filter(c => c.tools.some(x => x.name === n)).map(c => c.id));
+  for (const d of Object.values(S.ten)) { const a = out.findIndex(h => h.id === d.ha), b = out.findIndex(h => h.id === d.hb);
+    if (a >= 0 && b >= 0 && Math.abs(a - b) > 1) { const moved = out.splice(b, 1)[0]; out.splice(out.findIndex(h => h.id === d.ha) + 1, 0, moved); } }
+  return out;
+}
+// held things: each takes the open spot nearest the domains and circles it touches. A spot is open when it is clear
+// of every circle, of the whole width of every name, and of the held things already placed; a line through a circle
+// it does not touch, through another held thing, or along another's line costs dearly; things touching the most
+// choose first, and the two sides of a tension sit near each other with their dashed line clear of every circle.
+// Dots and names keep one size on screen whatever the zoom, so the spacing is in screen pixels at the zoom that fits
+// the field (k); there is no randomness, so the same field always draws the same way.
+const HOLD = { own: 60, ownY: 28, circle: 80, name: 30, nameW: 85, nameY: 44, apart: 96, through: 36, clear: 32, step: 12, far: 200 };
+// where a crowded field has no such room within HOLD.far of what a thing touches, it takes a tighter spot instead: its
+// own name may give way there, but it stays beside what it touches rather than out at the edge with long lines
+const HOLD_TIGHT = { circle: 54, name: 16, own: false, apart: 52 };
+const HOLD_MEMO = new Map();   // the search is a grid, so the same field at the same zoom is worked out once
+function holdPos(hs, where, k) {
+  k = Math.round((k || 1) * 100) / 100;
+  const key = k + "|" + JSON.stringify(where) + "|" + hs.map(h => h.id + ":" + h.touches.join("/")).join(",") + "|" + JSON.stringify(S.ten || {});
+  if (!HOLD_MEMO.has(key)) { if (HOLD_MEMO.size > 40) HOLD_MEMO.clear(); HOLD_MEMO.set(key, holdSearch(hs, where, k)); }
+  return HOLD_MEMO.get(key);
+}
+function holdSearch(hs, where, k) {
+  const C = Object.entries(where || {}).map(([id, [x, y]]) => ({ id, u: x * k, v: y * k }));
+  if (!hs.length) return {};
+  const us = C.map(c => c.u), vs = C.map(c => c.v);
+  const U0 = Math.min(0, ...us) - 150, U1 = Math.max(0, ...us) + 150, V0 = Math.min(0, ...vs) - 120, V1 = Math.max(0, ...vs) + 140;
+  const segD = (pu, pv, au, av, bu, bv) => { const du = bu - au, dv = bv - av, L = du * du + dv * dv || 1, t = Math.max(0, Math.min(1, ((pu - au) * du + (pv - av) * dv) / L)); return Math.hypot(pu - au - t * du, pv - av - t * dv); };
+  const nameHit = (au, av, bu, bv, skip) => {   // does the line from a to b run through any name but those of skip?
+    const L = Math.hypot(bu - au, bv - av), n = Math.max(1, Math.ceil(L / 8));
+    for (const c of C) { if (skip.includes(c.id)) continue;
+      for (let i = 0; i <= n; i++) { const pu = au + (bu - au) * i / n, pv = av + (bv - av) * i / n;
+        if (Math.abs(pv - c.v - HOLD.nameY) < 12 && Math.abs(pu - c.u) < HOLD.nameW) return true; } }
+    return false;
+  };
+  // a held thing's own name sits under it, about 2 × own wide: it needs room as much as the dot does
+  const open = (u, v, placed, R) => C.every(c => Math.hypot(u - c.u, v - c.v) >= R.circle && segD(u, v, c.u - HOLD.nameW, c.v + HOLD.nameY, c.u + HOLD.nameW, c.v + HOLD.nameY) >= R.name
+      && (!R.own || segD(c.u, c.v, u - HOLD.own, v + HOLD.ownY, u + HOLD.own, v + HOLD.ownY) >= 46
+      && !(Math.abs(v + HOLD.ownY - c.v - HOLD.nameY) < 34 && Math.abs(u - c.u) < HOLD.nameW + HOLD.own)))
+    && placed.every(q => Math.hypot(u - q[0], v - q[1]) >= R.apart && (!R.own || !(Math.abs(v - q[1]) < 30 && Math.abs(u - q[0]) < 2 * HOLD.own + 10)));
+  const partner = {}; for (const d of Object.values(S.ten || {})) { partner[d.ha] = d.hb; partner[d.hb] = d.ha; }
+  const order = hs.map((h, n) => n).sort((a, b) => hs[b].touches.length - hs[a].touches.length || a - b);
+  const at = {}, placed = [], lines = [];   // lines already drawn from held things, each [u1, v1, u2, v2]
+  for (const n of order) {
+    const h = hs[n], T = C.filter(c => h.touches.includes(c.id)), mate = at[partner[h.id]];
+    const search = R => { let best = null, score = Infinity;
+    for (let u = U0; u <= U1; u += HOLD.step) for (let v = V0; v <= V1; v += HOLD.step) {
+      if (!open(u, v, placed, R)) continue;
+      let sc = T.reduce((a, c) => a + Math.hypot(u - c.u, v - c.v), 0) || Math.hypot(u, v);
+      for (const t of T) for (const c of C) if (!h.touches.includes(c.id) && segD(c.u, c.v, u, v, t.u, t.v) < HOLD.through) sc += 2000;   // a line through someone else
+      for (const t of T) for (const q of placed) if (segD(q[0], q[1], u, v, t.u, t.v) < HOLD.clear) sc += 300;   // its line through a held thing
+      for (const t of T) { if (nameHit(u, v, t.u, t.v, [t.id])) sc += 250; else if (nameHit(u, v, t.u, t.v, C.filter(c => c.id !== t.id).map(c => c.id))) sc += 60; }   // or through a name, even its own
+      for (const l of lines) if (segD(u, v, ...l) < HOLD.clear) sc += 300;   // or itself on another's line
+      if (mate) { sc += .6 * Math.hypot(u - mate[0], v - mate[1]);
+        for (const c of C) if (segD(c.u, c.v, u, v, mate[0], mate[1]) < HOLD.through + 16) sc += 600;
+        if (nameHit(u, v, mate[0], mate[1], [])) sc += 600; }   // the tension's dashed line, and its ⚡, clear of every circle
+      if (sc < score - 1e-9) { score = sc; best = [u, v]; }
+    }
+      return best; };
+    let best = search({ ...HOLD, own: true });
+    const near = q => q && (T.length ? Math.min(...T.map(c => Math.hypot(q[0] - c.u, q[1] - c.v))) : Math.hypot(q[0], q[1]));
+    if (!best || near(best) > HOLD.far) { const b2 = search(HOLD_TIGHT); if (b2 && (!best || near(b2) < near(best))) best = b2; }
+    if (!best) best = [0, V1 + HOLD.apart * placed.length];   // no room anywhere: below the field, one under another
+    at[h.id] = best; placed.push(best); for (const t of T) lines.push([best[0], best[1], t.u, t.v]);
+  }
+  return Object.fromEntries(hs.map(h => [h.id, [Math.round(at[h.id][0] / k * 10) / 10, Math.round(at[h.id][1] / k * 10) / 10]]));
+}
+const visible = c => !FOLDED.has(c.id) && (LENS !== "growth" || GT == null || S.ageMin - c.born <= GT);   // in Growth's replay, only circles begun by then
+const shownMarks = c => LENS === "pulse" && !closed(c) ? marks(c).filter(m => m.map !== false) : [];   // marks belong to the pulse: what is happening now
+const LENSES = [["pulse", "💓 Pulse", "Where energy and effort are going now"], ["links", "🌌 Connections", "What touches what"], ["growth", "🌀 Growth", "How the field grew"]];
+
+// ---------- drawing ----------
+function render() {
+  const left = Math.max(0, S.budget - spentTotal()), pct = Math.round(100 * left / S.budget);
+  const pace = hourAt(0), runway = pace ? left / pace : Infinity;
+  let busiest = 0; for (let o = 0; o <= DAY - 60; o += 30) busiest = Math.max(busiest, hourAt(o));
+  const soonest = busiest ? left / busiest : Infinity;
+  // the runway: a bar from now to empty. Solid green lasts even if every hour were the busiest; the paler part lasts only at this pace.
+  const SCALES = [[24, [[24, "1 day"]]], [72, [[24, "1 day"], [72, "3 days"]]], [168, [[72, "3 days"], [168, "1 week"]]],
+                  [336, [[168, "1 week"], [336, "2 weeks"]]], [672, [[168, "1 week"], [336, "2 weeks"], [672, "4 weeks"]]]];
+  const [SC, RTICKS] = SCALES.find(([h]) => h >= runway * 1.15) || SCALES[SCALES.length - 1], beyond = runway > SC;
+  const RW = 240, bx = h => Math.min(RW, RW * h / SC), short = h => words(h).replace("about ", "");
+  const ranged = isFinite(soonest) && pace < busiest * .97;
+  let rmarks = [[0, "now", "start", "var(--faint)"]];
+  if (ranged) rmarks.push([bx(soonest), short(soonest) + " if busiest", "middle", "var(--soft)"]);
+  for (const [h, t] of RTICKS) rmarks.push([bx(h), t, bx(h) >= RW - 1 ? "end" : "middle", "var(--faint)"]);
+  const placed = [];
+  const tickText = rmarks.filter(([x, t, a]) => { const w = t.length * 5.8, x0 = a === "start" ? x : a === "end" ? x - w : x - w / 2, x1 = x0 + w;
+      if (x0 < 0 || x1 > RW || placed.some(([p0, p1]) => x0 < p1 + 6 && p0 < x1 + 6)) return false; placed.push([x0, x1]); return true; })
+    .map(([x, t, a, col]) => `<text x="${x.toFixed(1)}" y="31" text-anchor="${a}" font-size="10.5" fill="${col}">${t}</text>`).join("");
+  const tickLines = RTICKS.filter(([h]) => h < SC).map(([h]) => `<line x1="${bx(h)}" x2="${bx(h)}" y1="6" y2="16" stroke="var(--side)" stroke-width="2"/><line x1="${bx(h)}" x2="${bx(h)}" y1="16" y2="20" stroke="var(--edge)" stroke-width="1"/>`).join("");
+  const rw = isFinite(runway) ? bx(runway) : RW, sw = ranged ? bx(soonest) : rw;
+  document.getElementById("energy").innerHTML =
+    `<div><div class="big">🔋 ${pct}%</div><div class="note" style="margin:3px 0 0">${usd(left * PRICE)} left in the pool</div></div>
+     <div class="runway"><div class="words"><b>${isFinite(runway) ? words(runway) + (beyond ? " or more" : "") : "No end in sight"}</b>${isFinite(runway) ? " until empty, at this pace" : ": nothing is being spent"}</div>
+       <svg width="${RW}" height="34" role="img" aria-label="Runway: ${words(runway)} at this pace${ranged ? ", " + words(soonest) + " if every hour were as busy as the busiest so far" : ""}.">
+         <title>from now (left) to empty. Solid: lasts even if every hour were as busy as the busiest so far. Paler: lasts only at this pace.</title>
+         <rect x="0" y="7" width="${RW}" height="8" rx="4" fill="#262a33"/>
+         <rect x="0" y="7" width="${rw.toFixed(1)}" height="8" rx="4" fill="var(--energy)" fill-opacity="${ranged ? .4 : 1}"/>
+         ${ranged ? `<rect x="0" y="7" width="${sw.toFixed(1)}" height="8" rx="4" fill="var(--energy)"/><line x1="${sw.toFixed(1)}" x2="${sw.toFixed(1)}" y1="3" y2="19" stroke="var(--soft)" stroke-width="2"/>` : ""}
+         ${tickLines}
+         ${beyond ? `<path d="M${RW - 7} 5 L${RW} 11 L${RW - 7} 17" fill="none" stroke="var(--energy)" stroke-width="2"/>` : ""}
+         ${tickText}</svg></div>`;
+  const hr = pace * PRICE, wk = Math.max(0, hr * 168 - left * PRICE);
+  document.getElementById("money").innerHTML =
+    `<div><div class="big">💵 ${usd(hr)} an hour</div><div class="note" style="margin:3px 0 0">${usd(hr * 24)} a day at this pace</div></div>
+     <div class="words">${wk ? `To keep this pace for a week: <b>add ${usd(wk)}</b>` : `<b>The pool covers a week</b> at this pace.`}</div>`;
+
+  const needs = S.needs;
+  document.getElementById("needsbtn").innerHTML = `🙋 Needs you: <b>${needs.length}</b>`;
+  const op = S.ops[0];
+  document.getElementById("opbtn").innerHTML = `🛠️ The operator <small>${esc(op[0])} · ${ago(op[2] + TICKS)}</small>`;
+  document.getElementById("win").innerHTML = Object.entries(WINS).reverse().map(([k, [w]]) => `<button aria-pressed="${k === WIN}" data-win="${k}">${w}</button>`).join("");
+
+  // side
+  document.getElementById("needs").innerHTML = `<div class="list" role="list">` + needs.map((n, i) =>
+    `<div class="li${HL === i ? " on" : ""}${n.fresh ? " fresh" : ""}" role="listitem" style="--k:${KCOL[n.k]}" data-need="${i}" tabindex="0"><span class="li-ic">${n.ic}</span><div class="li-what">${esc(n.name)}<span>${esc(n.line)}</span></div><span class="li-acts"><button class="btn">${n.act}</button></span></div>`
+  ).join("") + `</div>`;
+  needs.forEach(n => { n.fresh = false; });   // moves once, when it arrives, then holds still
+  document.getElementById("lately").innerHTML = `<div class="list history">` + S.lately.slice(0, LATELY_ALL ? 99 : 5).map(([i, t, m]) => `<div class="li"><span class="li-ic">${i}</span><div class="li-what">${esc(t)}<span>${ago(m + TICKS)}</span></div></div>`).join("") + `</div>` +
+    (S.lately.length > 5 ? `<button class="linkbtn" data-lately style="margin-top:6px">${LATELY_ALL ? "Fewer" : S.lately.length - 5 + " more"}</button>` : "");
+  document.getElementById("ops").innerHTML = `<div class="list history">` + S.ops.map(([w, t, m]) => `<div class="li"><span class="li-ic">🛠️</span><div class="li-what">${esc(w[0].toUpperCase() + w.slice(1))}<span>${ago(m + TICKS)}</span></div></div>`).join("") + `</div>`;
+
+  // where the energy went, on one scale
+  const shares = S.circles.map(c => ({ c, e: cost(c) * inWin(c.mins, c.days), a: inWin(c.mins, c.days) }));
+  const priv = inWin(S.privMins, S.privDays), up = inWin(S.upMins, S.upDays), total = sum(shares.map(s => s.e)) + priv + up || 1;
+  const pc = v => Math.round(100 * v / total);
+  const sorted = shares.filter(s => s.e > 0).sort((a, b) => b.e - a.e);
+  document.getElementById("split").innerHTML =
+    `<div class="splitbar" role="list" aria-label="Where the energy went ${winWord()}">` +
+    sorted.map(s => `<button role="listitem" style="flex:${s.e}" data-sel="${s.c.id}" title="${esc(nm(s.c))} · ${pc(s.e)}%">${pc(s.e) >= 7 ? "#" + esc(s.c.name) + " " + pc(s.e) + "%" : ""}</button>`).join("") +
+    (priv ? `<button role="listitem" class="private" style="flex:${priv}" title="private work · ${pc(priv)}%">${pc(priv) >= 7 ? "🔒 " + pc(priv) + "%" : ""}</button>` : "") +
+    `<button role="listitem" class="upkeep" style="flex:${up}" title="the field's upkeep · ${pc(up)}%">${pc(up) >= 7 ? "upkeep " + pc(up) + "%" : ""}</button></div>`;
+  document.getElementById("splitkey").innerHTML = `🔋 ${toks(total * TOK)} tokens · 💵 ${usd(total * TOK * PRICE)} ${priv ? ` · 🔒 private work ${pc(priv)}%` : ""} · ⚙️ upkeep ${pc(up)}%`;
+
+  // tiles
+  const maxE = Math.max(1, ...shares.map(s => s.e));
+  const maxA = Math.max(1, ...S.circles.filter(c => c.members.length >= 3).flatMap(c => bars(c.mins, c.days)));
+  const active = shares.filter(s => s.e > 0), quiet = shares.filter(s => s.e === 0);
+  const hl = HL != null ? needs[HL] : null, col = hl ? KCOL[hl.k] : "";
+  const tile = ({ c, e }) => {
+    const shut = closed(c), small = c.members.length < 3 || shut, b = bars(c.mins, c.days);
+    const on = hl && hl.touches.includes(c.id), cls = (SEL === c.id ? " sel" : "") + (on ? " hl" : hl ? " dim" : "");
+    const recent = sum(b.slice(-3)), usual = sum(b) / b.length * 3;
+    const meter = small ? `<span style="grid-column:2/4" title="not shown: ${shut ? "a private circle" : "fewer than three in it"}">—</span>`
+      : `<div class="meter" aria-hidden="true">${b.map(v => `<i style="height:${Math.max(1, Math.round(18 * v / maxA))}px"></i>`).join("")}</div><span class="val">${!recent ? "quiet now" : recent > usual * 1.6 ? "rising" : "steady"}</span>`;
+    const chips = [
+      c.ask ? `<span class="chip ask">🙋 asks for help</span>` : "",
+      (c.helpers || []).length ? `<span class="chip ask">🙌 ${c.helpers.length} helping</span>` : "",
+      ...(c.decisions || []).filter(d => S.decisions[d] && S.decisions[d].state === "wants answers").map(d => `<span class="chip decide">⚖️ ${esc(S.decisions[d].title)}</span>`),
+      ...(c.ten || []).map(() => `<span class="chip ten">⚡ tension</span>`),
+      ...c.skills.filter(s => s.lit).map(s => `<span class="chip lit">🧩 ${esc(s.name)}</span>`),
+      ...c.tools.filter(t => t.outside).map(t => `<span class="chip">🛠️ ${esc(t.name)}</span>`),
+      c.made[0] ? `<span class="chip">✓ ${esc(c.made[0].what)}</span>` : "",
+    ].filter(Boolean);
+    if (shut) chips.length = 0;
+    return `<button class="tile${cls}" style="--k:${col}" data-sel="${c.id}" aria-label="${esc(nm(c))}: ${esc(c.own)}. ${pc(e)} percent of the energy ${winWord()}.${c.ask ? " Asks for help." : ""}">
+      <div class="top"><span class="name">${esc(nm(c))}</span>${c.care ? `<span title="care is being given here, shown because everyone in it chose to show it">🫶</span>` : ""}</div>
+      <div class="own">“${esc(c.own)}”</div>
+      <div class="row"><span>activity</span>${meter}</div>
+      <div class="row"><span>🔋 energy</span><div class="ebar"><i style="width:${Math.round(100 * e / maxE)}%"></i></div><span class="val">${pc(e)}%</span></div>
+      <div class="people">${c.members.slice(0, 6).map(m => `<span class="av" title="${esc(P(m).name)}">${esc(P(m).ini)}</span>`).join("")}${c.members.length > 6 ? `+${c.members.length - 6}` : ""}<span style="margin-left:4px">${c.members.length} in it</span></div>
+      <div class="chips">${chips.join("")}</div></button>`;
+  };
+  document.getElementById("grid").innerHTML = active.map(tile).join("") +
+    // the quiet ones: a section that opens and closes, like the sidebar's, spanning the whole row, never a card of its own
+    (quiet.length ? `<button class="foldbar" data-fold="${FOLD_OPEN ? 0 : 1}" aria-expanded="${FOLD_OPEN}"><span class="arr">${FOLD_OPEN ? "▾" : "▸"}</span><span class="fh">💤 Quiet ${winWord()} · ${quiet.length}</span>${FOLD_OPEN ? "" : `<span class="fnames">${quiet.slice(0, 6).map(q => "#" + esc(q.c.name) + (q.c.care ? " 🫶" : "")).join(" · ")}${quiet.length > 6 ? " …" : ""}</span>`}</button>` +
+      (FOLD_OPEN ? quiet.map(tile).join("") : "") : "");
+
+  document.getElementById("view").innerHTML = [["map", "🖼️ Drawn"], ["desk", "📋 Listed"]].map(([k, w]) => `<button aria-pressed="${k === VIEW}" data-view="${k}">${w}</button>`).join("");
+  document.getElementById("lens").innerHTML = LENSES.map(([k, w, t]) => `<button aria-pressed="${k === LENS}" data-lens="${k}" title="${t}">${w}</button>`).join("");
+  const pulse = LENS === "pulse";   // the desk, the time window and the energy shares belong to the pulse; Growth has its own clock
+  document.getElementById("view").hidden = !pulse; document.getElementById("win").hidden = !pulse; document.getElementById("splitkey").hidden = !pulse;
+  document.getElementById("grow").hidden = LENS !== "growth"; syncGrow();
+  const nearOn = LENS === "links" && !!SEL, near = document.getElementById("near"); near.hidden = !nearOn;
+  if (nearOn) near.innerHTML = [[0, "Whole field"], [1, "1 step around"], [2, "2 steps around"]].map(([k, w]) => `<button aria-pressed="${k === AROUND}" data-near="${k}">${w}</button>`).join("");
+  document.getElementById("legend").innerHTML = keyHtml();
+  document.getElementById("map").hidden = VIEW !== "map"; document.getElementById("deskscroll").hidden = VIEW !== "desk"; document.getElementById("zoomctl").hidden = VIEW !== "map";
+  document.querySelector(".splitbar").hidden = VIEW !== "desk"; document.getElementById("flowbtn").hidden = VIEW !== "map" || !pulse;
+  drawer();   // open or close the panel first, so the map measures the room it really has
+  MAPARGS = [shares, priv, up, total, hl];
+  if (VIEW === "map") renderMap(...MAPARGS);
+  if (location.search.includes("selftest")) selftest();
+}
+function drawer() {
+  // the drawer opens below the Circles header, so the header is never covered and never reflows
+  document.querySelector(".body").style.setProperty("--headh", document.querySelector(".mainhead").offsetHeight + "px");
+  const d = document.getElementById("drawer"), body = document.getElementById("body"), c = S.circles.find(x => x.id === SEL);
+  const h = !c && LENS === "links" && SEL ? holdings().find(x => x.id === SEL) : null;
+  if (!c && !h && WHO) {
+    if (d.hidden) { d.classList.add("tucked"); d.hidden = false; void d.offsetWidth; }
+    d.classList.toggle("tucked", TUCKED); body.classList.add("open"); body.classList.toggle("tucked", TUCKED);
+    const tab = document.getElementById("dtab"); tab.innerHTML = TUCKED ? `<span class="arr">◀</span>${esc(P(WHO).name)}` : `<span class="arr">▶</span>Hide`; tab.setAttribute("aria-expanded", String(!TUCKED));
+    const mine = WHO === "C", xs = mine ? whoAll(WHO) : whoIn(WHO), ic = k => k.kind ? (k.kind === "private" ? "🔒" : "⭕") : "#";
+    document.getElementById("dbody").innerHTML = `<div class="dhead"><h3>${mine ? "Where you take part" : "Where " + esc(P(WHO).name) + " takes part"}</h3><button class="x" data-close aria-label="Close">×</button></div>
+      <p class="own">${mine ? "What others see is lit. Your private circles are left out unless you include them." : `The domains and circles ${esc(P(WHO).name)} chose to show. Nothing here counts how much or how often.`}</p>
+      <h2>${mine ? "You are in" : "In"} · ${xs.length}</h2><div class="list history">${xs.map(k => `<div class="li${mine && leftOut(k) ? " dim" : ""}"><span class="li-ic">${ic(k)}</span><div class="li-what">${esc(nm(k))}<span>${mine && leftOut(k) ? "Left out: others don't see it here" : esc(k.own)}</span></div><span class="li-acts">${mine ? `<button class="btn" data-whoout="${k.id}" aria-pressed="${!leftOut(k)}">${leftOut(k) ? "Include" : "Leave out"}</button>` : ""}<button class="btn" data-sel="${k.id}">Show</button></span></div>`).join("")}</div>`;
+    return;
+  }
+  if (!c && !h) { d.hidden = true; body.classList.remove("open", "tucked"); return; }
+  if (d.hidden) { d.classList.add("tucked"); d.hidden = false; void d.offsetWidth; }   // start tucked, then roll out
+  d.classList.toggle("tucked", TUCKED); body.classList.add("open"); body.classList.toggle("tucked", TUCKED);
+  const tab = document.getElementById("dtab"), title = c ? nm(c) : h.name;
+  tab.innerHTML = TUCKED ? `<span class="arr">◀</span>${esc(title)}` : `<span class="arr">▶</span>Hide`; tab.setAttribute("aria-label", TUCKED ? "Pull out the panel for " + title : "Tuck the panel away");
+  tab.setAttribute("aria-expanded", String(!TUCKED));
+  if (h) {   // a held thing: what it is, every circle it touches, and anything it is in tension with
+    const row = (ic, what, line, btn, link) => `<div class="li"><span class="li-ic">${ic}</span><div class="li-what">${link || esc(what)}${line ? `<span>${esc(line)}</span>` : ""}</div>${btn ? `<span class="li-acts">${btn}</span>` : ""}</div>`;
+    const ten = Object.values(S.ten).filter(x => x.ha === h.id || x.hb === h.id);
+    document.getElementById("dbody").innerHTML = `<div class="dhead"><h3>${h.ic} ${esc(h.name)}</h3><button class="x" data-close aria-label="Close">×</button></div><p class="own">${h.st ? `<span class="chip st-${h.st}">${{ open: "open", held: "held", practice: "in practice" }[h.st]}</span> ` : ""}${esc(h.line[0].toUpperCase() + h.line.slice(1))}</p>
+      ${EMBED ? `<div class="dacts"><div class="btns"><button class="btn primary" data-appgo="${h.go}" data-open="${h.id}">Open</button></div></div>` : ""}
+      ${ten.length ? `<h2>In tension with</h2><div class="list now">` + ten.map(x => row("⚡", (x.ha === h.id ? x.b : x.a), x.why, null, itemLink(x.ha === h.id ? x.hb : x.ha, x.ha === h.id ? x.b : x.a))).join("") + `</div>` : ""}
+      <h2>Touches · ${h.touches.length}</h2><div class="list history">${h.touches.map(id => { const k = S.circles.find(x => x.id === id); return row("#", k.name, k.own, `<button class="btn" data-sel="${k.id}">Show</button>`); }).join("")}</div>`;
+    return;
+  }
+  const mk = marks(c), named = EVERYONE ? c.members : c.members.slice(0, 6);
+  const inForce = (c.decisions || []).filter(k => S.decisions[k] && S.decisions[k].state !== "wants answers");
+  const using = [...c.skills.map(s => ["🧩", s.name, s.lit ? "in use now" : "kept here", hid("s:", s.name)]), ...(c.pages || []).map(p => ["🌍", p, "being read", hid("p:", p)]), ...c.tools.map(t => ["🛠️", t.name, "reaches outside the field", hid("t:", t.name)])];
+  const e = cost(c) * inWin(c.mins, c.days), rows = (items, cls = "") => `<div class="list${cls}">${items.join("")}</div>`;
+  const row = (ic, what, line, act, link) => `<div class="li"><span class="li-ic">${ic}</span><div class="li-what">${link || esc(what)}${line ? `<span>${esc(line)}</span>` : ""}</div>${act ? `<span class="li-acts"><button class="btn" data-mark="${act[1]}">${act[0]}</button></span>` : ""}</div>`;
+  document.getElementById("dbody").innerHTML = `<div class="dhead"><h3>${esc(nm(c))}</h3><button class="x" data-close aria-label="Close">×</button></div><p class="kindline"><span class="ktag">${kindOf(c)[0].trim()} ${kindOf(c)[1]}</span>${kindOf(c)[2]}</p><p class="own">“${esc(c.own)}”</p>
+    <p class="origin">${(() => { const f = c.from && S.circles.find(x => x.id === c.from);
+      return (f ? `Grew from <button class="inlink" data-sel="${f.id}">${esc(nm(f))}</button>` : "Grew from the field itself") + ` · ${ago(c.born).replace("yesterday", "a day ago")}`; })()}</p>
+    <div class="dacts">${EMBED ? `<div class="btns"><button class="btn primary" data-appgo="${c.id}">Open</button></div>` : ""}
+    <div class="seg lensseg" role="group" aria-label="See it in a lens">${LENSES.map(([k, w, t]) => `<button aria-pressed="${k === LENS}" data-lens="${k}" title="${t}">${w}</button>`).join("")}</div></div>
+    ${closed(c) ? `<h2>Why it is private</h2>` + rows([row("🔒", "“" + c.why + "”", "Only its members read what is said in it. You are not in it.")], " history") : ""}
+    ${mk.length ? `<h2>Now</h2>` + rows(mk.map((m, j) => row(m.ic, m.what, m.line, m.act && (m.held || (EMBED && m.app)) ? [m.act, j] : null)), " now") : ""}
+    <h2>Energy ${winWord()}</h2>${rows([row("🔋", e ? Math.round(100 * e / totalWin()) + "% of the field's energy" : "None", e ? toks(e * TOK / winSpan() * 60) + " tokens, " + usd(e * TOK * PRICE / winSpan() * 60) + " an hour" : "")], " history")}
+    <h2>In it · ${c.members.length} ${c.members.length > 6 ? `<button class="linkbtn" data-everyone>${EVERYONE ? "Show fewer" : "Show everyone"}</button>` : ""}</h2>${rows(named.map(m => row(`<span class="av">${esc(P(m).ini)}</span>`, P(m).name + (m === "C" ? " (you)" : ""), (c.helpers || []).includes(m) ? "came to help" : "", null,
+      EMBED ? `<button class="inlink" data-person="${esc(P(m).name)}" aria-haspopup="dialog" title="${esc(P(m).name)}'s profile">${esc(P(m).name)}${m === "C" ? " (you)" : ""}</button>` : "")), " history")}
+    ${using.length ? `<h2>Using</h2>` + rows(using.map(([i, w, l, id]) => row(i, w, l, null, itemLink(id, w))), " history") : ""}
+    ${c.efforts && c.efforts.length ? `<h2>Efforts inside · ${c.efforts.length}</h2>` + rows(c.efforts.flatMap(ef => [ef, ...(ef.kids || []).map(k => Object.assign({ in: ef }, k))]).map(ef =>
+        row("🧭", "#" + ef.name, (ef.in ? "inside #" + ef.in.name + " · " : "") + ef.st + " · " + (ef.n ? ef.n + " in it" : "no one in it now"), null, EMBED ? `<button class="inlink" data-appgo="${ef.id}">#${esc(ef.name)}</button>` : "")), " history") : ""}
+    ${c.made.length ? `<h2>Made here</h2>` + rows(c.made.map(m => row("✓", m.what, ago(m.ago + TICKS))), " history") : ""}
+    ${inForce.length ? `<h2>Decisions in practice here</h2>` + rows(inForce.map(k => row("⚖️", S.decisions[k].title, "in practice", null, itemLink(hid("d:", k), S.decisions[k].title))), " history") : ""}
+`;
+}
+
+
+// ---------- the map ----------
+// Positions hold still (Beck's Underground map; "mental-map preservation" in dynamic graph drawing).
+// Each circle is placed once, when it begins, beside the domain or circle it grew from, on the side away from the pool,
+// leaning a little to one side (so a line of circles fans out rather than stacking), in the first spot with room; a circle that grew from the field itself goes on the ring round the pool, where there is most room.
+// Only circles that began earlier decide where a circle goes, so a new circle never moves an old one. The sky uses the same rule.
+// The view scales to fit, but marks and words stay one readable size (as web maps keep labels upright and legible).
+const GAP = { pool: 200, step: 180, min: 160, sx: 1.9, ring: 120, lean: 0.6 };
+let PLACE_FULL = new Set();   // circles placed past their origin's first three rings, because those were full
+function place(circles) {
+  PLACE_FULL = new Set();
+  const at = {}, placed = [], d = (x, y, p) => Math.hypot((x - p[0]) / GAP.sx, y - p[1]);
+  const free = (x, y) => d(x, y, [0, 0]) >= GAP.pool - 1 && placed.every(p => d(x, y, p) >= GAP.min);
+  const turn = a => Math.abs(((a % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI);
+  for (const c of circles) {
+    const p = c.from && at[c.from]; let best = null;
+    for (let ring = 0; !best && ring < 14; ring++) {
+      let score = Infinity;
+      for (let j = 0; j < 24; j++) {
+        const a = -Math.PI / 2 + j * Math.PI / 12, r = (p ? GAP.step : GAP.pool) + ring * GAP.ring;
+        const x = (p ? p[0] : 0) + GAP.sx * r * Math.cos(a), y = (p ? p[1] : 0) + r * Math.sin(a);
+        if (!free(x, y)) continue;
+        const sc = p ? Math.abs(turn(Math.atan2(y - p[1], x - p[0]) - Math.atan2(p[1], p[0])) - GAP.lean) : -Math.min(1e6, ...placed.map(q => d(x, y, q)));
+        if (sc < score - 1e-9) { score = sc; best = [Math.round(x * 10) / 10, Math.round(y * 10) / 10]; }
+      }
+    }
+    at[c.id] = best; placed.push(best);
+    if (p && Math.hypot((best[0] - p[0]) / GAP.sx, best[1] - p[1]) > GAP.step + 2 * GAP.ring + 1) PLACE_FULL.add(c.name);
+  }
+  return at;
+}
+// folding: where circles would sit closer on screen than their rings allow, what grew from a domain or circle
+// folds into it, counted on its name, until zooming in makes room. Every circle keeps its place, folded or not,
+// so nothing moves; fields with room at every depth (most) never fold. Energy that went to a folded circle
+// flows to the circle it folded into, so the pool's wires still add up.
+let FOLDED = new Set(), FOLDN = {}, PLACED = null, ZFLOOR = 0;   // ZFLOOR: the least zoom at which the outermost circles still have room
+const FOLD_GAP = 64;   // on screen: two rings and a little air
+function foldFor(W, H) {
+  if (VIEW !== "map") return new Set();
+  const all = S.circles, where = place(all), xs = all.map(c => where[c.id][0]), ys = all.map(c => where[c.id][1]);
+  // the same fitted zoom the map draws at, held things' room included, so what is judged to have room has it
+  const k0 = Math.min(1.25, (W - 240) / (Math.max(...xs, 130) - Math.min(...xs, -130)), (H - 150) / (Math.max(...ys, 130) - Math.min(...ys, -130)));
+  const hp = Object.values(holdPos(holdings(), where, k0 * .92)), hx = hp.map(q => q[0]), hy = hp.map(q => q[1]);
+  const k = Z.k * Math.min(1.25, (W - 240) / (Math.max(...xs, ...hx, 130) - Math.min(...xs, ...hx, -130)), (H - 150) / (Math.max(...ys, ...hy, 130) - Math.min(...ys, ...hy, -130)));
+  const byId = Object.fromEntries(all.map(c => [c.id, c])), depth = {};
+  const dep = c => depth[c.id] ?? (depth[c.id] = c.from && byId[c.from] ? 1 + dep(byId[c.from]) : 0);
+  all.forEach(dep);
+  const roomAt = D => { const v = all.filter(c => depth[c.id] <= D && visible(c));
+    for (let i = 0; i < v.length; i++) for (let j = i + 1; j < v.length; j++) {
+      const a = where[v[i].id], b = where[v[j].id]; if (k * Math.hypot(a[0] - b[0], a[1] - b[1]) < FOLD_GAP) return false; }
+    return true; };
+  // where even the circles that grew from the field itself would overlap, the map does not zoom out that far:
+  // they are shown with room, and the rest of the field is reached by panning, as any map is
+  const roots = all.filter(c => depth[c.id] === 0 && visible(c)); let near0 = Infinity;
+  roots.forEach(c => { const a = where[c.id]; near0 = Math.min(near0, Math.hypot(a[0], a[1]) * FOLD_GAP / (FOLD_GAP + 12)); });   // and the pool's room
+  for (let i = 0; i < roots.length; i++) for (let j = i + 1; j < roots.length; j++) {
+    const a = where[roots[i].id], b = where[roots[j].id]; near0 = Math.min(near0, Math.hypot(a[0] - b[0], a[1] - b[1])); }
+  ZFLOOR = near0 < Infinity && k / Z.k * near0 < FOLD_GAP ? FOLD_GAP / (k / Z.k * near0) : 0;
+  const most = Math.max(0, ...Object.values(depth));
+  let D = 0; for (let d = most; d >= 0; d--) if (roomAt(d)) { D = d; break; }
+  const fold = new Set(all.filter(c => depth[c.id] > D).map(c => c.id));
+  if (SEL) fold.delete(SEL);   // what is chosen always shows
+  return fold;
+}
+function foldTop(id) { let c = S.circles.find(k => k.id === id); while (c && FOLDED.has(c.id) && c.from) c = S.circles.find(k => k.id === c.from); return c ? c.id : id; }
+function renderMap(shares, priv, up, total, hl) {
+  const box = document.getElementById("map"), W = box.clientWidth || 1000, H = box.clientHeight || 700;
+  FOLDED = new Set(); FOLDN = {};
+  let fold = foldFor(W, H);
+  if (ZFLOOR && Z.k < ZFLOOR) { const f = ZFLOOR / Z.k; Z.x = W / 2 - f * (W / 2 - Z.x); Z.y = H / 2 - f * (H / 2 - Z.y); Z.k = ZFLOOR; fold = foldFor(W, H); }
+  if (!fold.size) return drawMap(shares, priv, up, total, hl);
+  const all = S.circles, byId = Object.fromEntries(all.map(c => [c.id, c]));
+  const top = id => { let c = byId[id]; while (fold.has(c.id) && c.from && byId[c.from]) c = byId[c.from]; return c.id; };
+  const add = {};
+  shares.forEach(o => { if (!fold.has(o.c.id)) return; const t = top(o.c.id); FOLDN[t] = (FOLDN[t] || 0) + 1;
+    add[t] = add[t] || { e: 0, a: 0 }; add[t].e += o.e; add[t].a += o.a; });
+  const sh = shares.filter(o => !fold.has(o.c.id)).map(o => add[o.c.id] ? { ...o, e: o.e + add[o.c.id].e, a: o.a + add[o.c.id].a } : o);
+  const HS = holdings().map(h => ({ ...h, touches: [...new Set(h.touches.map(top))] }));
+  PLACED = place(all); FOLDED = fold; S.circles = all.filter(c => !fold.has(c.id)); HOLDS = HS;
+  try { drawMap(sh, priv, up, total, hl); } finally { S.circles = all; PLACED = null; HOLDS = null; }
+}
+function drawMap(shares, priv, up, total, hl) {
+  const box = document.getElementById("map"), W = box.clientWidth || 1000, H = box.clientHeight || 700;
+  const where = PLACED || place(S.circles), pts = S.circles.map(c => where[c.id]), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  // the zoom that fits the circles alone: held things are spaced for it, in screen pixels
+  const k0 = Math.min(1.25, (W - 240) / (Math.max(...xs, 130) - Math.min(...xs, -130)), (H - 150) / (Math.max(...ys, 130) - Math.min(...ys, -130)));
+  const kH = k0 * .92;   // held things widen the fit a little, so they are spaced for a slightly smaller zoom
+  const HS = LENS === "links" ? holdings() : [], hat = holdPos(HS, where, kH), selP = (SEL && (where[SEL] || hat[SEL])) || null;
+  // the fit counts where held things would sit in every lens, so switching lens never moves a circle
+  const hp = Object.values(holdPos(holdings(), where, kH)), hx = hp.map(q => q[0]), hy = hp.map(q => q[1]);
+  const minX = Math.min(...xs, ...hx, -130), maxX = Math.max(...xs, ...hx, 130), minY = Math.min(...ys, ...hy, -130), maxY = Math.max(...ys, ...hy, 130);
+  // margins in screen pixels, since names keep one size on screen whatever the zoom
+  let s = Math.min(1.25, (W - 240) / (maxX - minX), (H - 150) / (maxY - minY)), u;
+  const seen = SEL && !document.getElementById("drawer").hidden ? (TUCKED ? W - 40 : W - 360) : W;   // the zoom never changes; with the panel open, the whole map slides left as one
+  const ty0 = H / 2 - s * (minY + maxY) / 2;
+  // the reader's zoom and pan (Z) sit on top of the fitted view; words and marks stay one size on screen
+  // with the panel open the map slides left, as one and never re-zoomed, far enough to clear the panel if it can, never past the map's own left edge
+  const s0 = s;
+  let tx = W / 2 - s * (minX + maxX) / 2;
+  let slide = 0;   // how far the panel slid the map left, so names can be placed as if it had not
+  if (seen < W && selP) { const X = tx + s * selP[0], need = Math.max(0, X - (seen - 150), tx + s * maxX + 110 - seen), room = Math.max(0, tx + s * minX - 110); slide = Math.min(need, room); tx -= slide; }
+  slide *= Z.k;
+  let ty = ty0; s = s0 * Z.k; tx = Z.x + Z.k * tx; ty = Z.y + Z.k * ty; u = 1 / s;
+  if (FOCUS && selP) {   // a circle just chosen while zoomed or panned is brought into view, once; after that the reader pans freely
+    const X = tx + s * selP[0], Y = ty + s * selP[1];
+    if (X < 90 || X > seen - 150 || Y < 90 || Y > H - 90) { const dx = seen / 2 - X, dy = H / 2 - Y; Z.x += dx; Z.y += dy; tx += dx; ty += dy; }
+  }
+  FOCUS = false;
+  const at = Object.fromEntries(S.circles.map((c, i) => [c.id, pts[i]]));
+  const maxA = Math.max(1, ...shares.filter(o => o.c.members.length >= 3).map(o => o.a)), roomy = s >= .9;
+  const pc = v => Math.round(100 * v / total);
+  // ribbons: energy from the pool, wider for more (Sankey, Minard). Still unless asked to move.
+  const scr = ([x, y]) => [tx + s * x, ty + s * y];
+  // energy wires: straight rays from the pool, which can never cross one another. A ray bends only when
+  // another circle sits in its way, as little as it must to pass clear. Each has a dark edge and stops short of the circle.
+  const qpt = (P0, C, P2, t) => [(1 - t) * (1 - t) * P0[0] + 2 * (1 - t) * t * C[0] + t * t * P2[0], (1 - t) * (1 - t) * P0[1] + 2 * (1 - t) * t * C[1] + t * t * P2[1]];
+  const others = id => S.circles.filter(c => c.id !== id).map(c => at[c.id]);
+  const RIBGEO = [], DRAWN = [];
+  const xing = (A, B) => { const o = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
+    for (let a = 0; a < A.length - 1; a++) for (let b = 0; b < B.length - 1; b++) if (o(A[a], A[a + 1], B[b]) * o(A[a], A[a + 1], B[b + 1]) < 0 && o(B[b], B[b + 1], A[a]) * o(B[b], B[b + 1], A[a + 1]) < 0) return true; return false; };
+  const rib = (id, w, cls, title) => {
+    const [x, y] = at[id], len = Math.hypot(x, y) || 1, px = -y / len, py = x / len, clear = (36 + w / 2) * u, obs = others(id);
+    // the gentlest bend that passes clear of every other circle and crosses no wire already drawn;
+    // failing that, the one that passes most clear without crossing; failing that, the one that passes most clear
+    const tries = [0].map(o => {   // straight, always
+      const C = [x / 2 + px * o * len, y / 2 + py * o * len], line = Array.from({ length: 17 }, (_, k) => qpt([0, 0], C, [x, y], .14 + .8 * k / 16));
+      let gap = Infinity; for (const [qx, qy] of line) for (const [ox, oy] of obs) gap = Math.min(gap, Math.hypot(qx - ox, qy - oy));
+      return { C, gap, line, crosses: DRAWN.some(L => xing(line, L)) };
+    });
+    const best = tries.find(t => t.gap >= clear && !t.crosses) || tries.filter(t => !t.crosses).sort((a, b) => b.gap - a.gap)[0] || tries.slice().sort((a, b) => b.gap - a.gap)[0];
+    DRAWN.push(best.line);
+    // the wire ends just short of its circle, or where the circle's name begins if it arrives through the name
+    const L = LAB[S.circles.findIndex(c => c.id === id)], nb = L && { x0: L.b.x0 - 3, x1: L.b.x1 + 3, y0: L.b.y0 - 3, y1: L.b.y1 + 3 }, [TX, TY] = scr([x, y]);
+    let te = 1; for (let t = .3; t <= 1; t += .004) { const [X, Y] = scr(qpt([0, 0], best.C, [x, y], t)); if (Math.hypot(X - TX, Y - TY) < 36 || nb && X > nb.x0 && X < nb.x1 && Y > nb.y0 && Y < nb.y1) { te = t; break; } }
+    const C = [best.C[0] * te, best.C[1] * te], P2 = qpt([0, 0], best.C, [x, y], te);
+    // leave the pool toward the circle, so wires fan out in order
+    const P0 = [x / len * 44 * u, y / len * 44 * u];
+    const d = `M${P0[0].toFixed(1)} ${P0[1].toFixed(1)} Q${C[0].toFixed(1)} ${C[1].toFixed(1)} ${P2[0].toFixed(1)} ${P2[1].toFixed(1)}`;
+    RIBGEO.push({ id, w, pts: Array.from({ length: 21 }, (_, k) => scr(qpt(P0, C, P2, k / 20))) });
+    return `<path class="ribcase" d="${d}" stroke-width="${((w + 5) * u).toFixed(2)}"/><path class="rib ${cls}" data-to="${id}" d="${d}" stroke-width="${(w * u).toFixed(2)}"><title>${esc(title)}</title></path>`;
+  };
+  // width = how fast a circle spends, against the field's usual pace (all of it): a circle spending half the usual pace is 12px, a burst grows past it
+  const span = winSpan(), usual = usualPerMin(), rate = e => e / span, wid = e => e ? Math.min(46, Math.max(1.5, 24 * rate(e) / usual)) : 0;
+  const tph = e => toks(rate(e) * 60 * TOK) + " tokens, " + usd(rate(e) * 60 * TOK * PRICE) + " an hour";
+  // F9 and the hairball: ribbons only for circles that spend at least 3%; smaller ones keep their number
+  // help being given: from where the helper came to the circle that asked
+  // help being given: a line from where the helper came to the circle that asked. Like the energy wires it stops at each
+  // circle's edge and where a name begins; its mark sits halfway along the part you can see. Drawn once names are placed.
+  const helpLines = () => S.circles.filter(c => c.helpFrom && at[c.helpFrom]).map(c => {
+    const A = at[c.helpFrom], B = at[c.id], M = [(A[0] + B[0]) / 2 + (B[1] - A[1]) * .18, (A[1] + B[1]) / 2 - (B[0] - A[0]) * .18];
+    const box = id => { const L = LAB[S.circles.findIndex(k => k.id === id)]; return L && { x0: L.b.x0 - 3, x1: L.b.x1 + 3, y0: L.b.y0 - 3, y1: L.b.y1 + 3 }; };
+    const [SA, SB] = [scr(A), scr(B)], nA = box(c.helpFrom), nB = box(c.id), inside = (P, n) => n && P[0] > n.x0 && P[0] < n.x1 && P[1] > n.y0 && P[1] < n.y1;
+    const blocked = t => { const P = scr(qpt(A, M, B, t)); return Math.hypot(P[0] - SA[0], P[1] - SA[1]) < 36 || Math.hypot(P[0] - SB[0], P[1] - SB[1]) < 36 || inside(P, nA) || inside(P, nB); };
+    // from where it leaves the helper's circle (and name) to the first thing it meets: the asking circle or its name
+    let t0 = 0; while (t0 < .95 && blocked(t0)) t0 += .004;
+    let t1 = t0 + .004; while (t1 < 1 && !blocked(t1)) t1 += .004; t1 = Math.min(1, t1 - .004);
+    const K = [(1 - t0) * (1 - t1) * A[0] + ((1 - t0) * t1 + t0 * (1 - t1)) * M[0] + t0 * t1 * B[0], (1 - t0) * (1 - t1) * A[1] + ((1 - t0) * t1 + t0 * (1 - t1)) * M[1] + t0 * t1 * B[1]];
+    const P0 = qpt(A, M, B, t0), P2 = qpt(A, M, B, t1), mid = qpt(P0, K, P2, .5), f = v => v.toFixed(1);
+    return `<path class="help" data-to="${c.id} ${c.helpFrom}" d="M${f(P0[0])} ${f(P0[1])} Q${f(K[0])} ${f(K[1])} ${f(P2[0])} ${f(P2[1])}" stroke-width="${2 * u}" stroke-dasharray="${6 * u} ${5 * u}"><title>help being given to #${esc(c.name)}</title></path>
+      <g class="onwire" transform="translate(${f(mid[0])} ${f(mid[1])}) scale(${u})"><circle r="11" class="badge" stroke="var(--need)"/><text text-anchor="middle" y="4" font-size="11">🙌</text></g>`;
+  }).join("");
+  // names, for each circle in turn (the chosen first, then what needs someone, then by age)
+  const hit = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+  const [PX, PY] = scr([0, 0]), solid = pts.map(q => { const [X, Y] = scr(q); return { x0: X - 31, x1: X + 31, y0: Y - 31, y1: Y + 31 }; });
+  const own = S.circles.map((c, i) => { const [X, Y] = scr(pts[i]); return shownMarks(c).map((m, j) => { const [ox, oy] = badgeAt(j), bx = X + ox, by = Y + oy; return { x0: bx - 13, x1: bx + 13, y0: by - 13, y1: by + 13 }; }); });
+  S.circles.forEach((c, i) => { if (!visible(c)) solid[i] = { x0: -1e6, x1: -1e6, y0: -1e6, y1: -1e6 }; });
+  const HBOX = {};   // each held thing: its dot and its name beneath
+  for (const h of HS) { const [X, Y] = scr(hat[h.id]); HBOX[h.id] = { dot: { x0: X - 17, x1: X + 17, y0: Y - 17, y1: Y + 17 } }; }
+  for (const h of HS) { const [X, Y] = scr(hat[h.id]), nm = h.name.length > 22 ? h.name.slice(0, 21) + "…" : h.name, w = nm.length * 6.4 + 8, b = { x0: X - w / 2, x1: X + w / 2, y0: Y + 20, y1: Y + 37 };
+    const clear = !solid.some((d, j) => j < S.circles.length && hit(b, d)) && !HS.some(o => o !== h && (hit(b, HBOX[o.id].dot) || HBOX[o.id].name && hit(b, HBOX[o.id].name)));
+    Object.assign(HBOX[h.id], { nm: clear ? nm : "", name: clear ? b : null }); }
+  for (const h of HS) { solid.push(HBOX[h.id].dot); if (HBOX[h.id].name) solid.push(HBOX[h.id].name); }
+  if (LENS === "pulse") solid.push({ x0: PX - 44, x1: PX + 44, y0: PY - 44, y1: PY + 44 }, { x0: PX - 115, x1: PX + 115, y0: PY + 44, y1: PY + 64 });
+  const near = a0 => S.circles.some(c => !c.from && where[c.id] && Math.abs(((Math.atan2(where[c.id][1], where[c.id][0] / GAP.sx) - a0) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI) < .9);
+  const rootSide = !near(Math.PI / 2) ? "below" : !near(-Math.PI / 2) ? "above" : !near(0) ? "right" : "left";
+  const rootCap = { below: { x0: PX - 70, x1: PX + 70, y0: PY + 36, y1: PY + 72 }, above: { x0: PX - 70, x1: PX + 70, y0: PY - 72, y1: PY - 36 },
+                    right: { x0: PX + 38, x1: PX + 168, y0: PY - 18, y1: PY + 18 }, left: { x0: PX - 168, x1: PX - 38, y0: PY - 18, y1: PY + 18 } }[rootSide];
+  if (LENS === "growth") solid.push({ x0: PX - 34, x1: PX + 34, y0: PY - 34, y1: PY + 34 }, rootCap);
+  // names are placed as they would be with nothing chosen and no panel open, so choosing never moves one:
+  // the map's edges and its controls are taken where they would be then, in today's (slid) coordinates
+  const cw = document.querySelector(".mapctl")?.offsetWidth || 248;
+  solid.push({ x0: 0 - slide, x1: 64 - slide, y0: H - 64, y1: H }, { x0: W - 14 - cw - 6 - slide, x1: W - slide, y0: H - 64, y1: H });
+  if (hl && hl.touches.length > 1) solid.push({ x0: 0, x1: 380, y0: 0, y1: 40 });
+  // names are placed the same whatever is chosen, so choosing something never moves a name
+  const prio = i => { const c = S.circles[i]; return (shownMarks(c).length ? 2 : 3) * 1000 + i; };
+  const LAB = [], taken = []; let FRAME = null;
+  for (const i of S.circles.map((c, i) => i).sort((a, b) => prio(a) - prio(b))) {
+    const c = S.circles[i], o = shares[i], quiet = !o.e, [X, Y] = scr(pts[i]), name = c.name.length > 18 ? c.name.slice(0, 17) + "…" : c.name;
+    if (!visible(c)) { LAB[i] = null; continue; }
+    const said = closed(c) ? "a private circle" : "“" + (c.own.length > 30 ? c.own.slice(0, 29) + "…" : c.own) + "”";
+    // the second line answers the lens's question: energy now, what it holds, or when it began
+    const kl = "lbl " + (c.kind ? "k-cir" : "k-dom");
+    const full = LENS === "pulse" ? [[kl, kindOf(c)[0] + name, 7.2], ["sub" + (quiet ? "" : " e"), quiet ? "quiet for now" : "🔋 " + (pc(o.e) ? pc(o.e) + "%" : "under 1%"), 6.2]]
+      : LENS === "links" ? [[kl, kindOf(c)[0] + name, 7.2], ["sub", said, 6.4]] : [[kl, kindOf(c)[0] + name, 7.2], ["sub", "began " + ago(c.born), 6.2]];
+    if (FOLDN[c.id]) full[1][1] += ` · ${FOLDN[c.id]} inside`;   // what grew from it, folded until there is room
+    if (LENS === "pulse" && roomy && !quiet && !closed(c)) full.push(["sub", said, 6.4]);
+    let got = null;
+    // every name sits in one standard place, centred under its circle, shortened if it must be (zooming in gives it room
+    // to show in full). Only if not even the name fits under does it go above; else it waits for hover and focus.
+    const g = 0;
+    const spots = ["below", "above"].flatMap(pos => [full, full.slice(0, 2), full.slice(0, 1)].map(set => [pos, set])).concat([["below", full.slice(0, 1), "loose"]]);
+    for (const [pos, set, loose] of spots) {
+      if (got) break;
+      {
+        const w = Math.max(...set.map(([, t, k]) => t.length * k)) + 6, h = 16 * set.length + 2;
+        const b = pos === "below" ? { x0: X - w / 2, y0: Y + 33 + g } : pos === "above" ? { x0: X - w / 2, y0: Y - 46 - g - h } : pos === "right" ? { x0: X + 54 + g, y0: Y - h / 2 } : { x0: X - 36 - g - w, y0: Y - h / 2 };
+        b.x1 = b.x0 + w; b.y1 = b.y0 + h;
+        if (b.x0 < 4 - slide || b.y0 < 4 || b.x1 > W - 4 - slide || b.y1 > H - 4) continue;
+        // last resort before the name waits for hover: under its circle, across a neighbour's small mark (drawn over it), never across a circle or a name
+        if (solid.some((d, j) => j !== i && hit(b, d)) || !loose && own.some(bs => bs.some(d => hit(b, d))) || taken.some(t => hit(b, t))) continue;
+        got = { pos, b, set, loose: !!loose, tried: spots.findIndex(([q, st, l]) => q === pos && st === set && l === loose) }; break;
+      }
+    }
+    // the chosen circle's frame is drawn around the circle, its marks and its name, where they already are
+    if (c.id === SEL) {
+      const d = { x0: X - 46, x1: X + 53, y0: Y - 53, y1: Y + 46 }, b = got ? got.b : d;
+      FRAME = { x0: Math.min(d.x0, b.x0) - 8 - X, x1: Math.max(d.x1, b.x1) + 8 - X, y0: Math.min(d.y0, b.y0) - 6 - Y, y1: Math.max(d.y1, b.y1) + 6 - Y };
+    }
+    if (got) taken.push(got.b);
+    LAB[i] = got;
+  }
+  // efforts: a domain's efforts, drawn after every circle and name and only where there is room, so they never move one.
+  // Zoomed out, a count beside the domain; zoomed in, an indented list beside it, the same tree as the sidebar's.
+  const EB = [], EFFDRAWN = [];
+  const effLayer = () => {
+    if (!EFFORTS) return "";
+    const free = b => !(b.x0 < 4 - slide || b.y0 < 4 || b.x1 > W - 4 - slide || b.y1 > H - 4) && !solid.some(d => hit(b, d)) && !own.some(bs => bs.some(d => hit(b, d))) && !taken.some(t => hit(b, t)) && !EB.some(t => hit(b, t));
+    const f = v => v.toFixed(1), tip = ef => `#${esc(ef.name)} · an effort · ${ef.st} · “${esc(ef.on)}” · ${ef.n} in it${ef.e ? " · " + ef.e + "% of its domain's energy" : ""}${ef.kids && ef.kids.length ? " · " + ef.kids.length + " inside" : ""}`;
+    let out = "";
+    S.circles.forEach((c, i) => {
+      if (!c.efforts || !c.efforts.length || !visible(c) || closed(c)) return;
+      const [X, Y] = scr(pts[i]), dim = hl && !hl.touches.includes(c.id) ? " dim" : "", away = Math.atan2(Y - PY, X - PX);
+      if (Z.k < EFF_NAMES) {   // the count: one chip, on the first side with room, away from the pool first
+        const n = c.efforts.length, h = 20, longT = `🧭 ${n} effort${n > 1 ? "s" : ""}`;
+        for (const [txt, w] of [[longT, longT.length * 6.3 + 14], [`🧭 ${n}`, 40]]) for (let j = 0; j < 24; j++) {
+          const a = away + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * Math.PI / 12, R = 38 + w / 2, cx = X + R * Math.cos(a), cy = Y + 54 * Math.sin(a), bx = { x0: cx - w / 2 - 2, x1: cx + w / 2 + 2, y0: cy - h / 2 - 2, y1: cy + h / 2 + 2 };
+          if (!free(bx)) continue;
+          EB.push(bx); EFFDRAWN.push({ id: c.id, chip: true, box: bx });
+          out += `<g class="echip${dim}" data-ezoom="${c.id}" tabindex="0" role="button" aria-label="${n} effort${n > 1 ? "s" : ""} inside ${esc(nm(c))}. Zoom in to see them." transform="translate(${f((cx - tx) / s)} ${f((cy - ty) / s)}) scale(${u.toFixed(4)})">
+            <title>${n} effort${n > 1 ? "s" : ""} inside ${esc(nm(c))}: ${c.efforts.map(e => "#" + esc(e.name) + " (" + e.st + ")").join(", ")}</title>
+            <rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${h / 2}"/><text text-anchor="middle" y="4">${txt}</text></g>`;
+          return;
+        }
+        return;
+      }
+      // the list: one row for each effort, the efforts inside one indented beneath it once zoomed in further
+      const rows = []; c.efforts.forEach(ef => { rows.push([ef, 0]); if (ef.kids) { if (Z.k >= EFF_KIDS) ef.kids.forEach(k => rows.push([k, 1])); } });
+      const label = ([ef, d]) => "#" + ef.name + (d === 0 && ef.kids && ef.kids.length && Z.k < EFF_KIDS ? "  +" + ef.kids.length : "");
+      const RH = 20, w = Math.max(...rows.map(r => label(r).length * 6.3 + 24 + 14 * r[1])), h = rows.length * RH + 4;
+      const spots = [[X + 46, Y - h / 2], [X - 46 - w, Y - h / 2], [X - w / 2, Y - 50 - h], [X + 46, Y - h + 10], [X + 46, Y - 10], [X - 46 - w, Y - h + 10], [X - 46 - w, Y - 10], [X - w / 2, Y + 90]];
+      for (const [x0, y0] of spots) {
+        const bx = { x0: x0 - 2, x1: x0 + w + 2, y0: y0 - 2, y1: y0 + h + 2 }; if (!free(bx)) continue;
+        EB.push(bx); EFFDRAWN.push({ id: c.id, list: rows.map(r => r[0].id), box: bx });
+        const L = (x, y) => [x - x0, y - y0], top = 2 + RH / 2, last0 = rows.map((r, k) => r[1] === 0 ? k : -1).filter(k => k >= 0).pop();
+        // the line from the domain's ring to the list's own guide line
+        const gx = 8, mid = top + RH * last0 / 2, dx = x0 + gx - X, dy = y0 + mid - Y, dl = Math.hypot(dx, dy), [ax, ay] = L(X + dx * 30 / dl, Y + dy * 30 / dl);
+        let g = `<path class="eline" d="M${f(ax)} ${f(ay)} L${gx} ${f(mid)} M${gx} ${top} V${f(top + RH * last0)}"/>`;
+        rows.forEach(([ef, d], k) => { if (d === 1) { const p = rows.slice(0, k).map(r => r[1]).lastIndexOf(0); g += `<path class="eline" d="M${gx + 14} ${f(top + RH * p + 7)} V${f(top + RH * k)}"/>`; } });
+        g += rows.map(([ef, d], k) => { const y = top + RH * k, x = gx + 14 * d;
+          return `<g class="enode e-${ef.st}" data-effort="${ef.id}" data-parent="${c.id}" tabindex="0" role="button" aria-label="Effort #${esc(ef.name)}: ${esc(ef.on)}. ${ef.st}, ${ef.n} in it.${EMBED ? " Open it." : ""}" transform="translate(${x} ${f(y)})">
+            <title>${tip(ef)}</title><rect class="ehit" x="-8" y="-9" width="${f(w - x + 2)}" height="18" rx="4"/><circle r="5" class="edot"/>${ef.st === "active" ? `<circle r="2.2" class="ecore"/>` : ""}
+            <text class="ename" x="11" y="4">${esc(label([ef, d]))}</text></g>`; }).join("");
+        out += `<g class="elist${dim}" transform="translate(${f((x0 - tx) / s)} ${f((y0 - ty) / s)}) scale(${u.toFixed(4)})">${g}</g>`;
+        return;
+      }
+    });
+    return out;
+  };
+  const efforts = effLayer();
+  const helps = LENS === "pulse" ? helpLines() : "";
+  let ribs = LENS !== "pulse" ? "" : shares.filter(o => o.e && pc(o.e) >= 3).map(o => rib(o.c.id, wid(o.e), "", `${nm(o.c)}: ${pc(o.e)}% of the energy ${winWord()}, about ${tph(o.e)}`)).join("");
+  const labels = (i, X, Y) => { const L = LAB[i]; if (!L) return "";
+    const anchor = L.pos === "right" ? "start" : L.pos === "left" ? "end" : "middle", lx = L.pos === "right" ? L.b.x0 - X + 3 : L.pos === "left" ? L.b.x1 - X - 3 : 0;
+    return `<g class="names">` + L.set.map(([cls, t], k) => `<text class="${cls}" text-anchor="${anchor}" x="${lx}" y="${(L.b.y0 - Y + 13 + 16 * k).toFixed(1)}">${esc(t)}</text>`).join("") + `</g>`; };
+  // what the chosen thing touches, bundled through one point, only while it is chosen
+  let links = "", hub = "";
+  if (LENS === "pulse" && hl && hl.touches.length) {
+    const tp = hl.touches.map(id => at[id]).filter(Boolean), col = KCOL[hl.k];
+    const full = hl.ic + " " + hl.name + (tp.length > 4 ? ` · ${tp.length} domains and circles, outlined` : ""), hubT = full.length > 52 ? full.slice(0, 51) + "…" : full, hubW = Math.max(120, hubT.length * 6.6 + 24);
+    let hx = sum(tp.map(p => p[0])) / tp.length, hy = sum(tp.map(p => p[1])) / tp.length;
+    if (tp.length === 1) { const [x, y] = tp[0], L = LAB[S.circles.findIndex(c => c.id === hl.touches[0])]; hx = x; hy = L && L.pos === "below" ? y - 62 * u : y + 62 * u + (L ? 0 : 0); }   // just beside the circle, on the side its name is not
+    else { hx = (12 + hubW / 2 - tx) / s; hy = (24 - ty) / s; }   // a thing touching several circles is named once, in the empty top corner, with a line to each
+    if (tp.length <= 4) links = tp.map(([x, y]) => `<path class="link" stroke="${col}" stroke-width="${2 * u}" d="M${hx} ${hy} Q${(hx + x) / 2} ${hy} ${x} ${y}"/>`).join("");
+    hub = `<g class="hub" transform="translate(${hx} ${hy}) scale(${u})"><rect x="${-hubW / 2}" y="-13" width="${hubW}" height="26" rx="13" stroke="${col}"/><text text-anchor="middle" y="4">${esc(hubT)}</text></g>`;
+  }
+  // circles: all one size, in their fixed places
+  const nodes = S.circles.map((c, i) => {
+    if (!visible(c)) return "";
+    const o = shares[i], [x, y] = pts[i], quiet = LENS === "pulse" && !o.e, shut = LENS === "pulse" && closed(c), small = LENS === "pulse" && c.members.length < 3 && !shut;
+    const on = hl && hl.touches.includes(c.id), cls = (SEL === c.id ? " sel" : "") + (on ? " hl" : hl ? " dim" : "");
+    const C = 2 * Math.PI * 27, frac = small || quiet || shut || LENS !== "pulse" ? 0 : o.a / maxA;
+    const badges = shownMarks(c).map(m => [m.ic, m.col, m.what]);
+    const name = c.name.length > 18 ? c.name.slice(0, 17) + "…" : c.name;
+    return `<g class="node ${c.kind ? "k-cir" : "k-dom"}${cls}" style="--k:${KCOL[hl ? hl.k : "soft"]}" data-sel="${c.id}" tabindex="0" role="button" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${u.toFixed(4)})"
+        aria-label="${c.kind ? "" : "#"}${esc(c.name)}, ${c.kind === "open" ? "an open circle" : c.kind === "private" ? "a private circle" : "a domain"}: ${esc(c.own)}. ${LENS === "growth" ? "Began " + ago(c.born) + "." : LENS === "links" ? "" : quiet ? "Quiet for now." : pc(o.e) + " percent of the energy " + winWord() + "."}${c.ask && LENS === "pulse" ? " Asks for help." : ""}">
+      <title>${esc(nm(c))} · ${kindOf(c)[1].toLowerCase()} · “${esc(c.own)}” · ${c.members.length} in it${shut ? " · activity not shown, a private circle" : small ? " · activity not shown, fewer than three in it" : ""}</title>
+      ${SEL === c.id ? `<circle r="64" class="selglow" fill="url(#selglow)"/>` : ""}
+      <circle r="27" class="dot${quiet ? " quiet" : ""}"/>
+      ${quiet ? "" : shut ? `<circle r="27" class="track"><title>activity not shown: a private circle</title></circle>` : small ? `<circle r="27" class="track small"><title>activity not shown: fewer than three in it</title></circle>` : `<circle r="27" class="track"/>${frac ? `<circle r="27" class="arc" transform="rotate(-90)" stroke-dasharray="${(C * frac).toFixed(1)} ${C.toFixed(1)}"/>` : ""}`}
+      ${SEL === c.id && FRAME ? (() => { const { x0, x1, y0, y1 } = FRAME, a = 14, f = v => v.toFixed(1);
+          return `<path class="selframe" d="M${f(x0)} ${f(y0 + a)} V${f(y0)} H${f(x0 + a)} M${f(x1 - a)} ${f(y0)} H${f(x1)} V${f(y0 + a)} M${f(x1)} ${f(y1 - a)} V${f(y1)} H${f(x1 - a)} M${f(x0 + a)} ${f(y1)} H${f(x0)} V${f(y1 - a)}"/>`; })() : ""}
+      ${badges.map(([g, col, t], j) => { const [ox, oy] = badgeAt(j); return `<g transform="translate(${ox.toFixed(1)} ${oy.toFixed(1)})"><circle r="12" class="badge" stroke="${col}"/><text text-anchor="middle" y="4.5" font-size="12">${g}</text><title>${esc(t)}</title></g>`; }).join("")}
+      ${labels(i, ...scr(pts[i]))}
+    </g>`;
+  }).map((h, i) => [h, LAB[i] && LAB[i].loose ? 1 : 0]).sort((a, b) => a[1] - b[1]).map(([h]) => h).join("");   // a name across a neighbour's mark is drawn over it
+  RENDERED_LABELS = LAB; RENDERED_RIBS = RIBGEO;
+  const left = Math.max(0, S.budget - spentTotal()), pct = Math.round(100 * left / S.budget);
+  const f1 = v => v.toFixed(1), nameBox = id => { const i = S.circles.findIndex(c => c.id === id), L = i >= 0 && LAB[i]; return L ? L.b : null; };
+  // a straight line from where it leaves A (its ring, its name) to the first thing it meets at B
+  const cut = (A, B, rA, rB, nA, nB) => { const SA = scr(A), SB = scr(B), lerp = t => [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t];
+    const inside = (P, n) => n && P[0] > n.x0 - 3 && P[0] < n.x1 + 3 && P[1] > n.y0 - 3 && P[1] < n.y1 + 3;
+    // it starts past the last point that touches A's ring or name, and ends before the first that touches B's
+    const atA = t => { const P = scr(lerp(t)); return Math.hypot(P[0] - SA[0], P[1] - SA[1]) < rA || inside(P, nA); };
+    const atB = t => { const P = scr(lerp(t)); return Math.hypot(P[0] - SB[0], P[1] - SB[1]) < rB || inside(P, nB); };
+    let t0 = 0; for (let t = 0; t <= 1; t += .004) if (atA(t)) t0 = t + .004;
+    let t1 = 1; for (let t = t0; t <= 1; t += .004) if (atB(t)) { t1 = t - .004; break; }
+    return t1 > t0 + .01 ? [lerp(t0), lerp(t1)] : null; };
+  let lensLines = "", lensTop = "";
+  if (LENS === "links") {
+    lensLines = HS.flatMap(h => h.touches.filter(id => at[id]).map(id => { const g = cut(hat[h.id], at[id], 17, 33, HBOX[h.id].name, nameBox(id)) || cut(hat[h.id], at[id], 17, 33, null, null); if (!g) return ""; const [A, B] = g;
+      return `<path class="hline" data-to="${id} ${h.id}" stroke="${h.col}" stroke-width="${(1.6 * u).toFixed(2)}" d="M${f1(A[0])} ${f1(A[1])} L${f1(B[0])} ${f1(B[1])}"><title>${esc(h.name)} · #${esc(S.circles.find(c => c.id === id).name)}</title></path>`; })).join("") +
+      Object.values(S.ten).filter(d => hat[d.ha] && hat[d.hb]).map(d => { const g = cut(hat[d.ha], hat[d.hb], 17, 17, HBOX[d.ha].name, HBOX[d.hb].name); if (!g) return ""; const [A, B] = g, M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+      return `<path class="dline" data-to="${d.ha} ${d.hb}" d="M${f1(A[0])} ${f1(A[1])} L${f1(B[0])} ${f1(B[1])}" stroke-width="${2 * u}" stroke-dasharray="${5 * u} ${4 * u}"><title>${esc(d.a)} is in tension with ${esc(d.b)}: ${esc(d.why)}</title></path>
+        <g class="onwire dgo" data-to="${d.ha} ${d.hb}" data-ten="${Object.keys(S.ten).find(k => S.ten[k] === d)}" tabindex="0" role="button" aria-label="${esc(d.a)} is in tension with ${esc(d.b)}. ${EMBED && d.app ? "Open it in What we're all holding." : "Show both."}" transform="translate(${f1(M[0])} ${f1(M[1])}) scale(${u})"><circle r="11" class="badge" stroke="var(--ten)"/><text text-anchor="middle" y="4" font-size="11">⚡</text><title>${esc(d.a)} is in tension with ${esc(d.b)}: ${esc(d.why)}${EMBED && d.app ? " · Click to open it" : " · Click to show both"}</title></g>`; }).join("");
+    // a decision's standing badge takes the corner of its ring farthest from every line leaving it (to what it touches, and to a tension)
+    const badgeCorner = (h, x, y) => { const dirs = [...h.touches.filter(id => at[id]).map(id => at[id]), ...Object.values(S.ten).filter(d => d.ha === h.id || d.hb === h.id).map(d => hat[d.ha === h.id ? d.hb : d.ha]).filter(Boolean)].map(([px, py]) => Math.atan2(py - y, px - x));
+      let best = [12, -12], bestGap = -1;
+      for (const [cx, cy] of [[12, -12], [-12, -12], [12, 12], [-12, 12]]) { const a = Math.atan2(cy, cx), gap = Math.min(9, ...dirs.map(d => { const g = Math.abs(((a - d) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI); return g; }));
+        if (gap > bestGap + 1e-6) { best = [cx, cy]; bestGap = gap; } }
+      return best; };
+    lensTop = HS.map(h => { const [x, y] = hat[h.id];
+      return `<g class="hnode${SEL === h.id ? " sel" : ""}" data-sel="${h.id}" tabindex="0" role="button" aria-label="${esc(h.name)}: ${esc(h.line)}. Touches ${h.touches.length} circle${h.touches.length > 1 ? "s" : ""}." transform="translate(${f1(x)} ${f1(y)}) scale(${u.toFixed(4)})">
+        <title>${esc(h.name)} · ${esc(h.line)}</title>${SEL === h.id ? `<circle r="44" fill="url(#selglow)"/>` : ""}<circle r="15" class="hdot${h.st ? " st-" + h.st : ""}" stroke="${h.col}"/><text text-anchor="middle" y="5" font-size="14">${h.ic}</text>${STAND_BADGE[h.st] ? `<g class="stbadge st-${h.st}" transform="translate(${badgeCorner(h, x, y).join(" ")})"><circle r="7.5"/><text text-anchor="middle" y="3.5" font-size="${h.st === "held" ? 8 : 10}">${STAND_BADGE[h.st]}</text></g>` : ""}
+        ${HBOX[h.id].nm ? `<text class="sub hname" text-anchor="middle" y="32">${esc(HBOX[h.id].nm)}</text>` : ""}</g>`; }).join("");
+  }
+  if (LENS === "growth") {
+    lensLines = S.circles.filter(c => visible(c)).map(c => { const up = c.from && at[c.from], A = up || [0, 0];
+      // a line passes clear of names where it can; where a circle sits right under its parent's name, it runs behind the name instead
+      const g = cut(A, at[c.id], up ? 33 : 36, 33, up ? nameBox(c.from) : rootCap, nameBox(c.id)) || cut(A, at[c.id], up ? 33 : 36, 33, null, null); if (!g) return ""; const [P, Q] = g;
+      return `<path class="gline" data-to="${c.id}${c.from ? " " + c.from : ""}" stroke-width="${(2 * u).toFixed(2)}" d="M${f1(P[0])} ${f1(P[1])} L${f1(Q[0])} ${f1(Q[1])}"><title>#${esc(c.name)} grew from ${up ? "#" + esc(S.circles.find(k => k.id === c.from).name) : "the field itself"}</title></path>`; }).join("");
+    lensTop = `<g transform="scale(${u})"><circle r="30" class="root"/><text text-anchor="middle" y="7" font-size="20">🌱</text>
+      ${(() => { const [x, y, a] = { below: [0, 52, "middle"], above: [0, -56, "middle"], right: [40, -4, "start"], left: [-40, -4, "end"] }[rootSide];
+        return `<text class="lbl" text-anchor="${a}" x="${x}" y="${y}">the field</text><text class="sub" text-anchor="${a}" x="${x}" y="${y + 16}">began ${ago(S.ageMin)}</text>`; })()}</g>`;
+  }
+  const pool = LENS !== "pulse" ? "" : `<g transform="scale(${u})"><circle r="38" fill="#16201b" stroke="var(--energy)" stroke-width="2"/><circle r="38" fill="none" stroke="var(--energy)" stroke-width="5" stroke-opacity=".35" transform="rotate(-90)" stroke-dasharray="${(2 * Math.PI * 38 * pct / 100).toFixed(1)} 999"/>
+    <text class="poollbl" text-anchor="middle" y="-2">🔋 ${pct}%</text><text text-anchor="middle" y="15" font-size="11" fill="var(--soft)">the pool</text>
+    <text class="sub" text-anchor="middle" y="56">${priv ? `🔒 private work ${pc(priv)}% · ` : ""}⚙️ upkeep ${pc(up)}%</text></g>`;
+  const grid = `<defs><pattern id="gridp" width="100" height="100" patternUnits="userSpaceOnUse" patternTransform="translate(${tx.toFixed(1)} ${ty.toFixed(1)}) scale(${s.toFixed(4)})">
+      <path d="M100 0 L0 0 0 100" fill="none" stroke="#ffffff" stroke-opacity=".07" stroke-width="${(1 / s).toFixed(3)}"/></pattern>
+      <radialGradient id="selglow"><stop offset=".3" stop-color="#dfe5f5" stop-opacity=".3"/><stop offset=".45" stop-color="#dfe5f5" stop-opacity=".21"/><stop offset=".6" stop-color="#dfe5f5" stop-opacity=".12"/><stop offset=".75" stop-color="#dfe5f5" stop-opacity=".05"/><stop offset=".88" stop-color="#dfe5f5" stop-opacity=".012"/><stop offset="1" stop-color="#dfe5f5" stop-opacity="0"/></radialGradient>
+      <radialGradient id="selfill"><stop offset="0" stop-color="#353b4a"/><stop offset="1" stop-color="#353b4a"/></radialGradient>
+      <radialGradient id="gfade" cx="50%" cy="50%" r="55%"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>
+      <mask id="gmask"><rect width="${W}" height="${H}" fill="url(#gfade)"/></mask></defs>
+    <rect width="${W}" height="${H}" fill="url(#gridp)" mask="url(#gmask)"/>`;
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="${FLOWMOVE ? "moving" : ""}${PAUSED ? " paused" : ""}" role="group" aria-label="${LENS === "pulse" ? "Map of the circles and where the energy goes " + winWord() : LENS === "links" ? "Map of the circles and what we all hold" : "Map of the circles and how the field grew"}">${grid}
+    <g transform="translate(${tx.toFixed(1)} ${ty.toFixed(1)}) scale(${s.toFixed(4)})">${ribs}${helps}${links}${lensLines}${pool}${nodes}${efforts}${lensTop}${hub}</g></svg>
+`;
+  focusWires(); markNear(box);
+  document.getElementById("effbtn").hidden = !S.circles.some(c => c.efforts && c.efforts.length); RENDERED_EFFORTS = EFFDRAWN;
+}
+let RENDERED_EFFORTS = [];
+
+// ---------- the key: each row a small picture of the thing, its name, one sentence ----------
+function keyHtml() { return (WHO ? whoKey() : "") + (FOLDED.size ? foldKey() : "") + (EFFORTS && S.circles.some(c => c.efforts && c.efforts.length) ? effKey() : "") + keyBody(); }
+function foldKey() {
+  const G = inner => `<svg width="46" height="34" viewBox="-23 -17 46 34" aria-hidden="true">${inner}</svg>`, r = (g, n, l) => `<div class="li"><span class="li-g">${G(g)}</span><div class="li-what">${n}<span>${l}</span></div></div>`;
+  return `<h2>Folded</h2><p class="note">ℹ️ This field is too busy to show every circle at this zoom. Nothing moves; zoom in and they unfold where they sit.</p><div class="list">` +
+    r(`<text text-anchor="middle" y="5" font-size="12" fill="var(--soft)">12 inside</text>`, "“12 inside”", "Domains and circles that grew from this one, folded into it. Their energy is counted in its share.") +
+    r(`<text text-anchor="middle" y="6" font-size="15" fill="var(--soft)">−</text>`, "Zooming out", "Stops where the outermost circles still have room. Drag to see the rest.") + `</div>`;
+}
+function effKey() {
+  const G = inner => `<svg width="46" height="34" viewBox="-23 -17 46 34" aria-hidden="true">${inner}</svg>`, r = (g, n, l) => `<div class="li"><span class="li-g">${G(g)}</span><div class="li-what">${n}<span>${l}</span></div></div>`;
+  return `<h2>Efforts</h2><p class="note">ℹ️ A domain inside a domain. Shown beside its domain where there is room, never moving anything else.</p><div class="list">` +
+    r(`<rect x="-19" y="-10" width="38" height="20" rx="10" fill="var(--raise)" stroke="var(--edge)"/><text text-anchor="middle" y="4" font-size="11" fill="var(--soft)">🧭 4</text>`, "How many", "Zoomed out: “🧭 4 efforts” where there is room. Choose it to zoom in.") +
+    r(`<circle r="6" fill="var(--bg)" stroke="var(--dom)" stroke-width="1.5"/><circle r="2.6" fill="var(--dom)"/>`, "Active", "Written in, by someone in it, within the last day.") +
+    r(`<circle r="6" fill="var(--bg)" stroke="var(--dom)" stroke-opacity=".55" stroke-width="1.5"/>`, "Quiet", "People in it, nothing written in the last day.") +
+    r(`<circle r="6" fill="var(--bg)" stroke="var(--edge)" stroke-width="1.5" stroke-dasharray="2.5 2"/>`, "Resting", "No one in it now. Anyone may join.") + `</div>`;
+}
+function whoKey() {
+  const G = inner => `<svg width="46" height="34" viewBox="-23 -17 46 34" aria-hidden="true">${inner}</svg>`;
+  return `<h2>Where someone takes part</h2><div class="list">` +
+    `<div class="li"><span class="li-g">${G(`<circle r="11" fill="var(--side)" stroke="#5a8f7b" stroke-width="3"/>`)}</span><div class="li-what">Lit<span>A domain or circle they are in and chose to show.</span></div></div>` +
+    `<div class="li"><span class="li-g">${G(`<circle r="11" fill="var(--side)" stroke="#2c303b" stroke-width="3" opacity=".35"/>`)}</span><div class="li-what">Dimmed<span>Everything else. Nothing counts how much or how often.</span></div></div></div>`;
+}
+function keyBody() {
+  const G = (inner, w = 46, h = 34) => `<svg width="${w}" height="${h}" viewBox="${-w / 2} ${-h / 2} ${w} ${h}" aria-hidden="true">${inner}</svg>`;
+  const dot = "";
+  const badge = (g, col) => G(`<circle r="11" fill="var(--bg)" stroke="${col}" stroke-width="1.5"/><text text-anchor="middle" y="4.5" font-size="12">${g}</text>`);
+  const sw = (fill, dash) => G(`<rect x="-14" y="-6" width="28" height="12" rx="3" fill="${dash ? "none" : fill}" stroke="${dash ? fill : "none"}" stroke-dasharray="${dash ? "4 3" : ""}" stroke-width="1.5"/>`);
+  const row = (g, name, line) => `<div class="li"><span class="li-g">${g}</span><div class="li-what">${name}<span>${line}</span></div></div>`;
+  const group = (h, rows, note = "") => `<h2>${h}</h2>${note ? `<p class="note">ℹ️ ${note}</p>` : ""}<div class="list">${rows.join("")}</div>`;
+  const lens = group("Lenses", [
+      row(G(`<text text-anchor="middle" y="5" font-size="15">💓</text>`), "Pulse", "Where energy and effort are going now."),
+      row(G(`<text text-anchor="middle" y="5" font-size="15">🌌</text>`), "Connections", "What touches what: decisions, skills, pages and tools, and where they are in tension."),
+      row(G(`<text text-anchor="middle" y="5" font-size="15">🌀</text>`), "Growth", "How the field grew, from its first domain to now."),
+    ], "Every lens draws each domain and circle in the same spot.");
+  const plain = G(`<circle r="14" fill="var(--side)" stroke="#2c303b" stroke-width="3"/>`);
+  if (LENS === "links") return lens + group("The field", [
+      row(G(`<circle r="14" fill="#15262a" stroke="#2a5a60" stroke-width="3"/><text text-anchor="middle" y="4.5" font-size="12" fill="var(--dom)" font-weight="700">#</text>`), "A domain", "Cyan: a topic the field gathers around, open to everyone. Every one is drawn the same size."),
+      row(G(`<circle r="14" fill="#1f1b2e" stroke="#4a3d72" stroke-width="3"/><circle r="5" fill="none" stroke="var(--cir)" stroke-width="2"/>`), "A circle", "Violet: a group with a name, open or private. Drawn the same size as a domain."),
+      row(G(`<circle r="11" fill="var(--raise)" stroke="var(--decide)" stroke-width="2"/><text text-anchor="middle" y="4.5" font-size="11">⚖️</text>`), "A held thing", "A decision, skill, page or tool, beside what it touches. Choose one to see everything it touches."),
+    ]) + group("Decisions", [
+      row(G(`<circle r="11" fill="var(--raise)" stroke="var(--decide)" stroke-width="2" stroke-dasharray="4 2.6"/><text text-anchor="middle" y="4.5" font-size="11">⚖️</text>`), "Open", "A dashed ring: it wants answers, and is not yet in practice."),
+      row(G(`<circle r="11" fill="var(--raise)" stroke="var(--decide)" stroke-width="2" stroke-dasharray="4 2.6"/><text text-anchor="middle" y="4.5" font-size="11">⚖️</text><g transform="translate(10 -9)"><circle r="6.5" fill="var(--raise)" stroke="var(--decide)" stroke-width="1.3"/><text text-anchor="middle" y="3" font-size="7">✋</text></g>`), "Held by an objection", "Dashed, with ✋: it waits until the objection is talked through."),
+      row(G(`<circle r="11" fill="#1f2b44" stroke="var(--decide)" stroke-width="2.5"/><text text-anchor="middle" y="4.5" font-size="11">⚖️</text><g transform="translate(10 -9)"><circle r="6.5" fill="var(--decide)"/><text text-anchor="middle" y="3.2" font-size="8.5" fill="#0f1524" font-weight="800">✓</text></g>`), "In practice", "A solid ring, with ✓: the field decides this way whenever it comes up."),
+    ]) + group("Lines", [
+      row(G(`<path d="M-20 8 L18 -8" stroke="var(--decide)" stroke-opacity=".7" stroke-width="1.6"/>`), "Touches", "From a held thing to each domain or circle it touches, in its own colour."),
+      row(G(`<path d="M-20 8 L20 -8" stroke="var(--ten)" stroke-width="2" stroke-dasharray="5 4"/><text x="0" y="4" text-anchor="middle" font-size="10">⚡</text>`), "A tension", "Two held things that pull against each other. Nothing settles itself: the field talks it through."),
+    ]) + group("Colours", [row(sw("var(--dom)"), "Cyan", "A domain."), row(sw("var(--cir)"), "Violet", "A circle."), row(sw("var(--decide)"), "Blue", "A decision."), row(sw("var(--soft)"), "Grey", "A skill, page or tool."), row(sw("var(--ten)", true), "Pink, dashed", "A tension between two things.")]);
+  if (LENS === "growth") return lens + group("The field", [
+      row(G(`<circle r="14" fill="#15262a" stroke="#2a5a60" stroke-width="3"/><text text-anchor="middle" y="4.5" font-size="12" fill="var(--dom)" font-weight="700">#</text>`), "A domain", "Cyan. Under its name: when it began."),
+      row(G(`<circle r="14" fill="#1f1b2e" stroke="#4a3d72" stroke-width="3"/><circle r="5" fill="none" stroke="var(--cir)" stroke-width="2"/>`), "A circle", "Violet. Under its name: when it began."),
+      row(G(`<circle r="13" fill="#17201a" stroke="var(--soft)" stroke-width="1.5"/><text text-anchor="middle" y="5" font-size="13">🌱</text>`), "The field", "Where it all began. Circles that grew from the field itself start here."),
+    ]) + group("Lines", [
+      row(G(`<circle cx="-13" cy="7" r="6" fill="var(--side)" stroke="var(--edge)" stroke-width="1.5"/><circle cx="13" cy="-7" r="6" fill="var(--side)" stroke="var(--edge)" stroke-width="1.5"/><path d="M-7 4 L7 -4" stroke="#8a93a6" stroke-width="2"/>`), "Grew from", "From the domain or circle a circle grew from, to that circle."),
+      row(G(`<text text-anchor="middle" y="5" font-size="14">▶</text>`), "Replay", "Builds the field from its first domain to now. The slider holds any moment."),
+    ]);
+  return lens + group("The field", [
+      row(G(`<circle r="14" fill="var(--side)" stroke="#2c303b" stroke-width="3"/><circle r="14" fill="none" stroke="var(--act)" stroke-width="3" stroke-linecap="round" stroke-dasharray="52 99" transform="rotate(-90)"/>${dot}`), "A circle", "Every circle is drawn the same size. The grey arc is how much has been said there lately."),
+      row(G(`<circle r="14" fill="none" stroke="var(--edge)" stroke-width="1.5" stroke-dasharray="3 3"/>`), "Quiet for now", "Nothing said in this time window."),
+      row(G(`<circle r="14" fill="var(--side)" stroke="#7d8494" stroke-width="1.5" stroke-dasharray="2 4"/>${dot}`), "Fewer than three in it", "Activity is not shown, since it would measure a person."),
+      row(G(`<circle r="17" fill="#dfe5f5" fill-opacity=".14"/><circle r="11" fill="#353b4a" stroke="#4a5163" stroke-width="3"/><circle r="11" fill="none" stroke="var(--act)" stroke-width="3" stroke-linecap="round" stroke-dasharray="30 99" transform="rotate(-90)"/><path d="M-15 -9 V-15 H-9 M9 -15 H15 V-9 M15 9 V15 H9 M-9 15 H-15 V9" fill="none" stroke="var(--text)" stroke-width="2" stroke-linecap="round"/>`), "Chosen", "A soft glow, a lit centre, and a frame around it and its name. Its panel opens on the right; ▶ Hide tucks it away to a tab."),
+      row(G(`<circle cx="-11" cy="6" r="6" fill="var(--side)" stroke="var(--edge)" stroke-width="1.5"/><circle cx="11" cy="-6" r="6" fill="var(--side)" stroke="var(--edge)" stroke-width="1.5"/><path d="M-6 3 L6 -3" stroke="var(--faint)" stroke-dasharray="1 3"/>`), "Where a circle sits", "Beside the domain or circle it grew from. Placed once, never moved."),
+    ]) +
+    group("Lines", [
+      row(G(`<path d="M-20 12 Q0 10 18 -10" stroke="var(--energy)" stroke-opacity=".6" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M-20 14 Q-4 14 6 4" stroke="var(--energy)" stroke-opacity=".6" stroke-width="2" fill="none" stroke-linecap="round"/>`), "Energy", "Flows from the pool to each domain or circle spending it. Wider means faster than the field's usual pace. It shows cost, not attention. Point at or choose one to brighten its wires."),
+      row(G(`<path d="M-20 10 Q0 -14 20 8" stroke="var(--need)" stroke-width="2" stroke-dasharray="5 4" fill="none"/><text x="0" y="-1" text-anchor="middle" font-size="10">🙌</text>`), "Help being given", "From where the helper came from to where help was asked."),
+      row(G(`<rect x="-21" y="-14" width="20" height="10" rx="5" fill="var(--raise)" stroke="var(--decide)"/><path d="M-1 -9 Q12 -9 15 8" stroke="var(--decide)" stroke-width="2" fill="none"/><circle cx="15" cy="10" r="5" fill="var(--side)" stroke="var(--decide)" stroke-width="2"/>`), "What a chosen thing touches", "Drawn only while it is chosen, when it reaches four or fewer."),
+    ]) +
+    group("Marks", [
+      row(badge("🙋", "var(--need)"), "Asks for help", "Someone there raised a request."),
+      row(badge("⚖️", "var(--decide)"), "A decision, not yet in practice", "It reaches here, and is open or held by an objection."),
+      row(badge("⚡", "var(--ten)"), "A tension", "Something here pulls against something standing."),
+      row(badge("🫶", "var(--soft)"), "Care is being given", "Shown only because everyone in it chose to show it."),
+    ], "Each mark is also a row under Now in its panel.") +
+    group("The pool", [
+      row(G(`<circle r="14" fill="#16201b" stroke="var(--energy)" stroke-width="1.5"/><circle r="14" fill="none" stroke="var(--energy)" stroke-width="4" stroke-opacity=".35" stroke-dasharray="36 99" transform="rotate(-90)"/>`), "The pool", "Energy left. The arc is the share remaining."),
+      row(G(`<text text-anchor="middle" y="5" font-size="15">🔒</text>`), "A private circle", "Drawn and named, with what it spends, its members and its purpose. Nothing from inside: no activity, no marks, no words."),
+      row(G(`<text text-anchor="middle" y="5" font-size="15">⚙️</text>`), "Upkeep", "What the field spends running itself."),
+      row(G(`<text text-anchor="middle" y="5" font-size="15">💵</text>`), "Dollars", "Energy at the provider's prices. For the field and each domain or circle, never a person."),
+    ]) +
+    group("Colours", [
+      row(sw("var(--dom)"), "Cyan", "A domain: its ring and its name."), row(sw("var(--cir)"), "Violet", "A circle: its ring and its name."),
+      row(sw("var(--energy)"), "Green", "Energy."), row(sw("var(--act)"), "Grey", "Activity."),
+      row(sw("var(--need)"), "Gold", "Someone is needed: help asked or given."), row(sw("var(--decide)"), "Blue", "A decision and what it touches."),
+      row(sw("var(--ten)", true), "Pink, dashed", "A tension between two things."), row(sw("var(--op)"), "Coral", "What the operator did, shown to everyone."),
+    ]);
+}
+function syncGrow() {
+  const g = document.getElementById("gt"); g.max = S.ageMin; g.value = GT == null ? S.ageMin : Math.round(GT);
+  document.getElementById("gtl").textContent = GT == null ? "now" : GT < 1 ? "the start" : ago(S.ageMin - GT);
+  const r = document.getElementById("replay"); r.textContent = RP ? "⏹ Stop" : "▶ Replay"; r.setAttribute("aria-pressed", String(!!RP));
+}
+// the replay builds the field from its first domain to now, in eight seconds; Pause or Stop holds it where it is
+function replay() {
+  if (RP) { cancelAnimationFrame(RP); RP = 0; syncGrow(); return; }
+  const D = 8000, from = GT == null || GT >= S.ageMin - 1 ? 0 : GT, t0 = performance.now() - D * from / S.ageMin;
+  const step = now => { if (PAUSED) { RP = 0; syncGrow(); return; }
+    const f = Math.min(1, (now - t0) / D); GT = f >= 1 ? null : f * S.ageMin; RP = f >= 1 ? 0 : requestAnimationFrame(step); syncGrow(); if (MAPARGS.length) renderMap(...MAPARGS); };
+  RP = requestAnimationFrame(step); syncGrow();
+}
+document.getElementById("gt").addEventListener("input", e => { if (RP) { cancelAnimationFrame(RP); RP = 0; } GT = +e.target.value >= S.ageMin ? null : +e.target.value; syncGrow(); mapRedraw(); });
+
+// ---------- zoom and pan ----------
+const Z = { k: 1, x: 0, y: 0 }; let DRAG = null, DRAGGED = false, ZRAF = 0;
+function mapRedraw() { if (ZRAF) return; ZRAF = requestAnimationFrame(() => { ZRAF = 0; if (VIEW === "map" && MAPARGS.length) renderMap(...MAPARGS); }); }
+// the zoom, flow and pause controls, as they actually sit on the map
+const CTLBOX = (seen, H) => { const c = document.querySelector(".mapctl"), m = document.getElementById("map"); if (!c || !m || !c.offsetWidth) return { x0: seen - 260, x1: seen, y0: H - 58, y1: H };
+  const r = c.getBoundingClientRect(), b = m.getBoundingClientRect(); return { x0: r.left - b.left - 6, x1: r.right - b.left + 6, y0: r.top - b.top - 6, y1: H }; };
+// where a circle's marks sit: spaced around its upper right so each shows whole, at every zoom
+// (marks keep their size on screen as the map zooms, so they never crowd one another)
+const BADGE_ANGLES = [-50, -10, 30, -130, -170, 150];   // down the right side, then the left; never over or under the circle, where its name goes
+const badgeAt = j => { const a = BADGE_ANGLES[j % BADGE_ANGLES.length] * Math.PI / 180; return [39 * Math.cos(a), 39 * Math.sin(a)]; };
+function zoomAt(f, mx, my) { const k2 = Math.max(.35, ZFLOOR, Math.min(Math.max(5, ZFLOOR * 2), Z.k * f)); Z.x = mx - k2 * (mx - Z.x) / Z.k; Z.y = my - k2 * (my - Z.y) / Z.k; Z.k = k2; mapRedraw(); }
+const MAPEL = document.getElementById("map");
+MAPEL.addEventListener("wheel", e => { e.preventDefault(); const r = MAPEL.getBoundingClientRect(); zoomAt(Math.exp(-e.deltaY * .0015), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+MAPEL.addEventListener("pointerdown", e => { if (e.button) return; DRAG = { x: e.clientX, y: e.clientY, zx: Z.x, zy: Z.y }; DRAGGED = false; });
+MAPEL.addEventListener("pointermove", e => { if (!DRAG) return; const dx = e.clientX - DRAG.x, dy = e.clientY - DRAG.y;
+  if (!DRAGGED && Math.hypot(dx, dy) < 4) return;
+  if (!DRAGGED) { DRAGGED = true; MAPEL.setPointerCapture(e.pointerId); MAPEL.classList.add("panning"); }
+  Z.x = DRAG.zx + dx; Z.y = DRAG.zy + dy; mapRedraw(); });
+const endDrag = () => { DRAG = null; MAPEL.classList.remove("panning"); };
+MAPEL.addEventListener("pointerup", endDrag); MAPEL.addEventListener("pointercancel", endDrag);
+
+// ---------- using it ----------
+// changing lens moves nothing: the same circles in the same places, asked a different question.
+// What is chosen stays chosen where it can; a held thing is only on the map in Connections.
+function nearSet(from, steps) {
+  const adj = {}, link = (a, b) => { (adj[a] = adj[a] || new Set()).add(b); (adj[b] = adj[b] || new Set()).add(a); };
+  holdings().forEach(h => h.touches.forEach(c => link(h.id, c)));
+  Object.values(S.ten).forEach(d => link(d.ha, d.hb));
+  let seen = new Set([from]), edge = [from];
+  for (let i = 0; i < steps; i++) { const next = []; edge.forEach(a => (adj[a] || []).forEach(b => { if (!seen.has(b)) { seen.add(b); next.push(b); } })); edge = next; }
+  return seen;
+}
+// fade, don't move: what is further than the chosen steps stays where it is, dimmed, and can still be chosen
+function whoKeep() { const k = new Set(whoIn(WHO).map(c => c.id)); if (LENS === "links") holdings().forEach(h => { if (h.touches.some(id => k.has(id))) k.add(h.id); }); return k; }
+function markNear(root) {
+  const who = WHO && !SEL, on = who || (LENS === "links" && SEL && AROUND), keep = who ? whoKeep() : on ? nearSet(SEL, AROUND) : null;
+  root.querySelectorAll(".node[data-sel], .hnode[data-sel]").forEach(n => n.classList.toggle("far", !!on && !keep.has(n.dataset.sel)));
+  root.querySelectorAll(".hline, .dline, .onwire").forEach(l => l.classList.toggle("far", !!on && !(l.dataset.to || "").split(" ").every(x => keep.has(x))));
+}
+function setLens(k) {
+  if (RP) { cancelAnimationFrame(RP); RP = 0; }
+  LENS = k; GT = null; if (k !== "pulse") VIEW = "map"; HL = k === "pulse" ? HL : null;
+  if (SEL && SEL.includes(":") && k !== "links") SEL = null;
+  render();
+}
+document.addEventListener("click", e => {
+  if (EMBED && !(e.target.closest && e.target.closest("[data-person]"))) try { parent.postMessage({ pulseClick: true }, "*"); } catch (err) {}   // a card opened from here closes on any other click, as elsewhere
+  if (DRAGGED) { DRAGGED = false; if (e.target.closest("#map")) return; }
+  const dg = e.target.closest(".dgo"); if (dg) { goTension(dg.dataset.ten); return; }
+  const t = e.target.closest("[data-need], button, .enode, .echip, .node, .hnode"); if (!t) return;
+  if (t.id === "zin" || t.id === "zout") { const r = MAPEL.getBoundingClientRect(); zoomAt(t.id === "zin" ? 1.3 : 1 / 1.3, r.width / 2, r.height / 2); return; }
+  if (t.id === "zfit") { Z.k = 1; Z.x = 0; Z.y = 0; mapRedraw(); return; }
+  if (t.dataset.appgo) { appGo(t.dataset.appgo, t.dataset.open); return; }
+  if (t.dataset.whoout) { const all = whoAll(WHO); WHO_OUT = all.filter(leftOut).map(c => c.id); const k = t.dataset.whoout;
+    WHO_OUT = WHO_OUT.includes(k) ? WHO_OUT.filter(x => x !== k) : [...WHO_OUT, k]; try { parent.postMessage({ pulseWhereOut: WHO_OUT }, "*"); } catch (e) {} render();
+    const b = document.querySelector(`[data-whoout="${k}"]`); if (b) b.focus(); return; }
+  if (t.dataset.person) { const r = t.getBoundingClientRect(); try { parent.postMessage({ pulsePerson: t.dataset.person, rect: { left: r.left, top: r.top, right: r.right, bottom: r.bottom } }, "*"); } catch (e) {} return; }
+  if (t.dataset.item) { const h = holdings().find(x => x.id === t.dataset.item); if (!h) return;
+    if (EMBED) appGo(h.go, h.id); else { setLens("links"); SEL = h.id; FOCUS = true; TUCKED = false; render(); } return; }
+  if (t.dataset.mark != null) { const c = S.circles.find(x => x.id === SEL), m = c && marks(c)[+t.dataset.mark]; if (!m) return;
+    if (m.held) { setLens("links"); SEL = m.held; FOCUS = true; TUCKED = false; render(); } else if (m.app) appGo(m.app); return; }
+  // a button inside a Needs you row does what the row does: shows where it is on the map
+  { const r = t.matches("button") && t.closest("[data-need]"); if (r && !Object.keys(t.dataset).length) return r.dispatchEvent(new MouseEvent("click", { bubbles: true })); }
+  if (t.hasAttribute("data-lately")) { LATELY_ALL = !LATELY_ALL; render(); }
+  else if (t.hasAttribute("data-everyone")) { EVERYONE = !EVERYONE; render(); }
+  else if (t.dataset.win) { WIN = t.dataset.win; render(); }
+  else if (t.dataset.view) { VIEW = t.dataset.view; render(); }
+  else if (t.dataset.lens) { setLens(t.dataset.lens); }
+  else if ("near" in t.dataset) { AROUND = +t.dataset.near; render(); }
+  else if (t.id === "replay") { replay(); }
+  else if (t.id === "flowbtn") { FLOWMOVE = !FLOWMOVE; t.setAttribute("aria-pressed", FLOWMOVE); t.textContent = FLOWMOVE ? "〰 Flow: moving" : "〰 Flow"; render(); }
+  else if (t.dataset.sel) { SEL = SEL === t.dataset.sel ? null : t.dataset.sel; EVERYONE = false; FOCUS = true; TUCKED = false; render(); }
+  else if (t.id === "dtab") { TUCKED = !TUCKED; FOCUS = !TUCKED; render(); }
+  else if (t.dataset.need != null) { const i = +t.dataset.need; HL = HL === i ? null : i; const n = S.needs[i]; SEL = HL != null && n.touches[0] ? n.touches[0] : SEL; FOCUS = true; TUCKED = false; render(); }
+  else if (t.dataset.fold) { FOLD_OPEN = t.dataset.fold === "1"; render(); }
+  else if (t.hasAttribute("data-close")) { if (SEL) SEL = null; else WHO = null; render(); }
+  else if (t.id === "effbtn") { EFFORTS = !EFFORTS; t.setAttribute("aria-pressed", EFFORTS); render(); }
+  else if (t.closest(".echip")) { const id = t.closest(".echip").dataset.ezoom, n = document.querySelector(`.node[data-sel="${id}"]`), m = MAPEL.getBoundingClientRect(), r = n.getBoundingClientRect(); zoomAt(Math.max(1, (EFF_NAMES + .3) / Z.k), r.x + r.width / 2 - m.x, r.y + r.height / 2 - m.y); render(); }
+  else if (t.closest(".enode")) { const n = t.closest(".enode"); if (EMBED) appGo(n.dataset.effort); else { SEL = n.dataset.parent; FOCUS = true; TUCKED = false; render(); } }
+  else if (t.id === "pause") { PAUSED = !PAUSED; t.setAttribute("aria-pressed", PAUSED); t.textContent = PAUSED ? "▶ Resume" : "⏸ Pause"; render(); }
+  else if (t.id === "keybtn") { const l = document.getElementById("legend"); l.classList.toggle("show"); t.setAttribute("aria-expanded", l.classList.contains("show")); appKeyState(); }
+  else if (!t.closest("#legend") && document.getElementById("legend").classList.contains("show") && !t.closest(".keybtn")) { /* leave the key open while working */ }
+  else if (t.id === "needsbtn") { document.querySelector(".need")?.focus(); }
+  else if (t.id === "opbtn") { document.getElementById("ops").scrollIntoView({ block: "center" }); }
+});
+document.addEventListener("keydown", e => { const dg = e.target.closest && e.target.closest(".dgo"); if (dg && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); goTension(dg.dataset.ten); return; }
+  const n = e.target.closest && e.target.closest(".enode, .echip, .node, .hnode, [data-need]"); if (n && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); n.dispatchEvent(new MouseEvent("click", { bubbles: true })); return; } if (e.key === "Escape") { SEL = null; HL = null; document.getElementById("legend").classList.remove("show"); document.getElementById("keybtn").setAttribute("aria-expanded", "false"); render(); }
+  if (e.target.closest && e.target.closest("input, select, textarea")) return;
+  if (VIEW === "map" && (e.key === "+" || e.key === "=")) { const r = MAPEL.getBoundingClientRect(); zoomAt(1.3, r.width / 2, r.height / 2); }
+  if (VIEW === "map" && e.key === "-") { const r = MAPEL.getBoundingClientRect(); zoomAt(1 / 1.3, r.width / 2, r.height / 2); }
+  if (VIEW === "map" && e.key === "0") { Z.k = 1; Z.x = 0; Z.y = 0; mapRedraw(); } });
+{ const m = document.getElementById("map");
+  m.addEventListener("pointerover", e => { const n = e.target.closest && e.target.closest(".node, .hnode"); const id = n ? n.dataset.sel : null; if (id !== POINT) { POINT = id; focusWires(); } });
+  m.addEventListener("pointerleave", () => { POINT = null; focusWires(); }); }
+for (const id of ["map", "deskscroll", "drawer"]) { const el = document.getElementById(id); el.addEventListener("mouseenter", () => { HOVER = true; }); el.addEventListener("mouseleave", () => { HOVER = false; setTimeout(catchUp, 50); }); }
+document.addEventListener("focusout", () => setTimeout(catchUp, 50));
+let RT; window.addEventListener("resize", () => { clearTimeout(RT); RT = setTimeout(render, 120); });
+document.getElementById("scen").addEventListener("change", e => { build(e.target.value); render(); });
+
+// ---------- automatic checks, for what an eye would catch ----------
+function lum(hex) { const c = hex.replace("#", "").match(/../g).map(h => parseInt(h, 16) / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; }
+function ratio(a, b) { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); }
+function selftest() { if (window.NAMECHECK) return;   // not again from the redraws of its own name check
+  document.getElementById("selftest").textContent = "";
+  const v = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), out = [], ok = (name, pass, why = "") => out.push((pass ? "PASS " : "FAIL ") + name + (why ? " — " + why : ""));
+  const low = [];
+  for (const t of ["--text", "--soft", "--faint", "--energy", "--need", "--decide", "--ten", "--op"]) for (const bg of ["--bg", "--side", "--raise"]) { const r = ratio(v(t), v(bg)); if (r < 4.5) low.push(`${t} on ${bg} ${r.toFixed(2)}`); }
+  ok("every text colour reaches 4.5:1 on every background", !low.length, low.join("; "));
+  const tiles = [...document.querySelectorAll(".tile:not(.fold)")], ws = new Set(tiles.map(t => Math.round(t.getBoundingClientRect().width)));
+  if (VIEW === "desk") ok("every circle tile is the same width (nothing sized by activity)", ws.size <= 1, [...ws].join(","));
+  if (VIEW === "map") {
+    const dots = [...document.querySelectorAll(".node .dot")].map(d => d.getAttribute("r"));
+    ok("every circle on the map is drawn the same size", new Set(dots).size === 1, [...new Set(dots)].join(","));
+    const extra = [0, 1, 2].map(k => ({ id: "new" + k, from: S.circles[k % S.circles.length].id })), a = place(S.circles.slice(0, -2)), b = place([...S.circles, ...extra]);
+    ok("adding circles moves none of the others", Object.keys(a).every(k => a[k][0] === b[k][0] && a[k][1] === b[k][1]));
+    const w = place(S.circles), far = S.circles.filter(c => c.from && Math.hypot((w[c.id][0] - w[c.from][0]) / GAP.sx, w[c.id][1] - w[c.from][1]) > GAP.step + 2 * GAP.ring + 1).map(c => c.name);
+    const crowded = far.filter(n => PLACE_FULL.has(n));
+    ok("each circle sits beside the domain or circle it grew from (within its first three rings, unless those were full)", far.length === crowded.length, far.filter(n => !PLACE_FULL.has(n)).join(", "));
+    if (crowded.length) ok(`${crowded.length} circles sit farther out because the rings by their origin were full (a limit at this size)`, true);
+    const mis = S.circles.filter(visible).filter(c => { const node = document.querySelector(`.node[data-sel="${c.id}"]`); return [...node.querySelectorAll(":scope > g:not(.names) > text")].map(t => t.textContent).join("") !== shownMarks(c).map(m => m.ic).join(""); }).map(c => c.name);
+    ok("every mark on a circle is one of its rows under Now", !mis.length, mis.join(", "));
+    const lbls = [...document.querySelectorAll(".node .lbl")].map(t => parseFloat(getComputedStyle(t).fontSize) * t.getScreenCTM().a);
+    ok("map words stay at least 12px on screen", lbls.every(v => v >= 11.9), Math.min(...lbls).toFixed(1));
+    ok("circles on the map are reachable by keyboard and named", [...document.querySelectorAll(".node")].every(n => n.getAttribute("tabindex") === "0" && n.getAttribute("aria-label")));
+    ok("lines between things appear only for what is chosen, and only for four circles or fewer", !document.querySelector(".link") || (HL != null && S.needs[HL].touches.length <= 4));
+    const s0 = document.querySelector("#map svg > g").getAttribute("transform"), keep = SEL; SEL = S.circles[0].id; render.inner = true; drawer(); renderMap(...MAPARGS);
+    const s1 = document.querySelector("#map svg > g").getAttribute("transform"); SEL = keep; drawer(); renderMap(...MAPARGS);
+    const zoom = t => t.match(/scale\(([^)]+)\)/)[1], ty = t => t.match(/translate\([^ ]+ ([^)]+)\)/)[1];
+    ok("opening a circle's panel never re-zooms the map (it only slides left as one)", zoom(s0) === zoom(s1) && ty(s0) === ty(s1), s0 + " / " + s1);
+    const nb = [...document.querySelectorAll(".node .names")].map(g => g.getBoundingClientRect()), db = [...document.querySelectorAll(".node .dot")].map(d => d.getBoundingClientRect());
+    const ov = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+    ok("no name overlaps another name or another circle", !nb.some((a, i) => nb.some((b, j) => j > i && ov(a, b)) || db.some(d => ov(a, d))));
+    const unnamed = S.circles.filter((c, i) => visible(c) && !RENDERED_LABELS[i]);
+    ok("a circle whose name has no room still names itself on hover and to screen readers", unnamed.every(c => { const n = document.querySelector(`.node[data-sel="${c.id}"]`); return n && n.getAttribute("aria-label").includes(c.name) && n.querySelector("title").textContent.includes(c.name); }), unnamed.length + " waiting for hover: " + unnamed.map(c => c.name).join(", "));
+    const z0 = { ...Z }; Z.k = 2.2; renderMap(...MAPARGS);
+    const big = [...document.querySelectorAll(".node .lbl")].map(t => parseFloat(getComputedStyle(t).fontSize) * t.getScreenCTM().a);
+    Z.k = .5; renderMap(...MAPARGS);
+    const small = [...document.querySelectorAll(".node .lbl")].map(t => parseFloat(getComputedStyle(t).fontSize) * t.getScreenCTM().a);
+    Object.assign(Z, z0); renderMap(...MAPARGS);
+    ok("zooming in or out keeps words one size on screen", [...big, ...small].every(v => Math.abs(v - 13) < .6), Math.min(...big, ...small).toFixed(1) + "–" + Math.max(...big, ...small).toFixed(1));
+    const st = document.getElementById("stage"), mp = document.getElementById("map");
+    ok("the map fills its stage, with no scrollbar", Math.abs(mp.clientHeight - st.clientHeight) < 2 && document.querySelector(".desk").scrollHeight <= document.querySelector(".desk").clientHeight + 1);
+    { const pos = () => [...document.querySelectorAll(".node")].map(n => n.dataset.sel + ":" + [...n.querySelectorAll(".names text")].map(t => t.getAttribute("x") + "," + t.getAttribute("y")).join(";")).join("|");
+      if (!window.NAMECHECK) { window.NAMECHECK = true;   // it draws the map again, so it runs once, not from inside itself
+        const was = SEL, before = (SEL = null, render(), pos()), first = S.circles.find(c => visible(c)); SEL = first && first.id; render(); const after = pos(); SEL = was; render();
+        window.NAMECHECK = false; ok("choosing a circle moves no name", before === after); } }
+    { const n = SEL && document.querySelector(`.node[data-sel="${SEL}"]`), fr = n && n.querySelector(".selframe"), nm = n && n.querySelector(".names");
+      const fb = fr && fr.getBoundingClientRect(), nb = nm && nm.getBoundingClientRect();
+      ok("the chosen circle's frame holds its name", !SEL || !nm || (fb && nb.left >= fb.left - 1 && nb.right <= fb.right + 1 && nb.top >= fb.top - 1 && nb.bottom <= fb.bottom + 1)); }
+    { const pos = () => [...document.querySelectorAll(".node")].map(n => n.getAttribute("transform") + [...n.querySelectorAll(".names text")].map(t => t.getAttribute("x") + "," + t.getAttribute("y")).join(";")).join("|");
+      if (!window.NAMECHECK && S.circles.some(c => c.efforts)) { window.NAMECHECK = true; const was = EFFORTS;
+        EFFORTS = false; render(); const off = pos(); EFFORTS = true; render(); const on = pos();
+        const boxes = [...document.querySelectorAll(".node .dot, .node circle.badge, .node .names text")].map(n => n.getBoundingClientRect()), es = [...document.querySelectorAll(".elist .enode, .echip")].map(n => n.getBoundingClientRect());   // each row, not the line that joins the list to its ring
+        const over = es.filter(e => boxes.some(b => e.left < b.right - 1 && b.left < e.right - 1 && e.top < b.bottom - 1 && b.top < e.bottom - 1)).length;
+        EFFORTS = was; render(); window.NAMECHECK = false;
+        ok("showing efforts moves no circle and no name", off === on); ok("efforts never sit on a circle, a mark or a name", !over, over + " overlaps"); } }
+    ok("no NaN or undefined anywhere on the page", !/NaN|undefined/.test(document.body.innerText.replace(document.getElementById("selftest").innerText, "")) && !/NaN|undefined/.test(document.getElementById("energy").innerHTML));
+    { let clash = 0; document.querySelectorAll(".node").forEach(n => { const bs = [...n.querySelectorAll(":scope > g > circle.badge")].map(b => b.getBoundingClientRect());
+        bs.forEach((a, i) => bs.slice(i + 1).forEach(b => { if (Math.hypot(a.x - b.x, a.y - b.y) < a.width - 1) clash++; })); });
+      ok("a circle's marks show whole, never overlapping, at every zoom", !clash, clash + " overlaps"); }
+    { const R = RENDERED_RIBS, P = document.querySelector(".mapbox svg") && null; let cross = 0, through = 0;
+      const seg = (a, b, c, d) => { const o = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])); return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0; };
+      for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) for (let a = 1; a < 20; a++) for (let b = 1; b < 20; b++) if (seg(R[i].pts[a], R[i].pts[a + 1], R[j].pts[b], R[j].pts[b + 1])) cross++;
+      ok("energy wires never cross one another (at the fit and closer)", Z.k < 1 || !cross, cross + " crossings");
+      { const P = RENDERED_LABELS.filter(Boolean), below = P.filter(L => L.pos === "below").length;
+        // a name is anywhere but under its circle only after every way of fitting it under was tried and blocked
+        { let off = 0; document.querySelectorAll("path.help").forEach(hp => { const g = hp.nextElementSibling; if (!g || !g.classList.contains("onwire")) { off++; return; }
+            const c = g.querySelector("circle").getBoundingClientRect(), cx = c.x + c.width / 2, cy = c.y + c.height / 2, L = hp.getTotalLength(), M = hp.getScreenCTM();
+            if (L * M.a < c.width) return;   // zoomed so far out the line is shorter than its mark: nothing to sit along
+            const at = k => { const q = hp.getPointAtLength(L * k), X = M.a * q.x + M.c * q.y + M.e, Y = M.b * q.x + M.d * q.y + M.f; return [X, Y]; };
+            let best = 1e9, bk = 0; for (let k = 0; k <= 200; k++) { const [X, Y] = at(k / 200), d = Math.hypot(X - cx, Y - cy); if (d < best) { best = d; bk = k / 200; } }
+            if (best > 1.5 || Math.abs(bk - .5) > .06) off++; });
+          ok("a mark on a wire sits on it, halfway along", !off, off + " off"); }
+        { const svg = document.querySelector("#map svg"), was = svg.classList.contains("moving"); svg.classList.add("moving");
+          const shown = [...document.querySelectorAll(".ribcase")].filter(e => getComputedStyle(e).display !== "none").length; if (!was) svg.classList.remove("moving");
+          ok("moving flow shows only the dashes, with no dark line beneath", !shown, shown + " dark lines shown"); }
+        ok("every name sits under its circle unless something is in the way there", P.every(L => L.pos === "below" || L.tried >= 3), below + " of " + P.length + " under"); }
+      const centres = [...document.querySelectorAll(".node")].map(n => { const r = n.querySelector(".dot").getBoundingClientRect(); return [n.dataset.sel, r.x + r.width / 2, r.y + r.height / 2]; });
+      const mr = document.getElementById("map").getBoundingClientRect();
+      for (const r of R) for (const [X, Y] of r.pts) for (const [id, cx, cy] of centres) if (id !== r.id && Math.hypot(X + mr.x - cx, Y + mr.y - cy) < 27 + r.w / 2) { through++; }
+      // zoomed out past the fit, circles overlap one another and no route can pass clear
+      ok("energy wires are straight", R.every(r => { const [a, b] = [r.pts[0], r.pts[20]]; return r.pts.every(([X, Y]) => Math.abs((b[0] - a[0]) * (Y - a[1]) - (b[1] - a[1]) * (X - a[0])) / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1) < .6); }));
+      if (SEL) { const f = [...document.querySelectorAll(".rib")]; ok("choosing a circle brightens its wires and fades the rest", f.every(w => w.classList.contains(w.dataset.to === SEL ? "on" : "fade"))); } }
+    { // every lens draws the same circles in the same places
+      const keep = [LENS, GT], spots = () => Object.fromEntries([...document.querySelectorAll(".node")].map(n => [n.dataset.sel, n.getAttribute("transform").split(" scale")[0]]));
+      const seen = LENSES.map(([k]) => { LENS = k; GT = null; renderMap(...MAPARGS); return spots(); }); [LENS, GT] = keep; renderMap(...MAPARGS);
+      const moved = S.circles.filter(c => new Set(seen.map(m => m[c.id])).size !== 1).map(c => c.name);
+      ok("every lens draws each circle in the same place", !moved.length, moved.join(", ")); }
+    if (LENS === "links") {
+      const HS = holdings().map(h => ({ ...h, touches: [...new Set(h.touches.map(foldTop))] })), bad = [...document.querySelectorAll(".hline")].filter(l => { const [cid, hid] = l.dataset.to.split(" "); const h = HS.find(x => x.id === hid); return !h || !h.touches.includes(cid); });
+      ok("a held thing's lines go only to circles it touches", !bad.length, bad.length + " wrong");
+      const missing = HS.filter(h => document.querySelectorAll(`.hline[data-to$=" ${h.id}"]`).length !== h.touches.length).map(h => h.name);
+      ok("a held thing has a line to every circle it touches (at the fit and closer)", Z.k < 1 || !missing.length, missing.join(", "));
+      const hn = [...document.querySelectorAll(".hname")].map(t => t.getBoundingClientRect()), cn = [...document.querySelectorAll(".node .names, .node .dot, .hdot")].map(t => t.getBoundingClientRect());
+      const ov = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+      ok("held things' names overlap nothing", !hn.some((a, i) => hn.some((b, j) => j > i && ov(a, b)) || cn.some(b => ov(a, b))));
+      const hd = [...document.querySelectorAll(".hdot")].map(t => t.getBoundingClientRect()), cd = [...document.querySelectorAll(".node .dot")].map(t => t.getBoundingClientRect());
+      ok("held things keep clear of every circle and of each other", Z.k < 1 || !hd.some((a, i) => hd.some((b, j) => j > i && ov(a, b)) || cd.some(b => ov(a, b))));
+      if (SEL && AROUND) { const keep = nearSet(SEL, AROUND), wrong = [...document.querySelectorAll(".node[data-sel], .hnode[data-sel]")].filter(n => n.classList.contains("far") === keep.has(n.dataset.sel)).map(n => n.dataset.sel);
+        ok(`around what you chose, only what is within ${AROUND} step${AROUND > 1 ? "s" : ""} stays lit`, !wrong.length, wrong.join(", ")); }
+      ok("where held things are in tension, a dashed line joins them", Object.values(S.ten).every(d => !HS.find(h => h.id === d.ha) || !HS.find(h => h.id === d.hb) || document.querySelector(`.dline[data-to="${d.ha} ${d.hb}"]`)));
+    }
+    if (LENS === "growth") {
+      const lone = S.circles.filter(visible).filter(c => [...document.querySelectorAll(".gline")].filter(l => l.dataset.to.split(" ")[0] === c.id).length !== 1).map(c => c.name);
+      ok("every circle has one line to where it grew from", !lone.length, lone.join(", "));
+      const keep = GT; GT = S.ageMin / 2; renderMap(...MAPARGS);
+      const shown = document.querySelectorAll(".node").length, due = S.circles.filter(c => S.ageMin - c.born <= GT && !FOLDED.has(c.id)).length; GT = keep; renderMap(...MAPARGS);
+      ok("the replay shows only circles begun by then", shown === due, shown + " shown, " + due + " begun");
+    }
+    { const dead = [...document.querySelectorAll("#dbody button")].filter(b => !Object.keys(b.dataset).length).map(b => b.textContent.trim());
+      ok("every button in the chosen thing's panel leads somewhere", !dead.length, dead.join(", ")); }
+    { const circ = SEL && S.circles.some(c => c.id === SEL); ok("only the chosen circle has a frame", document.querySelectorAll(".selframe").length === (circ ? 1 : 0) && (!circ || !!document.querySelector(`.node[data-sel="${SEL}"] .selframe`))); }
+    ok("no headcount drawn inside circles", ![...document.querySelectorAll(".node")].some(n => /^\d+$/.test([...n.querySelectorAll(":scope > text")].map(t => t.textContent).join("").trim().split(/\s/)[0] || "")));
+  }
+  { const shut = S.circles.filter(closed), g = id => document.querySelector(`#map .node[data-sel="${id}"]`);
+    ok("a private circle you are not in is drawn, with no activity arc and no marks", VIEW !== "map" || shut.every(c => !visible(c) || g(c.id) && !g(c.id).querySelector(".arc") && !g(c.id).querySelector(".badge, .mark")));
+    ok("nothing said inside a private circle you are not in appears on the page", shut.every(c => !(c.ask || (c.helpers || []).length || c.made.length || c.skills.length))); }
+  ok("nothing about anyone's attention is shown until the field decides how", !/of (their|your|my) attention|just looking/i.test(document.body.innerText));
+  ok("no roll of who has not said", !/has not said/.test(document.body.innerText));
+  ok("every link and button on the page does something", ![...document.querySelectorAll(".side .linkbtn, .drawer .linkbtn")].some(b => !b.id && ![...b.attributes].some(a => a.name.startsWith("data-"))));
+  ok("circles of fewer than three show no activity meter", S.circles.filter(c => c.members.length < 3).every(c => { const el = document.querySelector(`.tile[data-sel="${c.id}"]`); return !el || !el.querySelector(".meter"); }));
+  ok("no count of who is here", !/here now|of \d+ here/i.test(document.body.innerText));
+  ok("dollars are shown for the field", /\$\d/.test(document.getElementById("money").innerText) && /\$\d/.test(document.getElementById("energy").innerText));
+  ok("no person is given a dollar figure", ![...document.querySelectorAll(".drawer .li, .who")].some(el => el.querySelector(".av") && /\$/.test(el.innerText)));
+  ok("each thing that needs you is listed once", new Set(S.needs.map(n => n.name + n.line)).size === S.needs.length);
+  ok("nothing moves on its own unless asked", !document.getAnimations().some(a => a.effect.getTiming().iterations === Infinity));
+  ok("reduced motion is respected", [...document.styleSheets[0].cssRules].some(r => r.media && /prefers-reduced-motion/.test(r.media.mediaText)));
+  if (VIEW === "desk") ok("tiles are buttons, reachable by keyboard and named for screen readers", tiles.every(t => t.tagName === "BUTTON" && t.getAttribute("aria-label")));
+  ok("energy shares name upkeep, so they add up", /upkeep \d+%/.test(document.getElementById("splitkey").innerText));
+  const p0 = TICKS; PAUSED = true; tick(); ok("pause stops the field moving", TICKS === p0); PAUSED = false;
+  document.getElementById("selftest").textContent = "SELFTEST " + S.circles.length + " circles\n" + out.join("\n");
+}
+
+const Q = new URLSearchParams(location.search);
+const EMBED = Q.has("embed"); if (EMBED) document.body.classList.add("embed");
+window.addEventListener("message", e => { const m = e.data || {}; if (m.pulseShow && !S.circles.some(c => c.id === m.pulseShow)) { const h = holdings().find(x => x.id === m.pulseShow) || holdings().find(x => x.id.startsWith(m.pulseShow)); if (h) m.pulseShow = h.id;
+    else { const inside = (list, id) => (list || []).some(ef => ef.id === id || inside(ef.kids, id)), p = S.circles.find(c => inside(c.efforts, m.pulseShow)); if (p) m.pulseShow = p.id; } }
+  if (m.pulseWho) { const id = Object.keys(PEOPLE).find(k => PEOPLE[k].name === m.pulseWho); if (id) { WHO = id; WHO_OUT = m.leaveOut || null; SEL = null; TUCKED = false; render(); } }
+  if (m.pulseLens && !m.pulseShow) { if (m.pulseLens !== LENS) { if (RP) { cancelAnimationFrame(RP); RP = 0; } LENS = m.pulseLens; GT = null; VIEW = "map"; } SEL = null; render(); }
+  if (m.pulseShow) { if (m.lens && m.lens !== LENS) { if (RP) { cancelAnimationFrame(RP); RP = 0; } LENS = m.lens; GT = null; VIEW = "map"; } SEL = m.pulseShow; FOCUS = true; TUCKED = false; render(); }
+  if (m.pulseKey) { const l = document.getElementById("legend"); l.classList.toggle("show"); document.getElementById("keybtn").setAttribute("aria-expanded", l.classList.contains("show")); appKeyState(); } });
+const appKeyState = () => { if (EMBED) try { parent.postMessage({ pulseKeyOpen: document.getElementById("legend").classList.contains("show") }, "*"); } catch (e) {} };
+// the ⚡ between two held things: in the app, straight to that tension; on its own, choose one so its panel shows both
+const goTension = k => { const d = S.ten[k]; if (!d) return; if (EMBED && d.app) return appGo(d.app); setLens("links"); SEL = d.ha; FOCUS = true; TUCKED = false; render(); };
+const appGo = (key, open) => { try { parent.postMessage({ pulseGo: key, open, sel: SEL, lens: LENS }, "*"); } catch (e) {} };
+build(Q.get("field") || (EMBED ? "app" : "today"));
+if (Q.get("field")) document.getElementById("scen").value = Q.get("field");
+if (Q.get("win") && WINS[Q.get("win")]) WIN = Q.get("win");
+if (Q.get("view")) VIEW = Q.get("view");
+if (Q.get("lens")) LENS = Q.get("lens");
+if (Q.get("grow")) GT = +Q.get("grow") * S.ageMin;
+if (Q.get("ticks")) { for (let i = 0; i < +Q.get("ticks"); i++) tick(); }
+if (Q.get("sel")) SEL = Q.get("sel");
+if (Q.get("who")) WHO = Q.get("who");
+if (Q.get("around")) AROUND = +Q.get("around");
+if (Q.has("everyone")) EVERYONE = true;
+if (Q.has("tucked")) TUCKED = true;
+if (Q.has("flow")) FLOWMOVE = true;
+if (Q.has("key")) { document.getElementById("legend").classList.add("show"); document.getElementById("keybtn").setAttribute("aria-expanded", "true"); }
+if (Q.get("zoom")) { Z.k = +Q.get("zoom"); FOCUS = true; }
+if (Q.get("need")) { HL = +Q.get("need"); SEL = S.needs[HL].touches[0] || null; }
+render();
+if (!Q.has("selftest") && !Q.has("still")) setInterval(tick, 1500);
+</script>
+</body>
+</html>
