@@ -47,7 +47,7 @@ from .log import EventLog
 from .model import ACTED_KINDS, IN, OUT, RoomState, acts_as_model, effects_words
 
 OPERATOR = "operator"
-TABS = ("inbox", "agents", "runtime", "activity", "chat", "docs", "hope")
+TABS = ("inbox", "agents", "runtime", "activity", "chat", "docs", "hope", "map")
 AWAKE_FOR = 300.0     # seconds after a wake during which an agent is shown as awake
 ACTIVE_FOR = 60.0     # seconds after its own act, or after it was shown the field, during which it is active
 WINDOW = 120.0        # seconds a woken model has to answer, unless the field's engine says otherwise
@@ -910,6 +910,31 @@ def _decisions(st: RoomState, log: EventLog, pid: Optional[str], names: Dict[str
     return out, instruments
 
 
+def _place_name(st: RoomState, key: str) -> str:
+    if key.startswith("c:"):
+        c = st.circles.get(int(key[2:]) if key[2:].isdigit() else -1)
+        return c["name"] if c else "a circle"
+    return st.domain_display(key[2:]) if key[2:] else "commons"
+
+
+def _help_row(st: RoomState, pl: Dict[str, Any], eid: int, pid: Optional[str], names: Dict[str, str]) -> Dict[str, Any]:
+    """Could use help, offered, met, and what came of an effort (the map, sketch 14), on a message."""
+    out: Dict[str, Any] = {}
+    h = st.help_asks.get(eid) if pl.get("help_ask") else None
+    if h:
+        out["help"] = {"place": h["place"], "place_name": _place_name(st, h["place"]), "met": h["met"] is not None,
+                       "offers": [names.get(o["by"], o["by"]) for o in h["offers"]],
+                       "offered": pid is not None and any(o["by"] == pid for o in h["offers"]),
+                       "can_meet": pid is not None and h["met"] is None and st.in_place(pid, h["place"])}
+    if pl.get("help_offer"):
+        out["help_offer"] = pl["help_offer"]
+    if pl.get("help_met"):
+        out["help_met"] = pl["help_met"]
+    if pl.get("came_of_it"):
+        out["came_of_it"] = True
+    return out
+
+
 def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[dict] = None,
          private: Iterable[dict] = (), now: Optional[float] = None, keep: int = CHAT_KEEP) -> Dict[str, Any]:
     """The field as a conversation (notes/sketch-12): the channels a participant may speak in, what has been
@@ -975,7 +1000,8 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
             "text": pl.get("content") or "", "title": pl.get("title") or None, "reply_to": pl.get("target"),
             "to": [names.get(x, x) for x in (pl.get("to") or [])], "ask": bool(pl.get("ask")) and bool(pl.get("to")),
             "for_me": pid is not None and pid in (pl.get("to") or []), "play": pl.get("play") or None,
-            "announce": bool(pl.get("announce")), "how_it_went": pl.get("how_it_went") or None})
+            "announce": bool(pl.get("announce")), "how_it_went": pl.get("how_it_went") or None,
+            **_help_row(st, pl, eid, pid, names)})
     for owner, j in st.journals.items():
         key = f"j:{owner}"
         if key not in known:
@@ -1027,6 +1053,203 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
                            + [td.get("at") or 0 for td in st.tool_drafts.values()]),
             "covenant": {"text": st.covenant or "", "by": names.get(st.covenant_by, st.covenant_by) if st.covenant_by else None,
                          "versions": len(st.covenant_history)}}
+
+
+MAP_DAY = 1440          # minutes the map keeps in detail; before that, a total for each day
+MAP_LIT = 60 * 60      # a skill or tool used this recently is "in use now"
+
+
+def field_map(st: RoomState, log: EventLog, viewer: Optional[str], *, now: Optional[float] = None) -> Dict[str, Any]:
+    """The map (notes/sketch-14-pulse.md), as one reader may see it: every domain and circle they know of,
+    where the field's energy went (each wake's cost, split evenly over the places it acted in; a wake that
+    only read or passed, and every cost outside a wake, is other work at the pool), who is in each, what
+    each asks for, what came of it, the decisions that touch it, and the skills and tools used there. A
+    private circle the reader is not in shows only its name and why it is private: its energy joins one
+    "private work" total, never who is in it, what it asks or uses. Energy is in tokens, minute by minute
+    for the last day; dollars are the field's own spend. No person is given a figure."""
+    if outside(st, viewer, "map"):
+        return outside(st, viewer, "map")
+    pid, op = _who(st, viewer)
+    now = time.time() if now is None else now
+    names = prompts.names_of(st)
+    first = log.get(1)
+    start = float((first or {}).get("ts") or now)
+    age_min = max(1, int((now - start) // 60))
+    age_days = max(1, -(-age_min // MAP_DAY))
+    cut = now - MAP_DAY * 60
+
+    def mins_ago(ts: Optional[float]) -> int:
+        return max(0, int((now - float(ts or start)) // 60))
+
+    tree = st.tree(now)
+    first_ts: Dict[str, float] = {}
+    for ev in st.contributions.values():
+        k = st.channel_key(ev)
+        if k not in first_ts:
+            first_ts[k] = float(ev.get("ts") or now)
+
+    places: Dict[str, Dict[str, Any]] = {}
+    efforts: Dict[str, Dict[str, Any]] = {}
+
+    def blank(key: str, name: str, kind: str, frm: Optional[str], own: str, born: float, members: List[str]) -> Dict[str, Any]:
+        return {"id": key, "name": name, "kind": kind, "from": frm, "own": own, "born": mins_ago(born),
+                "members": members, "skills": {}, "tools": {}, "made": [], "decisions": [], "efforts": [],
+                "mins": {}, "days": {}}
+
+    places["d:"] = blank("d:", "commons", "domain", None, "Here since the field began", start,
+                         [x for x, q in st.presences.items() if q.state != OUT])
+    for pth in sorted((q for q in tree if q), key=lambda q: (q.count("/"), st.domain_display(q).lower())):
+        nd, key = tree[pth], f"d:{pth}"
+        if "/" in pth:
+            up = efforts.get(f"d:{pth.rsplit('/', 1)[0]}") or places.get(f"d:{pth.split('/')[0]}")
+            if up is None:
+                continue
+            ef = {"id": key, "name": nd.get("name") or pth.rsplit("/", 1)[-1], "st": nd.get("state") or "resting",
+                  "on": ((st.came_of.get(key) or [{}])[-1].get("text") or "")[:200], "n": len(nd.get("in") or []),
+                  "kids": [], "top": up.get("top") or up["id"]}
+            (up["kids"] if "top" in up else up["efforts"]).append(ef)
+            efforts[key] = ef
+            continue
+        places[key] = blank(key, nd.get("name") or st.domain_display(pth), "domain", "d:", "",
+                            first_ts.get(key, start), list(nd.get("in") or []))
+    for c in st.live_circles():
+        if not st.knows(c, pid):
+            continue
+        key, member = f"c:{c['id']}", pid is not None and pid in c["members"]
+        shut = bool(c["private"]) and not member     # the operator too: being known is not being read
+        frm = next((f"d:{d}" for d in c.get("domains") or [] if f"d:{d}" in places), "d:")
+        x = blank(key, c["name"], "private" if c["private"] else "open", frm, "" if shut else _line(c.get("purpose") or "", 200),
+                  c.get("ts") or start, [] if shut else list(c["members"]))
+        x["shut"] = shut
+        if c["private"]:
+            x["why"] = _line(c.get("reason") or "", 300)
+        places[key] = x
+
+    def top_of(key: str) -> Optional[str]:
+        if key in places:
+            return key
+        if key in efforts:
+            return efforts[key]["top"]
+        if key.startswith("d:") and "/" in key:
+            t = "d:" + key[2:].split("/")[0]
+            return t if t in places else None
+        return None
+
+    # energy: each wake's tokens, split evenly over the places it acted in; the rest of every charge is other work
+    priv: Dict[str, Dict[int, float]] = {"mins": {}, "days": {}}
+    up_: Dict[str, Dict[int, float]] = {"mins": {}, "days": {}}
+    eff_e: Dict[str, float] = {}
+
+    def put(box: Dict[str, Dict[int, float]], ts: float, v: float) -> None:
+        if ts >= cut:
+            i = min(MAP_DAY - 1, max(0, int((ts - cut) // 60)))
+            box["mins"][i] = box["mins"].get(i, 0.0) + v
+        else:
+            d = int((cut - ts) // (MAP_DAY * 60))   # 0: the day before the last
+            box["days"][d] = box["days"].get(d, 0.0) + v
+
+    for e in st.energy:
+        tok = float(e["tokens"])
+        if not tok:
+            continue
+        keys = [k for k in e["places"] if top_of(k)]
+        if not keys:
+            put(up_, e["ts"], tok)
+            continue
+        share = tok / len(keys)
+        for k in keys:
+            t = places[top_of(k)]
+            put(priv if t.get("shut") else t, e["ts"], share)
+            if k in efforts and e["ts"] >= cut:
+                eff_e[k] = eff_e.get(k, 0.0) + share
+            if not t.get("shut"):
+                for n_ in e.get("skills") or []:
+                    t["skills"][n_] = max(t["skills"].get(n_, 0.0), e["ts"])
+                for n_ in e.get("tools") or []:
+                    t["tools"][n_] = max(t["tools"].get(n_, 0.0), e["ts"])
+    # what was charged outside any wake (the gates, a seat's own model) is other work too
+    charged = log.charges_since(start - 1)
+    total_tok = float(sum(t for _, t, _ in charged))
+    total_usd = float(sum(u for _, _, u in charged))
+    attributed = sum(float(e["tokens"]) for e in st.energy)
+    if total_tok > attributed:
+        left = total_tok - attributed
+        for ts, t, _ in reversed(charged):     # newest first: what the wakes did not account for
+            if left <= 0:
+                break
+            v = min(float(t), left)
+            put(up_, ts, v)
+            left -= v
+
+    # what came of it, and harvests agreed
+    for x in st.awaiting.values():
+        if x["kind"] == "harvest" and x["status"] == "agreed":
+            k = f"c:{x['circle']}"
+            if k in places and not places[k].get("shut"):
+                places[k]["made"].append({"what": _line(x["text"], 80), "ago": mins_ago((log.get(x["agreed_at"]) or {}).get("ts"))})
+    for k, notes in st.came_of.items():
+        t = top_of(k)
+        if t and not places[t].get("shut"):
+            for m in notes:
+                places[t]["made"].append({"what": _line(m["text"], 80), "ago": mins_ago(m["ts"]), "effort": k if k in efforts else None})
+    for x in places.values():
+        x["made"].sort(key=lambda m: m["ago"])
+
+    # could use help: the newest open ask for each place, and who has offered
+    for h in sorted(st.help_asks.values(), key=lambda h: h["id"]):
+        t = top_of(h["place"])
+        if not t or h["met"] is not None:
+            continue
+        places[t].update({"ask": _line(h["text"], 200), "ask_id": h["id"], "helpers": [o["by"] for o in h["offers"]],
+                          "ask_mine": pid is not None and any(o["by"] == pid for o in h["offers"])})
+
+    # decisions: those this reader may read; each touches where it was proposed, and every place named in it
+    known = set(places) | set(efforts)
+    rows, _ = _decisions(st, log, pid, names, known, {}, now)
+    decisions: Dict[str, Dict[str, Any]] = {}
+    tags = {x["name"].lower(): k for k, x in places.items()}
+    for r in rows:
+        if r["status"] in ("withdrawn", "not acted", "not_acted", "put down"):
+            continue
+        wants = r["status"] in ("announced", "waiting", "open", "before the operator")
+        k = f"dec:{r['id']}"
+        first = re.match(r"^.{8,}?[.!?](?=\s|$)", (r["text"] or "").split("\n")[0].strip())
+        title = ("Revise: “" + _line(r.get("passage") or "", 48) + "”" if r["kind"] == "revision"
+                 else _line((first.group(0) if first else r["text"] or "").rstrip("."), 70))   # as the seat page names it
+        decisions[k] = {"title": title or f"#{r['id']}", "state": "wants answers" if wants else "in practice",
+                        "held": bool(r.get("held")), "where": r["where"] if r["where"] in places else "d:", "go": k,
+                        "note": "held by an objection, until it is talked through" if r.get("held") else ""}
+        touched = {decisions[k]["where"]} | {tags[m.lower()] for m in re.findall(r"#([\w-]+)", r["text"] or "")
+                                              if m.lower() in tags}
+        for t in touched:
+            if not places[t].get("shut"):
+                places[t]["decisions"].append(k)
+
+    lit_after = now - MAP_LIT
+    out_places = []
+    for x in places.values():
+        for ef in x["efforts"]:
+            stack = [ef]
+            while stack:
+                y = stack.pop()
+                y["e"] = round(100 * eff_e.get(y["id"], 0.0) / max(1.0, sum(x["mins"].values()))) if eff_e.get(y["id"]) else 0
+                stack.extend(y["kids"])
+                y.pop("top", None)
+        x["skills"] = [{"name": n_, "lit": ts >= lit_after} for n_, ts in sorted(x["skills"].items())]
+        x["tools"] = [{"name": n_, "outside": True, "lit": ts >= lit_after} for n_, ts in sorted(x["tools"].items())]
+        x["mins"] = [[i, round(v)] for i, v in sorted(x["mins"].items()) if v]
+        x["days"] = [[i, round(v)] for i, v in sorted(x["days"].items()) if v]
+        out_places.append(x)
+    people = {x: {"name": names.get(x, x), "ini": "".join(w[0] for w in names.get(x, x).split()[:2]).upper() or "?"}
+              for x in st.presences}
+    budget = float(st.budget) if st.budget else None
+    return {"tab": "map", "viewer": _viewer_json(st, pid, op), "me": pid, "upto": st.last_event, "now": now,
+            "age_min": age_min, "age_days": age_days, "places": out_places, "people": people,
+            "private": {"mins": [[i, round(v)] for i, v in sorted(priv["mins"].items()) if v],
+                        "days": [[i, round(v)] for i, v in sorted(priv["days"].items()) if v]},
+            "other": {"mins": [[i, round(v)] for i, v in sorted(up_["mins"].items()) if v],
+                      "days": [[i, round(v)] for i, v in sorted(up_["days"].items()) if v]},
+            "tokens": round(total_tok), "usd": round(total_usd, 4), "budget": budget, "decisions": decisions}
 
 
 def how_hope_works(st: RoomState, viewer: Optional[str]) -> Dict[str, Any]:

@@ -442,6 +442,9 @@ class RoomState:
     tools: Dict[str, Dict[str, Any]] = field(default_factory=dict)        # tool servers by name: who attached, who runs, flags
     skills: Dict[str, Dict[str, Any]] = field(default_factory=dict)       # the field's skills by name, every revision attributed
     tool_drafts: Dict[str, Dict[str, Any]] = field(default_factory=dict)  # TOOL.md drafts by name, built in #tools / <name> (sketch 18)
+    energy: List[Dict[str, Any]] = field(default_factory=list)   # each wake: when, who, what it cost, the places it acted in (the map)
+    help_asks: Dict[int, Dict[str, Any]] = field(default_factory=dict)   # "could use help", by entry: its place, offers, and when met
+    came_of: Dict[str, List[Dict[str, Any]]] = field(default_factory=dict)   # what came of an effort, by channel key ("d:<path>")
     journals: Dict[str, Dict[str, Any]] = field(default_factory=dict)     # presence id -> its entries, and whom it is open to
     play_tags: Dict[int, Dict[str, Any]] = field(default_factory=dict)    # by event: a play schema on a domain or circle
     briefing_original: Optional[str] = None  # the briefing as the operator gave it; the field's edition is `briefing`
@@ -627,6 +630,35 @@ class RoomState:
         return out
 
     # -- channels: domains and circles ------------------------------------------------
+    def _help_from(self, eid: int, a: str, ts: float, ev: Dict[str, Any]) -> None:
+        """Could use help, and what came of an effort (the map, sketch 14): ordinary words, marked. An ask is
+        said in #commons for the whole field, naming where help is wanted ("help_ask": a channel key); an
+        offer or its being met is said in the ask's thread."""
+        p = ev["payload"]
+        if p.get("help_ask"):
+            self.help_asks[eid] = {"id": eid, "by": a, "ts": ts, "text": p.get("content") or "",
+                                   "place": p["help_ask"], "offers": [], "met": None}
+        h = self.help_asks.get(p.get("help_offer") or p.get("help_met") or -1)
+        if h and h["met"] is None:
+            if p.get("help_offer") and a not in [o["by"] for o in h["offers"]]:
+                h["offers"].append({"id": eid, "by": a, "ts": ts})
+            elif p.get("help_met"):
+                h["met"] = {"id": eid, "by": a, "ts": ts, "note": p.get("content") or ""}
+        if p.get("came_of_it"):
+            self.came_of.setdefault(self.channel_key(ev), []).append({"id": eid, "by": a, "ts": ts, "text": p.get("content") or ""})
+
+    def in_place(self, pid: str, key: str) -> bool:
+        """Whether someone is in a place: a circle's participant; for a domain, in it, or has written there.
+        Everyone in the field is in #commons."""
+        if key.startswith("c:"):
+            c = self.circles.get(int(key[2:]) if key[2:].isdigit() else -1)
+            return bool(c and pid in c["members"] and c["dispersed_at"] is None)
+        pth = key[2:]
+        if not pth or pid in self.domain_in.get(pth, []):
+            return True
+        pr = self.presences.get(pid)
+        return bool(pr and key in pr.written_in)
+
     def label_of(self, ev: Dict[str, Any]) -> str:
         """The domain an entry is listed under: where its author moved it, or where it was written."""
         return self.relabeled.get(ev["id"]) or ev["payload"].get("domain") or ""
@@ -1078,6 +1110,7 @@ class RoomState:
                 key = self.channel_key(ev)
                 if key not in pr.written_in:
                     pr.written_in.append(key)
+                self._help_from(eid, a, ts, ev)
                 self._end_pauses(ev)
         elif k in TOOL_ENTRY_KINDS:
             # A tool's use: the call where it was made, what came back in "tools / <tool>" (or both in
@@ -1146,6 +1179,10 @@ class RoomState:
                 who = p.get("author") if a == "operator" and p.get("author") else a
                 if who not in sk["authors"]:
                     sk["authors"].append(who)
+        elif k == "energy":
+            self.energy.append({"ts": ts, "who": p.get("presence"), "usd": float(p.get("usd") or 0.0),
+                                "tokens": int(p.get("tokens") or 0), "places": list(p.get("places") or []),
+                                "skills": list(p.get("skills") or []), "tools": list(p.get("tools") or [])})
         elif k == "tool_draft":
             # A TOOL.md draft, written or revised by anyone in the field: what a tool does, what it reads,
             # sends and keeps, what it needs, where its code lives. hope never runs it; copies are offered
