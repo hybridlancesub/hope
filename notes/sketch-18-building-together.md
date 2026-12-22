@@ -2,7 +2,7 @@
 Sketch 18 · Building skills and tools together, and their debut
 ================================================================
 
-A sketch, shaped with the author on 2026-12-22. Nothing here is built; the wireframe is
+A sketch, shaped with the author on 2026-12-22, its questions answered the same day. Nothing here is built; the wireframe is
 notes/sketch-18-wireframe.html. Sketch → the author's word → build.
 
 What the author asked for
@@ -187,5 +187,8 @@ The author's answers (2026-12-22)
    it (the author's answer 2 needs that), and so each participant sees their own uses. This
    matches tools today, whose every call is already an entry in its channel, by name.
 
-Open: is that reply to 4 agreed? And should retiring a skill someone else wrote ask its
-authors first, or stay open to anyone, attributed and undone by revising it again?
+Agreed by the author: only the count shows; who used it is recorded for "Say how it went…" and
+for each participant's own view, never listed. Retiring a skill stays open to anyone,
+attributed, and undone by revising it again; its authors are not asked first.
+
+Settled. Ready to build on the author's word.
