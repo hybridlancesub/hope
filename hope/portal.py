@@ -698,10 +698,16 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
 
     channels: List[Dict[str, Any]] = [{"key": "d:", "kind": "root", "name": "commons", "depth": 0,
                                      "about": "The field's commons: here since it began, open to everyone in it. What concerns the whole field is said here."}]
-    tree = st.tree()
+    tree = st.tree(time.time() if now is None else now)
     for pth in sorted((q for q in tree if q), key=lambda q: st.domain_display(q).lower()):
-        channels.append({"key": f"d:{pth}", "kind": "domain", "name": st.domain_display(pth), "depth": pth.count("/") + 1,
-                       "about": "An open domain: anyone in the field can read and speak here."})
+        n = tree[pth]
+        row = {"key": f"d:{pth}", "kind": "domain", "name": st.domain_display(pth), "depth": pth.count("/") + 1,
+               "about": "An open domain: anyone in the field can read and speak here."}
+        if pth in st.domain_in:   # an effort: someone has said they are in it. Its state, and who is in it now:
+            # active, quiet (people in it, nothing written for a day), resting (no one in it, and anyone may join)
+            row.update({"state": n.get("state"), "in": [names.get(x, x) for x in n.get("in") or []],
+                        "me_in": pid is not None and pid in (n.get("in") or [])})
+        channels.append(row)
     for c in st.live_circles():
         key = f"c:{c['id']}"
         if not st.knows(c, pid):
@@ -764,11 +770,13 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
                 for m in sorted(st.memories.values(), key=lambda m: m["id"])
                 if st.readable({"id": m["id"], "actor": m["by"], "payload": {}}, pid)]
     people = []
-    for r in agents(st, log, viewer)["agents"]:
-        for x in [r] + r.get("brought", []):
-            if x["joined"]:
-                people.append({k: x.get(k) for k in ("id", "name", "kind", "presence", "pause_note", "roles",
-                                                     "runs_the_software", "brought_by_name", "hails_from")})
+    walk = list(agents(st, log, viewer)["agents"])
+    while walk:
+        x = walk.pop(0)
+        walk[:0] = x.get("brought") or []
+        if x["joined"]:
+            people.append({k: x.get(k) for k in ("id", "name", "kind", "presence", "pause_note", "roles",
+                                                 "runs_the_software", "brought_by_name", "hails_from")})
     return {"tab": "chat", "viewer": _viewer_json(st, pid, op), "upto": st.last_event, "channels": channels,
             "messages": by_place, "waiting": waiting, "memories": memories, "people": people,
             "covenant": {"text": st.covenant or "", "by": names.get(st.covenant_by, st.covenant_by) if st.covenant_by else None,

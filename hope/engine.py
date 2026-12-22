@@ -1610,9 +1610,9 @@ class Room:
             # saying you are in a domain, or no longer: shown in it and in the domains above it.
             # Joining follows it, stepping away unfollows it; following alone stays quiet.
             d = _label(act.get("domain"), DOMAIN_LIMIT)
-            if d.lower().lstrip("#").strip() in ("", "the field", "field", "root", "/", "commons", "the commons"):
+            pth = labels.path(d.lstrip("#"))
+            if not pth or d.lower().lstrip("#").strip() in ("the field", "field", "root"):
                 return "everyone is in the commons: it cannot be joined or stepped away from. Name a domain."
-            pth = labels.path(d)
             inside = pid in st.in_domain(pth)
             if a == "join_domain" and inside:
                 return f"you are already in {st.domain_display(pth) or d!r}"
