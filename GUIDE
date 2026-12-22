@@ -1326,6 +1326,17 @@ key; help_offer / help_met: the ask's entry; came_of_it), read into RoomState.he
 RoomState.in_place says who is in a place. hope/static/map.html, served at /seat/<token>/map, draws
 it inside the seat page's Map page and asks for map.json only while it is shown.
 
+The Operator section (sketch 13, phase 6). The operator's link (/?k=<key>) sets the key as an HttpOnly
+cookie and, when the operator holds a seat link (Console.operator_seat_path), sends them to their own
+seat page; /?portal=1 still opens the older window while it retires. portal's viewer says runs_field for
+the participant named by name_operator, and the seat page then shows one more sidebar section, coral,
+reading Console.operator_view (/op/operator.json, the key required): where the field is in its life,
+admission_json for the Doorway, what waits on the operator and what they answered, spend_json, and how
+many entries the record holds. Every act goes through the /op/* doors the console already had (phase,
+answer, bridge, offer, resume, reopen, budget, note, stop, seat, reseat, reinvite) and /op/witness.json
+for the check; Ask the field… is the operator's own reply, from their seat, in the item's thread. An
+offer is listed in #commons with its answer (portal.chat), so anyone may say how they'd help.
+
 Building a tool (sketch 18). tool_draft writes or revises a TOOL.md draft (model.tool_drafts), named
 in tools / <name> from its first version. offer_tool with "for" offers a copy: the software names it
 after the draft (<name>, then <name>-2, ...) and records the draft on the tool. RoomState.tool_gaps

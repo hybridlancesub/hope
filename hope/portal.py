@@ -222,7 +222,8 @@ def inbox(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional
 
 def _viewer_json(st: RoomState, pid: Optional[str], op: bool) -> Dict[str, Any]:
     p = st.presences.get(pid) if pid else None
-    return {"id": pid, "name": p.name if p else None, "state": p.state if p else None, "operator": op}
+    return {"id": pid, "name": p.name if p else None, "state": p.state if p else None, "operator": op,
+            "runs_field": pid is not None and pid == st.operator_presence}
 
 
 def _field_items(st: RoomState, log: EventLog, p, names: Dict[str, str], add) -> None:
@@ -1024,6 +1025,12 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
                 by_place.setdefault("d:", []).append({"id": h["id"], "by": h["by"], "name": names.get(h["by"], h["by"]),
                                                       "ts": (log.get(h["id"]) or {}).get("ts"), "text": h.get("note") or "",
                                                       "reply_to": None, "to": [], "ask": False, "for_me": False, "docrev": kind})
+        # an offer of resources to the field is said there too, with the operator's answer once given: anyone may say how they'd help
+        for o in st.offers.values():
+            by_place.setdefault("d:", []).append({"id": o["id"], "by": o["by"], "name": names.get(o["by"], o["by"]),
+                                                  "ts": (log.get(o["id"]) or {}).get("ts"), "text": o["text"], "reply_to": None,
+                                                  "to": [], "ask": False, "for_me": False,
+                                                  "offer": {"status": o["status"], "note": o.get("note") or ""}})
     for key, rows in by_place.items():
         rows.sort(key=lambda r: r["id"])
         by_place[key] = rows[-keep:]
