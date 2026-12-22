@@ -678,6 +678,54 @@ def _runway_words(runway: Dict[str, Any]) -> str:
 
 # --------------------------------------------------------------------------- activity
 CHAT_KEEP = 400      # the newest entries of each channel a page is given; older ones stay reachable by #id (read)
+TELLINGS_KEEP = 60   # the newest tellings a page is given, of those its reader may read
+
+
+def _teller(st: RoomState, names: Dict[str, str], by: str) -> str:
+    return names.get(by, by) if by in st.presences else "the narrator"
+
+
+def _shelf(st: RoomState, log: EventLog, pid: Optional[str], names: Dict[str, str], known: set,
+           by_place: Dict[str, List[Dict[str, Any]]]) -> Dict[str, Any]:
+    """The story so far, and the field's skills and tools, as the seat page lists them (their files come with the
+    docs view). A reader is given the tellings of what they may read: a private circle's own stay in the circle.
+    Each telling is also said in the conversation where its stretch ends: the field's in #commons, a circle's in it."""
+    tellings = []
+    for t in st.tellings:
+        if not st.readable({"id": t["id"], "actor": t["by"], "payload": {}}, pid):
+            continue
+        ts = (log.get(t["id"]) or {}).get("ts")
+        row = {"id": t["id"], "by": t["by"], "name": _teller(st, names, t["by"]), "member": t["by"] in st.presences,
+               "since": t.get("since"), "upto": t.get("upto"), "story": t.get("story") or "", "circle": t.get("circle"),
+               "model": t.get("model") if t["by"] not in st.presences else None, "ts": ts}
+        tellings.append(row)
+        key = f"c:{t['circle']}" if t.get("circle") is not None else "d:"
+        if key in known:
+            by_place.setdefault(key, []).append({"id": t["id"], "by": t["by"], "name": row["name"], "ts": ts, "text": "",
+                                                 "reply_to": None, "to": [], "ask": False, "for_me": False, "telling": t["id"]})
+    skills = []
+    for sk in sorted(st.skills.values(), key=lambda s: s["name"]):
+        if not sk.get("text"):
+            continue                          # retired: its versions stay in the transcript
+        skills.append({"name": sk["name"], "description": sk.get("description") or "", "by": sk.get("by"),
+                       "by_name": names.get(sk.get("by"), "the operator"), "authors": [names.get(a, a) for a in sk.get("authors") or []],
+                       "versions": len(sk.get("revisions") or []), "ts": sk.get("ts")})
+    used: Dict[str, set] = {}
+    for eid, ev in st.contributions.items():
+        if ev["kind"] == "tool_call" and st.readable(ev, pid):
+            k = st.channel_key(ev)
+            if k in known:
+                used.setdefault(str(ev["payload"].get("tool") or "").split(".", 1)[0], set()).add(k)
+    tools = []
+    for s in sorted(st.live_tools(), key=lambda s: s["server"]):
+        flags = [{"id": f["id"], "by": f["by"], "name": names.get(f["by"], f["by"]), "tool": f["tool"], "reason": f["reason"]}
+                 for f in s["flags"].values()]
+        tools.append({"server": s["server"], "by": s["by"], "by_name": names.get(s["by"], "the operator") if s["by"] in st.presences else "the operator",
+                      "mine": s["by"] == pid, "kind": s.get("kind") or "reading", "runner": s.get("runner") or "",
+                      "sends_to": s.get("sends_to") or "", "price": s.get("price") or 0.0, "description": s.get("description") or "",
+                      "tools": [str(t.get("tool") or "").split(".", 1)[-1] for t in s.get("tools") or []],
+                      "flags": flags, "uses": s.get("uses") or 0, "domains": sorted(used.get(s["server"], ())), "ts": s.get("ts")})
+    return {"tellings": tellings[-TELLINGS_KEEP:], "skills": skills, "tools": tools}
 
 
 def _decisions(st: RoomState, log: EventLog, pid: Optional[str], names: Dict[str, str], known: set,
@@ -824,6 +872,7 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
                                                  "ts": (ev or {}).get("ts"), "text": j["text"].get(eid, ""),
                                                  "reply_to": None, "to": [], "ask": False, "for_me": False})
     decisions, instruments = _decisions(st, log, pid, names, known, by_place, time.time() if now is None else now)
+    shelf = _shelf(st, log, pid, names, known, by_place)
     # a new version of the covenant page or the invitation is said in #commons, by whoever wrote it
     if "d:" in known:
         for kind, hist in (("covenant", st.covenant_history), ("invitation", st.invitation_history)):
@@ -855,9 +904,10 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
                                                  "runs_the_software", "brought_by_name", "hails_from")})
     return {"tab": "chat", "viewer": _viewer_json(st, pid, op), "upto": st.last_event, "channels": channels,
             "messages": by_place, "waiting": waiting, "memories": memories, "people": people,
-            "decisions": decisions, "instruments": instruments,
+            "decisions": decisions, "instruments": instruments, **shelf,
             "docs_at": max([st.briefing_event or 0, st.invitation_event or 0, st.covenant_at or 0]
-                           + [h.get("adopted_at") or 0 for h in st.briefing_history]),
+                           + [h.get("adopted_at") or 0 for h in st.briefing_history]
+                           + [sk.get("at") or 0 for sk in st.skills.values()] + [t.get("at") or 0 for t in st.tools.values()]),
             "covenant": {"text": st.covenant or "", "by": names.get(st.covenant_by, st.covenant_by) if st.covenant_by else None,
                          "versions": len(st.covenant_history)}}
 
@@ -880,6 +930,20 @@ def docs(st: RoomState, log: EventLog, viewer: Optional[str]) -> Dict[str, Any]:
         ev = log.get(c["id"]) or {}
         versions.append({"id": c["id"], "by": c["by"], "name": names.get(c["by"], c["by"]), "note": c.get("note") or "",
                          "ts": ev.get("ts"), "text": (ev.get("payload") or {}).get("text") or ""})
+    # each skill's SKILL.md and each tool's TOOL.md, every version, each by whoever wrote or attached it
+    skills: Dict[str, List[Dict[str, Any]]] = {}
+    tools: Dict[str, List[Dict[str, Any]]] = {}
+    live = {s["server"] for s in st.live_tools()}
+    for ev in log.iter():
+        pl = ev.get("payload") or {}
+        if ev["kind"] == "skill" and pl.get("name") in st.skills and st.skills[pl["name"]].get("text"):
+            skills.setdefault(pl["name"], []).append({"id": ev["id"], "by": ev["actor"] if ev["actor"] in st.presences else None,
+                "name": names.get(ev["actor"], "the operator"), "note": pl.get("note") or "", "ts": ev.get("ts"),
+                "text": _skill_md(pl)})
+        elif ev["kind"] == "tool_attach" and pl.get("server") in live:
+            tools.setdefault(pl["server"], []).append({"id": ev["id"], "by": ev["actor"] if ev["actor"] in st.presences else None,
+                "name": names.get(ev["actor"], "the operator") if ev["actor"] in st.presences else "the operator", "note": "",
+                "ts": ev.get("ts"), "text": _tool_md(pl)})
     # the invitation, every version, and who said yes to each (arrivals are the field's to know already)
     inv = []
     for h in st.invitation_history:
@@ -893,7 +957,27 @@ def docs(st: RoomState, log: EventLog, viewer: Optional[str]) -> Dict[str, Any]:
                       "changes": changes, "pinned": list(st.firm)},
             "invitation": {"text": st.invitation or "", "at": st.invitation_event, "ts": ts(st.invitation_event),
                            "versions": inv},
-            "covenant": {"text": st.covenant or "", "versions": versions}}
+            "covenant": {"text": st.covenant or "", "versions": versions},
+            "skills": {k: {"versions": v, "text": v[-1]["text"]} for k, v in skills.items()},
+            "tools": {k: {"versions": v, "text": v[-1]["text"]} for k, v in tools.items()}}
+
+
+def _skill_md(pl: Dict[str, Any]) -> str:
+    """A skill as its SKILL.md: the open format's front matter, then its instructions."""
+    desc = " ".join(str(pl.get("description") or "").split())
+    return f"---\nname: {pl.get('name')}\ndescription: {desc}\n---\n\n{(pl.get('text') or '').strip()}"
+
+
+def _tool_md(pl: Dict[str, Any]) -> str:
+    """A tool server as a TOOL.md: what it is, who runs it, where what you send goes, and each of its tools."""
+    fm = [("name", pl.get("server")), ("kind", pl.get("kind") or "reading"), ("runs on", pl.get("runner")),
+          ("sends to", pl.get("sends_to")), ("price per call", f"${float(pl.get('price') or 0):.4f}" if pl.get("price") else "free"),
+          ("address", pl.get("url"))]
+    head = "\n".join(f"{k}: {' '.join(str(v).split())}" for k, v in fm if v)
+    body = (pl.get("description") or "").strip()
+    each = "\n".join(f"- {str(t.get('tool') or '').split('.', 1)[-1]}: {' '.join(str(t.get('description') or '').split())}"
+                     for t in pl.get("tools") or [])
+    return f"---\n{head}\n---\n\n{body}" + (f"\n\n## Its tools\n\n{each}" if each else "")
 
 
 def activity(log: EventLog, st: RoomState, viewer: Optional[str], days: int = 365,

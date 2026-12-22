@@ -817,7 +817,15 @@ phases, one pull request each, each checked in a browser against a practice fiel
      The invitation is held like the covenant page (the author's word, 2026-12-22): anyone in the field
      revises the whole of it, every version is kept with who wrote it, and each yes keeps the version it
      read; the page shows who said yes to which. A new version of either text is said in #commons.
-  4. The story so far, skills
-     and tools. 5. The map, drawn per reader. 6. The operator's section, and retiring the older
+  4. The story so far, skills and tools (built): 📖 The story so far, under Activity, holds every telling the
+     reader may read, newest first, each saying who told it and which entries it covers; each also sits in the
+     conversation where its stretch ends (the field's in #commons, a circle's in it), and anyone may tell one
+     from the page. 🧩 Skills and 🛠️ Tools, under The field's own, show as a grid of cards or a list (the choice
+     is kept), with filters for what the items carry (⚑ flagged, and the domains a tool was used in). A card or
+     row opens its SKILL.md or TOOL.md below, in the same frame as the field's texts, with every version.
+     Write or revise a skill; flag a tool with a reason, withdraw your own flag, and remove a tool you attached.
+     Not yet: offering a tool from the page (it starts a connection to a server), skill use and tensions
+     (the engine records neither), and what circles keep (sketch 15).
+  5. The map, drawn per reader. 6. The operator's section, and retiring the older
      pages. 7. Later, each its own decision: muting and watching, status, secrets and git, the
      Working tab's steps, stable domain ids.
