@@ -4558,6 +4558,45 @@ class ToolTest(unittest.TestCase):
         self.assertIn("sends to: a program on the operator's machine", d["tools"]["fake"]["text"])
         self.assertEqual(chat["docs_at"], max(chat["docs_at"], st.skills["reading-slowly"]["at"]), "a revised skill is fetched again")
 
+    def test_a_tool_is_built_from_a_draft_and_run_as_copies_each_gap_shown_with_its_debut(self):
+        """Sketch 18b: a TOOL.md draft written together in #tools / <name>; copies offered by whoever runs them,
+        under the draft's name; where a copy declares what the draft does not say, everyone is told; its first
+        use opens its debut."""
+        a, b = FakeHttpMcp("legacy"), FakeHttpMcp("legacy")
+        self.closers += [a.close, b.close]
+        room = self.field()
+        draft = ("what it does: finds things\nkind: reading\nreads: a query\nsends to: Mock 1's search service\n"
+                 "keeps: nothing\nneeds: nothing\ncode: https://example.org/finder")
+        self.act(room, "mock-0", action="tool_draft", name="finder", description="Find things.", text=draft)
+        st = room.state()
+        self.assertIn("tool/finder", st.tree(), "a tool's own domain is there from its first draft")
+        self.assertIn("being built in #tools / finder", "\n".join(prompts.tools_block(st, st.presences["mock-2"], prompts.names_of(st))))
+        self.act(room, "mock-1", action="offer_tool", url=a.url, kind="reading", runner="Mock 1's machine",
+                 sends_to="Mock 1's search service", **{"for": "finder"})
+        self.act(room, "mock-2", action="offer_tool", url=b.url, kind="acting", runner="Mock 2's machine",
+                 sends_to="an archive Mock 2 keeps", **{"for": "finder"})
+        st = room.state()
+        self.assertEqual(sorted(s["server"] for s in st.copies_of("finder")), ["finder", "finder-2"], "copies share the draft's name")
+        self.assertEqual(st.tool_gaps(st.tools["finder"]), [], "a copy that keeps to its draft has no gap")
+        gaps = st.tool_gaps(st.tools["finder-2"])
+        self.assertEqual(len(gaps), 2, gaps)
+        self.assertIn("it is acting; the draft says reading", gaps)
+        view = "\n".join(prompts.tools_block(st, st.presences["mock-0"], prompts.names_of(st)))
+        self.assertIn("GAP: it sends to an archive Mock 2 keeps", view, "a gap is never silent, to models either")
+        self.assertIn("a copy of finder, built in #tools / finder (2 copies running)", view)
+        self.assertIsNone(st.tool_drafts["finder"]["debut"])
+        self.act(room, "mock-0", action="use_tool", tool="finder.search", arguments="consent")
+        st = room.state()
+        td = st.tool_drafts["finder"]
+        self.assertEqual((td["uses"], td["users"], td["debut"]["settled"]), (1, ["mock-0"], None), "its first use opens its debut")
+        self.act(room, "mock-2", action="how_it_went", tool="finder", text="fine")
+        self.assertIn("only someone who used finder", self.rejected(room))
+        self.act(room, "mock-0", action="how_it_went", tool="finder", text="It found the section.")
+        said = self.events(room, "contribute")[-1]["payload"]
+        self.assertEqual(said["domain"], "tools / finder")
+        self.act(room, "mock-0", action="settled", tool="finder", note="it finds")
+        self.assertEqual(room.state().tool_drafts["finder"]["debut"]["settled"]["note"], "it finds")
+
     def test_the_field_reads_how_hope_works_from_the_copy_it_runs_by_section_and_never_writes_it(self):
         """DESIGN, GUIDE and README, for everyone with a seat and for models on request, read only."""
         from hope import howitworks, portal

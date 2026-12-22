@@ -77,7 +77,7 @@ PARTICIPANT_ACTIONS = {"contribute", "remember", "let_go", "covenant", "revise_i
                        "knock", "answer", "ask_circle", "reply_circle", "privacy", "harvest", "quiet_for",
                        # tools and skills (notes/sketch-4-tools.md)
                        "use_tool", "read", "offer_tool", "flag_tool", "unflag_tool", "remove_tool", "skill",
-                       "settled", "debut", "how_it_went",   # a skill's debut (notes/sketch-18-building-together.md)
+                       "settled", "debut", "how_it_went", "tool_draft",   # building skills and tools (notes/sketch-18-building-together.md)
                        # step 4 (notes/sketch-5-small-pieces.md)
                        "journal", "role", "tell", "tag", "untag", "revise_briefing", "withdraw_declaration",
                        "withdraw_revision", "steward", "host", "travel",
@@ -1882,7 +1882,8 @@ class Room:
                 text, is_err = f"the tool failed: {e}", True
             if price:
                 self._charge_raw(pid, f"tool:{s['server']}", 0, 0, price)
-            there = chan if private else {"domain": f"tools / {name}"}
+            # a tool's answer is filed under it; a tool built in the field keeps its answers inside its own effort
+            there = chan if private else {"domain": f"tools / {s['draft']} / {name}" if s.get("draft") in st.tool_drafts else f"tools / {name}"}
             res = self.emit(pid, "tool_result", {**there, "call": call["id"], "tool": name, "text": text,
                                                  "error": bool(is_err), "chars": len(text), "cost": price,
                                                  "runner": s["runner"], "sends_to": s["sends_to"], "arguments": args,
@@ -1902,7 +1903,19 @@ class Room:
             if re.search(r"(?i)(key|token|secret|password|auth)", u.query or ""):
                 return "that address seems to carry a key, which everyone would see; offer an address without one"
             kind = _clean(act.get("kind"), 20).lower() or "reading"
-            spec = {"name": _label(act.get("name"), 40) or (u.hostname or "").split(".")[0], "url": url, "kind": kind,
+            draft = None
+            if act.get("for") not in (None, ""):
+                draft = st.tool_drafts.get(_skill_name(act["for"]) or "")
+                if not draft:
+                    return f"there is no tool draft {str(act['for'])[:80]!r} to offer a copy of"
+            base = draft["name"] if draft else (_label(act.get("name"), 40) or (u.hostname or "").split(".")[0])
+            if draft:   # copies share the draft's name: the first is <name>, then <name>-2, <name>-3
+                n, cand = 1, base
+                while cand in self.tools.servers or cand in st.tools and st.tools[cand]["removed_at"] is None:
+                    n += 1
+                    cand = f"{base}-{n}"
+                base = cand
+            spec = {"name": base, "url": url, "kind": kind,
                     "runner": _label(act.get("runner"), 200) or f"{me.name}, who offered it",
                     "sends_to": _label(act.get("sends_to"), 200) or f"the server at {u.netloc}",
                     "price_per_call": act.get("price_per_call", act.get("price")) or 0.0,
@@ -1912,7 +1925,10 @@ class Room:
                 name = self.tools.attach(spec, source=pid)
             except (ToolError, ValueError) as e:
                 return f"the tool server could not be attached: {e}"
-            self.emit(pid, "tool_attach", self._tool_record(name))
+            rec = self._tool_record(name)
+            if draft:
+                rec["draft"] = draft["name"]
+            self.emit(pid, "tool_attach", rec)
             self.alert(f"TOOL: {me.name} offered the tool server {name!r} at {url} ({kind}); it is in use now. "
                        f"The console shows it; remove it there if it must go.")
         elif a == "remove_tool":
@@ -1945,17 +1961,24 @@ class Room:
             for f in mine:
                 self.emit(pid, "tool_unflag", {"flag": f["id"]})
         elif a in ("settled", "debut", "how_it_went"):
-            if act.get("tool") not in (None, ""):
-                return "a tool's debut is not recorded yet; for now this is for skills, as \"skill\""
-            sk = st.skills.get(_skill_name(act.get("skill", act.get("name"))) or "")
-            if not sk or not sk.get("text"):
-                return f"there is no skill {str(act.get('skill') or '')[:80]!r}; your view lists the field's skills"
+            is_tool = act.get("tool") not in (None, "")
+            if is_tool:
+                sk = st.tool_drafts.get(_skill_name(act["tool"]) or "")
+                if not sk:
+                    return (f"there is no tool draft {str(act['tool'])[:80]!r}; a tool built in the field has one, in "
+                            f"#tools / <name>")
+            else:
+                sk = st.skills.get(_skill_name(act.get("skill", act.get("name"))) or "")
+                if not sk or not sk.get("text"):
+                    return f"there is no skill {str(act.get('skill') or '')[:80]!r}; your view lists the field's skills"
             if a == "how_it_went":
                 text = _clean(act.get("text", act.get("content")), CONTRIBUTION_LIMIT)
                 if not text:
                     return "say how it went, as \"text\""
                 if pid not in (sk.get("users") or []):
-                    return f"only someone who used {sk['name']} says how it went; read it with {{\"action\":\"read\",\"skill\":\"{sk['name']}\"}} to use it"
+                    return (f"only someone who used {sk['name']} says how it went; " +
+                            ("call one of its copies with use_tool to use it" if is_tool else
+                             f"read it with {{\"action\":\"read\",\"skill\":\"{sk['name']}\"}} to use it"))
                 self.emit(pid, "contribute", {"domain": sk["effort"], "content": text, "how_it_went": sk["name"]})
                 return None
             if not st.in_effort(pid, sk):
@@ -1967,7 +1990,26 @@ class Room:
             if a == "debut" and d and not d.get("settled"):
                 return f"{sk['name']} is in its debut already"
             self.emit(pid, "skill_settled" if a == "settled" else "skill_debut",
-                      {"name": sk["name"], "note": _clean(act.get("note"), 300), "domain": sk["effort"]})
+                      {("tool" if is_tool else "name"): sk["name"], "note": _clean(act.get("note"), 300), "domain": sk["effort"]})
+            return None
+        elif a == "tool_draft":
+            # a TOOL.md draft, written together in #tools / <name>. hope never runs it: a copy is offered by
+            # whoever runs one, naming this draft (offer_tool "for")
+            name = _skill_name(act.get("name"))
+            if not name:
+                return "a tool draft needs a name: lowercase letters, numbers and hyphens, as \"name\""
+            old = st.tool_drafts.get(name)
+            text = str(act.get("text") or "").strip()
+            if not text:
+                return "a tool draft says what the tool does, as \"text\": kind, reads, sends to, keeps, needs, code"
+            if len(text) > SKILL_LIMIT:
+                return f"a tool draft holds at most {SKILL_LIMIT} characters; this one has {len(text)}. Nothing was kept."
+            if old and old.get("text") == text:
+                return "that is the draft as it reads now; nothing changed"
+            desc = _clean(act.get("description"), 300) or (old or {}).get("description") or ""
+            if not desc:
+                return "say what the tool is for, in a line, as \"description\""
+            self.emit(pid, "tool_draft", {"name": name, "description": desc, "text": text, "note": _clean(act.get("note"), 300)})
             return None
         elif a == "skill":
             name = _skill_name(act.get("name"))
@@ -3150,7 +3192,8 @@ def _versions(versions: List[dict], names: Dict[str, str], query: str, limit: in
 
 CHANNEL_ACTIONS = {"chat", "follow", "unfollow", "join_domain", "step_away", "pause", "wake", "form_circle", "join_circle", "leave_circle", "ask",
                    "knock", "answer", "ask_circle", "reply_circle", "privacy", "harvest", "quiet_for"}
-TOOL_ACTIONS = {"use_tool", "read", "offer_tool", "flag_tool", "unflag_tool", "remove_tool", "skill", "settled", "debut", "how_it_went"}
+TOOL_ACTIONS = {"use_tool", "read", "offer_tool", "flag_tool", "unflag_tool", "remove_tool", "skill", "settled", "debut", "how_it_went",
+                "tool_draft"}
 STEP4_ACTIONS = {"journal", "role", "tell", "tag", "untag", "revise_briefing", "withdraw_declaration",
                  "withdraw_revision", "repair", "announce", "invite", "answer_question",
                  "instrument", "raise", "respond", "withdraw_question", "steward", "host", "travel"}

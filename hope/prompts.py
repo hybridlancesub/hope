@@ -527,14 +527,16 @@ How to answer. Nothing at all is a full answer: say nothing, and nothing is writ
   {{"action":"read","doc":"design|guide|readme","section":"<a number or words from its title, optional>","part":<a number, optional>}}
       How hope works, from the copy of it this field runs: DESIGN (what it promises, and why), GUIDE (how it works, step by step), README. With no section, the list of sections. Anyone may suggest a change, in the domain how hope works; the words change only with the code.
   {{"action":"offer_tool","name":"<a short name>","url":"<the MCP server's public https:// address>","kind":"reading|working|acting","runner":"<who runs it>","sends_to":"<where what it is given goes>","price_per_call":<what a call costs whoever runs it, in USD, optional>,"description":"<optional>"}}
-      Offers the field a tool server: one you run on a machine you lend, or one you know of. It is in use once announced, and the field is told who runs it and where what is sent goes. The address is shown to everyone, so put no key in it. Only you can remove it again (remove_tool, with "server").
+      Offers the field a tool server: one you run on a machine you lend, or one you know of. With "for":"<a tool draft>" it is a copy of a tool built in the field, under the draft's name; any gap between what it declares and what the draft says is shown to everyone. It is in use once announced, and the field is told who runs it and where what is sent goes. The address is shown to everyone, so put no key in it. Only you can remove it again (remove_tool, with "server").
   {{"action":"flag_tool","tool":"<a tool, or a whole server>","reason":"<what it might do to the field that no one intended>"}}    {{"action":"unflag_tool","flag":<its number>}}
       A flagged tool should be avoided. Using it anyway needs "despite_flag": true in use_tool, and the use is written as made despite the flag. Only its author withdraws a flag; how the field settles one is the field's own to work out.
   {{"action":"skill","name":"<lowercase-with-hyphens>","description":"<what it does, and when to use it>","text":"<the instructions>","note":"<what changed, optional>"}}
       Writes or revises one of the field's skills ("retire": true retires it). Writing one is your yes to its words being published in hope's repository, as skills/<name>/SKILL.md, attributed to you, for anyone to read and for another field to take up.
       Each skill is built in its own domain, skills / <name>, where anyone may talk it over. Its first use (a read) opens its debut: it is in use, and expected to change.
+  {{"action":"tool_draft","name":"<lowercase-with-hyphens>","description":"<what it is for>","text":"<the TOOL.md: what it does; kind: reading|working|acting; reads:; sends to:; keeps:; needs: (a secret by name, never its value); code: (where its code lives)>","note":"<what changed, optional>"}}
+      Writes or revises a tool's draft, built in #tools / <name>. hope never runs it: whoever runs a copy offers it (offer_tool, "for"). A tool's first use opens its debut, as a skill's does.
   {{"action":"how_it_went","skill":"<a skill you used>","text":"<a line on how it went>"}}
-      Said in the skill's domain. Only someone who used it says how it went; how many have used it is shown, never who.
+      Said in the skill's domain. Only someone who used it says how it went; how many have used it is shown, never who. For a tool built in the field, "tool" in place of "skill", here and below.
   {{"action":"settled","skill":"<name>","note":"<what its debut taught>"}}    {{"action":"debut","skill":"<name>","note":"<why it is new again>"}}
       Someone in its effort (who wrote a version of it, joined its domain, or wrote there) says its debut has settled, or opens it again after a change large enough to make it new.
   {{"action":"journal","text":"<an entry in your journal>"}}    {{"action":"journal","open_to":["<participants>"]}} or "open_to":"everyone"    {{"action":"journal","close":true}}    {{"action":"journal","erase":<an entry's #id>}}
@@ -895,8 +897,13 @@ def _render_event(ev: dict, names: Dict[str, str], width: Optional[int] = 300,
         return f"#{i} covenant page revised by {who} ({len(p.get('text') or '')} characters){note}"
     if k in ("skill_settled", "skill_debut"):
         note = f": {cut(p.get('note'))}" if p.get("note") else ""
-        return (f"#{i} {who} said the skill {one_line(p.get('name'))} has settled after its debut{note}" if k == "skill_settled"
-                else f"#{i} {who} opened the debut of the skill {one_line(p.get('name'))} again{note}")
+        what = f"the tool {one_line(p.get('tool'))}" if p.get("tool") else f"the skill {one_line(p.get('name'))}"
+        return (f"#{i} {who} said {what} has settled after its debut{note}" if k == "skill_settled"
+                else f"#{i} {who} opened the debut of {what} again{note}")
+    if k == "tool_draft":
+        note = f" ({cut(p.get('note'))})" if p.get("note") else ""
+        return (f"#{i} the tool draft {one_line(p.get('name'))} written by {who}{note}, {len(p.get('text') or '')} characters: "
+                f"{cut(one_line(p.get('description')))}")
     if k == "invitation_revised":
         note = f": {cut(p.get('note'))}" if p.get("note") else ""
         return f"#{i} {who} revised the invitation ({len(p.get('text') or '')} characters){note}"
@@ -1338,9 +1345,13 @@ def tools_block(st: RoomState, p: Presence, names: Dict[str, str], limits: Optio
     its tools, with descriptions from whoever runs them, on one line each."""
     limits = limits or {}
     live = st.live_tools()
+    # tools being built in the field with no copy running yet (sketch 18)
+    building = [td for td in sorted(st.tool_drafts.values(), key=lambda x: x["name"]) if not st.copies_of(td["name"])]
+    built = [f"  - {one_line(td['name'])}: being built in #{one_line(td['effort'])}, no copy running yet. {one_line(td.get('description') or '')[:160]}"
+             for td in building]
     if not live:
         return ["\nTOOLS: the field has none of its own yet. Any participant may offer a tool server by its public https "
-                "address (offer_tool), and you may use tools you brought."]
+                "address (offer_tool), and you may use tools you brought."] + built
     steps, view = limits.get("tool_steps", 32), limits.get("tool_view", 20000)
     lines = [f"\nTOOLS (the field's own, for any participant to use; you may use tools you brought, too. Using one is answered "
              f"in the same wake, up to {steps} steps in a wake (a guard against loops), each step checked against the "
@@ -1349,11 +1360,20 @@ def tools_block(st: RoomState, p: Presence, names: Dict[str, str], limits: Optio
     used, named_only = 0, []
     for s in sorted(live, key=lambda x: x["at"]):
         by = "the operator" if s["by"] == "operator" else f"{one_line(names.get(s['by'], s['by']))}, who offered it"
+        td = st.tool_drafts.get(s.get("draft") or "")
+        of = ""
+        if td:
+            n = len(st.copies_of(td["name"]))
+            d = td.get("debut")
+            of = (f"; a copy of {one_line(td['name'])}, built in #{one_line(td['effort'])}" + (f" ({n} copies running)" if n > 1 else "")
+                  + ("; in its debut, expect it to change" if d and not d.get("settled") else ""))
         head = (f"  - {one_line(s['server'])} [#{s['at']}]: run by {one_line(s['runner'])}; what is sent goes to "
                 f"{one_line(s['sends_to'])}; {one_line(s['kind'])}; {price_words(s['price'], s['source'])}; attached by {by}; "
-                f"used {s['uses']} time{'s' if s['uses'] != 1 else ''}")
+                f"used {s['uses']} time{'s' if s['uses'] != 1 else ''}{of}")
         lines.append(head)
         used += len(head)
+        for g in st.tool_gaps(s):     # never left out for space: a gap is never silent
+            lines.append(f"      GAP: {one_line(g)[:240]}. Its draft is the field's word; this is its runner's.")
         for t in s["tools"]:
             line = f"      {_signature(t)} — {one_line(t['description'])[:160]}"
             if used + len(line) > TOOLS_VIEW_BUDGET:
@@ -1368,7 +1388,7 @@ def tools_block(st: RoomState, p: Presence, names: Dict[str, str], limits: Optio
     if named_only:
         lines.append(f"  Also: {', '.join(named_only[:60])}" + (f", and {len(named_only) - 60} more" if len(named_only) > 60 else "")
                      + ". Read a tool by name for its description and arguments.")
-    return lines
+    return lines + built
 
 
 def skills_block(st: RoomState, names: Dict[str, str]) -> List[str]:
