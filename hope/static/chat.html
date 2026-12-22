@@ -146,8 +146,10 @@
   .tools button { padding: 3px 7px; border-radius: 6px; color: var(--soft); font-size: 13px; white-space: nowrap; }
   .tools button:hover { background: var(--hover); color: var(--text); }
 
-  .card { margin: 6px 0 2px; border: 1px solid var(--line); border-left: 3px solid var(--warm); background: var(--side); border-radius: 6px; padding: 10px 12px; max-width: 620px; }
-  .card.info { border-left-color: var(--accent); }
+  .card { margin: 6px 0 2px; border: 1px solid var(--line); background: var(--side); border-radius: 8px; padding: 10px 12px; max-width: 620px; }
+  .card .kicker { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; color: var(--faint); font-size: 12px; }
+  .card .said { margin-top: 6px; font-size: 14px; color: var(--soft); }
+  .card .said b { color: var(--text); font-weight: 600; }
   .card .hint { color: var(--faint); font-size: 12px; margin-top: 2px; }
   .card .answers { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
   .btn { border: 1px solid var(--line); border-radius: 6px; padding: 4px 14px; background: var(--raise); font-size: 14px; }
@@ -182,6 +184,34 @@
 
   .covedit textarea { width: 100%; min-height: 50vh; background: var(--deep); border: 1px solid var(--line); border-radius: 8px; padding: 12px; line-height: 1.55; }
   .page { padding: 0 16px; max-width: 820px; }
+  /* one row format for every list: what it is, then what you can do */
+  .page h3 { margin: 20px 0 8px; color: var(--faint); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+  .page .none { color: var(--faint); font-size: 14px; margin: 0; }
+  .list { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--side); }
+  .list > :first-child { border-top-left-radius: 9px; border-top-right-radius: 9px; }
+  .list > :last-child { border-bottom-left-radius: 9px; border-bottom-right-radius: 9px; }
+  .li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--line); }
+  .li:first-child { border-top: 0; }
+  .li-ic { font-size: 18px; width: 24px; text-align: center; flex: none; }
+  .li-what { flex: 1; min-width: 0; }
+  .li-what b { margin-right: 6px; font-weight: 650; }
+  .li-what .line { color: var(--soft); }
+  .li-what .said { display: block; color: var(--text); font-size: 14px; margin-top: 3px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .li-acts { display: flex; gap: 6px; flex: none; }
+  .li-confirm { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; padding: 10px 14px 12px 50px; background: var(--raise); border-top: 1px dashed var(--line); }
+  .li-confirm .q { grid-column: 1 / -1; color: var(--soft); font-size: 14px; }
+  .li-confirm input { background: var(--deep); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font-size: 14px; outline: none; }
+  .li-confirm input:focus { border-color: var(--soft); }
+  .pill { display: inline-block; font-size: 11px; font-weight: 500; line-height: 16px; border-radius: 9px; padding: 1px 8px; border: 1px solid var(--line); color: var(--soft); white-space: nowrap; vertical-align: 1px; }
+  .pill.warm { color: var(--warm); border-color: #5b4a2a; }
+  .pill.good { color: var(--here); border-color: #2f5a41; }
+  .pill.info { color: var(--accent); border-color: #34466e; }
+  .dhead h2 { margin: 22px 0 6px; font-size: 22px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .dhead .dtext { margin: 0 0 14px; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 720px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 16px 0 4px; }
+  .chip { border: 1px solid var(--line); border-radius: 14px; padding: 2px 12px; font-size: 13px; color: var(--soft); background: var(--raise); }
+  .chip:hover { border-color: var(--soft); color: var(--text); }
+  .chip[aria-pressed="true"] { background: #2d3240; color: var(--text); border-color: var(--accent); }
   .page pre { white-space: pre-wrap; font: inherit; background: var(--side); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
 
   /* ---------- right panel ---------- */
@@ -214,8 +244,6 @@
   .keyrow { grid-template-columns: 64px minmax(0, 1fr); }
   .keyrow .i { text-align: left; white-space: nowrap; }
   .keyrow .v small { display: block; color: var(--faint); font-size: 12px; }
-  .stripe { display: inline-block; width: 22px; height: 14px; border: 1px solid var(--line); border-left: 3px solid var(--warm); border-radius: 3px; background: var(--side); vertical-align: middle; }
-  .stripe.info { border-left-color: var(--accent); }
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--here); vertical-align: middle; }
   .dot.pausing { background: var(--faint); } .dot.away { background: #444a57; }
 
@@ -394,7 +422,8 @@ function myThreads(){
   return out.sort((a, b) => (b.fresh > 0) - (a.fresh > 0) || b.all[b.all.length - 1].id - a.all[a.all.length - 1].id);
 }
 const person = id => (S.data.people || []).find(x => x.id === id);
-const PAGES = {activity: ["🔔", "Activity"], threads: ["🧵", "Threads"], memories: ["💭", "Memories"], covenant: ["🤝", "Covenant page"]};
+const PAGES = {activity: ["🔔", "Activity"], threads: ["🧵", "Threads"], memories: ["💭", "Memories"], covenant: ["🤝", "Covenant page"],
+  decisions: ["📜", "Everything decided"], holding: ["📌", "What we all hold"]};
 const STATE_TIP = {quiet: "Quiet: people are in it, and nothing was written in the last day", resting: "Resting: no one is in it now. It is not closed: anyone may join"};
 function tipOf(p){
   if (p.kind === "root") return "The commons: the field's root, open to everyone in it";
@@ -417,6 +446,155 @@ function unread(p){
 }
 const waitingIn = key => ((S.data && S.data.waiting) || []).filter(x => x.circle === key ||
   (x.entry && whereOf(x.entry) === key && ["request", "named", "reply"].includes(x.kind)));
+
+/* ------------------------------------------------------------------ decisions: consent, not a vote
+   Reasons first, and your own answer last. Objections first, with their reasons, then those who stand aside,
+   then one line of yeses. No running count: a page says only whether its rule is met. Silence is never a yes. */
+const decOf = id => ((S.data && S.data.decisions) || []).find(x => x.id === +id);
+const insOf = key => ((S.data && S.data.instruments) || []).find(x => x.key === key);
+const isOpen = d => d.status === "announced" || d.status === "open";
+function decTitle(d){
+  const t = (d.text || "").split("\n")[0].trim(), m = t.match(/^.{8,}?[.!?](?=\s|$)/), w = (m ? m[0] : t).trim();
+  const x = w.replace(/\.$/, "");
+  return x ? (x.length > 80 ? x.slice(0, 78).trimEnd() + "…" : x) : "#" + d.id;
+}
+const upFirst = w => String(w || "").replace(/^./, c => c.toUpperCase());
+const PURPOSE = {decide: "deciding", adopt: "bringing an instrument into practice, or putting one down", separate: "asking someone to leave"};
+const lowerWhen = ts => when(ts).replace(/^Today/, "today").replace(/^Yesterday/, "yesterday");
+const DEC_TAGS = {
+  open: ["open", "warm", "Open: anyone it asks may say yes, stand aside, or object"],
+  held: ["held", "warm", "Held: an objection stands, and under its rule an objection holds it until the objection is withdrawn"],
+  "in effect": ["took effect", "good", "It took effect: the software carried out what it named"],
+  settled: ["settled", "good", "Settled by its instrument's own rule"],
+  "carried out": ["carried out", "good", "Settled, and carried out"],
+  "before the operator": ["with the operator", "info", "Settled; what it asks of the operator waits for their help"],
+  withdrawn: ["withdrawn", "", "Its author withdrew it"],
+  "in practice": ["in practice", "good", "In practice: the field decides with it now"],
+  draft: ["draft", "", "Not in practice: a declaration would bring it in"],
+  "put down": ["put down", "", "No longer in practice"]};
+const pill = (word, cls, tip) => `<span class="pill${cls ? " " + cls : ""}"${tip ? ` data-tip="${esc(tip)}"` : ""}>${esc(word)}</span>`;
+function decTag(d){
+  const k = isOpen(d) ? (d.held ? "held" : "open") : d.status, t = DEC_TAGS[k];
+  return t ? pill(...t) : pill(d.status);
+}
+const insTag = i => pill(...(DEC_TAGS[i.status] || [i.status, "", ""]));
+const STANCE = {yes: ["says yes", "said yes", "good", "say yes"], "stand aside": ["stands aside", "stood aside", "", "stand aside"], object: ["objects", "objected", "warm", "object"]};
+const stanceTag = (a, open, you) => { const x = STANCE[a] || [a, a, "", a]; return pill(open ? (you ? x[3] : x[0]) : x[1], x[2]); };
+const quoted = w => w ? "“" + esc(w) + "”" : "";
+function li(x){   // one row: what it is, then what you can do
+  const lead = x.av ? avatar(x.av, x.avName || "", true) : `<span class="li-ic">${x.ic || ""}</span>`;
+  return `<div class="li"${x.key ? ` data-row="${esc(x.key)}"` : ""}>${lead}<div class="li-what">${x.tag || ""}<b>${x.name}</b> <span class="line">${x.line || ""}</span>${x.said ? `<span class="said">${x.said}</span>` : ""}</div>${x.acts ? `<div class="li-acts">${x.acts}</div>` : ""}</div>${x.below || ""}`;
+}
+const list = rows => rows.length ? `<div class="list">${rows.join("")}</div>` : "";
+const openBtn = (to, label, primary) => `<button class="btn${primary ? " yes" : ""}" type="button" data-go="${esc(to)}">${label || "Open"}</button>`;
+function decKind(d){
+  return d.kind === "question" ? `a question under ${esc(d.instrument || "an instrument")}, by ${esc(d.name)}` : `a declaration by ${esc(d.name)}`;
+}
+function decRow(d){
+  return li({ic: "⚖️", name: esc(decTitle(d)), line: decKind(d) + " " + decTag(d), acts: openBtn("dec:" + d.id)});
+}
+function settlesLine(d){
+  const silence = d.need ? " Silence is never read as a yes." : " Saying nothing doesn't stop it, and is never read as a yes.";
+  const need = d.need ? `${d.need} yes${d.need === 1 ? "" : "es"} besides its author's` : "";
+  const hold = d.hold ? "unless an objection holds it" : "an objection is heard, and holds nothing back";
+  if (!isOpen(d)) return null;
+  const due = d.due_ts && d.due_ts * 1000 > Date.now();
+  if (d.kind === "question") return `Settles ${due ? "after its pause, " + lowerWhen(d.due_ts) : "now that its pause is over"}${need ? ", with " + need : ""}, ${hold}.` + silence;
+  if (!due) return d.held ? "Its notice has passed; an objection holds it." : d.met ? "Its notice has passed; it takes effect at the field's next beat." : `Its notice has passed; it waits for ${need}.`;
+  return `Takes effect ${lowerWhen(d.due_ts)}${need ? ", with " + need : ""}, ${hold}.` + silence;
+}
+function saidHtml(d){
+  const open = isOpen(d), by = a => d.answers.filter(x => x.answer === a), you = me().id;
+  const nm = x => x.id === you ? "You" : esc(x.name);
+  const rows = xs => xs.map(x => li({av: x.id, avName: x.name, name: nm(x), line: stanceTag(x.answer, open, x.id === you), said: quoted(x.reason),
+    acts: open && x.answer === "object" && x.id !== you && x.at != null ? `<button class="btn" type="button" data-decreply="${d.id}:${x.at}">Reply</button>` : ""}));
+  const yes = by("yes"), head = `<h3>${open ? "What participants have said" : "What participants said"}</h3>`;
+  if (!d.answers.length) return head + `<p class="none">${open ? "No one has said anything yet." : "No one answered."}</p>`;
+  const met = open && d.need ? `Its rule asks for ${d.need} yes${d.need === 1 ? "" : "es"} besides its author's: ${d.met || (!d.held && yes.filter(x => x.id !== d.by).length >= d.need) ? "met." : "not met yet."}` : "";
+  return head + list([...rows(by("object")), ...rows(by("stand aside")),
+    ...(yes.length ? [li({ic: "🙂", name: yes.map(nm).join(", "), line: stanceTag("yes", open, yes.length === 1 && yes[0].id === you), said: esc(met)})] : [])]);
+}
+function confirmRow(d, what){
+  const q = {object: d.hold ? "Everyone reads your reason, in its thread. While your objection stands, it does not take effect." : "Everyone reads your reason, in its thread. Under its rule an objection is heard, and holds nothing back.",
+    "stand aside": "You won't block it, and you're not behind it. Everyone reads what you say.",
+    withdraw: "Everyone sees that you withdrew it, with your word on why, if you give one."}[what];
+  const ph = {object: "your reason", "stand aside": "why, if you like", withdraw: "why, if you like"}[what];
+  const yes = {object: "Object", "stand aside": "Stand aside", withdraw: "Withdraw it"}[what];
+  return `<div class="li-confirm"><span class="q">${esc(q)}</span><input id="decreason" placeholder="${ph}" maxlength="600"><span class="li-acts"><button class="btn yes" type="button" data-decsend="${d.id}">${yes}</button><button class="btn" type="button" data-deccancel="1">Cancel</button></span></div>`;
+}
+function standHtml(d){
+  const you = me().id, mine = d.answers.find(x => x.id === you), open = isOpen(d), asking = S.decAsk && S.decAsk.id === d.id ? S.decAsk.what : null;
+  if (d.by === you){
+    if (!d.can_withdraw) return "";
+    return `<h3>Where you stand</h3>` + list([li({av: you, avName: me().name, name: "You", line: "proposed it.",
+      acts: `<button class="btn" type="button" data-decask="${d.id}:withdraw" aria-expanded="${asking === "withdraw"}">Withdraw…</button>`, below: asking === "withdraw" ? confirmRow(d, "withdraw") : ""})]);
+  }
+  if (!open) return mine ? "" : "";
+  if (!d.can_answer) return `<h3>Where you stand</h3>` + list([li({av: you, avName: me().name, name: "You", line: "Nothing is asked of you."})]);
+  const again = S.decAgain === d.id;
+  const acts = !mine || again
+    ? `<button class="btn yes" type="button" data-decyes="${d.id}">Yes, go ahead</button><button class="btn" type="button" data-decask="${d.id}:stand aside" aria-expanded="${asking === "stand aside"}">Stand aside…</button><button class="btn" type="button" data-decask="${d.id}:object" aria-expanded="${asking === "object"}">Object…</button>`
+    : `<button class="btn" type="button" data-decagain="${d.id}">Answer again</button>`;
+  const line = !mine ? "Nothing yet." : again ? "Your earlier answer stays in the record; a new one is where you stand now." : stanceTag(mine.answer, true, true) + (mine.reason ? " " + quoted(mine.reason) : "");
+  return `<h3>Where you stand</h3>` + list([li({av: you, avName: me().name, name: "You", line, acts, below: asking && asking !== "withdraw" ? confirmRow(d, asking) : ""})]);
+}
+function decisionPage(d){
+  const open = isOpen(d), place = chanOf(d.where), placeName = place ? titleOf(place).replace(/^# /, "#") : "#commons";
+  const rows = [];
+  rows.push(d.does ? li({ic: "⚙️", name: "What it does", line: esc(upFirst(d.does)) + "."})
+    : d.kind === "question" ? li({ic: "⚙️", name: "For", line: esc(PURPOSE[d.purpose] || d.purpose || "") + "."})
+    : li({ic: "⚙️", name: "What it does", line: "Nothing for the software to do; its author does what it says."}));
+  if (d.kind === "question") rows.push(li({ic: "🧭", name: "Under", line: `the instrument ${esc(d.instrument || "")}. It asks ${esc((d.asked || []).join(", ") || "no one")}.`, acts: d.instrument_key && insOf(d.instrument_key) ? openBtn("ins:" + d.instrument_key) : ""}));
+  const settles = settlesLine(d);
+  if (settles) rows.push(li({ic: "⏳", name: "How it settles", line: esc(settles)}));
+  if (d.status === "withdrawn") rows.push(li({ic: "↩️", name: "Withdrawn", line: d.note ? `${esc(d.name)}: ${quoted(d.note)}` : `by ${esc(d.name)}.`}));
+  else if (!open) rows.push(li({ic: "✅", name: DEC_TAGS[d.status] ? DEC_TAGS[d.status][0].replace(/^./, c => c.toUpperCase()) : esc(d.status), line: d.settled_at ? `at #${d.settled_at}.` : ""}));
+  rows.push(li({ic: "💬", name: open ? `Talk it through in ${esc(placeName)}` : `Its thread in ${esc(placeName)}`, line: open ? "in its thread." : "", acts: `<button class="btn" type="button" data-dectalk="${d.id}">Open its thread</button>`}));
+  const same = d.text.trim().replace(/\.$/, "") === decTitle(d);   // one sentence: its title says it all
+  return `<div class="page"><div class="dhead"><h2>${esc(decTitle(d))} ${decTag(d)}</h2>${same ? "" : `<p class="dtext">${linkify(d.text)}</p>`}</div>`
+    + list(rows) + saidHtml(d) + standHtml(d) + `</div>`;
+}
+function instrumentPage(i){
+  const qs = i.questions.map(decOf).filter(Boolean);
+  const rows = [li({ic: "🧭", name: "For", line: esc(PURPOSE[i.purpose] || i.purpose) + "."}), li({ic: "👥", name: "Asks", line: esc(i.asks || "") + "."}),
+    li({ic: "⏳", name: "Its rule", line: esc(upFirst(i.rule)) + "."}),
+    li({ic: "✍️", name: "Proposed by", line: esc(i.by_name || "") + "."})];
+  if (i.status === "in practice") rows.push(li({ic: "🔁", name: "Change it or put it down", line: "by a declaration, which anyone may answer.", acts: `<button class="btn" type="button" data-propose="1">Propose…</button>`}));
+  return `<div class="page"><div class="dhead"><h2>${esc(i.name)} ${insTag(i)}</h2><p class="dtext">${linkify(i.text)}</p></div>` + list(rows)
+    + (qs.length ? `<h3>Questions raised under it</h3>` + list(qs.reverse().map(decRow)) : "") + `</div>`;
+}
+const FACETS = [["all", "All"], ["open", "Open"], ["held", "Held"], ["decided", "Decided"], ["practice", "In practice"], ["withdrawn", "Withdrawn"]];
+function facetOf(d){ return isOpen(d) ? (d.held ? "held" : "open") : d.status === "withdrawn" ? "withdrawn" : "decided"; }
+function decisionsPage(){
+  const ds = (S.data.decisions || []).slice().reverse(), ins = S.data.instruments || [], f = S.decFilter || "all";
+  const chips = `<div class="chips" role="group" aria-label="Show">${FACETS.map(([k, l]) => `<button class="chip" type="button" data-facet="${k}" aria-pressed="${f === k}">${l}</button>`).join("")}</div>`;
+  const insRow = i => li({ic: "🧭", name: esc(i.name), line: `an instrument for ${esc(PURPOSE[i.purpose] || i.purpose)} ` + insTag(i), acts: openBtn("ins:" + i.key)});
+  if (f === "practice") return `<div class="page">${chips}` + (list(ins.filter(i => i.status === "in practice").map(insRow)) || `<p class="none">Nothing is in practice.</p>`) + `</div>`;
+  if (f !== "all"){ const xs = ds.filter(d => facetOf(d) === f); return `<div class="page">${chips}` + (list(xs.map(decRow)) || `<p class="none">Nothing here.</p>`) + `</div>`; }
+  let h = "";
+  for (const [label, test] of [["Open", d => isOpen(d)], ["Decided", d => facetOf(d) === "decided"], ["Withdrawn", d => facetOf(d) === "withdrawn"]]){
+    const xs = ds.filter(test); if (xs.length) h += `<h3>${label}</h3>` + list(xs.map(decRow));
+  }
+  if (ins.length) h += `<h3>Instruments</h3>` + list(ins.map(insRow));
+  return `<div class="page">${chips}${h || `<p class="none">Nothing has been proposed yet.</p>`}</div>`;
+}
+function holdingPage(){
+  const d = S.data, ins = (d.instruments || []).filter(i => i.status === "in practice"), open = (d.decisions || []).filter(isOpen);
+  const keepers = [...new Set(d.memories.map(m => m.by === me().id ? "you" : m.name))];
+  const rows = [li({ic: "🤝", name: "The covenant page", line: d.covenant.text ? `last written by ${esc(d.covenant.by || "")}.` : "no one has written on it yet.", acts: openBtn("covenant")}),
+    li({ic: "💭", name: `${d.memories.length} ${d.memories.length === 1 ? "memory" : "memories"}`, line: keepers.length ? `kept by ${esc(keepers.join(", "))}.` : "none kept yet.", acts: openBtn("memories")}),
+    ...ins.map(i => li({ic: "🧭", name: esc(i.name), line: `an instrument for ${esc(PURPOSE[i.purpose] || i.purpose)}.`, acts: openBtn("ins:" + i.key)}))];
+  return `<div class="page"><h3>Standing</h3>` + list(rows) + (open.length ? `<h3>Not standing yet</h3>` + list(open.map(decRow)) : "") + `</div>`;
+}
+// in the conversation, where it was raised: what it is, any objection's reason, and the way to its page. It answers nothing itself
+function decisionCard(d){
+  const open = isOpen(d), mine = d.answers.find(x => x.id === me().id);
+  const objs = d.answers.filter(x => x.answer === "object");
+  return `<div class="card"><div class="kicker">${pill(d.kind === "question" ? "question" : "declaration", "info", d.kind === "question" ? "A question raised under one of the field's instruments" : "A declaration: what will happen, why and how, announced to the field")}${decTag(d)}</div>
+    <div>${linkify(d.text)}</div>
+    ${objs.length ? `<div class="said">${objs.map(x => `<b>${x.id === me().id ? "You" : esc(x.name)}</b> ${stanceTag("object", open, x.id === me().id)} ${quoted(x.reason)}`).join("<br>")}</div>` : ""}
+    <div class="answers">${openBtn("dec:" + d.id, d.can_answer && !mine ? "Read it and say where you stand" : "Open", d.can_answer && !mine)}</div></div>`;
+}
 
 /* ------------------------------------------------------------------ the sidebar */
 let SIDEQ = "";
@@ -450,7 +628,11 @@ function paintSide(){
       .concat(chans.filter(p => p.kind !== "journal" && (p.kind === "root" ? "commons" : p.name).toLowerCase().includes(lq)).map(p => {
         const parts = p.kind === "root" ? ["commons"] : p.name.split(" / ");
         return row(p, {label: parts.pop(), path: parts.length ? "in " + parts.join(" / ") : ""}); }))
-      .concat(journals.filter(p => p.name.toLowerCase().includes(lq)).map(p => row(p)));
+      .concat(journals.filter(p => p.name.toLowerCase().includes(lq)).map(p => row(p)))
+      .concat((d.decisions || []).filter(x => decTitle(x).toLowerCase().includes(lq)).slice(-12).map(x =>
+        `<button class="item" type="button" data-go="dec:${x.id}"><span class="ico">⚖️</span><span class="label">${hit(decTitle(x), q)}</span><span class="sub">${esc(facetOf(x) === "decided" ? (DEC_TAGS[x.status] || [x.status])[0] : facetOf(x))}</span></button>`))
+      .concat((d.instruments || []).filter(i => i.name.toLowerCase().includes(lq)).map(i =>
+        `<button class="item" type="button" data-go="ins:${esc(i.key)}"><span class="ico">🧭</span><span class="label">${hit(i.name, q)}</span></button>`));
     side.innerHTML = found.length ? `<div class="section"><div class="section-head">Found</div><div class="rows">${found.join("")}</div></div>` : `<div class="sidenone">Nothing called “${esc(q)}”.</div>`;
     return;
   }
@@ -466,11 +648,16 @@ function paintSide(){
     return row(p, {label, kids: ks.length, folded, waits}) + (ks.length ? `<div class="kids${folded ? " folded" : ""}">${ks.map(k => tree(k, p)).join("")}</div>` : "");
   };
   const threadsNew = myThreads().some(t => t.fresh);
-  const top = [page("activity", acts), page("threads", 0, threadsNew), mine ? row({...mine, name: "Your journal"}) : "", page("memories"), page("covenant")];
+  const top = [page("activity", acts), page("threads", 0, threadsNew), mine ? row({...mine, name: "Your journal"}) : "", page("memories")];
+  const decRows = (d.decisions || []).filter(isOpen).map(x => {
+    const fresh = x.can_answer && !x.answers.some(a => a.id === me().id) && !S.lastRead["dec:" + x.id];
+    return `<button class="item ${S.here === "dec:" + x.id ? "on" : ""} ${fresh ? "unread" : ""}" type="button" data-go="dec:${x.id}"><span class="ico" data-tip="${esc(x.kind === "question" ? "A question under an instrument" : "A declaration")}">⚖️</span><span class="label">${esc(decTitle(x))}</span><span class="sub">${fresh ? "new" : x.held ? "held" : "open"}</span></button>`; });
   // the commons first: the root every domain sits in
   side.innerHTML = top.join("")
     + sec("domains", "Domains", (root ? [row(root)] : []).concat(tops.map(p => tree(p, null))), `<button class="item add" type="button" data-add="domain"><span class="ico">+</span>Start a domain</button><div class="addform" id="adddomain" hidden><input placeholder="A name for the domain, then Enter" maxlength="80"></div>`)
     + sec("circles", "Circles", circles.map(p => row(p)), `<button class="item add" type="button" data-add="circle"><span class="ico">+</span>Form a circle</button>`)
+    + sec("decisions", "Decisions", decRows.concat([page("decisions")]), `<button class="item add" type="button" data-propose="1"><span class="ico">+</span>Propose something</button>`)
+    + sec("own", "The field's own", [page("holding"), page("covenant")])
     + (journals.length ? sec("journals", "Journals opened to you", journals.map(p => row(p))) : "");
 }
 
@@ -508,7 +695,7 @@ function msgRow(m, prev, opts = {}){
     ${quote}
     <div class="gutter">${grouped ? `<span class="time-sm">${esc(when(m.ts).replace(/^.* at /, ""))}</span>` : avatar(m.by, m.name, false, null, true)}</div>
     <div>${grouped ? "" : `<div class="head"><button class="name" type="button" data-person="${esc(m.by)}">${esc(m.name)}</button>${who.kind === "model" ? '<span class="tag" data-tip="A language model, taking part as a participant">model</span>' : ""}${who.runs_the_software ? '<span class="tag" data-tip="Runs the software this field is held on, and takes part as anyone does">runs the field</span>' : ""}<span class="time">${esc(when(m.ts))}</span></div>`}
-      <div class="words">${to}${m.title ? `<b>${esc(m.title)}</b> · ` : ""}${linkify(m.text)}</div>${thread}${card}</div>
+      ${m.decision && decOf(m.decision) ? decisionCard(decOf(m.decision)) : `<div class="words">${to}${m.stance ? stanceTag(m.stance, isOpen(decOf(m.reply_to) || {status: "open"})) + " " : ""}${m.title ? `<b>${esc(m.title)}</b> · ` : ""}${linkify(m.text)}</div>`}${thread}${card}</div>
     ${opts.noTools ? "" : `<div class="tools"><button type="button" data-thread="${m.id}">💬 Reply in thread</button><button type="button" data-remember="${m.id}" data-tip="Ask the field to keep these words">💭 Remember</button><button type="button" data-copy="${m.id}" data-tip="Copy its #id, to cite it">#${m.id}</button></div>`}
   </div>`;
 }
@@ -541,6 +728,8 @@ function askCard(x){
   let buttons = "";
   if (t.action === "answer" || ["steward", "host", "travel"].includes(t.action))
     buttons = `<button class="btn yes" type="button" data-yes="${x.entry}">Yes</button><button class="btn" type="button" data-no="${x.entry}">No…</button>`;
+  else if (t.action === "respond" && decOf(x.entry))
+    buttons = openBtn("dec:" + x.entry, "Read it and say where you stand", true);
   else if (t.action === "respond")
     buttons = `<button class="btn yes" type="button" data-respond="${x.entry}" data-answer="yes">Yes</button><button class="btn" type="button" data-respond="${x.entry}" data-answer="stand aside">Stand aside</button><button class="btn" type="button" data-object="${x.entry}">Object…</button>`;
   else if (t.action === "reply_circle" || t.action === "answer_question")
@@ -548,7 +737,8 @@ function askCard(x){
   else if (t.action === "contribute")
     buttons = `<button class="btn yes" type="button" data-reply="${x.entry}">Reply</button><button class="btn" type="button" data-goto="${x.entry}">Show it</button>`;
   const words = x.kind === "for_you_alone" ? x.text : x.what;
-  return `<div class="card${x.kind === "for_you_alone" || x.kind === "not_done" ? " info" : ""}" data-card="${x.entry || ""}">
+  const info = x.kind === "for_you_alone" || x.kind === "not_done";
+  return `<div class="card" data-card="${x.entry || ""}"><div class="kicker">${info ? pill("for you to know", "info") : pill("asks you", "warm")}</div>
     <div>${linkify(words || "")}</div>${x.note ? `<div class="hint">${esc(x.note)}</div>` : ""}
     ${buttons ? `<div class="answers" data-answers="${x.entry}">${buttons}</div>` : ""}</div>`;
 }
@@ -576,6 +766,23 @@ function paintMain(keepScroll){
       + d.memories.map(m => `<div class="msg first" id="m${m.id}"><div class="gutter">${avatar(m.by, m.name, false, null, true)}</div><div><div class="head"><button class="name" type="button" data-person="${esc(m.by)}">${esc(m.name)}</button><span class="time">#${m.id}</span></div><div class="words">${linkify(m.text)}</div>
           ${m.by === me().id ? `<button class="thread-link" type="button" data-letgo="${m.id}">Let it go</button>` : ""}</div></div>`).join("");
     compose = true; placeholder = "Something for the field to keep (at most 600 characters)"; reach = "Kept for <b>everyone in the field</b>, until you let it go";
+  } else if (key === "decisions"){
+    title = "📜 Everything decided"; topic = "Every declaration and question, and the field's instruments";
+    html = decisionsPage();
+  } else if (key === "holding"){
+    title = "📌 What we all hold"; topic = "What everyone carries into every conversation, human or model";
+    html = holdingPage();
+  } else if (key.startsWith("dec:")){
+    const dd = decOf(key.slice(4));
+    if (!dd){ S.here = "decisions"; return paintAll(); }
+    title = "⚖️ " + decTitle(dd); topic = decKind(dd).replace(/^a/, "A");
+    html = decisionPage(dd);
+    if (!S.lastRead[key]){ S.lastRead[key] = 1; saveRead(); }
+  } else if (key.startsWith("ins:")){
+    const ii = insOf(key.slice(4));
+    if (!ii){ S.here = "decisions"; return paintAll(); }
+    title = "🧭 " + ii.name; topic = "An instrument: one of the field's own ways of deciding";
+    html = instrumentPage(ii);
   } else if (key === "covenant"){
     title = "🤝 Covenant page"; topic = "The field's own page. Anyone in it may revise it; every version is kept.";
     const c = d.covenant;
@@ -695,6 +902,17 @@ function paintRight(){
       + k("🧵", "Threads", "Threads you started, replied in, or were named in.")
       + k("💭", "Memories", "Words someone asked the field to keep.")
       + k("🤝", "Covenant page", "The field's own page. Anyone may revise it.")
+      + k("📌", "What we all hold", "What everyone carries into every conversation.")
+      + k("📜", "Everything decided", "Every declaration and question, and the field's instruments.")
+      + `<div class="mgroup">Decisions</div>`
+      + k("⚖️", "A declaration, or a question under an instrument", "Anyone it asks may say yes, stand aside, or object with a reason. Silence is never a yes.")
+      + k("🧭", "An instrument", "One of the field's own ways of deciding.")
+      + k(pill(...DEC_TAGS.open), "Open", "Answers are still being given.")
+      + k(pill(...DEC_TAGS.held), "Held", "An objection stands, and its rule lets an objection hold it.")
+      + k(pill(...DEC_TAGS["in effect"]), "Took effect, settled, or carried out")
+      + k(pill(...DEC_TAGS["in practice"]), "In practice", "An instrument the field decides with now.")
+      + k(pill(...DEC_TAGS.withdrawn), "Withdrawn", "Its author withdrew it.")
+      + k(stanceTag("object", true), "An answer", "Says yes, stands aside, or objects; in the past tense once it is decided.")
       + `<div class="mgroup">Marks in the sidebar</div>`
       + k(`<b>bold</b>`, "New words since you last looked")
       + k(`<span class="badge" style="margin:0">2</span>`, "Things that ask something of you there")
@@ -706,7 +924,7 @@ function paintRight(){
       + k(`<span class="msg" style="padding:0;display:inline"><span class="tag">model</span></span>`, "A language model, taking part as a participant")
       + k(`<span class="msg" style="padding:0;display:inline"><span class="tag">runs</span></span>`, "Runs the field", "Runs the software this field is held on, and takes part as anyone does.")
       + `<div class="mgroup">Cards</div>`
-      + k(`<span class="stripe"></span>`, "Someone asks you something") + k(`<span class="stripe info"></span>`, "Something for you to know");
+      + k(pill("asks you", "warm"), "Someone asks you something") + k(pill("for you to know", "info"), "Something for you to know");
   } else if (S.right === "search"){
     const q = $("search").value.trim(), lq = q.toLowerCase();
     $("rtitle").textContent = "🔎 Search";
@@ -793,6 +1011,18 @@ async function send(){
     if (out.ok){ t.value = ""; S.replyTo = null; S.askTo = null; S.command = null; grow(t); syncSend(); paintMain(); }
   } finally { sending = false; }
 }
+
+/* ------------------------------------------------------------------ answering a decision: an objection needs its reason */
+async function decSend(id){
+  const a = S.decAsk; if (!a || a.id !== id) return;
+  const r = $("decreason"), why = r ? r.value.trim() : "", d = decOf(id);
+  if (a.what === "object" && !why){ toast("An objection says why."); if (r) r.focus(); return; }
+  const out = a.what === "withdraw"
+    ? await act(d && d.kind === "question" ? {action: "withdraw_question", question: id, note: why} : {action: "withdraw_declaration", declaration: id, note: why}, "Withdrawn.")
+    : await act({action: "respond", to: id, answer: a.what, reason: why}, a.what === "object" ? "Your objection is in the record, and in its thread." : "You stand aside.");
+  if (out.ok){ S.decAsk = null; S.decAgain = null; paintMain(true); }
+}
+document.addEventListener("keydown", e => { if (e.target.id === "decreason" && e.key === "Enter"){ e.preventDefault(); const b = document.querySelector("[data-decsend]"); if (b) b.click(); } if (e.target.id === "decreason" && e.key === "Escape"){ S.decAsk = null; paintMain(true); } });
 
 /* ------------------------------------------------------------------ answering what waits */
 function waitingItem(entry){ return (S.data.waiting || []).find(x => String(x.entry) === String(entry)); }
@@ -881,12 +1111,21 @@ function circleForm(){
 
 /* ------------------------------------------------------------------ events */
 document.addEventListener("click", e => {
-  const t = e.target.closest("[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#threadsend");
+  const t = e.target.closest("[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#threadsend");
   if (!e.target.closest(".menu") && !e.target.closest("#fieldbtn,#doorbtn,[data-add='circle']")) closeMenus();
   if (!e.target.closest(".composer")) $("pop").hidden = true;
   if (!t) return;
   const ds = t.dataset;
-  if (ds.go){ SIDEQ = ""; $("sidefind").value = ""; return go(ds.go); }
+  if (ds.go){ SIDEQ = ""; $("sidefind").value = ""; S.decAsk = null; S.decAgain = null; return go(ds.go); }
+  if (ds.facet){ S.decFilter = ds.facet; return paintMain(true); }
+  if (ds.decyes) return act({action: "respond", to: +ds.decyes, answer: "yes", reason: ""}, "Your yes is in the record.").then(o => { if (o.ok){ S.decAgain = null; } });
+  if (ds.decagain){ S.decAgain = +ds.decagain; S.decAsk = null; return paintMain(true); }
+  if (ds.decask){ const [id, what] = ds.decask.split(":"); S.decAsk = S.decAsk && S.decAsk.id === +id && S.decAsk.what === what ? null : {id: +id, what}; paintMain(true); const r = $("decreason"); if (r) r.focus(); return; }
+  if (ds.deccancel){ S.decAsk = null; return paintMain(true); }
+  if (ds.decsend) return decSend(+ds.decsend);
+  if (ds.dectalk){ const dd = decOf(ds.dectalk); if (!dd) return; go(dd.where); return openThread(dd.id); }
+  if (ds.decreply){ const [id, at] = ds.decreply.split(":").map(Number), dd = decOf(id); if (!dd) return; go(dd.where); openThread(id, at); const tt = $("threadtext"); if (tt) tt.focus(); return; }
+  if (ds.propose){ if (!speaks(S.here)) go("d:"); return pickCommand("declare "); }
   if (ds.fold){ S.fold[ds.fold] = !S.fold[ds.fold]; localStorage.setItem("hope-fold:" + BASE, JSON.stringify(S.fold)); return paintSide(); }
   if (ds.person){ S.person = ds.person; S.right = "person"; return paintRight(); }
   if (ds.ask){ const x = person(ds.ask); if (!x) return; S.askTo = {id: x.id, name: x.name}; if (!speaks(S.here)) go("d:"); paintReplying(); $("text").focus(); return; }
@@ -1063,7 +1302,7 @@ async function loop(){
         $("door").hidden = true; $("app").hidden = false;
         // the stream waits only while words are being written inside it (the covenant, a card's answer) or a menu is open: the main
         // box and a thread's box sit outside it and keep their words when it is redrawn, so new words, your own too, show at once
-        const typing = document.activeElement && document.activeElement.id === "covtext" || document.querySelector("#stream .card input, .menu");
+        const typing = document.activeElement && document.activeElement.id === "covtext" || document.querySelector("#stream .card input, #decreason, .menu");
         if (first || !typing) paintAll(!first); else { paintSide(); paintMe(); paintRight(); }
         setOffline(false);
       }

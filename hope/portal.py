@@ -43,7 +43,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from . import labels, prompts
 from .log import EventLog
-from .model import ACTED_KINDS, IN, OUT, RoomState, acts_as_model
+from .model import ACTED_KINDS, IN, OUT, RoomState, acts_as_model, effects_words
 
 OPERATOR = "operator"
 TABS = ("inbox", "agents", "runtime", "activity", "chat")
@@ -680,6 +680,67 @@ def _runway_words(runway: Dict[str, Any]) -> str:
 CHAT_KEEP = 400      # the newest entries of each channel a page is given; older ones stay reachable by #id (read)
 
 
+def _decisions(st: RoomState, log: EventLog, pid: Optional[str], names: Dict[str, str], known: set,
+               by_place: Dict[str, List[Dict[str, Any]]], now: float):
+    """The decisions the viewer may read (declarations, and questions raised under an instrument), with every
+    answer and its reason, and the field's instruments. Each decision also sits in the conversation where it was
+    raised (the commons, or its circle), with each answer given with a reason in its thread: it is talked through
+    there, as anything else is. Nothing here counts yeses aloud: a page says only whether its rule is met."""
+    member = pid is not None and pid in st.presences and st.presences[pid].state == IN
+    vs = st.instrument_versions
+    items = [("declaration", d) for d in st.declarations.values()] + [("question", q) for q in st.iquestions.values()]
+    out: List[Dict[str, Any]] = []
+    for kind, d in sorted(items, key=lambda kv: kv[1]["id"]):
+        if not st.readable({"id": d["id"], "actor": d["by"], "payload": {}}, pid):
+            continue
+        q = kind == "question"
+        among = (d["asked"] + [x for x in [d.get("subject")] if x]) if q else None
+        answerable = "answers" in d
+        s = st.standing(d, among) if answerable else {"need": 0, "held": False, "met": False}
+        open_ = d["status"] in (("open",) if q else ("announced",))
+        asked = not q or pid in d["asked"] or pid == d.get("subject")
+        where = f"c:{d['circle']}" if q and d.get("circle") is not None else "d:"
+        text = (d.get("question") if q else d.get("text")) or ""
+        row = {"id": d["id"], "kind": kind, "by": d["by"], "name": names.get(d["by"], d["by"]), "text": text,
+               "ts": d.get("ts"), "status": d["status"].replace("_", " "), "where": where,
+               "due_ts": (d.get("ts") or 0) + float(d.get("pause") or 0) if q else d.get("due_ts"),
+               "does": effects_words(d.get("effects") or {}, names, versions=vs),
+               "need": s["need"], "hold": bool((d.get("friction") or {}).get("hold")), "held": s["held"], "met": s["met"],
+               "answers": [{"id": x, "name": names.get(x, x), "answer": r["answer"], "reason": r.get("reason") or "",
+                            "at": r.get("at")} for x, r in (d.get("answers") or {}).items()],
+               "note": d.get("note") or "", "settled_at": d.get("answered_at"),
+               "can_answer": bool(member and open_ and answerable and asked and d["by"] != pid),
+               "can_withdraw": d["by"] == pid and d["status"] in (("open", "before the operator") if q else ("announced", "waiting"))}
+        if q:
+            row.update({"instrument": d.get("instrument_name"), "instrument_key": d.get("instrument"),
+                        "purpose": d.get("purpose"), "asked": [names.get(x, x) for x in d["asked"]]})
+        out.append(row)
+        if where not in known:
+            continue
+        by_place.setdefault(where, []).append({"id": d["id"], "by": d["by"], "name": row["name"], "ts": d.get("ts"),
+                                               "text": text, "reply_to": None, "to": [], "ask": False, "for_me": False,
+                                               "decision": d["id"]})
+        for a in row["answers"]:            # an answer with a reason is said in the decision's thread
+            if a["reason"] and a["at"] is not None:
+                by_place[where].append({"id": a["at"], "by": a["id"], "name": a["name"], "ts": (log.get(a["at"]) or {}).get("ts"),
+                                        "text": a["reason"], "reply_to": d["id"], "to": [], "ask": False, "for_me": False,
+                                        "stance": a["answer"]})
+    instruments = []
+    for i in sorted(st.instruments.values(), key=lambda i: i["name"].lower()):
+        v = vs.get(i.get("current") or i.get("latest")) or {}
+        if not st.readable({"id": v.get("id", 0), "actor": v.get("by"), "payload": {}}, pid):
+            continue
+        sc = i.get("scope") or {}
+        instruments.append({"key": i["key"], "name": i["name"], "status": i["status"], "purpose": i["purpose"],
+                            "text": i.get("text") or "", "by": v.get("by"), "by_name": names.get(v.get("by"), v.get("by")),
+                            "rule": prompts.rule_words(i.get("friction") or {}), "pause": float(i.get("pause") or 0),
+                            "asks": ("every participant" if sc.get("kind") == "field" else
+                                     "the participants in its circle" if sc.get("kind") == "circle" else
+                                     ", ".join(names.get(x, x) for x in sc.get("named") or [])),
+                            "questions": [x["id"] for x in out if x.get("instrument_key") == i["key"]]})
+    return out, instruments
+
+
 def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[dict] = None,
          private: Iterable[dict] = (), now: Optional[float] = None, keep: int = CHAT_KEEP) -> Dict[str, Any]:
     """The field as a conversation (notes/sketch-12): the channels a participant may speak in, what has been
@@ -757,6 +818,7 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
             by_place.setdefault(key, []).append({"id": eid, "by": owner, "name": names.get(owner, owner),
                                                  "ts": (ev or {}).get("ts"), "text": j["text"].get(eid, ""),
                                                  "reply_to": None, "to": [], "ask": False, "for_me": False})
+    decisions, instruments = _decisions(st, log, pid, names, known, by_place, time.time() if now is None else now)
     for key, rows in by_place.items():
         rows.sort(key=lambda r: r["id"])
         by_place[key] = rows[-keep:]
@@ -779,6 +841,7 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
                                                  "runs_the_software", "brought_by_name", "hails_from")})
     return {"tab": "chat", "viewer": _viewer_json(st, pid, op), "upto": st.last_event, "channels": channels,
             "messages": by_place, "waiting": waiting, "memories": memories, "people": people,
+            "decisions": decisions, "instruments": instruments,
             "covenant": {"text": st.covenant or "", "by": names.get(st.covenant_by, st.covenant_by) if st.covenant_by else None,
                          "versions": len(st.covenant_history)}}
 

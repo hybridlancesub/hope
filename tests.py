@@ -2888,6 +2888,33 @@ class ChannelTest(unittest.TestCase):
         late = portal.chat(st, self.room.log, self.a, now=time.time() + 2 * 86400)["channels"]
         self.assertEqual(next(p for p in late if p["name"] == "timing")["state"], "quiet")
 
+    def test_the_seat_page_shows_decisions_and_talks_them_through_in_a_thread(self):
+        from hope import portal
+        self.act(self.a, action="declare", text="We rest on Sundays.", pause="1h", when="2h")
+        did = self.last("declare")["id"]
+        self.act(self.b, action="respond", to=did, answer="object", reason="Sundays are all some of us have.")
+        self.act(self.c, action="respond", to=did, answer="yes")
+        self.say(self.d, "Could it be a weekday?", reply_to=did)
+        st = self.st()
+        mine = portal.chat(st, self.room.log, self.a)
+        d = next(x for x in mine["decisions"] if x["id"] == did)
+        self.assertEqual((d["kind"], d["status"], d["where"]), ("declaration", "announced", "d:"))
+        self.assertEqual((d["held"], d["met"]), (d["hold"], not d["hold"]), "held by the objection only where the field's rule says one holds")
+        self.assertTrue(d["can_withdraw"]); self.assertFalse(d["can_answer"], "its author withdraws; they do not answer")
+        self.assertIn("pause", d["does"])
+        self.assertEqual({a["answer"] for a in d["answers"]}, {"object", "yes"})
+        root = {m["id"]: m for m in mine["messages"]["d:"]}
+        self.assertEqual(root[did]["decision"], did, "the decision sits in the commons, where it is talked through")
+        objection = next(m for m in root.values() if m.get("stance") == "object")
+        self.assertEqual((objection["reply_to"], objection["text"]), (did, "Sundays are all some of us have."))
+        self.assertFalse(any(m.get("stance") == "yes" for m in root.values()), "a yes without a reason adds nothing to the thread")
+        self.assertTrue(any(m["reply_to"] == did and m["text"] == "Could it be a weekday?" for m in root.values()))
+        other = next(x for x in portal.chat(st, self.room.log, self.d)["decisions"] if x["id"] == did)
+        self.assertTrue(other["can_answer"]); self.assertFalse(other["can_withdraw"])
+        self.act(self.a, action="withdraw_declaration", declaration=did, note="Heard.")
+        gone = next(x for x in portal.chat(self.st(), self.room.log, self.d)["decisions"] if x["id"] == did)
+        self.assertEqual((gone["status"], gone["note"], gone["can_answer"]), ("withdrawn", "Heard.", False))
+
     def test_domains_and_circles_named_in_any_script_stay_themselves(self):
         from hope import labels
         names = ["сигнал", "إشارة", "संकेत", "신호", "読書", "señal", "seal"]
