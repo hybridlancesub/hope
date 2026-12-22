@@ -68,13 +68,14 @@ software expects, and you want to know that now rather than with participants wa
 
 3. Look at it, with nobody real involved
 -----------------------------------------
-    python3 scripts_demo_field.py
+    python3 scripts_demo_field.py              (--name Sam to choose your name)
 
-This seeds a demonstration field with mock participants and opens the console on it. It prints
-two links: the operator's console, and one participant's seat. Open both — the seat in a
-private window, so you are two people at once.
+This builds a practice field that has been running a while, with sample participants: domains
+and efforts, threads, decisions, the Atlas and invitation revised, skills and tools, a telling,
+the map moving, private circles and asks to read, someone at the door. It seats you in it as the
+one who runs it, so the Operator section is in your sidebar, and prints one link and opens it.
 
-Delete demo.db to start it over.
+It starts fresh each run, in demo/ beside the script. Ctrl-C ends it.
 
 Nothing in this step touches a provider, spends anything, or reaches the network.
 
