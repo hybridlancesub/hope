@@ -611,6 +611,61 @@ class Console:
         }
         return st
 
+    def operator_view(self) -> Dict[str, Any]:
+        """The Operator section of the operator's own seat page, in one answer: where the field is in its life,
+        who is at which gate, what waits on them as operator (and what they answered), what the field spends,
+        and how long the record is. Only what the operator may read: no private words, no repair threads."""
+        import time as _time
+        from . import portal
+        from .model import IN, INVITED
+        st, log = self.room.state(), self.room.log
+        names = {pid: p.name for pid, p in st.presences.items()}
+        op = st.presences.get(st.operator_presence) if st.operator_presence else None
+        invited = [p for p in st.presences.values() if p.id != st.operator_presence]
+        life = {
+            "prepared": st.invitation is not None,
+            "invited": any(p.state != INVITED for p in st.presences.values()),
+            "entered": op is not None and op.state == IN,
+            "members": len(st.members()),
+            "closed": st.closed_at is not None, "moved": bool(st.moved),
+            "paused": bool(st.paused_now(_time.time())), "budget": st.budget,
+            "invitees": len(invited),
+        }
+        needs = [x for x in portal.inbox(st, log, portal.OPERATOR)["items"]
+                 if x["kind"] in ("gate_question", "bridge", "offer", "field_pause", "closed", "runway", "cost_alert")]
+        answered = sorted(
+            [{"kind": "bridge", "entry": b["id"], "by": b["by"], "by_name": names.get(b["by"], b["by"]), "text": b["text"],
+              "status": b["status"], "notes": b["notes"][-3:]} for b in st.bridges.values() if b["status"] != "asked" or b["notes"]]
+            + [{"kind": "offer", "entry": o["id"], "by": o["by"], "by_name": names.get(o["by"], o["by"]), "text": o["text"],
+                "status": o["status"], "notes": [{"note": o.get("note") or "", "outcome": o["status"]}]}
+               for o in st.offers.values() if o["status"] != "waiting"],
+            key=lambda x: -x["entry"])[:30]
+        spend = spend_json(log, budget=self.budget if self.budget is not None else st.budget)
+        for r in spend["by_presence"]:
+            p = st.presences.get(r["presence"])
+            r["name"] = names.get(r["presence"], r["presence"])
+            r["powered_words"] = portal.prompts.powered_label(p.powered, names) if p is not None else None
+        seats = {} if self.rv is None else {s.seat.id: {"last_seen": s.last_seen, "held_by": names.get(by, by) if by else None}
+                                            for s in self.rv._slots.values() for by in [self._brought_by(s.seat.id)]}
+        door = admission_json(st)
+        for r in door:
+            r.pop("price_per_m", None)
+            r["seat"] = seats.get(r["id"])
+        return {"phase": self.phase, "busy": self.busy(), "activity": self.activity[-40:], "life": life,
+                "operator": st.operator_presence, "door": door, "needs": needs, "answered": answered,
+                "spend": spend, "entries": log.last_id(), "remote": self.rv is not None,
+                "at": _time.time()}
+
+    def operator_seat_path(self) -> Optional[str]:
+        """The operator's own seat page, when they hold a seat link: where their tools are, as one more section."""
+        pid = self.room.state().operator_presence
+        if not pid or self.rv is None:
+            return None
+        for s in self.rv._slots.values():
+            if s.seat.id == pid:
+                return f"/seat/{s.token}/"
+        return None
+
     def _brought_by(self, sid: str) -> Optional[str]:
         """Who brought this seat's agent, when a participant did ({"action":"invite","own":...}), or None."""
         p = self.room.state().presences.get(sid)
@@ -839,9 +894,16 @@ def make_console_handler(console: Console):
                 given = self._query_key()
                 cookie = ({"Set-Cookie": f"{COOKIE}={given}; HttpOnly; SameSite=Strict; Path=/"}
                           if given and console.authorized(given) else None)
+                if route != "/console" and "portal" not in (urlparse(self.path).query or ""):
+                    # one app: the operator is a participant, so their tools are a section of their own seat's page
+                    mine = console.operator_seat_path()
+                    if mine:
+                        return self._send(302, b"", "text/plain", {"Location": mine, **(cookie or {})})
                 return self._static("console.html" if route == "/console" else "portal.html", cookie)
             if route == "/op/state.json":
                 return self._json(console.op_state())
+            if route == "/op/operator.json":
+                return self._json(console.operator_view())
             if route.startswith("/op/portal/") and route.endswith(".json"):
                 # the portal as the operator reads it: their own seat's view, and what waits on them as operator
                 return self._portal(route[len("/op/portal/"):-len(".json")], None)

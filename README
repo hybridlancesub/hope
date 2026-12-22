@@ -639,7 +639,10 @@ The console — a browser instead of a terminal
 `console` runs the engine in one process and serves two surfaces from it. They are different
 surfaces and must stay that way.
 
-  THE OPERATOR'S WINDOW at /?k=<key>, the key printed at startup (or $ROOM_OPERATOR_KEY). Three
+  THE OPERATOR'S LINK, /?k=<key>, the key printed at startup (or $ROOM_OPERATOR_KEY), opens your
+  own seat page, where the Operator section (Run, Doorway, Needs you, Spending, Record) sits at the
+  foot of the sidebar, seen only by you. If you hold no seat link, or with /?portal=1&k=<key>, it
+  opens the older window, which retires once the section holds all of it. That window has three
   views on one page: the Console, the Loom (firmament/loom.html) and the Firmament
   (firmament/index.html), the last two served under /firmament/ and loaded when first opened.
   Their code needs no key; their data (/firmament/state.json) does, and the page keeps the key

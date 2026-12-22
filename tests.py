@@ -1906,6 +1906,44 @@ class ConsoleTest(unittest.TestCase):
         self.assertEqual(log.integrity(), "ok")
         self.assertEqual(self._post("/op/reseat", {"seat": "nobody"}, key="OPKEY")[0], 400)
 
+    def test_the_operator_link_opens_their_own_seat_whose_page_holds_the_operator_section(self):
+        import time, urllib.request
+        from hope import portal
+        con, room, log = self._up()
+        self.assertTrue(room.name_operator("Ada")["ok"])
+        room._apply_action("mock-0", json.dumps({"action": "declare", "text": "we need a folder", "ask": "Lend us a folder."}))
+        room._apply_action("mock-1", json.dumps({"action": "offer", "text": "funds, through the operator"}))
+        room._timers(room.state(), time.time() + 181)
+        self.assertEqual(self._get("/op/operator.json")[0], 401, "the section's data needs the operator key")
+        code, body = self._get("/op/operator.json", key="OPKEY")
+        self.assertEqual(code, 200, body)
+        o = json.loads(body)
+        self.assertEqual(o["operator"], "remote__ada")
+        self.assertEqual(sorted(x["kind"] for x in o["needs"]), ["bridge", "offer"])
+        self.assertTrue(all("price_per_m" not in r for r in o["door"]))
+        self.assertIn("Ada", [r["name"] for r in o["door"]])
+        self.assertEqual(o["spend"]["budget_usd"], 20.0)
+        # the operator's link goes to their own seat, the key kept as a cookie only this server reads
+        class Stay(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, *a, **k):
+                return None
+        try:
+            urllib.request.build_opener(Stay).open(self.base + "/?k=OPKEY")
+            self.fail("expected a redirect")
+        except urllib.error.HTTPError as e:
+            self.assertEqual((e.code, e.headers["Location"]), (302, f"/seat/{self.seat_token}/"))
+            self.assertIn("room_key=OPKEY", e.headers.get("Set-Cookie", ""))
+        self.assertEqual(self._get("/?portal=1&k=OPKEY")[0], 200, "the older portal stays reachable while it retires")
+        # the seat page learns whether its holder runs the field; no one else's does
+        st = room.state()
+        self.assertTrue(portal._viewer_json(st, "remote__ada", False)["runs_field"])
+        self.assertFalse(portal._viewer_json(st, "mock-0", False)["runs_field"])
+        # an offer is said in #commons, where anyone may answer, with the operator's answer once given
+        self.assertEqual(self._post("/op/offer", {"id": o["needs"][[x["kind"] for x in o["needs"]].index("offer")]["entry"],
+                                                  "outcome": "accept", "note": "thank you"}, key="OPKEY")[0], 200)
+        rows = portal.chat(room.state(), log, "mock-0")["messages"]["d:"]
+        self.assertEqual([r["offer"] for r in rows if r.get("offer")], [{"status": "accepted", "note": "thank you"}])
+
     # what members put before the operator is answered from the console ------------------------------
     def test_the_console_answers_what_the_field_asks_offers_and_the_budget(self):
         import time
