@@ -1224,7 +1224,7 @@ class Room:
             return "\n\n".join(f"Told by {teller(t)} (#{t['id']}):\n{t['story']}" for t in told[-4:])
         if st.last_event <= since:
             return ""
-        d = digest(self.log, since, st.last_event)
+        d = digest(self.log, since, st.last_event, reader=p.id)     # only what they may read
         return mechanical_story(d)
 
     def _listen_to_people(self) -> None:
@@ -1247,7 +1247,7 @@ class Room:
         told = st.field_tellings()
         since = told[-1]["upto"] if told else 0
         upto = self.log.last_id()
-        d = digest(self.log, since, upto)
+        d = digest(self.log, since, upto, reader=None)              # a telling to the field: what everyone may read
         if not any(d[k] for k in ("entries", "covenant", "memories", "statements", "arrivals", "departures")):
             return None
         try:
@@ -1569,7 +1569,7 @@ class Room:
             where = _clean(act.get("from"), 20) or "briefing"
             if where not in RECALL_SOURCES:
                 where = "briefing"
-            passage, label = self._recall_from(self.state(), where, q)
+            passage, label = self._recall_from(self.state(), where, q, pid)
             self.emit(pid, "recall", {"query": q, "from": where, "chars": len(passage), "found": bool(passage)})
             self.recalled[pid] = (f"From {label}:\n{passage}" if passage else f"(nothing in {label} matched {q!r})")
 
@@ -2618,7 +2618,7 @@ class Room:
             if ev is None or ev["actor"] not in st.presences or not prompts.render_event(ev, names, width=None):
                 return f"there is no entry #{eid} a participant wrote"
         if not st.readable(ev, pid):
-            return f"#{eid} was written in a private circle you are not in"
+            return f"there is no entry #{eid} that you may read"     # said without saying where it was written
         part = max(1, _int(act.get("part")) or 1)
         self.emit(pid, "recall", {"query": f"#{eid}" + (f" part {part}" if part > 1 else ""), "from": "entry",
                                   "chars": 0, "found": True})
@@ -2626,9 +2626,12 @@ class Room:
                                           {cid: c["name"] for cid, c in st.circles.items()}))
         return None
 
-    def _recall_from(self, st: RoomState, where: str, q: str):
-        """A pure text lookup, no model call: what a participant would find by re-reading."""
-        names = {pid: p.name for pid, p in st.presences.items()}
+    def _recall_from(self, st: RoomState, where: str, q: str, pid: Optional[str] = None):
+        """A pure text lookup, no model call: what a participant would find by re-reading. Only what
+        `pid` may read (RoomState.readable): words in a private circle, a repair thread or a journal stay
+        with those who may read them, in recall as in every view. With no `pid`, only what every
+        participant may read."""
+        names = {p.id: p.name for p in st.presences.values()}
         wanted = re.fullmatch(r"\s*#?(\d+)\s*", q or "")
         if wanted:
             # One entry by its number, in full, whatever the source: how a headline is read. A memory
@@ -2636,6 +2639,9 @@ class Room:
             eid = int(wanted.group(1))
             for ev in self.log.iter(since=eid - 1):
                 if ev["id"] == eid and ev["actor"] in st.presences:
+                    if not st.readable(ev, pid):
+                        # not there for them, said without saying where it was written
+                        return f"There is no entry #{eid} that you may read.", "the transcript"
                     line = prompts.render_event(ev, names, width=None)
                     if line:
                         return line.strip()[:RECALL_LIMIT], f"entry #{eid}"
@@ -2655,7 +2661,7 @@ class Room:
         if where == "transcript":
             paras = []
             for ev in self.log.iter():
-                if ev["actor"] not in st.presences:
+                if ev["actor"] not in st.presences or not st.readable(ev, pid):
                     continue
                 line = prompts.render_event(ev, names, width=None)
                 if line and ev["kind"] not in ("note",):
