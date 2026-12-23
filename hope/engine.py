@@ -81,7 +81,7 @@ PARTICIPANT_ACTIONS = {"contribute", "remember", "let_go", "covenant", "revise_i
                        "use_tool", "read", "offer_tool", "flag_tool", "unflag_tool", "remove_tool", "skill",
                        "settled", "debut", "how_it_went", "tool_draft",   # building skills and tools (notes/sketch-18-building-together.md)
                        # step 4 (notes/sketch-5-small-pieces.md)
-                       "journal", "role", "status", "tell", "tag", "untag", "revise_briefing", "withdraw_declaration",
+                       "journal", "role", "status", "hails_from", "tell", "tag", "untag", "revise_briefing", "withdraw_declaration",
                        "withdraw_revision", "steward", "host", "travel",
                        # step 5 (notes/sketch-6-repair-and-invitations.md)
                        "repair", "announce", "invite", "answer_question",
@@ -1446,9 +1446,13 @@ class Room:
                 if c is None:
                     return reject(why)
                 if pid not in c["members"]:
-                    return reject(f"you are not in the circle {c['name']!r}. " + (
-                        "It is private: knock to ask its participants to let you in." if c["private"]
-                        else "Join it first (join_circle); it is open to anyone."))
+                    if c["private"]:
+                        return reject(f"you are not in the circle {c['name']!r}. It is private: knock to ask its participants to let you in.")
+                    if c["dispersed_at"] is not None:
+                        return reject(f"{c['name']!r} has dispersed; its words stay, and a new circle can be formed")
+                    if pid in c.get("separated", {}):
+                        return reject(f"you were separated from {c['name']!r} (#{c['separated'][pid]}); its participants may ask you back")
+                    self.emit(pid, "circle_join", {"circle": c["id"], "by_writing": True})   # writing in an open circle joins it
                 payload["circle"], payload["domain"] = c["id"], ""
                 r = c.get("repair")
                 if r and r["widened_at"] is None and pid not in r["named"]:
@@ -2230,17 +2234,31 @@ class Room:
             if new == cur:
                 return "that changes none of your roles; role takes \"add\", \"remove\", or \"set\" (a list)"
             self.emit(pid, "roles", {"roles": new, "note": _clean(act.get("note"), 300)})
+        elif a == "hails_from":
+            # where one is from, in one's own words, on one's profile; what they were seated with stays in the record
+            words = " ".join(str(act.get("from", act.get("words")) or "").split())[:200]
+            if not words:
+                return "say where you are from, as \"from\", in your own words"
+            if words == st.presences[pid].hails_from:
+                return "your profile already says that"
+            self.emit(pid, "hails_from", {"from": words})
         elif a == "status":
             # here, away, or a few words of one's own ("📖 Reading"), shown beside one's name; it decides nothing,
             # and wakes no one. Pausing is its own action (pause), with its note as its status.
+            # "set" may carry its own words beside here or away: away, "back after dinner"
             v = act.get("set", act.get("status", act.get("words")))
             word = " ".join(str(v or "").split())[:STATUS_LENGTH]
+            extra = " ".join(str(act.get("words") or "").split())[:STATUS_LENGTH] if "set" in act or "status" in act else ""
             low = word.lower()
             set_ = "here" if low in ("", "here", "clear", "none") else "away" if low == "away" else "words"
+            if set_ == "here" and extra:
+                set_, word = "words", extra
+            elif set_ == "away":
+                word = extra
             cur = st.presences[pid]
-            if set_ == (cur.status or "here") and (set_ != "words" or word == cur.status_words):
+            if set_ == (cur.status or "here") and (set_ == "here" or word == cur.status_words):
                 return "that is already your status"
-            self.emit(pid, "status", {"set": set_, **({"words": word} if set_ == "words" else {})})
+            self.emit(pid, "status", {"set": set_, **({"words": word} if word and set_ != "here" else {})})
         elif a == "tell":
             story = str(act.get("story", act.get("text")) or "").strip()
             if not story:
@@ -3348,7 +3366,7 @@ CHANNEL_ACTIONS = {"chat", "follow", "unfollow", "join_domain", "step_away", "pa
                    "ask_help", "offer_help", "help_met", "came_of_it"}
 TOOL_ACTIONS = {"use_tool", "read", "offer_tool", "flag_tool", "unflag_tool", "remove_tool", "skill", "settled", "debut", "how_it_went",
                 "tool_draft"}
-STEP4_ACTIONS = {"journal", "role", "status", "tell", "tag", "untag", "revise_briefing", "withdraw_declaration",
+STEP4_ACTIONS = {"journal", "role", "status", "hails_from", "tell", "tag", "untag", "revise_briefing", "withdraw_declaration",
                  "withdraw_revision", "repair", "announce", "invite", "answer_question",
                  "instrument", "raise", "respond", "withdraw_question", "steward", "host", "travel"}
 STATUS_LENGTH = 60              # characters of a status in one's own words
