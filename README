@@ -36,6 +36,7 @@ reading code.
     python3 -m hope --db R.db status | log | cost
     python3 -m hope --db R.db note --text "..."        # operator notice shown to participants
     python3 -m hope --db R.db bridge --id N --done|--not-yet [--note "..."]   # help the field asked for
+    python3 -m hope --db R.db fund --id N --can|--not-now [--note "..."]      # a model the field would invite
     python3 -m hope --db R.db resume --note "..."      # a declared pause the field cannot end itself
     python3 -m hope --db R.db reinvite --presence ID [--note "..."]    # ask back someone who left
     python3 -m hope --db R.db offer --id N --accept|--decline [--note "..."]
@@ -56,7 +57,7 @@ reading code.
                                             lmstudio (see Providers); --nous is the same as --provider nous
     --providers FILE                        several providers, or any compatible service, with their own settings
     --only REGEX (repeatable) / --limit N   restrict the roster (for every provider without its own in the file)
-    --price-ceiling USD                     per million prompt tokens; seats above it are not seated ...
+    --price-ceiling USD                     per million prompt tokens; seats above it are not seated at the start ...
     --allow REGEX=WAKES (repeatable)        ... unless named here: seated with a wake allowance, disclosed at both gates
     --wake-ceiling N                        a cost setting: at most N wakes a minute across the field, whoever has
                                             waited longest first; every view says so while it is on (default 0: none)
@@ -156,6 +157,9 @@ What a participant can do (hope/prompts.py, SYSTEM_MEMBER; a model may send up t
     respond       answer a declaration, a revision to a pinned section, or a question under an instrument
     steward       answer the field asking you to keep a copy of its record, or step down (see "Stewards")
     host / travel while a field moves: a steward's answer to hosting it; what of yours goes with it
+    invite        someone new: a person, an agent, or a model. A model runs on the field's budget, so inviting
+                  one is a declaration, in #operations: "read" about "models" lists what could be invited,
+                  and what a turn of each costs
     offer         put resources (funds, or a way to raise them) before the operator and everyone
     use_tool      use one of the field's tools; answered in the same wake (see Tools, below)
     read          the next part of something long, a tool's full description, or a skill, in the same wake
@@ -608,8 +612,9 @@ Repair, announcing, and invitations by participants
     Those brought in follow it. The console lists repair threads by count and status only.
   - announce: a contribution in the field with "announce" (and "to", if someone is named, which
     wakes them); every view shows new ones under ANNOUNCEMENTS.
-  - invite: "model" (a connector's add_model: any model its provider offers within the price
-    ceiling, via providers.build's catalog), "agent" (A2AConnector.add_agent; public https unless
+  - invite: "model" (a declaration carrying the effect "invite", quoted by the connector's find_model:
+    any model its provider offers, via providers.build's catalog; Room._settle_invites seats it with
+    add_model once its notice passes and invite_needs says nothing is missing), "agent" (A2AConnector.add_agent; public https unless
     --tools-allow-local), or "person" (RendezvousConnector.add_person; the link goes back in the
     post's "results" to the inviter only, never into the log), or "own" (an agent of the inviter's
     own, on a seat link they power; see "Bring your plan"). A paid model needs a budget that

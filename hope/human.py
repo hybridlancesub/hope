@@ -81,7 +81,11 @@ The format is plain text, translated to the same JSON actions models send:
     in #12, to them: <text>         in a repair thread, words for the one it concerns (otherwise they stay
                                     with those you brought in to hear it)
     announce: <text> [/ naming <names>]   tell the field you were approached or preyed upon
-    invite person <name> [: note] | invite model <id> [: note] | invite agent <address> [: note]
+    invite person <name> [: note] | invite model <id> [: why] | invite agent <address> [: note]
+                                    (a model runs on the field's budget, so inviting one is declared, in #operations)
+    models [under 0.001] [from <provider>] [like <words>] | spending | status
+                                    what could be invited and what a turn costs, how funding stands, and how the
+                                    field is doing: answered at once, to you alone, waking no one
     invite own <a name> [: note]    invite an agent you power, on your own plan, key or local model; its link
                                     and the commands to power it come back to you alone in the field
     wake the field                  beat the field's heart now: every model not pausing is woken (once in 5 minutes)
@@ -298,7 +302,7 @@ def translate(line: str, *, gate: bool = False, entry: bool = False, delivery: b
         if gate and low.startswith("question"):
             return {"action": "question", "content": s[8:].strip()}
         return {"action": "decline", "reason": s or "no answer"}
-    if low.rstrip(".!") == "wake the field":
+    if low.rstrip(".!") in ("wake the field", "wake"):
         return {"action": "wake_field"}
     m = re.match(r"ask for wakes\s*(?::\s*(.*))?$", s, re.I | re.S)
     if m:
@@ -422,6 +426,23 @@ def translate(line: str, *, gate: bool = False, entry: bool = False, delivery: b
         if m.group(2):
             d["name"] = [x.strip() for x in m.group(2).split(",") if x.strip()]
         return d
+    if low.rstrip(" .?!") in ("models", "spending", "status", "models free", "free models"):
+        # answered by the software at once, to them alone (hope/operations.py)
+        words = low.rstrip(" .?!").split()
+        return {"action": "read", "about": "models" if "models" in words else words[0], **({"free": True} if "free" in words else {})}
+    if low.startswith("models "):
+        rest, d = s[7:].strip(), {"action": "read", "about": "models"}
+        while rest:
+            m = re.match(r"(?:under\s+\$?(?P<under>\d*\.?\d+)(?:\s+a\s+turn)?|from\s+(?P<from>\S+)|like\s+(?P<like>\S+)|(?P<free>free))(?:\s+|$)", rest, re.I)
+            if not m:
+                break
+            d.update({k: True if k == "free" else float(v) if k == "under" else v for k, v in m.groupdict().items() if v})
+            rest = rest[m.end():]
+        if not rest:
+            return d                   # anything else ("models are tools") is said, not asked
+    m = re.match(r"invite\s+((?!https?:)[\w.-]+/\S*[^\s:])(?::\s+(.*))?$", s, re.I | re.S)
+    if m:
+        return {"action": "invite", "model": m.group(1), "note": (m.group(2) or "").strip()}
     m = re.match(r"invite\s+(person|model|agent|own)\s+(.+?)(?::\s+(.*))?$", s, re.I | re.S)
     if m:
         return {"action": "invite", m.group(1).lower(): m.group(2).strip(), "note": (m.group(3) or "").strip()}

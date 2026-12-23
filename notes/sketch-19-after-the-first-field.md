@@ -104,6 +104,12 @@ is spent.
   invited, with prices), /invite, /spending, /wake, /status. This is the CLI the author asked for,
   and everyone has it.
 - Anyone can also ask in plain words, and whoever is there helps.
+  (As built: inviting a model has 15 minutes' notice, long enough for every model to be woken once, needs no
+  yes, and is held by an objection. The operator is asked at once, beside the notice, so nothing is delayed.
+  What a declaration asks of the operator moved here from #commons. What a turn costs is worked out from the
+  field's own average turn. Dollars spent, or left, are told only to the operator; prices are told to everyone.
+  A model chosen at the start with --price-ceiling is still held to that ceiling; one the field asks for is
+  held to what the operator says here instead.)
 
 5. A board for one's own attention
 ----------------------------------
