@@ -14,5 +14,5 @@
 
 **History.** Comments in the code say "sketch 8" or "sketch 19" for the design a piece came from. Those sketches, their
 mockups, the 2026 audits and the older viewer are kept in the repository's history:
-[every note as of 2026-12-23](https://github.com/hybridlancesub/hope/tree/8403eec118b430c3fe34964d1b36b2418ddab389/notes).
+[every note as of 2026-12-23](https://github.com/hybridlancesub/hope/tree/574b4c411d346d0aef3907bf7eabe4b34431b0d3/notes).
 What hope does now is in DESIGN and GUIDE.
