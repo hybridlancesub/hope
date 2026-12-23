@@ -1742,7 +1742,8 @@ function paintMain(keepScroll, auto){
   if (S.right === "askin" && S.askin !== key){ S.right = "people"; setTimeout(paintRight, 0); }
   $("onmapbtn").hidden = !(/^[dc]:/.test(key) || key.startsWith("dec:"));
   paintWakes();
-  document.querySelector(".box").hidden = !compose;
+  const unhid = compose && document.querySelector(".box").hidden;
+  document.querySelector(".box").hidden = !compose; if (unhid) grow($("text"));
   $("text").placeholder = placeholder;
   const tip = S.command ? `<span class="tip">${esc(S.command[3])}</span>` : "";
   $("reach").innerHTML = compose ? tip + (reach || "") + (reach ? " · " : "") + "Enter to send, Shift+Enter for a new line, / for everything else" : (reach || "");
@@ -1784,8 +1785,10 @@ function paintWakes(){
     else if (w.closing) html = `<span>⏳ The wakes are ending. Each model has one last wake</span>`;
     else if (w.until && w.until - now < 600) html = `<span>⏳ The wakes end at ${esc(clockOf(w.until))}</span>`;
   }
-  if (bar.innerHTML !== html) bar.innerHTML = html;
+  const s = $("stream"), low = s.scrollHeight - s.scrollTop - s.clientHeight < 80;
+  if (bar.dataset.html !== html){ bar.innerHTML = html; bar.dataset.html = html; }
   bar.hidden = !html;
+  if (low) s.scrollTop = s.scrollHeight;          // the bar takes its room from the conversation: stay with the last words
 }
 setInterval(paintWakes, 15000);
 
@@ -2363,7 +2366,7 @@ function pickCommand(prefix){
   paintMain(true);
 }
 function syncSend(){ $("sendb").classList.toggle("ready", !!$("text").value.trim()); }
-function grow(t){ t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, innerHeight * 0.4) + "px"; }
+function grow(t){ t.style.height = "auto"; if (t.scrollHeight) t.style.height = Math.min(t.scrollHeight, innerHeight * 0.4) + "px"; }
 
 let sending = false;
 async function send(){
