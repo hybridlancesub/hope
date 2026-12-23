@@ -258,7 +258,9 @@
   .bardat.aside .bardp { bottom: 12px; }
   .bardp > div { padding: 12px 14px; border-top: 1px solid var(--line); } .bardp > div:first-child { border-top: 0; }
   .bardp .bh, .bardp .br { display: flex; align-items: center; gap: 8px; } .bardp .br { flex-wrap: wrap; } .bardp .bh b, .bardp .bh .plink { font-size: 15px; font-weight: 650; }
-  .bardp .bh .bx { margin-left: auto; width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 6px; color: var(--soft); } .bardp .bh .bx:hover { background: var(--hover); color: var(--text); }
+  .bardp .bhx { margin-left: auto; display: flex; gap: 2px; flex: none; } .bardp .bh .bx[aria-expanded="true"] { background: var(--hover); color: var(--text); } .bardp .bx svg { display: block; }
+  .bardat .menu { width: 260px; min-width: 0; }
+  .bardp .bh .bx { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 6px; color: var(--soft); } .bardp .bh .bx:hover { background: var(--hover); color: var(--text); }
   .bardp .br .to { margin-left: auto; display: flex; gap: 8px; } .bardp .meta { color: var(--soft); font-size: 13px; } .bardp small { display: block; margin-top: 6px; color: var(--faint); font-size: 12.5px; }
   .bardp input { flex: 1; min-width: 0; background: var(--deep); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; font-size: 14px; }
   .verse { white-space: pre-line; font-family: Georgia, "Times New Roman", serif; font-size: 15px; line-height: 1.6; }
@@ -462,6 +464,7 @@
   a.place:hover { text-decoration: underline; }
   /* a telling: the story of a stretch, told by the narrator or a participant */
   .card.story .kicker { color: var(--soft); font-size: 12.5px; }
+  .card.story .toldby { min-width: 0; }
   .card.story .story-body { line-height: 1.6; white-space: pre-wrap; }
   .chip { border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; font-size: 13px; line-height: 1; color: var(--soft); background: var(--raise); text-box: trim-both cap alphabetic; }
   .plink { font-weight: inherit; color: inherit; }   /* a name: opens their profile */
@@ -1213,7 +1216,7 @@ function decisionCard(d){
 function tellingCard(t){
   const by = t.member ? both([{id: t.by, name: t.name}, ...(t.with || [])]) + (t.bard ? ` <span class="tag" data-tip="${BARD_TIP}">🎶 bard</span>` : "") : esc(t.name) + (t.model ? ` <span class="tag" data-tip="The model that wrote this telling">${esc(t.model)}</span>` : "");
   const span = t.since != null && t.upto ? ` · entries <a class="ref" data-ref="${t.since + 1}">#${t.since + 1}</a>–<a class="ref" data-ref="${t.upto}">#${t.upto}</a>` : "";
-  return `<div class="card story"><div class="kicker">${pill("story", "info", "A telling: the story of a stretch, each entry it draws on linked")} told by ${by}${t.ts ? " · " + esc(lowerWhen(t.ts)) : ""}${span}</div>
+  return `<div class="card story"><div class="kicker">${pill("story", "info", "A telling: the story of a stretch, each entry it draws on linked")} <span class="toldby">told by ${by}${t.ts ? " · " + esc(lowerWhen(t.ts)) : ""}${span}</span></div>
     <div class="story-body${t.bard ? " verse" : ""}">${linkify(t.story)}</div></div>`;
 }
 const tellOf = id => (S.data.tellings || []).find(t => t.id === id);
@@ -2151,6 +2154,7 @@ function sysLine(x){
 /* ------------------------------------------------------------------ the bard (sketch 19, 6): who tells the field's story, and asking them */
 const BARD_TIP = "Tells the field's story, in verse or prose: each stretch no one has told";
 const bardKey = "hope-bard:" + BASE;
+const BARD_DOTS = `<svg width="16" height="4" viewBox="0 0 16 4" aria-hidden="true" fill="currentColor"><circle cx="2" cy="2" r="1.5"/><circle cx="8" cy="2" r="1.5"/><circle cx="14" cy="2" r="1.5"/></svg>`;
 const BARDP = {out: false, down: false, html: ""};
 const isBard = id => !!(S.data && S.data.bard && S.data.bard.who.some(x => x.id === id));
 const bardTag = id => isBard(id) ? `<span class="tag" data-tip="${BARD_TIP}">🎶 bard</span>` : "";
@@ -2193,16 +2197,27 @@ function paintBard(auto){
   if (auto && busyIn(P)) return;
   const row = (words, acts) => `<div class="br">${words ? `<span class="meta">${words}</span>` : ""}<span class="to">${acts}</span></div>`;
   const alone = b.who.length === 1 && b.who[0].id === mine, asked = b.next.some(x => x.id === mine);
-  let html = `<div class="bh">${b.available ? pill("🎶 bard", "", BARD_TIP) + pill("this role is available", "warm") : b.who.map(x => avatar(x.id, x.name, true)).join("") + `<span>${both(b.who)}</span>` + pill("🎶 bard", "", BARD_TIP)}<button class="bx" type="button" data-bardshut aria-label="Close">✕</button></div>`;
+  let html = `<div class="bh">${b.available ? pill("🎶 bard", "", BARD_TIP) + pill("this role is available", "warm") : b.who.map(x => avatar(x.id, x.name, true)).join("") + `<span>${both(b.who)}</span>` + pill("🎶 bard", "", BARD_TIP)}<span class="bhx"><button class="bx" id="bardmore" type="button" data-bardmore aria-haspopup="menu" aria-expanded="false" aria-label="More about the bard" data-tip="More">${BARD_DOTS}</button><button class="bx" type="button" data-bardshut aria-label="Close">✕</button></span></div>`;
+  if (BARDP.down && isBard(mine)) html += `<div>${row("Set down the role?", `<button class="btn yes" type="button" data-bard="no">Set it down</button><button class="btn" type="button" data-barddown>Keep it</button>`)}</div>`;
   if (asked) html += `<div>${row("The field names you its bard", bardActs())}</div>`;
   if (t && b.who.length) html += `<div><p class="verse">${linkify(t.story)}</p>${row(t.upto ? `from ${refTo((t.since || 0) + 1)} to ${refTo(t.upto)}` : "", `<button class="btn" type="button" data-bardread="${t.id}">Read it</button>`)}</div>`;
   if (isBard(mine)) html += `<div>${row(b.untold ? `${b.untold} ${b.untold === 1 ? "entry" : "entries"} since the last telling` : "Everything is told", b.untold ? `<button class="btn yes" type="button" data-go="story">Tell it…</button>` : "")}</div>`;
   if (b.who.length && !alone) html += `<div><div class="br"><input id="bardq" maxlength="2000" placeholder="Ask what has been happening" aria-label="Ask the bard what has been happening" autocomplete="off"><button class="btn" type="button" data-bardask>Ask</button></div><small>Asked and answered in #commons</small></div>`;
-  if (!asked && (bardActs() || bardDomain() || b.would.length || b.next.length)) html += `<div>${row(b.available ? "Anyone may take it up" : b.would.length ? `Would like to be next: ${both(b.would)}` : b.next.length ? `Named, and not yet answered: ${both(b.next)}` : "Who is next", bardActs() + bardDomain())}</div>`;
-  if (isBard(mine)) html += `<div>${BARDP.down ? row("Set down the role?", `<button class="btn yes" type="button" data-bard="no">Set it down</button><button class="btn" type="button" data-barddown>Keep it</button>`) : row("You hold this role", `<button class="btn" type="button" data-barddown>Set it down…</button>`)}</div>`;
-  html += `<div>${row(aside ? "Kept in the side panel" : "On every page", `<button class="btn" type="button" data-bardtuck>${aside ? "Back to a dot" : "Keep in the side panel"}</button>`)}</div>`;
+  if (b.available && !asked) html += `<div>${row("Anyone may take it up", bardActs())}</div>`;
   P.style.maxHeight = Math.max(160, at.getBoundingClientRect().bottom - (aside ? 12 : 60) - s.parentElement.querySelector(".top").getBoundingClientRect().bottom - 8) + "px";   // it stays under the page's header
   if (html !== BARDP.html){ const q = $("bardq"), had = q ? q.value : ""; P.innerHTML = BARDP.html = html; if (had && $("bardq")) $("bardq").value = had; }
+}
+function bardMenu(){   // the rest, behind •••: who is next, setting it down, and where the dot is kept
+  const btn = $("bardmore"); if (document.querySelector("#bardat .menu")) return closeMenus();
+  const b = S.data.bard, mine = me().id, names = xs => xs.map(x => esc(x.name)).join(", "), asked = b.next.some(x => x.id === mine), would = b.would.some(x => x.id === mine);
+  const next = b.would.length ? `Would like to be next: ${names(b.would)}` : b.next.length ? `Named, and not yet answered: ${names(b.next)}` : "", item = (attr, words, sub) => `<button type="button" ${attr}>${words}${sub ? `<span>${sub}</span>` : ""}</button>`;
+  const about = (b.available || asked || isBard(mine) ? "" : would ? item('data-bard="no"', "Not after all", "You said you would like to be next") : item('data-bard="yes"', "I would like to be next"))
+    + (b.key ? item("data-bardnext", "Name who is next…") + (S.here === b.key ? "" : item(`data-go="${esc(b.key)}"`, "Open #bard", next)) : "")
+    + (isBard(mine) ? item("data-barddown", "Set down the role…") : "");
+  const m = menu($("bardp"), about + (about ? "<hr>" : "") + item("data-bardtuck", bardAside() ? "Back to a dot" : "Keep in the side panel"), {});
+  const at = $("bardat").getBoundingClientRect(), r = btn.getBoundingClientRect(), h = m.offsetHeight;
+  Object.assign(m.style, {right: at.right - r.right + "px", top: Math.min(r.bottom + 4, innerHeight - h - 8) - at.top + "px"});
+  btn.setAttribute("aria-expanded", "true"); m.querySelector("button").focus({preventScroll: true});
 }
 function bardSeen(){ const t = bardTold(); if (t && t.id > (S.lastRead.bard || 0)){ S.lastRead.bard = t.id; saveRead(); } }
 function bardOpen(on){
@@ -3432,7 +3447,7 @@ function answerText(entry){
 }
 
 /* ------------------------------------------------------------------ menus */
-function closeMenus(){ document.querySelectorAll(".menu").forEach(m => m.remove()); }
+function closeMenus(){ document.querySelectorAll(".menu").forEach(m => m.remove()); const b = $("bardmore"); if (b) b.setAttribute("aria-expanded", "false"); }
 function menu(anchor, html, where){
   closeMenus();
   const m = document.createElement("div"); m.className = "menu"; m.innerHTML = html;
@@ -3477,13 +3492,15 @@ function circleForm(){
 document.addEventListener("click", e => {
   if (S.hopeLit != null && !e.target.closest("[data-hopesec]")){ S.hopeLit = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
   if (S.litSection != null && !e.target.closest("[data-sec]")){ S.litSection = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
-  const t = e.target.closest("#bardot,[data-bardside],[data-bardshut],[data-bardask],[data-bardread],[data-barddown],[data-bardtuck],[data-bard],[data-bardnext],[data-bardname],[data-attach],[data-addoff],[data-addplace],[data-pic],[data-fabout],[data-fremove],[data-fdo],#tplus,[data-untold],[data-invitemodel],[data-askops],#mystatus,[data-tagname],[data-untarget],[data-askin],[data-askinsend],[data-editcircle],[data-edyes],[data-edno],[data-edback],[data-askwakes],#wakebtn,[data-fromedit],[data-fromset],[data-aside],[data-toactivity],#keepbtn,[data-stkind],[data-stset],[data-bringgo],[data-copyown],[data-roleaway],[data-roleadd],[data-readno],[data-openjournal],[data-readcircle],[data-closeto],[data-offerhelp],[data-helpmet],[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],[data-hopesec],[data-hopedoc],[data-hopesuggest],[data-debut],[data-tdedit],[data-copyof],#tdsave,#cpsend,[data-audit],[data-retire],[data-domtab],[data-opendom],#debutsend,#retiresend,#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#onmapbtn,#fbbtn,#fbsend,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend,[data-opform],[data-opsend],[data-opcancel],[data-opphase],[data-opfilter],[data-opcheck],[data-copylink],[data-oplinkdone]");
-  if (!e.target.closest(".menu") && !e.target.closest("#fieldbtn,#doorbtn,[data-add='circle']")) closeMenus();
+  const t = e.target.closest("#bardot,[data-bardside],[data-bardshut],[data-bardmore],[data-bardask],[data-bardread],[data-barddown],[data-bardtuck],[data-bard],[data-bardnext],[data-bardname],[data-attach],[data-addoff],[data-addplace],[data-pic],[data-fabout],[data-fremove],[data-fdo],#tplus,[data-untold],[data-invitemodel],[data-askops],#mystatus,[data-tagname],[data-untarget],[data-askin],[data-askinsend],[data-editcircle],[data-edyes],[data-edno],[data-edback],[data-askwakes],#wakebtn,[data-fromedit],[data-fromset],[data-aside],[data-toactivity],#keepbtn,[data-stkind],[data-stset],[data-bringgo],[data-copyown],[data-roleaway],[data-roleadd],[data-readno],[data-openjournal],[data-readcircle],[data-closeto],[data-offerhelp],[data-helpmet],[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],[data-hopesec],[data-hopedoc],[data-hopesuggest],[data-debut],[data-tdedit],[data-copyof],#tdsave,#cpsend,[data-audit],[data-retire],[data-domtab],[data-opendom],#debutsend,#retiresend,#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#onmapbtn,#fbbtn,#fbsend,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend,[data-opform],[data-opsend],[data-opcancel],[data-opphase],[data-opfilter],[data-opcheck],[data-copylink],[data-oplinkdone]");
+  if (!e.target.closest(".menu") && !e.target.closest("#fieldbtn,#doorbtn,#bardmore,[data-add='circle']")) closeMenus();
   if (!e.target.closest(".composer")) $("pop").hidden = true;
   if ($("tpop") && !e.target.closest("#rfoot")) $("tpop").hidden = true;
   if (!t) return;
   const ds = t.dataset;
   if (t.id === "bardot" || ds.bardside != null) return bardOpen(!BARDP.out);
+  if (ds.bardmore != null) return bardMenu();
+  const inBard = !!t.closest("#bardat"); if (inBard) closeMenus();   // each choice in its menu closes the menu
   if (ds.bardshut != null) return bardOpen(false);
   if (ds.bardask != null) return bardAsk();
   if (ds.bardread){ BARDP.out = false; return go("story", ds.bardread); }
@@ -3496,7 +3513,7 @@ document.addEventListener("click", e => {
     const names = ids.map(i => (person(i) || {name: i}).name).join(" and ");
     return act({action: "declare", channel: S.data.bard.key, text: `${names} ${ids.length > 1 ? "are the next bards" : "is the next bard"}.${why ? " " + why : ""}`, bard: ids}, "Declared in #bard.").then(o => { if (o.ok){ S.right = "people"; paintRight(); } });
   }
-  if (ds.go){ if (t.closest("#bardp")) BARDP.out = false; SIDEQ = ""; $("sidefind").value = ""; S.decAsk = null; S.decAgain = null; return go(ds.go); }
+  if (ds.go){ if (inBard) BARDP.out = false; SIDEQ = ""; $("sidefind").value = ""; S.decAsk = null; S.decAgain = null; return go(ds.go); }
   if (ds.sec) return showSection(ds.sec);
   if (ds.untold){ S.told = S.told.filter(x => x.n !== +ds.untold); return paintMain(true); }
   if (ds.askops){ t.disabled = true; return act({text: ds.askops}).finally(() => { if (t.isConnected) t.disabled = false; }); }
@@ -3691,7 +3708,7 @@ document.addEventListener("keydown", e => {
     const key = "draft:" + name; S.drafts.push({key, kind: "domain", name, depth: 1, draft: true, about: ""});
     e.target.value = ""; return go(key);
   }
-  if (e.key === "Escape"){ if (BARDP.out && !document.querySelector(".menu") && $("pop").hidden && !$("viewer").open) bardOpen(false); closeMenus(); $("pop").hidden = true; }
+  if (e.key === "Escape"){ if (document.querySelector("#bardat .menu")) $("bardmore").focus({preventScroll: true}); else if (BARDP.out && !document.querySelector(".menu") && $("pop").hidden && !$("viewer").open) bardOpen(false); closeMenus(); $("pop").hidden = true; }
   if (e.key === "Enter" && e.target.id === "bardq"){ e.preventDefault(); bardAsk(); }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k"){ e.preventDefault(); $("sidefind").focus(); $("sidefind").select(); }
 });

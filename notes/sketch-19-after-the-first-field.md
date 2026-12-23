@@ -212,7 +212,9 @@ Suggested:
 empty each time. A declaration naming who is next has an hour's notice, and up to three can share the
 role. #bard opens when someone first takes the role up, not at the first telling, so it is there to talk
 in from the start. A stretch is 20 entries everyone can read, the same as for any storyteller. What
-gathered before a bard took the role up is not held against them. The harvest is not built.)
+gathered before a bard took the role up is not held against them. The dot's panel holds only the telling
+and the question; who is next, setting the role down and keeping the dot in the side panel are behind its
+•••, since the author found the bottom of the panel crowded. The harvest is not built.)
 
 7. Media
 --------
