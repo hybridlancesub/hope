@@ -60,7 +60,7 @@ from .model import FLOOR, PRIVACY_EVERY, QUIET_HOURS, WAKE_ACTIONS, TOOL_ENTRY_K
 from .model import FIRM_DEFAULT, PLAY_WORDS, ROLE_LENGTH, firm_ranges, touches_firm
 from .model import INVITE_PAUSE, REPAIR_STATUSES, VISIBLE_KINDS, JOURNAL_KINDS
 from .model import INSTRUMENT_PURPOSES, RESPONSES
-from .model import BEAT_SHARE, EFFECTS, EVERYONE, FRICTION_FOR, RHYTHM_MIN, WAKE_AGAIN, duration, effects_words, friction_words
+from .model import BEAT_SHARE, EDIT_WAITS, EFFECTS, EVERYONE, FRICTION_FOR, RHYTHM_MIN, WAKE_AGAIN, duration, effects_words, friction_words
 from .model import STEWARD_RECORD
 from .model import acts_as_model, powered_problem
 from . import steward as stewardship
@@ -77,6 +77,7 @@ PARTICIPANT_ACTIONS = {"contribute", "remember", "let_go", "covenant", "revise_i
                        "chat", "follow", "unfollow", "join_domain", "step_away", "pause", "wake", "form_circle", "join_circle", "leave_circle", "ask",
                        "knock", "answer", "ask_circle", "reply_circle", "privacy", "harvest", "quiet_for",
                        "ask_to_read", "open_to", "close_to", "read_circle",   # reading a private place, opened by its people
+                       "edit_circle", "withdraw_edit",       # changing a circle (notes/sketch-19)
                        "ask_help", "offer_help", "help_met", "came_of_it",   # the map (notes/sketch-14-pulse.md)
                        # tools and skills (notes/sketch-4-tools.md)
                        "use_tool", "read", "offer_tool", "flag_tool", "unflag_tool", "remove_tool", "skill",
@@ -163,6 +164,7 @@ class Room:
         self._ending: Optional[Dict[str, Any]] = None   # the run is ending: since when, by when at the latest, and why
         self.stopped_why = ""                    # why the last run stopped, for whoever runs the software
         self._nudge = threading.Event()          # set by every new entry, so the scheduler looks again at once
+        self._edits_lock = threading.Lock()       # one at a time carries out edits to circles
         self.recalled: Dict[str, str] = {}       # presence id -> passage to show on its next wake (the recall event is the record)
         self.narrator = narrator                 # writes tellings (narrator.ModelNarrator / MechanicalNarrator), or None
         self.tell_every = max(1, int(tell_every or 20))   # a telling every this many contributions
@@ -1456,6 +1458,9 @@ class Room:
         elif a in CONTRIBUTION_KINDS:          # contribute; affirm/challenge are earlier versions' replies
             st = self.state()
             pr = st.presences.get(pid)
+            about = st.circle_edits.get(_int(act.get("reply_to", act.get("target"))) or -1)
+            if about and act.get("circle") in (None, "") and not act.get("domain") and pid in st.circles[about["circle"]]["members"]:
+                act = {**act, "circle": about["circle"]}            # a comment on an edit is said in its circle
             payload = {"domain": labels.display(_label(act.get("domain"), DOMAIN_LIMIT)),
                        "content": _clean(act.get("content"), CONTRIBUTION_LIMIT)}
             if not payload["domain"] and act.get("circle") in (None, ""):
@@ -1851,11 +1856,13 @@ class Room:
                 return "asking to read someone's journal carries a reason, as \"reason\"; its author reads it"
             self.emit(pid, "journal_ask", {"journal": owner, "reason": reason})
         elif a in ("join_circle", "leave_circle", "knock", "ask", "ask_circle", "privacy", "harvest", "quiet_for",
-                   "ask_to_read", "open_to", "close_to", "read_circle"):
+                   "ask_to_read", "open_to", "close_to", "read_circle", "edit_circle"):
             c, why = _circle_ref(st, act.get("circle"), pid)
             if c is None:
                 return why
             member = pid in c["members"]
+            if a == "edit_circle":
+                return self._edit_circle(pid, act, st, c)
             if c.get("repair"):
                 # a refusal is an entry others may read: about a repair thread, it never says which one
                 c = {**c, "name": "this repair thread"}
@@ -1874,6 +1881,7 @@ class Room:
                 if not member:
                     return f"you are not in {c['name']!r}"
                 self.emit(pid, "circle_leave", {"circle": c["id"]})
+                self._settle_edits()                  # theirs may have been the last yes an edit waited for
             elif a == "knock":
                 if member:
                     return f"you are already in {c['name']!r}"
@@ -1974,6 +1982,32 @@ class Room:
                 if v is None or not lo * 3600 <= v <= hi * 3600:
                     return f"\"for\" is how long the circle may be quiet before it is told so: from {lo} hour to {hi // 24} days"
                 self.emit(pid, "circle_quiet", {"circle": c["id"], "hours": v / 3600})
+        elif a == "withdraw_edit":
+            e = st.circle_edits.get(_int(act.get("edit", act.get("to"))) or -1)
+            if not e or pid not in st.circles[e["circle"]]["members"]:
+                return "no edit to a circle you are in has that number, as \"edit\""
+            if e["by"] != pid:
+                return "only whoever made an edit takes it back; to hold it, answer no, with a reason"
+            if e["status"] != "waiting":
+                return f"#{e['id']} is no longer waiting ({e['status']})"
+            self.emit(pid, "circle_edit_withdrawn", {"edit": e["id"], "note": _clean(act.get("note"), 600)})
+        elif a == "answer" and (_int(act.get("to", act.get("id"))) or -1) in st.circle_edits:
+            e = st.circle_edits[_int(act.get("to", act.get("id")))]
+            if pid not in st.circles[e["circle"]]["members"]:
+                return "no question waiting for an answer has that number"      # as for any number they know nothing of
+            if e["status"] != "waiting":
+                return f"#{e['id']} is no longer waiting ({e['status']})"
+            yes, reason = act.get("yes"), _clean(act.get("reason", act.get("note")), REASON_LIMIT)
+            if not isinstance(yes, bool):
+                return "answer with \"yes\": true, or \"yes\": false and a \"reason\""
+            if not yes and e["by"] == pid:
+                return "it is your own edit: take it back with withdraw_edit, or change it with edit_circle"
+            if not yes and not reason:
+                return "an objection holds the edit, so it always has a reason, as \"reason\"; the circle reads it"
+            self.emit(pid, "circle_edit_answer", {"edit": e["id"], "yes": yes,
+                                                  **({"note": reason} if yes and reason else {}),
+                                                  **({"reason": reason} if not yes else {})})
+            self._settle_edits()
         elif a == "answer":
             prop = st.awaiting.get(_int(act.get("to", act.get("id"))) or -1)
             if not prop:
@@ -3152,6 +3186,7 @@ class Room:
                 if q.get("effects"):
                     self._took_effect(q["id"], q["effects"], names.get(q["by"], q["by"]))
                     acted = True
+        self._settle_edits(now)
         self._beat(self.state() if acted else st, now)
         for c in st.public_circles():
             if c.get("repair"):
@@ -3160,6 +3195,70 @@ class Room:
                 self.emit(ROOM, "circle_cold", {"circle": c["id"]})
             if c["private"] and now - max(c["reason_at"] or c["ts"], c["privacy_asked_at"] or 0.0) >= PRIVACY_EVERY:
                 self.emit(ROOM, "circle_privacy_asked", {"circle": c["id"]})
+
+    def _edit_circle(self, pid: str, act: Dict[str, Any], st: RoomState, c: Dict[str, Any]) -> Optional[str]:
+        """Someone in a circle changes its name, its purpose, or how long its edits wait (notes/sketch-19).
+        Their own edit still waiting is replaced, and its answers with it: they were about other words."""
+        if c.get("repair"):
+            return "a repair thread has no name or purpose to change"          # and is named nowhere
+        if c["dispersed_at"] is not None:
+            return f"{c['name']!r} has dispersed; its words stay, and a new circle can be formed"
+        if pid not in c["members"]:
+            return f"only participants in {c['name']!r} change its name or its purpose"
+        change: Dict[str, Any] = {}
+        if act.get("name") not in (None, ""):
+            change["name"] = _label(act.get("name"), 80)
+            if not change["name"]:
+                return "a circle needs a name"
+        if isinstance(act.get("purpose"), str):
+            change["purpose"] = _clean(act.get("purpose"), 600)
+        if act.get("wait") not in (None, ""):
+            wait, (lo, hi) = _seconds(act.get("wait")), EDIT_WAITS
+            if wait is None or not lo <= wait <= hi:
+                return f"\"wait\" is how long an edit waits before it takes effect: from {duration(lo)} to {duration(hi)}"
+            change["wait"] = wait
+        mine = None
+        for e in st.circle_edits.values():
+            if e["circle"] != c["id"] or e["status"] != "waiting" or not set(e["change"]) & set(change):
+                continue
+            if e["by"] != pid:
+                what = " and ".join(sorted("the wait" if x == "wait" else f"the {x}" for x in set(e["change"]) & set(change)))
+                return (f"{prompts.names_of(st).get(e['by'], e['by'])} is already changing {what} (#{e['id']}): "
+                        f"answer that, or reply to it with what you would write instead")
+            mine = e
+        if mine:
+            change = {**mine["change"], **change}
+        now_ = {"name": c["name"], "purpose": c["purpose"], "wait": c["edit_wait"]}
+        change = {x: v for x, v in change.items() if v != now_[x]}
+        if not change:
+            return ("nothing would change; to drop your edit, use withdraw_edit" if mine
+                    else "say what changes: a new \"name\", \"purpose\", or \"wait\"")
+        if "name" in change and _circle_named(st, change["name"], c["id"]):
+            return f"a circle named {change['name']!r} already exists; choose another name"
+        self.emit(pid, "circle_edit", {"circle": c["id"], **change, "was": {x: now_[x] for x in change},
+                                       "note": _clean(act.get("note"), 600),
+                                       **({"replaces": mine["id"]} if mine else {})})
+        self._settle_edits()
+        return None
+
+    def _settle_edits(self, now: Optional[float] = None) -> None:
+        """Carry out the edits to circles whose time has come: everyone in the circle said yes, or the wait
+        passed with no objection. It wakes no one: each reads the new words the next time they look. Called
+        after each answer and, while hope is open, every few seconds, whether or not models are being woken."""
+        with self._edits_lock:
+            for eid in [e["id"] for e in self.state().circle_edits.values() if e["status"] == "waiting"]:
+                st = self.state()
+                if st.closed_at is not None or st.moved:
+                    return
+                e = st.circle_edits[eid]
+                why, c = st.edit_ready(e, time.time() if now is None else now), st.circles[e["circle"]]
+                if not why:
+                    continue
+                if "name" in e["change"] and _circle_named(st, e["change"]["name"], c["id"]):
+                    self.emit(ROOM, "circle_edit_withdrawn", {"edit": eid, "why": "another circle took the name first"})
+                    continue
+                self.emit(ROOM, "circle_edited", {"edit": eid, "circle": c["id"], "by": e["by"], "why": why, "change": e["change"],
+                                                  "was": {"name": c["name"], "purpose": c["purpose"], "wait": c["edit_wait"]}})
 
     def _took_effect(self, eid: int, fx: Dict[str, Any], who: str) -> None:
         """Tell the operator what the field just did, and what it asks their help with."""
@@ -3518,7 +3617,7 @@ def _versions(versions: List[dict], names: Dict[str, str], query: str, limit: in
 
 CHANNEL_ACTIONS = {"chat", "follow", "unfollow", "join_domain", "step_away", "pause", "wake", "wake_field", "ask_for_wakes", "form_circle", "join_circle", "leave_circle", "ask",
                    "knock", "answer", "ask_circle", "reply_circle", "privacy", "harvest", "quiet_for",
-                   "ask_to_read", "open_to", "close_to", "read_circle",
+                   "ask_to_read", "open_to", "close_to", "read_circle", "edit_circle", "withdraw_edit",
                    "ask_help", "offer_help", "help_met", "came_of_it"}
 TOOL_ACTIONS = {"use_tool", "read", "offer_tool", "flag_tool", "unflag_tool", "remove_tool", "skill", "settled", "debut", "how_it_went",
                 "tool_draft"}
@@ -3594,6 +3693,11 @@ def _waiting_read(st: RoomState, cid: int, pid: str) -> bool:
                for x in st.awaiting.values())
 
 
+def _circle_named(st: RoomState, name: str, but: int) -> bool:
+    """Whether another circle, still together, has this name."""
+    return any(c["id"] != but and labels.normalize(c["name"]) == labels.normalize(name) for c in st.public_circles())
+
+
 def _circle_ref(st: RoomState, v: Any, pid: Optional[str] = None):
     """A circle by its number (12, "#12") or its name. Returns (circle, None) or (None, why). A
     repair thread is known only to those in it: to anyone else it is not there at all."""
@@ -3604,9 +3708,10 @@ def _circle_ref(st: RoomState, v: Any, pid: Optional[str] = None):
         return st.circles[n], None
     want = labels.normalize(str(v))
     live = [c for c in st.live_circles() if labels.normalize(c["name"]) == want and not st.secret(c)]
+    was = [c for c in st.live_circles() if want in map(labels.normalize, c["was"]) and not st.secret(c)]   # a name it had before
     gone = [c for c in st.circles.values() if labels.normalize(c["name"]) == want and not st.secret(c)]
-    if live or gone:
-        return (live or gone)[-1], None
+    if live or was or gone:
+        return (live or was or gone)[-1], None
     return None, f"there is no circle called {str(v)[:80]!r}"
 
 
