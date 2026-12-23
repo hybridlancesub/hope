@@ -261,7 +261,8 @@
   .bardp .bhx { margin-left: auto; display: flex; gap: 2px; flex: none; } .bardp .bh .bx[aria-expanded="true"] { background: var(--hover); color: var(--text); } .bardp .bx svg { display: block; }
   .bardat .menu { width: 260px; min-width: 0; }
   .bardp .bh .bx { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 6px; color: var(--soft); } .bardp .bh .bx:hover { background: var(--hover); color: var(--text); }
-  .bardp .br .to { margin-left: auto; display: flex; gap: 8px; } .bardp .meta { color: var(--soft); font-size: 13px; } .bardp small { display: block; margin-top: 6px; color: var(--faint); font-size: 12.5px; }
+  .bardp .br .to { margin-left: auto; display: flex; gap: 8px; } .bardp .meta { color: var(--soft); font-size: 13px; } .bardp small { display: block; margin: 6px 0 0 11px;   /* under the words in the field, not its edge */ color: var(--faint); font-size: 12.5px; }
+  .bardp .br.askrow { align-items: stretch; }
   .bardp input { flex: 1; min-width: 0; background: var(--deep); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; font-size: 14px; }
   .verse { white-space: pre-line; font-family: Georgia, "Times New Roman", serif; font-size: 15px; line-height: 1.6; }
   .bardp .verse { margin: 0 0 10px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 8; overflow: hidden; overflow-wrap: anywhere; }
@@ -2202,7 +2203,7 @@ function paintBard(auto){
   if (asked) html += `<div>${row("The field names you its bard", bardActs())}</div>`;
   if (t && b.who.length) html += `<div><p class="verse">${linkify(t.story)}</p>${row(t.upto ? `from ${refTo((t.since || 0) + 1)} to ${refTo(t.upto)}` : "", `<button class="btn" type="button" data-bardread="${t.id}">Read it</button>`)}</div>`;
   if (isBard(mine)) html += `<div>${row(b.untold ? `${b.untold} ${b.untold === 1 ? "entry" : "entries"} since the last telling` : "Everything is told", b.untold ? `<button class="btn yes" type="button" data-go="story">Tell it…</button>` : "")}</div>`;
-  if (b.who.length && !alone) html += `<div><div class="br"><input id="bardq" maxlength="2000" placeholder="Ask what has been happening" aria-label="Ask the bard what has been happening" autocomplete="off"><button class="btn" type="button" data-bardask>Ask</button></div><small>Asked and answered in #commons</small></div>`;
+  if (b.who.length && !alone) html += `<div><div class="br askrow"><input id="bardq" maxlength="2000" placeholder="Ask what has been happening" aria-label="Ask the bard what has been happening" autocomplete="off"><button class="btn" type="button" data-bardask>Ask</button></div><small>Asked and answered in #commons</small></div>`;
   if (b.available && !asked) html += `<div>${row("Anyone may take it up", bardActs())}</div>`;
   P.style.maxHeight = Math.max(160, at.getBoundingClientRect().bottom - (aside ? 12 : 60) - s.parentElement.querySelector(".top").getBoundingClientRect().bottom - 8) + "px";   // it stays under the page's header
   if (html !== BARDP.html){ const q = $("bardq"), had = q ? q.value : ""; P.innerHTML = BARDP.html = html; if (had && $("bardq")) $("bardq").value = had; }

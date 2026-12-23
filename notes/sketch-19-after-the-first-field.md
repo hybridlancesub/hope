@@ -209,7 +209,7 @@ Suggested:
 - The harvest: the bard drafts, and it goes out only with the field's yes (sketch 17). It waits until
   there is another field to receive it. The role and the telling can be built first.
 (As built: the bard goes on after a telling until a choice takes effect, rather than the role falling
-empty each time. A declaration naming who is next has an hour's notice, and up to three can share the
+empty each time. The author, 2026-12-23: keep it this way. A declaration naming who is next has an hour's notice, and up to three can share the
 role. #bard opens when someone first takes the role up, not at the first telling, so it is there to talk
 in from the start. A stretch is 20 entries everyone can read, the same as for any storyteller. What
 gathered before a bard took the role up is not held against them. The dot's panel holds only the telling
