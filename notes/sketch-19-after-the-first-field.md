@@ -125,7 +125,10 @@ Suggested:
   tags, and a circle that sets it aside. The groups are also tabs along the top, with how many things each
   holds and a dot when something in it is new to you. A tab shows only its group. Dropping a thing on a tab
   puts it there.
-- On the board, each group is a column that scrolls by itself. Things and whole columns can be dragged.
+- On the board, each group is a column that scrolls by itself. Things and whole columns can be dragged. Every
+  column keeps one width, whatever is open beside them and however many there are.
+- What is new to you has a tinted card and a dot. Opened, the card goes dark and the dot goes; its title does
+  not change.
 - The groups begin as New, To reply, Watching and Set aside. Every title can be changed, those four too:
   double-click it, use the pencil beside it, or choose Rename in its menu. + Group adds one, and so does
   dropping a thing on it. Groups can be moved, folded and removed; the one new things arrive in and the one
