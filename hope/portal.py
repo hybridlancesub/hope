@@ -393,6 +393,12 @@ def _operator_items(st: RoomState, log: EventLog, names: Dict[str, str], add, no
     if st.closed_at is not None and not st.moved:
         add("closed", "The field is closed, by its own declaration. If its participants ask, you may open it again.",
             st.closed_at, entry=st.closed_at, answer=_op("reopen", note=""))
+    if st.wakes_asks and st.closed_at is None:       # cleared once the wakes start again
+        who = [names.get(x, x) for x in st.wakes_asks]
+        last = max(st.wakes_asks.values(), key=lambda a: a["at"])
+        add("wakes_ask", f"{', '.join(who)} {'asks' if len(who) == 1 else 'ask'} you to start the wakes."
+            + (f" “{_line(last['note'], 200)}”" if last["note"] else ""), last["at"], entry=last["at"], ts=last["ts"],
+            answer={"via": "op", "action": "phase", "template": {"phase": "run"}}, asked=len(who))
     rw = st.runway or {}
     if rw:
         state = "ended" if rw.get("ended") else "closing" if rw.get("closing") else "low"
@@ -953,8 +959,39 @@ def _help_row(st: RoomState, pl: Dict[str, Any], eid: int, pid: Optional[str], n
     return out
 
 
+LINES_KEEP = 60      # the newest of the software's own lines a page is given
+
+
+def software_lines(st: RoomState, log: EventLog, names: Dict[str, str]) -> List[Dict[str, Any]]:
+    """What the software says of itself in #commons, one quiet line each, never a message (notes/sketch-19): the
+    heart beating for quiet, someone waking the field, and wakes starting, about to end, and stopping. A quiet
+    stretch keeps only its latest beat, so a resting field does not fill the page. The page says the times."""
+    out: List[Dict[str, Any]] = []
+    for ev in sorted((e for k in ("heartbeat", "wake_field", "wakes") for e in log.iter(kind=k)), key=lambda e: e["id"]):
+        pl, row = ev["payload"], {"id": ev["id"], "ts": ev.get("ts")}
+        if ev["kind"] == "heartbeat":
+            if not pl.get("n"):
+                continue                     # its ordinary rhythm, while there are words
+            row.update(line="quiet", quiet=pl.get("quiet"), n=pl["n"])
+            if out and out[-1]["line"] == "quiet" and pl["n"] > out[-1]["n"]:
+                out.pop()
+        elif ev["kind"] == "wake_field":
+            row.update(line="woken", by=ev["actor"], name=names.get(ev["actor"], ev["actor"]))
+        elif pl.get("closing"):
+            row.update(line="ending", until=pl.get("until"))
+        elif pl.get("on"):
+            if not pl.get("gap") and not pl.get("until"):
+                continue                     # nothing anyone would need to know
+            row.update(line="on", until=pl.get("until"), gap=pl.get("gap"))
+        else:
+            row.update(line="off", why=pl.get("why") or "")
+        out.append(row)
+    return out[-LINES_KEEP:]
+
+
 def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[dict] = None,
-         private: Iterable[dict] = (), now: Optional[float] = None, keep: int = CHAT_KEEP) -> Dict[str, Any]:
+         private: Iterable[dict] = (), now: Optional[float] = None, keep: int = CHAT_KEEP,
+         wakes: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """The field as a conversation (notes/sketch-12): the channels a participant may speak in, what has been
     said in each that they may read, who is here, and what waits on them. Channels are the commons, its
     domains, the circles they are in or asked into or may join, their journal and the journals opened to
@@ -1116,7 +1153,7 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
         journals.append({"key": f"j:{owner}", "owner": owner, "name": names.get(owner, owner), "open": open_,
                          "asked": bool(mine) and not open_})
     return {"tab": "chat", "viewer": _viewer_json(st, pid, op), "upto": st.last_event, "channels": channels,
-            "messages": by_place, "waiting": waiting, "memories": memories, "people": people,
+            "messages": by_place, "lines": software_lines(st, log, names), "wakes": wakes, "waiting": waiting, "memories": memories, "people": people,
             "private_places": private_places, "journals": journals,
             "decisions": decisions, "instruments": instruments, **shelf,
             "docs_at": max([st.briefing_event or 0, st.invitation_event or 0, st.covenant_at or 0]

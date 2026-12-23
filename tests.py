@@ -833,6 +833,207 @@ class RoomTest(unittest.TestCase):
         room._timers(room.state(), time.time() + 181)
         self.assertEqual(room.state().rhythm, 0.0)
 
+    # a field that moves by itself, and says when it cannot (sketch 19, 1 and 2) -------------------------
+    def _shown(self, room):
+        """Everyone has been shown everything: nothing but a beat would wake them."""
+        st = room.state()
+        for pid in st.presences:
+            room.emit("room", "wake", {"presence": pid, "upto": st.last_event, "why": "news"})
+
+    def test_a_quiet_field_beats_by_itself_and_then_less_often_until_there_are_words(self):
+        import time
+        room, conn = self.make(3)
+        self.open(room)
+        self.act(room, "mock-0", action="contribute", content="Who keeps the glossary?")
+        self._shown(room)
+        room._timers(room.state(), time.time() + 295)
+        self.assertIsNone(room.state().beat_at, "not before five quiet minutes")
+        room._timers(room.state(), time.time() + 301)
+        st = room.state()
+        self.assertEqual((st.quiet_beats, room.log.get(st.beat_at)["payload"]["n"]), (1, 1), "five minutes, not its fifteen")
+        self.assertEqual({w["why"] for _, w in room.due(st)}, {"heartbeat"})
+        for n, wait in ((2, 600), (3, 1200), (4, 1200)):          # beats are written at the real time, so each wait counts from now
+            room._timers(room.state(), time.time() + wait - 5)
+            self.assertEqual(room.state().quiet_beats, n - 1, f"nothing came of it: it waits {wait} seconds")
+            room._timers(room.state(), time.time() + wait + 1)
+            self.assertEqual(room.state().quiet_beats, n)
+        self.act(room, "mock-1", action="status", set="away")
+        self.assertEqual(room.state().quiet_beats, 4, "a status is not words")
+        self.act(room, "mock-1", action="contribute", content="I could.")
+        st = room.state()
+        self.assertEqual(st.quiet_beats, 0)
+        self.assertAlmostEqual(st.beat_due() - st.words_ts, 300.0, delta=1.0, msg="words set it back to five minutes")
+
+    def test_a_beat_shows_what_is_open_and_says_it_asks_nothing(self):
+        import time
+        room, conn = self.make(3)
+        self.open(room)
+        self.act(room, "mock-0", action="contribute", content="Who keeps the glossary?")
+        self.act(room, "mock-0", action="contribute", content="What was the first word?")
+        q = max(room.state().contributions)
+        self.act(room, "mock-2", action="contribute", content="Consent.", reply_to=q)
+        self.act(room, "mock-0", action="join_domain", domain="atlas / glossary")
+        self.act(room, "mock-0", action="ask_help", domain="atlas / glossary", text="Two hands for the Yoruba")
+        self.act(room, "mock-0", action="step_away", domain="atlas / glossary")
+        self._shown(room)
+        room._timers(room.state(), time.time() + 301)
+        seen = self.spy(conn)
+        room.step()
+        view = seen["mock-1"][0]
+        self.assertIn("nothing has been said here for", view)
+        block = view.split("WHAT IS OPEN")[1].split("\n\n")[0]
+        self.assertIn("none of it is asked of you", block)
+        self.assertIn("Who keeps the glossary?", block)
+        self.assertNotIn("What was the first word?", block, "it was answered")
+        self.assertIn("Two hands for the Yoruba", block)
+        self.assertIn("Efforts no one is in now", block)
+        self.assertNotIn("Who keeps the glossary?", seen["mock-0"][0].split("WHAT IS OPEN")[1].split("\n\n")[0], "never one's own question")
+        self.assertIn("When nothing has been said for 5 minutes", view)
+
+    def test_a_private_circles_words_never_put_off_the_quiet_beat(self):
+        import time
+        room, _ = self.make(3)
+        self.open(room)
+        self.act(room, "mock-0", action="form_circle", name="harbour", private=True, reason="a question of our own")
+        words = room.state().words_ts
+        time.sleep(0.02)
+        self.act(room, "mock-0", action="contribute", circle="harbour", content="between us")
+        self.act(room, "mock-0", action="journal", text="and to myself")
+        self.act(room, "mock-0", action="repair", account="I experienced harm in this way when this occurred.")
+        self.act(room, "mock-0", action="contribute", circle=max(room.state().circles), content="in the repair thread")
+        self.assertEqual(room.state().words_ts, words, "a beat put off would tell the field that something was said there")
+
+    def test_the_field_sets_its_quiet_beat_and_a_slower_rhythm_slows_it_too(self):
+        import time
+        room, _ = self.make(2)
+        self.open(room)
+        self.assertEqual(room.quiet_waits(room.state()), [300.0, 600.0, 1200.0])
+        self.act(room, "mock-0", action="declare", text="Slower.", rhythm="30m")
+        room._timers(room.state(), time.time() + 181)
+        self.assertEqual(room.quiet_waits(room.state()), [600.0, 1200.0, 2400.0])
+        self.act(room, "mock-0", action="declare", text="Too fast.", quiet_beat="1s")
+        self.assertIn('"quiet_beat" is how long', [e["payload"]["why"] for e in room.log.iter(kind="rejected")][-1])
+        room.post("mock-0", {"text": "declare We like quiet. / quiet beat off"})
+        room._timers(room.state(), time.time() + 181)
+        st = room.state()
+        self.assertEqual((st.rhythm, st.quiet, room.quiet_waits(st)), (1800.0, 0.0, []))
+        self.assertAlmostEqual(st.beat_due(), st.beat_ts + 1800.0, delta=0.01, msg="its rhythm goes on")
+
+    def test_anyone_may_wake_the_field_at_most_once_in_five_minutes_and_says_who(self):
+        import time
+        room, conn = self.make(3)
+        self.open(room)
+        self._shown(room)
+        room.floor = 0.0
+        self.act(room, "mock-2", action="wake", heartbeat=False)
+        self.act(room, "mock-0", action="wake_field")
+        self.assertEqual({p: w["why"] for p, w in room.due(room.state())}, {"mock-1": "heartbeat"},
+                         "not the one who woke it, nor one who turned beats off")
+        seen = self.spy(conn)
+        room.step()
+        self.assertIn("because Mock 0 woke the field", seen["mock-1"][0])
+        out = room.post("mock-1", {"text": "wake the field"})
+        self.assertFalse(out["ok"])
+        self.assertIn("it can be woken again in", out["error"])
+        self.assertIsNone(room.why_not_wake(room.state(), time.time() + 301))
+        self.act(room, "mock-0", action="declare", text="We rest.", pause="1h")
+        room._timers(room.state(), time.time() + 181)
+        self.assertIn("pausing its wakes", room.why_not_wake(room.state(), time.time() + 301))
+
+    def _quiet_models(self, conn):
+        """From now on every model says nothing, so only what the software does is left."""
+        seen = {}
+        conn.script = lambda seat, system, messages: seen.setdefault(seat.id, []).append(messages[-1]["content"]) or json.dumps({"action": "pass"})
+        return seen
+
+    def test_a_timed_run_says_when_it_ends_and_gives_each_model_one_closing_wake(self):
+        from hope import engine, portal
+        room, conn = self.make(3)
+        self.open(room)
+        self._shown(room)
+        room.floor, room.tick = 0.0, 0.02
+        self.act(room, "mock-2", action="pause")
+        seen = self._quiet_models(conn)
+        was, engine.RUN_CLOSING_MIN = engine.RUN_CLOSING_MIN, 0.5
+        try:
+            room.run(seconds=1.5)
+        finally:
+            engine.RUN_CLOSING_MIN = was
+        said = [e["payload"] for e in room.log.iter(kind="wakes")]
+        self.assertEqual([(w["on"], bool(w.get("closing"))) for w in said], [(True, False), (True, True), (False, False)])
+        self.assertTrue(said[0]["until"], "everyone is told when it ends, from the start")
+        self.assertIn("that time ended", said[-1]["why"])
+        closing = [e["payload"]["presence"] for e in room.log.iter(kind="wake") if e["payload"]["why"] == "run_ending"]
+        self.assertEqual(sorted(closing), ["mock-0", "mock-1"], "one each, and none for whoever is pausing")
+        self.assertIn("it is the last until they start the wakes again", " ".join(seen["mock-0"][-1].split()))
+        self.assertFalse(room.waking)
+        lines = [x["line"] for x in portal.chat(room.state(), room.log, "mock-0")["lines"]]
+        self.assertEqual(lines, ["on", "ending", "off"])
+
+    def test_closing_words_are_read_in_a_last_wake_before_the_wakes_stop(self):
+        import threading, time
+        room, conn = self.make(2)
+        self.open(room)
+        self._shown(room)
+        room.floor, room.tick = 0.0, 0.02
+        self.assertFalse(room.end_wakes(), "nothing is running to end")
+        seen = self._quiet_models(conn)
+        t = threading.Thread(target=room.run)
+        t.start()
+        for _ in range(200):
+            if room.waking:
+                break
+            time.sleep(0.01)
+        room.emit("operator", "operator_note", {"content": "Thank you all. Back tomorrow."})
+        self.assertTrue(room.end_wakes())
+        t.join(20)
+        self.assertFalse(t.is_alive())
+        for pid in ("mock-0", "mock-1"):
+            self.assertIn("Thank you all. Back tomorrow.", seen[pid][-1])
+        self.assertEqual(room.stopped_why, "the operator ended them")
+
+    def test_while_no_one_is_woken_anyone_asks_for_wakes_and_the_next_run_says_the_gap(self):
+        from hope import engine, portal
+        room, conn = self.make(2)
+        self.open(room)
+        self._shown(room)
+        room.floor, room.tick = 0.0, 0.02
+        self._quiet_models(conn)
+        room.run(seconds=0.1)
+        self.assertIn("no one is being woken now", room.why_not_wake(room.state(), 0.0) or "")
+        self.assertTrue(room.post("mock-0", {"text": "ask for wakes: I have a reply to give"})["ok"])
+        self.assertFalse(room.post("mock-0", {"text": "ask for wakes"})["ok"], "once, until they start")
+        now = room.wakes_now(viewer="mock-0")
+        self.assertEqual((now["on"], now["asked"], now["you_asked"], "usd" in now["wake"]), (False, 1, True, False))
+        self.assertTrue(now["since"])
+        asks = [x for x in portal.inbox(room.state(), room.log, portal.OPERATOR)["items"] if x["kind"] == "wakes_ask"]
+        self.assertIn("I have a reply to give", asks[0]["what"])
+        was, engine.GAP_TOLD = engine.GAP_TOLD, 0.0
+        try:
+            room.run(seconds=0.1)
+        finally:
+            engine.GAP_TOLD = was
+        st = room.state()
+        self.assertEqual(st.wakes_asks, {}, "answered by starting them")
+        on = [e["payload"] for e in room.log.iter(kind="wakes") if e["payload"]["on"]][-1]
+        self.assertEqual(on["gap"][0], round(now["since"]))
+
+    def test_after_a_crash_the_gap_counts_from_the_last_wake(self):
+        import time
+        room, _ = self.make(2)
+        self.open(room)
+        room.emit("room", "wakes", {"on": True})            # a run that never said it stopped
+        self._shown(room)
+        st = room.state()
+        self.assertFalse(room.wakes_now()["on"], "nothing runs here, whatever the record last said")
+        self.assertEqual(room.wakes_now()["since"], st.any_wake_ts)
+        room._wakes_on(st, time.time() + 2700, None)
+        st = room.state()
+        self.assertEqual(st.wakes["gap"][0], round(st.any_wake_ts))
+        self.assertIn("NO ONE WAS WOKEN between", prompts.field_view(st, st.presences["mock-0"], "news", limits=room.limits(st)))
+        room._wakes_on(room.state(), time.time() + 60, None)
+        self.assertIsNone(room.state().wakes["gap"], "a short stop is not worth telling")
+
     def test_a_budget_change_carries_the_operators_message(self):
         conn = PricedMock(2, 0.10, scripted({}))
         room = Room(EventLog(os.path.join(self.tmp, "fundnote.db")), [conn], alert_fn=self.alerts.append, parallel=2)
