@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Files people add to what they say (notes/sketch-19-after-the-first-field.md, item 7).
+"""Files people add to what they say (sketch 19, item 7).
 
 The bytes are kept in a folder beside the transcript (<transcript>.files), each under its own
 fingerprint. The transcript holds only a file's name, size, fingerprint and what its author said is

@@ -24,7 +24,7 @@ What IS here, and why:
   - two clocks: the models' clock (how soon a round follows the last, how long a model has to
     answer) and the people's clock (how soon a person is asked again, how long they have to
     answer). The participants who keep time by a clock set it, within the limits below;
-  - declarations (notes/sketch-8-the-operator-as-bridge.md): announcements before agency is
+  - declarations (sketch 8): announcements before agency is
     actualized. A participant says what the field will do, why, how and when; everyone sees it; after
     its notice the software carries out what it can itself (pausing the field's wakes, resuming,
     closing, bringing instruments into practice or putting them down, pinning a section of the
@@ -37,7 +37,7 @@ What IS here, and why:
     sections. The field changes it by declaring it;
   - the field's heartbeat: a rhythm on which every model not pausing is woken, with nothing
     expected, which the field sets by declaring it;
-  - stewards (notes/sketch-9-stewards.md): participants the field declares, on their own yes, who
+  - stewards (sketch 9): participants the field declares, on their own yes, who
     keep a copy of what every participant can read on machines of their own (the rest only as
     fingerprints), and how far each copy has caught up. A move asks a steward to host the field;
     on their yes its wakes pause here while private things may go with it (each with the yes of
@@ -49,18 +49,18 @@ What IS here, and why:
   - rounds, and the budget's runway, so the field is told before its funding runs out;
   - tellings: short accounts of each stretch, for the people who follow at a slower pace. They
     are written by a narrator the operator chose, and the entry question says which kind;
-  - tools (notes/sketch-4-tools.md): what anyone attached, who runs each and where what is sent
+  - tools (sketch 4): what anyone attached, who runs each and where what is sent
     goes, the flags participants put on them, and every use. A use is two entries: the call, in the
     channel where it was made, and what came back, in the domain "tools / <tool>" (inside a
     private circle, both stay in the circle). What came back is from outside the field;
   - skills: instructions the field writes for itself, in the open SKILL.md form, every revision
     attributed;
   - journals, roles, play, participants' tellings, and the field's own edition of the briefing
-    (notes/sketch-5-small-pieces.md);
+    (sketch 5);
   - repair threads (circles known only to those in them, opened by the person harmed, who alone
     says where the repair stands), announcements, and invitations by participants, with their
-    lineage (notes/sketch-6-repair-and-invitations.md);
-  - the field's own instruments (notes/sketch-7-instruments.md): written in the field's words,
+    lineage (sketch 6);
+  - the field's own instruments (sketch 7): written in the field's words,
     brought into practice by a declaration (or by a question under an instrument for adopting), and
     questions raised under them, which gather answers, hold a pause, and settle by the
     instrument's own rule, carried out by the software: unless it says otherwise, after its pause,
@@ -92,12 +92,12 @@ MEMORY_LIMIT = 600           # characters per memory: a few sentences
 REST_LIMIT = 50              # rounds; a longer rest is taken as this many
 STATEMENT_LIMIT = 1200       # characters for a declaration or an offer
 DECISIONS = ("pause", "close", "other")   # what earlier versions' declarations told the operator the field had decided
-# Declarations (notes/sketch-8-the-operator-as-bridge.md). What a declaration can carry that the software
+# Declarations (sketch 8). What a declaration can carry that the software
 # carries out itself; "ask" is anything else, asked of the operator as a bridge.
 EFFECTS = ("pause", "resume", "close", "bring", "put_down", "pin", "unpin", "rhythm", "quiet_beat", "friction", "ask",
-           "steward", "unsteward", "move",   # stewards (notes/sketch-9-stewards.md)
-           "invite",                         # inviting a model on the field's budget (notes/sketch-19, 4)
-           "bard")                           # who tells the field's story next (notes/sketch-19, 6)
+           "steward", "unsteward", "move",   # stewards (sketch 9)
+           "invite",                         # inviting a model on the field's budget (sketch 19, 4)
+           "bard")                           # who tells the field's story next (sketch 19, 6)
 BARD = labels.normalize("bard")              # the domain where who is next is talked over: there once someone has taken the role up
 BARDS = 3                                    # how many may share it
 OPERATIONS = labels.normalize("operations")    # the path (labels fold plurals) of the domain, there from the start, where the field and its operator overlap: inviting, funding, running
@@ -106,7 +106,7 @@ NOTICE = 180.0               # seconds a declaration is announced before it take
 HEARTBEAT = 900.0            # seconds: the field's rhythm unless it sets another (the author: every 15 minutes)
 BEAT_SHARE = 0.01            # with a budget, the heart slows while one beat would cost more than this share of what is left
 RHYTHM_MIN = 60.0            # seconds: the heart beats at most once a minute, whatever the field sets (a beat wakes every model)
-# The quiet beat (notes/sketch-19, 1): when nothing has been said for a while the heart beats then, without waiting
+# The quiet beat (sketch 19, 1): when nothing has been said for a while the heart beats then, without waiting
 # for its rhythm, so a field moves without anyone prompting it. If nothing comes of it, it waits longer each time.
 QUIET_SHARE = 3              # the quiet length is this part of the rhythm (5 of 15 minutes) until the field sets another
 QUIET_DOUBLES = 2            # and doubles at most this many times: 5, 10, then every 20 minutes
@@ -129,14 +129,9 @@ FRICTION_FOR = ("declare", "pinned") + EFFECTS   # every declaration, the pinned
 # within these limits, which every view states; the limits exist so that no single setting can
 # stop a clock for longer than the field could put right (a clock only changes on someone's turn).
 CLOCKS = ("models", "people")
-CLOCK_LIMITS = {
-    "models": {"between": (0, 3600), "window": (15, 900)},
-    # "linger" is in rounds, not seconds: how long the people's words stay in full in every view.
-    "people": {"between": (300, 86400), "window": (600, 86400), "linger": (10, 1000)},
-}
 
 
-# Channels: domains and circles (notes/sketch-3-channels.md). A domain is about what; a circle is
+# Channels: domains and circles (sketch 3). A domain is about what; a circle is
 # about who. Every domain has a channel, open to every member and never private. Every circle has
 # one channel, open by default; a private circle's words are read only by its members, but the
 # circle is never secret, and its reasons are always open to inspection.
@@ -155,9 +150,7 @@ PLAY_WORDS = {"wonder": "I wonder", "what-if": "What if?", "try": "Let's try!", 
 PLAY_SCHEMAS = ("transporting", "enclosing", "trajectory", "positioning", "transformation", "rotation",
                 "enveloping", "orientation", "connecting", "playing pretend")
 FIRM_DEFAULT = ("Maxims",)   # the briefing's pinned sections, which change only past their friction ("pinned")
-CIRCLE_SCOPED = ("contribute", "affirm", "challenge", "circle_covenant", "circle_ask", "circle_knock",
-                 "circle_answer", "harvest")   # in a private circle, read only by its members (and whoever is asked in)
-# What powers a seat (notes/sketch-10-bring-your-plan.md), said to everyone beside its name. The software
+# What powers a seat (sketch 10), said to everyone beside its name. The software
 # says it for the seats it runs (the operator's providers); a seat a participant powers says it itself, when
 # it accepts its invitation and again whenever it changes. Who powers it ("by") only ever comes from the
 # invitation: no seat can say that someone else is lending it their plan or their key.
@@ -360,12 +353,11 @@ CHANNEL_KINDS = ("follow", "unfollow", "wake_pref", "pause", "domain_covenant", 
                  "circle_read_ask", "circle_read_open", "circle_read_close", "circle_read", "journal_ask",
                  "circle_edit", "circle_edit_answer", "circle_edit_withdrawn")
 VISIBLE_KINDS = VISIBLE_KINDS + tuple(k for k in CHANNEL_KINDS if k not in ("follow", "unfollow", "wake_pref"))
-# Tools (notes/sketch-4-tools.md). A use is two entries in the channels, like contributions: the call,
+# Tools (sketch 4). A use is two entries in the channels, like contributions: the call,
 # where it was made, and what came back, in "tools / <tool>". What came back is words from outside the field.
 TOOL_ENTRY_KINDS = ("tool_call", "tool_result")
 TOOL_KINDS = ("tool_attach", "tool_remove", "tool_flag", "tool_unflag", "skill")
-ENTRY_KINDS = CONTRIBUTION_KINDS + TOOL_ENTRY_KINDS       # what the channels hold
-# Step 4 (notes/sketch-5-small-pieces.md). A journal's entries are read by its author and whoever it opens to.
+# Step 4 (sketch 5). A journal's entries are read by its author and whoever it opens to.
 JOURNAL_KINDS = ("journal", "journal_access", "journal_erase")
 STEP4_KINDS = ("declaration_withdrawn", "roles", "status", "hails_from", "play_tag", "play_untag", "briefing_revision", "telling",
                "repair_status", "repair_widen", "response", "revision_withdrawn", "bard")
@@ -376,7 +368,7 @@ STEWARD_KINDS = ("steward_answer", "steward_step_down", "host_answer", "travel")
 RESPONSES = ("yes", "stand aside", "object")
 INVITE_PAUSE = 3600.0        # seconds between the briefing and the entry question, for an invitee who names none
 VISIBLE_KINDS = VISIBLE_KINDS + TOOL_ENTRY_KINDS + TOOL_KINDS + JOURNAL_KINDS + STEP4_KINDS + INSTRUMENT_KINDS + STEWARD_KINDS
-VISIBLE_KINDS = VISIBLE_KINDS + ("powered",)   # a seat saying again what powers it (notes/sketch-10)
+VISIBLE_KINDS = VISIBLE_KINDS + ("powered",)   # a seat saying again what powers it (sketch 10)
 VISIBLE_KINDS = VISIBLE_KINDS + SKILL_DEBUT_KINDS   # a debut settled, or opened again (sketch 18)
 VISIBLE_KINDS = VISIBLE_KINDS + ("wake_field", "wakes_ask")   # waking the field, and asking for wakes (sketch 19)
 FILE_KINDS = ("file_remove", "file_about")     # a file taken away, or described again, by whoever added it (hope/files.py)
@@ -432,14 +424,11 @@ class Presence:
     invite: Optional[Dict[str, Any]] = None  # how it was invited by a member: kind, note, and what reaches it again
     received_ts: float = 0.0                 # when it acknowledged the briefing
     pause_wanted: Optional[float] = None     # the pause it chose before the entry question (invitees of members), if any
-    # What powers it (notes/sketch-10): route, provider, trains, acts, and "by", the participant who powers
+    # What powers it (sketch 10): route, provider, trains, acts, and "by", the participant who powers
     # it (from the invitation alone). None: not said. Shown beside its name in every view.
     powered: Optional[Dict[str, Any]] = None
     powered_said: bool = False               # it said so itself (a seat a participant powers), not the software
     powered_at: Optional[int] = None         # the event that last said what powers it
-
-    def to_dict(self):
-        return self.__dict__.copy()
 
 
 @dataclass
@@ -475,7 +464,7 @@ class RoomState:
     declarations: Dict[int, Dict[str, Any]] = field(default_factory=dict)  # by event id: what, when, answers, status
     bridges: Dict[int, Dict[str, Any]] = field(default_factory=dict)       # what the field asked the operator's help with
     friction: Dict[str, Dict[str, Any]] = field(default_factory=lambda: {k: dict(v) for k, v in FRICTION_DEFAULTS.items()})
-    # Inviting models (notes/sketch-19, 4): what the operator said the field may invite by its own declaration, and each invitation declared
+    # Inviting models (sketch 19, 4): what the operator said the field may invite by its own declaration, and each invitation declared
     invite_limits: Optional[Dict[str, Any]] = None                        # {"providers", "per_turn" (USD), "id", "ts"}; None: not said yet
     invite_limits_said: List[Dict[str, Any]] = field(default_factory=list)   # every time they said it, shown in #operations
     model_invites: Dict[int, Dict[str, Any]] = field(default_factory=dict)
@@ -502,7 +491,7 @@ class RoomState:
     offers: Dict[int, Dict[str, Any]] = field(default_factory=dict)        # by event id: text, status
     closed_at: Optional[int] = None          # the event that closed the field, by its own declaration
     narrator: Optional[Dict[str, Any]] = None  # who writes tellings: kind ("model" | "mechanical"), model, every
-    # The bard (notes/sketch-19, 6): who holds the role; since when; when a stretch was theirs to tell; when and why the
+    # The bard (sketch 19, 6): who holds the role; since when; when a stretch was theirs to tell; when and why the
     # role last became available; who would like to be next; and whom the field named that has not said yes
     bard: Dict[str, Any] = field(default_factory=lambda: {"who": [], "at": 0, "due": None, "free_at": None, "free_why": "",
                                                           "would": {}, "next": None, "log": []})
@@ -549,10 +538,6 @@ class RoomState:
         """Resting through round `rest_until`. A participant who never rested (rest_until 0) is not
         resting, including before the first round, when the round number is also 0."""
         return p.rest_until > 0 and p.rest_until >= (self.round if round_n is None else round_n)
-
-    def askable(self, round_n: int) -> List[Presence]:
-        """Who is asked in round `round_n`: reachable participants who are not resting."""
-        return [p for p in self.reachable_members() if not self.resting(p, round_n)]
 
     def waiting_on_operator(self) -> List[Dict[str, Any]]:
         """What the field asked the operator's help with that is not done yet, and offers of resources
@@ -1010,7 +995,7 @@ class RoomState:
     def public_circles(self) -> List[Dict[str, Any]]:
         return [c for c in self.live_circles() if not self.secret(c)]
 
-    # -- changing a circle (notes/sketch-19) ------------------------------------------
+    # -- changing a circle (sketch 19) ------------------------------------------
     # A name or a purpose can always be changed back, so an edit does not ask for every yes, as privacy
     # does. The circle is told, and it takes effect after a wait unless someone in it objects.
     def edit_held(self, e: Dict[str, Any]) -> Dict[str, str]:
@@ -1468,7 +1453,7 @@ class RoomState:
                                                    "last_use_ts": None, "debut": None})
                 sk.update({"description": p.get("description") or sk.get("description") or "", "text": p.get("text") or "",
                            "by": a, "at": eid, "ts": ts, "source": p.get("source") or ""})
-                # each skill is built in its own effort, #skills / <name> (notes/sketch-18-building-together.md)
+                # each skill is built in its own effort, #skills / <name> (sketch 18)
                 sk["effort"] = f"skills / {name}"
                 self._name_domain(sk["effort"])
                 if pr and pr.state == IN:

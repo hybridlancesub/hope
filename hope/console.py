@@ -19,7 +19,7 @@ the seat page (hope/static/chat.html), which shows each reader only what they ma
                                                 answering goes through /post, /action and /op/*
   how to power a seat    /powering.txt          open to anyone, with no key and no seat: how any participant
                                                  brings an agent of their own, on their own plan, key or
-                                                 local model (notes/sketch-10-bring-your-plan.md)
+                                                 local model (sketch 10)
 
 They are not the same surface and must never become so. A seat token shows that seat's own
 parked question, and, once its holder is in the field, what any participant may read (the
@@ -39,7 +39,7 @@ What the operator can do here is deliberately smaller than what a terminal can d
     open/enter/run  the phases, exactly as hope/__main__.py runs them
     bridge          answer what the field asked your help with (a declaration's "ask"): done, or
                     not yet, saying what stops you; it stays open. You help; you approve nothing.
-                    The field carries out its own declarations (notes/sketch-8-the-operator-as-bridge.md)
+                    The field carries out its own declarations (sketch 8)
     resume          resume a declared pause the field cannot end itself, as its declaration said
     offer           answer a participant's offer of resources: accept or decline, with a note
     reinvite        ask back someone who left: a former participant is asked the entry question
@@ -68,17 +68,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Dict, List, Optional
 
 from . import files
-from .log import EventLog
-from .serve import admission_json, record_text, spend_json, state_json
+from .report import admission_json, record_text, spend_json, state_json
 
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
-VIEWER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "firmament")
 COOKIE = "room_key"
-VIEWER_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
-                ".json": "application/json; charset=utf-8", ".css": "text/css; charset=utf-8",
-                ".png": "image/png", ".svg": "image/svg+xml", ".txt": "text/plain; charset=utf-8"}
-# files in firmament/ that hold participants' words, which only the operator key opens
-VIEWER_DATA = ("state.json", "story.json")
 MAX_BODY = 1 << 20
 # The operator's link, when the field names no seat for them: the tools are a section of their own seat's page
 _NO_SEAT = ("<!doctype html><meta charset=utf-8><title>hope</title><body style=\"font:16px system-ui;max-width:40rem;margin:4rem auto;"
@@ -87,7 +80,7 @@ _NO_SEAT = ("<!doctype html><meta charset=utf-8><title>hope</title><body style=\
             "<code>--operator YOUR NAME</code> (for example <code>python -m hope --db R.db --operator Sam console ...</code>); "
             "the link it prints opens your seat.</p></body>")
 # The portal page's own scripts and styles are written inside it; it reads and writes only this server, and
-# shows the Firmament from here in a frame. Nothing from another site may run in it.
+# shows the Map from here in a frame. Nothing from another site may run in it.
 PORTAL_POLICY = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
                  "img-src 'self' data: blob:; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; "
                  "base-uri 'none'; form-action 'self'")
@@ -133,7 +126,7 @@ class Console:
                  briefing: str = "", documentation: str = "",
                  briefing_source: str = "", budget: Optional[float] = None, briefing_title: str = "",
                  covenant_seed: str = "",
-                 briefing_page: str = "", viewer_dir: Optional[str] = None, faq: str = "", operator: str = "",
+                 briefing_page: str = "", faq: str = "", operator: str = "",
                  public_url: Optional[str] = None):
         self.room = room
         self.rv = rv
@@ -150,7 +143,6 @@ class Console:
         self.budget = budget
         self.covenant_seed, self.briefing_page = covenant_seed, briefing_page
         self.faq = faq
-        self.viewer_dir = viewer_dir or VIEWER
         self._worker: Optional[threading.Thread] = None
         self._lock = threading.Lock()
         self.phase: Optional[str] = None
@@ -498,7 +490,7 @@ class Console:
         return out
 
     def model_field(self, token: str, wait: float = 0.0, turn: bool = False) -> Dict[str, Any]:
-        """A model holding a seat link looks (notes/sketch-10). It is given the view a model the software
+        """A model holding a seat link looks (sketch 10). It is given the view a model the software
         runs would be given, and only when one would be woken now, for the same reasons (engine.wake_for):
         so its person's machine calls its model only then, not on every new entry. With `wait` (up to 60
         seconds) it waits for that. A seat its person turns is never given a wake by the field: `turn` is
@@ -885,10 +877,10 @@ def make_console_handler(console: Console):
                 tail = route.split(token, 1)[1]
                 rv.saw(token)                       # the link was used, by a person, a page or a program: never "active"
                 if tail in ("", "/"):
-                    # the field as a conversation (notes/sketch-12): channels, what is said in each, one box to speak
+                    # the field as a conversation (sketch 12): channels, what is said in each, one box to speak
                     return self._static("chat.html")
                 if tail == "/map":
-                    # the map (notes/sketch-14-pulse.md), shown inside the conversation's Map page
+                    # the map (sketch 14), shown inside the conversation's Map page
                     return self._static("map.html")
                 if tail.startswith("/portal/") and tail.endswith(".json"):
                     # the portal (hope/portal.py), as this seat's participant may read it
@@ -928,7 +920,7 @@ def make_console_handler(console: Console):
                     return self._json({"upto": w["upto"], "fingerprint": w["fingerprint"]})
                 return self._json({"error": "a seat link addresses only that seat"}, 404)
 
-            # how to power a seat of your own: open knowledge, for anyone (notes/sketch-10)
+            # how to power a seat of your own: open knowledge, for anyone (sketch 10)
             if route == "/powering.txt":
                 from .prompts import POWERING
                 return self._send(200, POWERING.encode("utf-8"), "text/plain; charset=utf-8")

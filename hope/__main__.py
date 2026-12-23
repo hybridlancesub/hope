@@ -14,7 +14,7 @@ participant unless seated through the gates. Brief, open, run, inspect.
   python3 -m hope answer --db FIELD.db --presence ID --text TEXT     (then re-run open to re-ask; --all instead of
                                                                     --presence gives every waiting question one shared answer)
   python3 -m hope run    --db FIELD.db [--for SECONDS] [--wakes N] [--parallel N] [--alert-every USD] [--budget USD]
-      models are woken for what each chose; nobody takes turns (notes/sketch-3-channels.md)
+      models are woken for what each chose; nobody takes turns (sketch 3)
   python3 -m hope status --db FIELD.db
   python3 -m hope log    --db FIELD.db [--since ID] [--kind KIND] [--actor ID]
   python3 -m hope cost   --db FIELD.db
@@ -30,7 +30,7 @@ participant unless seated through the gates. Brief, open, run, inspect.
                                                                     answer a participant's offer of resources
   python3 -m hope reopen --db FIELD.db --note TEXT                   open a closed field again, when its participants ask
   python3 -m hope steward --db COPY.db --from LINK [--every 10m]     a steward keeps their copy of the field's record in
-                                                                    step, checking it each time (notes/sketch-9-stewards.md)
+                                                                    step, checking it each time (sketch 9)
   python3 -m hope carry-on --db COPY.db --note TEXT                  once the field declares it moves to you, carry it on
                                                                     here; then enter and run it with your own providers
   python3 -m hope tools  --db FIELD.db [--remove NAME --note TEXT]   the field's tools, flags and uses; remove one
@@ -40,7 +40,7 @@ participant unless seated through the gates. Brief, open, run, inspect.
   python3 -m hope console ... [--public-url URL]                     the field's public address, so the seat links a
                                                                     participant is given for an agent of their own are whole
 
-Participant commands, on a participant's own machine (notes/sketch-10-bring-your-plan.md; hope/join.py):
+Participant commands, on a participant's own machine (sketch 10; hope/join.py):
   python3 -m hope join SEAT_LINK --provider NAME [--model ID] [--turned] [--providers FILE]
                                                                     power a seat of your own with your own key, a free
                                                                     tier or a local model; woken by the field (or, with
@@ -56,7 +56,7 @@ The portal in a terminal (hope/portal.py): the same data the portal page reads, 
   python3 -m hope inbox|agents|runtime --link SEAT_LINK [--json]     as your seat may read it
   python3 -m hope inbox|agents|runtime --db FIELD.db [--json]        the operator, from the field's own file
 
-  Tools (notes/sketch-4-tools.md), on open, enter, run and console: --tools FILE (the operator's MCP tool
+  Tools (sketch 4), on open, enter, run and console: --tools FILE (the operator's MCP tool
   servers; see tools.example.json), --no-fetch, --tool-steps N, --tool-view CHARS, --skills DIR (skills for
   the field to take up, such as skills/), --tools-allow-local (participants' offers at local addresses, for testing).
 """
@@ -342,7 +342,7 @@ def cmd_note(args):
 
 
 def cmd_bridge(args):
-    """Answer what the field asked the operator's help with (notes/sketch-8-the-operator-as-bridge.md)."""
+    """Answer what the field asked the operator's help with (sketch 8)."""
     room = _room(args)
     if args.done == args.not_yet:
         sys.exit("say --done or --not-yet (exactly one). You are asked to help, not to approve: say when it is done, "
@@ -605,7 +605,7 @@ def cmd_export(args):
 
     One implementation, shared with the /record.txt route so the console's raw stream and this
     file can never drift apart."""
-    from .serve import record_text
+    from .report import record_text
     text = record_text(EventLog(args.db), everything=args.everything)
     if args.out:
         with open(args.out, "w", encoding="utf-8") as f:
@@ -617,7 +617,7 @@ def cmd_export(args):
 
 def cmd_map(args):
     """A sitting retold, by the software's own plain account. Participants' words go to no model for it."""
-    from .map import digest, render_html, publish_story
+    from .map import digest, render_html
     from .narrator import MechanicalNarrator
     log = EventLog(args.db)
     since = args.since or 0
@@ -629,27 +629,12 @@ def cmd_map(args):
         told = MechanicalNarrator().tell(d, log, upto)
         print(f"story told by {told['narrator']} in {told['tries']} call(s), ${told['cost_usd']:.4f}; "
               f"ungrounded tags: {told['ungrounded'] or 'none'}")
-        publish_story(told, d, title,
-                      ["records/story.json", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "firmament", "story.json")])
     page = render_html(d, told, title)
     out = args.out or f"records/map-{d['since']}-{d['upto']}.html"
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:
         f.write(page)
-    print(f"map written: {out}  (open in a browser; also served at /{os.path.basename(out)} while `serve` runs)")
-
-
-def cmd_serve(args):
-    from .serve import serve
-    if getattr(args, "bind", "127.0.0.1") not in ("127.0.0.1", "::1", "localhost"):
-        # serve asks for no key. Reachable from elsewhere, it would hand anyone the whole transcript,
-        # and participants are told that only they and the operator can read it.
-        sys.exit("serve stays on this machine: it asks for no key. To reach the field from elsewhere, use "
-                 "`console`, which requires the operator key.")
-    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    viewer = args.viewer if args.viewer is not None else os.path.join(here, "firmament")
-    serve(args.db, port=args.port, viewer_dir=viewer if os.path.isdir(viewer) else "",
-          budget=(getattr(args, "budget", None) or None), bind=getattr(args, "bind", "127.0.0.1"))
+    print(f"map written: {out}  (open it in a browser)")
 
 
 def cmd_console(args):
@@ -941,9 +926,6 @@ def main(argv=None):
     s = sub.add_parser("map", help="a sitting retold, by the software's own account")
     s.add_argument("--since", type=int, default=None); s.add_argument("--upto", type=int, default=None); s.add_argument("--title"); s.add_argument("--out")
     s.add_argument("--no-story", action="store_true", help="map only, no story at all"); s.set_defaults(fn=cmd_map)
-    s = sub.add_parser("serve", help="a read-only view for this machine only; it asks for no key, so it never listens beyond it (use console for that)")
-    s.add_argument("--port", type=int, default=8080); s.add_argument("--viewer", default=None, help="directory of the viewer to serve at /; default firmament/")
-    s.add_argument("--bind", default="127.0.0.1", help="a loopback address (127.0.0.1 or ::1); anything else is refused"); s.set_defaults(fn=cmd_serve)
     s = sub.add_parser("say"); s.add_argument("--inbox", required=True); s.add_argument("--text", default=None); s.set_defaults(fn=cmd_say)
     s = sub.add_parser("steward", help="keep a steward's copy of a field's record in step, checking it each time")
     s.add_argument("--from", dest="source", required=True, help="your steward link: the field's address, then /steward/<token>/")

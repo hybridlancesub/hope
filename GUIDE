@@ -1215,7 +1215,7 @@ stewardship (roadmap, step 8a).
 Where it lives. hope/engine.py (declare in _apply_action; _effects; _timers; answer_bridge;
 resume; reopen); hope/model.py (RoomState.friction_of, standing, _carry_out; declaration_due,
 bridge_answer); hope/prompts.py (declarations_block, declarations_fact); hope/static/chat.html
-(Needs you, in the Operator section). notes/sketch-8-the-operator-as-bridge.md.
+(Needs you, in the Operator section). Sketch 8 (notes/README.md).
 
 How it is checked. test_a_declaration_is_announced_and_takes_effect_after_its_notice_carried_out_by_the_software;
 test_a_declaration_needs_words_and_what_it_names_must_be_something_the_software_can_do;
@@ -1802,7 +1802,7 @@ Where it lives. hope/steward.py (copy_plan, serve_copy, sync, Links); hope/log.p
 and "withheld" rows); hope/model.py (stewards, steward_asks, moved, carried; the "steward",
 "unsteward" and "move" effects); hope/engine.py (serve_copy, steward_link, carry_on);
 hope/console.py (POST /steward/<token>/copy.json); hope/__main__.py (steward, carry-on);
-hope/prompts.py (stewards_block, stewards_fact). notes/sketch-9-stewards.md.
+hope/prompts.py (stewards_block, stewards_fact). Sketch 9 (notes/README.md).
 
 How it is checked. StewardTest, every test in it:
 test_a_steward_is_a_member_the_field_declares_on_their_own_yes_and_may_step_down;
@@ -2137,12 +2137,11 @@ PART FOUR: WHERE THINGS LIVE
                            operator's machine, never committed)
     hope/tools.py          tools: MCP clients, the built-in fetch, the address check
     hope/skills.py         the field's skills, to and from skills/<name>/SKILL.md
-    firmament/             two older views of the transcript, served by `hope serve` on the
-                           operator's machine only: the Loom and the Firmament
     tests.py               the promises, as tests (powering a seat of your own among them, step 20)
     DESIGN                 what participants are told about the software
     AGENTS                 how an agent takes part: the seat link, MCP, A2A; bringing your plan
-    notes/code-audit-2026-09.md   what was removed from an earlier version, and why
+    notes/                 the promises random fields are checked against, ideas not built
+                           yet, and where the history of the design is
 
 
 PART FIVE: PROMISES AND THE TESTS THAT CHECK THEM
@@ -2308,7 +2307,7 @@ Run them with: python3 -m unittest tests -v
         test_narrators_are_never_handed_a_dollar_figure
         test_retellings_and_maps_of_a_sitting_are_ignored_by_git
         test_a_seat_link_cannot_read_the_field
-        test_the_viewer_that_asks_for_no_key_never_listens_beyond_this_machine
+        test_there_is_no_way_in_that_asks_for_no_key
 
 If you change the code, or ask someone (or an agent) to, a fair request is: keep every one of
 these passing, and add a test, named as a promise, for anything new.

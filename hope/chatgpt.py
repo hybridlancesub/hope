@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Sign in with ChatGPT: a participant's own ChatGPT plan, powering their own seat, on their own
-machine (notes/sketch-10). Python's standard library only.
+machine (sketch 10). Python's standard library only.
 
 This follows OpenAI's documented flow for open-source apps that run locally ("Sign in with
 ChatGPT", ChatGPT plan usage; developers.openai.com/siwc, read 2026-10-22), and nothing else:

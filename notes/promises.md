@@ -86,7 +86,7 @@ yes to opening it to them (asked by them with a reason, or offered by a particip
 after any participant closed it to them again. Each reading is an entry in the circle, and shows
 only what was said up to it. A repair thread is never asked for or opened this way. The operator
 reads like anyone: there is no other way in through hope (the file itself holds every word).
-  Why: notes/proposal-operator-asks.md, approved 2026-12-18; Maxim 1, "Consent precedes coordination".
+  Why: the author, 2026-12-18; Maxim 1, "Consent precedes coordination".
   Checked by: tests.py (StepFiveTest); scripts_churn P9.
 
 P10. A file goes where its words go, and leaves when its author takes it away
@@ -96,7 +96,7 @@ what is said to be in it. Only whoever added a file takes it away. From then on 
 deleted (unless another entry carries the same one), and hope shows no one its name, its words or its
 description. The entry that added it still holds its name, size, description and fingerprint in the
 transcript file, as DESIGN says.
-  Why: DESIGN section 5; notes/sketch-19-after-the-first-field.md, 7.
+  Why: DESIGN section 5; sketch 19, 7.
   Checked by: tests.py (FilesTest); scripts_churn P10.
 
 P11. No one is the bard without their own yes
@@ -105,7 +105,7 @@ Whoever holds the role said yes to it themselves, or named themselves in the dec
 them, and has not set it down, paused or left since. Someone the field names is asked, and until they
 say yes whoever holds the role goes on. The role opens nothing to its bard that others cannot read, and
 gives them no act that others lack.
-  Why: DESIGN section 4; notes/sketch-19-after-the-first-field.md, 6.
+  Why: DESIGN section 4; sketch 19, 6.
   Checked by: tests.py (BardTest); scripts_churn P11.
 
 

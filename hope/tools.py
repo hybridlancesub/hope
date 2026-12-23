@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Tools for the field (notes/sketch-4-tools.md).
+"""Tools for the field (sketch 4).
 
 Tools reach the field from everyone. Participants bring their own. The operator attaches tool
 servers in a tools file (a command run on the operator's machine, or an address). Any participant

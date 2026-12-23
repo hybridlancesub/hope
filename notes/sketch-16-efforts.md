@@ -2,8 +2,8 @@
 Sketch 16 · Efforts, and the Working tab
 =========================================
 
-A sketch, shaped with the author on 2026-12-20. Nothing here is built; the wireframe is
-notes/sketch-16-wireframe.html. Sketch → the author's word → build.
+A sketch, shaped with the author on 2026-12-20. Its first piece is built (stepping
+into a domain); the rest is not. The wireframe is in the history (notes/README.md). Sketch → the author's word → build.
 
 What the author asked for
 -------------------------
