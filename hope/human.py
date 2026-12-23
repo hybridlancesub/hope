@@ -34,11 +34,14 @@ The format is plain text, translated to the same JSON actions models send:
     declare <what, why, how> [/ in 1h] [/ pause 2h | / pause | / resume | / close | / bring <instrument> |
             / put down <instrument> | / pin <section> | / unpin <section> | / rhythm 15m | / quiet beat 5m |
             / friction <declarations|pinned|an act>: notice 1h, yes 1, objections hold | / ask <help> |
-            / steward <names> | / unsteward <names> | / move to <a steward>]
+            / steward <names> | / unsteward <names> | / move to <a steward> | / bard <names>]
                                     announce what will happen; after its notice the software carries out what
                                     you name, and asks the operator's help with "ask"; #ids become citations
     steward yes | steward no [why] | steward step down [note]
                                     answer the field asking you to keep a copy of its record, or step down
+    bard yes [note] | bard no [note]
+                                    take up the role of bard when it is available, say you would like to be next,
+                                    or answer the field naming you; no sets it down
     host yes 30d [note] | host no [note]
                                     answer the field asking you, its steward, to host it (30d: how long you can fund it)
     travel mine yes|no | travel circle <name> yes|no
@@ -500,6 +503,9 @@ def translate(line: str, *, gate: bool = False, entry: bool = False, delivery: b
         if verb == "step down":
             return {"action": "steward", "step_down": True, "note": rest}
         return {"action": "steward", "yes": verb == "yes", "reason": rest}
+    m = re.match(r"bard\s+(yes|no)\b[\s:,.]*(.*)$", s, re.I | re.S)
+    if m:
+        return {"action": "bard", "yes": m.group(1).lower() == "yes", "note": m.group(2).strip()}
     m = re.match(r"withdraw\s+revision\s+#?(\d+)\s*(.*)$", s, re.I | re.S)
     if m:
         return {"action": "withdraw_revision", "revision": int(m.group(1)), "note": m.group(2).strip()}
@@ -724,6 +730,8 @@ def _effect_words(d: dict, extra: str) -> None:
         d.setdefault("steward", []).extend(x.strip() for x in extra[8:].split(",") if x.strip())
     elif low_.startswith("unsteward "):
         d.setdefault("unsteward", []).extend(x.strip() for x in extra[10:].split(",") if x.strip())
+    elif low_.startswith("bard "):
+        d.setdefault("bard", []).extend(x.strip() for x in extra[5:].split(",") if x.strip())
     elif low_.startswith("move to "):
         d["move"] = extra[8:].strip()
     elif low_.startswith("move "):

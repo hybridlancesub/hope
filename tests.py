@@ -29,7 +29,7 @@ class Room(_engine.Room):
         super().__init__(*a, **kw)
 from hope.log import EventLog
 from hope import prompts
-from hope.model import IN, OUT, BRIEFED, INVITED, ACCEPTED, RECEIVED, COVENANT_LIMIT, MEMORY_LIMIT, replay
+from hope.model import BARD, IN, OUT, BRIEFED, INVITED, ACCEPTED, RECEIVED, COVENANT_LIMIT, MEMORY_LIMIT, replay
 
 INVITE = "You are invited to a field built on consent. Hearing more commits you to nothing."
 
@@ -968,7 +968,7 @@ class RoomTest(unittest.TestCase):
         self.assertEqual(sorted(closing), ["mock-0", "mock-1"], "one each, and none for whoever is pausing")
         self.assertIn("it is the last until they start the wakes again", " ".join(seen["mock-0"][-1].split()))
         self.assertFalse(room.waking)
-        lines = [x["line"] for x in portal.chat(room.state(), room.log, "mock-0")["lines"]]
+        lines = [x["line"] for x in portal.chat(room.state(), room.log, "mock-0")["lines"] if x["line"] != "bard"]
         self.assertEqual(lines, ["on", "ending", "off"])
 
     def test_closing_words_are_read_in_a_last_wake_before_the_wakes_stop(self):
@@ -10498,6 +10498,177 @@ class FilesTest(unittest.TestCase):
         self.assertEqual(len([f for f in os.listdir(files.Store(log.path).folder) if f != "waiting"]), 1, "what its author removed leaves the copy too")
         sync()
         self.assertFalse(files.Store(log.path).put("0" * 64, b"not that file"), "one that is not what its fingerprint says is not kept")
+
+
+class BardTest(unittest.TestCase):
+    """The bard (notes/sketch-19-after-the-first-field.md, 6): a role the field offers, held by one participant or a few
+    together, each by their own yes. They tell each stretch no one has told; nothing else is theirs alone."""
+
+    setUp, tearDown, st = FilesTest.setUp, FilesTest.tearDown, FilesTest.st
+
+    def do(self, pid, action, ok=True):
+        out = self.room.post(pid, action)
+        self.assertEqual(out["ok"], ok, out)
+        return out
+
+    def talk(self, n, pid="mock-3", **kw):
+        for i in range(n):
+            self.do(pid, {"action": "contribute", "content": f"words {i}", **kw})
+
+    def later(self, secs=0.0):
+        now = time.time() + secs
+        self.room._timers(self.st(), now)
+        return now
+
+    def tell(self, pid, story="So it went.", ok=True):
+        return self.do(pid, {"action": "tell", "story": story}, ok)
+
+    def why(self, pid, now=None):
+        st = self.st()
+        return (self.room.why_wake(st, st.presences[pid], now) or {}).get("why")
+
+    def awake(self, pid):
+        """This participant has just been woken: nothing said before now is a reason to wake them."""
+        self.says = []
+        self.room._wake(pid, {"why": "news"})
+
+    def chat(self, pid):
+        return portal.chat(self.st(), self.room.log, pid)
+
+    def bard_lines(self, pid, where=None):
+        return [x["what"] for x in self.chat(pid)["lines"] if x["line"] == "bard" and x.get("where") == where]
+
+    def test_the_role_is_available_until_someone_takes_it_up_themselves(self):
+        self.assertEqual(self.st().bard["who"], [])
+        self.assertIn("this role is available", "\n".join(prompts.bard_block(self.st(), self.st().presences[self.m], {})))
+        self.assertTrue(self.chat(self.a)["bard"]["available"])
+        self.assertEqual(self.bard_lines(self.a), ["free"])
+        self.assertNotIn(BARD, self.st().domain_names)
+        self.do(self.a, {"text": "bard yes: I will try it in verse"})
+        st = self.st()
+        self.assertEqual((st.bard["who"], st.domain_names[BARD]), ([self.a], "bard"))
+        self.assertIn("THE BARD: Mock 1.", "\n".join(prompts.bard_block(st, st.presences[self.m], prompts.names_of(st))))
+        self.assertEqual(self.bard_lines(self.b), ["is"], "the card in #commons gives way to who took it up")
+        self.assertIn(f"d:{BARD}", [c["key"] for c in self.chat(self.b)["channels"]])
+        self.assertIn("already", self.do(self.a, {"action": "bard", "yes": True}, ok=False)["error"])
+        self.assertIn("not the field's bard", self.do(self.b, {"action": "bard", "yes": False}, ok=False)["error"])
+
+    def test_the_bard_is_woken_once_for_a_stretch_and_only_what_everyone_can_read_is_counted(self):
+        self.room.tell_every = 5
+        self.do(self.a, {"action": "form_circle", "name": "low lamp", "private": True, "reason": "quiet"})
+        cid = next(iter(self.st().circles))
+        self.room.emit(self.m, "bard", {"yes": True, "how": "up", "note": ""})
+        self.tell(self.a)
+        self.awake(self.m)
+        self.talk(9, pid=self.a, circle=cid)
+        self.later()
+        self.assertIsNone(self.st().bard["due"], "a private circle's words are not a stretch of the field, and move nothing anyone sees")
+        self.assertEqual(self.chat(self.b)["bard"]["untold"], 0)
+        self.talk(5)
+        self.later()
+        due = self.st().bard["due"]
+        self.assertTrue(due)
+        self.assertEqual(self.why(self.m), "bard_tell")
+        self.says, self.shown = [json.dumps({"action": "quiet"})], []
+        self.room._wake(self.m, self.room.why_wake(self.st(), self.st().presences[self.m]))
+        self.assertIn("AN UNTOLD STRETCH", str(self.shown[0][1]))
+        self.assertIn("words 4", str(self.shown[0][1]))
+        self.later()
+        self.assertEqual(self.st().bard["due"], due)
+        self.assertNotEqual(self.why(self.m), "bard_tell", "they are told once")
+        self.tell(self.m)
+        self.assertIsNone(self.st().bard["due"])
+        self.assertEqual(self.st().bard["who"], [self.m], "and go on until the field chooses otherwise")
+
+    def test_two_stretches_untold_make_the_role_available_again(self):
+        self.room.tell_every = 4
+        self.talk(9)
+        self.do(self.a, {"action": "bard", "yes": True})
+        self.later()
+        self.assertEqual(self.st().bard["who"], [self.a], "what gathered before they took it up is not held against them")
+        self.talk(8)
+        self.later()
+        b = self.st().bard
+        self.assertEqual((b["who"], b["free_why"]), ([], "untold"))
+        self.assertEqual(self.bard_lines(self.b), ["is", "free"])
+
+    def test_the_field_chooses_by_declaration_and_being_named_takes_ones_own_yes(self):
+        self.do(self.a, {"action": "bard", "yes": True})
+        self.do(self.b, {"action": "bard", "yes": True, "note": "I'd start from those who said least."})
+        self.assertEqual(list(self.st().bard["would"]), [self.b])
+        self.assertIn("said you would like", self.do(self.b, {"action": "bard", "yes": True}, ok=False)["error"])
+        self.do(self.c, {"text": "declare Mock 2 and Model 0 tell it next / bard Mock 2, Model 0"})
+        d = max(self.st().declarations)
+        self.assertEqual(self.st().bard["who"], [self.a], "nothing changes before its notice")
+        self.assertEqual(next(k for k, ms in self.chat(self.a)["messages"].items() if any(m["id"] == d for m in ms)), f"d:{BARD}")
+        now = self.later(3601)
+        b = self.st().bard
+        self.assertEqual((b["who"], b["next"]["who"]), ([self.b], [self.m]), "one had said they would like to; the other is asked")
+        self.awake(self.b)
+        self.assertEqual(self.room.why_wake(self.st(), self.st().presences[self.m])["why"], "entered")
+        self.assertIn("The field has named you its bard", "\n".join(prompts.bard_block(self.st(), self.st().presences[self.m], {})))
+        ask = next(x for x in portal.inbox(self.st(), self.room.log, self.m)["items"] if x["kind"] == "bard_next")
+        self.assertEqual(ask["declaration"], d)
+        self.assertNotEqual(ask["entry"], d, "an ask of its own in Activity, not folded into the declaration it came from")
+        self.do(self.m, {"action": "bard", "yes": True})
+        self.assertEqual((self.st().bard["who"], self.st().bard["next"]), ([self.b, self.m], None))
+        self.tell(self.m)
+        t = self.chat(self.a)["tellings"][-1]
+        self.assertEqual((t["bard"], t["name"], [x["name"] for x in t["with"]]), (True, "Model 0", ["Mock 2"]), "a shared telling carries both names")
+
+    def test_until_someone_named_says_yes_the_bard_goes_on(self):
+        self.do(self.a, {"action": "bard", "yes": True})
+        self.do(self.c, {"action": "declare", "text": "Mock 2 is the next bard", "bard": ["Mock 2"]})
+        self.later(3601)
+        self.assertEqual((self.st().bard["who"], self.st().bard["next"]["who"]), ([self.a], [self.b]))
+        self.do(self.b, {"action": "bard", "yes": False, "note": "not this season"})
+        self.assertEqual((self.st().bard["who"], self.st().bard["next"]), ([self.a], None))
+        self.assertEqual(self.bard_lines(self.c, f"d:{BARD}")[-2:], ["asked", "not"])
+
+    def test_a_wish_to_be_next_is_for_that_time_only(self):
+        self.do(self.a, {"action": "bard", "yes": True})
+        self.do(self.b, {"action": "bard", "yes": True})
+        self.do(self.c, {"action": "declare", "text": "I tell it next", "bard": ["Mock 3"]})
+        self.later(3601)
+        self.assertEqual((self.st().bard["who"], self.st().bard["would"]), ([self.c], {}), "who names themself has said yes")
+        self.do(self.a, {"action": "declare", "text": "Mock 2 is the next bard", "bard": ["Mock 2"]})
+        self.later(3601)
+        self.assertEqual((self.st().bard["who"], self.st().bard["next"]["who"]), ([self.c], [self.b]))
+
+    def test_setting_it_down_pausing_and_leaving_make_it_available(self):
+        for how, why in (({"action": "bard", "yes": False}, "down"), ({"action": "pause", "until": "news"}, "paused"), ({"action": "withdraw"}, "left")):
+            self.do(self.a, {"action": "bard", "yes": True})
+            self.do(self.a, how)
+            b = self.st().bard
+            self.assertEqual((b["who"], b["free_why"]), ([], why))
+
+    def test_only_participants_in_the_field_can_be_named_and_up_to_three(self):
+        self.assertIn("no participant named", self.do(self.a, {"action": "declare", "text": "x", "bard": ["Nobody"]}, ok=False)["error"])
+        self.assertIn("up to 3", self.do(self.a, {"action": "declare", "text": "x", "bard": ["Mock 1", "Mock 2", "Mock 3", "Model 0"]}, ok=False)["error"])
+        self.do(self.b, {"action": "withdraw"})
+        self.assertIn("not in the field", self.do(self.a, {"action": "declare", "text": "x", "bard": ["mock-2"]}, ok=False)["error"])
+
+    def test_the_softwares_own_account_waits_while_the_field_has_a_bard(self):
+        from hope.narrator import MechanicalNarrator
+        self.room.narrator, self.room.tell_every = MechanicalNarrator(), 3
+        self.do(self.a, {"action": "bard", "yes": True})
+        self.talk(4)
+        self.room._tell_if_due()
+        self.assertIsNone(self.room._telling)
+        self.do(self.a, {"action": "bard", "yes": False})
+        self.room._tell_if_due()
+        self.room._telling.result(timeout=10)
+        self.assertEqual([t["by"] for t in self.st().tellings], ["narrator"])
+
+    def test_the_bard_has_no_power_and_sees_nothing_others_do_not(self):
+        self.do(self.b, {"action": "form_circle", "name": "low lamp", "private": True, "reason": "quiet"})
+        self.do(self.b, {"action": "contribute", "circle": next(iter(self.st().circles)), "content": "qzhidden"})
+        eid = max(self.st().contributions)
+        self.do(self.a, {"action": "bard", "yes": True})
+        self.assertNotIn("qzhidden", json.dumps(self.chat(self.a)))
+        self.assertIn("may read", self.tell(self.a, f"In the lamp someone spoke [#{eid}].", ok=False)["error"])
+        self.assertEqual(self.tell(self.c)["ok"], True, "anyone may tell a story at any time")
+        self.assertFalse(self.chat(self.a)["tellings"][-1]["bard"])
 
 
 if __name__ == "__main__":

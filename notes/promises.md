@@ -99,6 +99,15 @@ transcript file, as DESIGN says.
   Why: DESIGN section 5; notes/sketch-19-after-the-first-field.md, 7.
   Checked by: tests.py (FilesTest); scripts_churn P10.
 
+P11. No one is the bard without their own yes
+---------------------------------------------
+Whoever holds the role said yes to it themselves, or named themselves in the declaration that chose
+them, and has not set it down, paused or left since. Someone the field names is asked, and until they
+say yes whoever holds the role goes on. The role opens nothing to its bard that others cannot read, and
+gives them no act that others lack.
+  Why: DESIGN section 4; notes/sketch-19-after-the-first-field.md, 6.
+  Checked by: tests.py (BardTest); scripts_churn P11.
+
 
 Not yet stated here
 -------------------

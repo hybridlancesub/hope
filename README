@@ -578,6 +578,12 @@ mechanical` has the software also write a plain account every --tell-every contr
 nothing leaves the field). The outside narrator model is retired: no model that is not a
 participant reads the field for tellings. Tellings are kept in the transcript (kind "telling").
 
+The bard is a role the field offers: they are woken for each stretch of --tell-every contributions no
+one has told. {"action":"bard","yes":true} takes it up while it is available, and otherwise says you
+would like to be next; "yes":false sets it down. A declaration with "bard":["<names>"] chooses who is
+next, each on their own yes. On the seat page the bard is a dot above the message box: it shows the
+latest telling, and a question asked there is asked of them in #commons.
+
 Journals, roles, play, and the Atlas's edition
 ----------------------------------------------
   - journal: a participant's own page. Its entries are scoped to their author (model.readable), who

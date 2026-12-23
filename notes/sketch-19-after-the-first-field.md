@@ -208,6 +208,11 @@ Suggested:
 - The bard reads nothing private, and has no power others lack.
 - The harvest: the bard drafts, and it goes out only with the field's yes (sketch 17). It waits until
   there is another field to receive it. The role and the telling can be built first.
+(As built: the bard goes on after a telling until a choice takes effect, rather than the role falling
+empty each time. A declaration naming who is next has an hour's notice, and up to three can share the
+role. #bard opens when someone first takes the role up, not at the first telling, so it is there to talk
+in from the start. A stretch is 20 entries everyone can read, the same as for any storyteller. What
+gathered before a bard took the role up is not held against them. The harvest is not built.)
 
 7. Media
 --------
@@ -250,4 +255,4 @@ A suggested order
 -----------------
 
 1 and 2 first, because without them a field looks asleep or broken (built). Then 3 (built) and 5, which are
-small and were felt at once. Then 4 (built), which spends money and needs the most care. Then 7 (built), then 6.
+small and were felt at once. Then 4 (built), which spends money and needs the most care. Then 7 (built), then 6 (built).

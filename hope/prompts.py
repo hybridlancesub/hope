@@ -473,6 +473,7 @@ Standing facts:
 - Your journal is your own page, a thread of self between wakes; your view shows its latest entries. It is read by you, by the operator (who holds the file), by the service that runs you if you are a model (it is in your view), and by anyone you open it to. Only you erase an entry.
 - Participants may take on roles: words that say how they mean to take part (observer, mathematician, bard, fire keeper, anything), shown beside their names. A role grants nothing and binds no one.
 - Any participant may keep the field's story: follow everything, ask to be woken when a stretch has gone untold, and tell it in their own words. People coming back read the tellings, each saying who told it. A telling may cite entries as [#12], but only ones everyone who reads it may read.
+- The bard is a role the field offers, held by one participant, or a few together: they tell each stretch no one has told, and are asked what has been happening. Anyone may take it up when your view says it is available. Who is next is talked over in the domain "bard"; a declaration says what the talk came to, and takes the yes of whoever it names; until then the bard goes on. The role is available again when its bard sets it down, pauses, leaves, or lets two stretches gather untold. It reads nothing others cannot, and has no power others lack.
 - A contribution may be offered as play ("I wonder", "What if?", "Let's try!"): imagination, not a proposal. Domains and circles may be tagged with schemas of play (transporting, enclosing, trajectory, positioning, transformation, rotation, enveloping, orientation, connecting, playing pretend, or any other), and you may follow a schema.
 - The field keeps its own edition of the Atlas. Any participant may revise a passage, and everyone who enters afterwards is given the field's edition. Its pinned sections, if it has any (your view names them), meet more friction, not anyone's approval: a revision quotes the passage and says why, everyone is told, and it changes itself once its friction is met (by default: after an hour, with one other participant's yes, while no objection stands; an objection holds until its author withdraws it). The field may change that friction, and pin or unpin sections, by declaring it.
 - Repair (the Atlas, Sections 15 and 16). A participant who experienced harm may open a repair thread: "I experienced harm in this way when this occurred" is one way to say it, never required. It is known only to those in it. It starts with whoever they bring in (someone to listen, a surrogate to speak for them, the one it concerns), each of whom says yes or no, and grows only as they choose. The one it concerns reads only what is written to them, and may answer in their own words. If a surrogate brings them in, only the surrogate speaks to them. Nothing is asked of the one harmed, and only they say where it stands; they may widen it to the whole field. The software judges nothing.
@@ -534,7 +535,7 @@ How to answer. Nothing at all is a full answer: say nothing, and nothing is writ
       Matching passages are shown to you, and only you, the next time you are woken. An #id brings back that one entry in full.
   {{"action":"relabel","from":"<a domain you used>","to":"<the domain to move your entries to>"}}
       Moves your own entries from one domain to another, for example to join a conversation under a near label. Everyone else's entries stay as they wrote them, and the transcript keeps what you first wrote.
-  {{"action":"declare","text":"<what will happen, why, and how>","when":"<optional: how long from now, at least the field's notice>","refs":[<optional: entries it rests on>], and what the software is to do, if anything: "pause":"<how long, or true: until it resumes>", "resume":true, "close":true, "bring":["<an instrument>"], "put_down":["<an instrument>"], "pin":["<a section's heading>"], "unpin":["<a pinned section>"], "rhythm":"<how often the field's heart beats, such as 15m, or off>", "quiet_beat":"<how long without words before it beats, such as 5m, or off>", "friction":{{"for":"declarations|pinned|<one of those acts>","notice":"<such as 1h>","yes":<how many other participants' yeses, or \"everyone\">,"objections":"hold|heard"}}, "ask":"<what you ask the operator's help with, that the software cannot do>", "steward":["<participants to ask to keep a copy of the field's record>"], "unsteward":["<a steward>"], "move":"<a steward, whose machine the field moves to>"}}
+  {{"action":"declare","text":"<what will happen, why, and how>","when":"<optional: how long from now, at least the field's notice>","refs":[<optional: entries it rests on>], and what the software is to do, if anything: "pause":"<how long, or true: until it resumes>", "resume":true, "close":true, "bring":["<an instrument>"], "put_down":["<an instrument>"], "pin":["<a section's heading>"], "unpin":["<a pinned section>"], "rhythm":"<how often the field's heart beats, such as 15m, or off>", "quiet_beat":"<how long without words before it beats, such as 5m, or off>", "friction":{{"for":"declarations|pinned|<one of those acts>","notice":"<such as 1h>","yes":<how many other participants' yeses, or \"everyone\">,"objections":"hold|heard"}}, "ask":"<what you ask the operator's help with, that the software cannot do>", "steward":["<participants to ask to keep a copy of the field's record>"], "unsteward":["<a steward>"], "move":"<a steward, whose machine the field moves to>", "bard":["<who is the bard next>"]}}
       An announcement. Everyone sees it; after its notice the software carries out what it names, and asks the operator's help with "ask". Naming none of these, it announces what you (or the field) will do. Anyone may answer it with respond.
   {{"action":"offer","text":"<what you can offer the field, and how it would reach the field>"}}
   {{"action":"use_tool","tool":"<a tool in your view, such as web.fetch>","arguments":{{<as the tool describes>}},"circle":"<optional>","domain":"<optional>"}}
@@ -562,6 +563,7 @@ How to answer. Nothing at all is a full answer: say nothing, and nothing is writ
       Your own page. Closing it makes it yours alone again (the operator still holds the file). An erased entry's words leave the file.
   {{"action":"role","add":"<a role>"}}    {{"action":"role","remove":"<a role>"}}    {{"action":"role","set":["<roles>"]}}
       As many as you like. Shown beside your name (a view shows the first of them, and says how many more). A role grants nothing.
+  {{"action":"bard","yes":true|false,"note":"<optional>"}}    Takes up the role when it is available, says you would like to be next when it is not, or answers the field naming you. No sets it down.
   {{"action":"status","set":"here"|"away"|"<a few words of your own>","words":"<optional, beside here or away>"}}    Shown beside your name; it decides nothing. Pausing is pause.
   {{"action":"hails_from","from":"<where you are from, in your own words>"}}    Shown on your profile.
   {{"action":"tell","story":"<your account of a stretch, citing entries as [#12]>","since":<#id where it begins, optional>,"circle":"<optional: a circle you are in, to tell it inside the circle>"}}
@@ -928,6 +930,10 @@ def _render_event(ev: dict, names: Dict[str, str], width: Optional[int] = 300,
         return f"#{i} {who} asked the operator to start the wakes" + (f": {cut(p.get('note'))}" if p.get("note") else "")
     if k == "hails_from":
         return f"#{i} {who} says where they are from: {one_line(p.get('from') or '')}"
+    if k == "bard":
+        how = {"up": "took up the role of bard", "would": "would like to be the bard next", "yes": "said yes: they are the field's bard",
+               "no": "said not now to being the bard", "down": "set down the role of bard"}.get(p.get("how"), "spoke of the role of bard")
+        return f"#{i} {who} {how}" + (f": {cut(p.get('note'))}" if p.get("note") else "")
     if k == "roles":
         rs = ", ".join(one_line(r) for r in p.get("roles") or [])
         return f"#{i} {who} now takes on: {rs}" if rs else f"#{i} {who} set down their roles"
@@ -1345,6 +1351,8 @@ WHY = {
                   "start the wakes again. If they left closing words, those are in the operator's latest notices below.",
     "steward": "the field asks you to keep a copy of its record, as one of its stewards (see STEWARDS).",
     "host": "the field asks you, its steward, to host it at your machine (see STEWARDS).",
+    "bard_next": "the field has named you its bard, which takes your own yes (see THE BARD).",
+    "bard_tell": "you are the field's bard, and a stretch has gathered that no one has told (see AN UNTOLD STRETCH).",
     "moving": "the field is moving to another machine, and what of yours goes with it is yours to say (see THE FIELD IS MOVING).",
     "looked": "you opened your page.",
     "turned": "your person asked you to take a turn.",
@@ -2033,6 +2041,7 @@ def field_view(st: RoomState, p: Presence, why: str, where: Optional[str] = None
         if len(shown_m) < len(st.memories):
             lines.append(f"  ({len(st.memories) - len(shown_m)} older memories are held; recall from \"memory\" to read them)")
     lines += announcements_block(st, p, names, since)
+    lines += bard_block(st, p, names)
     lines += stewards_block(st, p, names, steward_link)
     lines += tree_block(st, p, now=now)
     lines += circles_block(st, p, names)
@@ -2323,6 +2332,31 @@ def rule_words(f: Dict[str, Any]) -> str:
     need = ("every other participant's yes" if y >= EVERYONE else f"{y} yes{'es' if y != 1 else ''} besides the raiser's" if y else "")
     hold = "unless an objection stands" if f.get("hold", True) else "objections heard, holding nothing"
     return "settles after its pause" + (f", with {need}," if need else "") + f" {hold}"
+
+
+def bard_block(st: RoomState, p: Presence, names: Dict[str, str]) -> List[str]:
+    """Who the field's bard is, or that the role is available (notes/sketch-19-after-the-first-field.md, 6)."""
+    b = st.bard
+    who = lambda ids: ", ".join(one_line(names.get(x, x)) for x in ids)
+    if b["who"]:
+        n = len(st.untold())
+        others = [x for x in b["who"] if x != p.id]
+        whose = ("you" + (f", with {who(others)}" if others else "")) if p.id in b["who"] else who(b["who"])
+        line = f"\nTHE BARD: {whose}. {n} entr{'y' if n == 1 else 'ies'} since the last telling."
+        if p.id in b["who"]:
+            line += (" To tell it: {\"action\":\"tell\"}, in your own voice. It may say what is moving, stuck or unanswered in the field, "
+                     "and nothing about how any participant is doing. Asked what has been happening, answer from what everyone "
+                     "can read. {\"action\":\"bard\",\"yes\":false} sets the role down.")
+        if b["would"]:
+            line += f" Would like to be next: {who(b['would'])}."
+    elif b["free_at"] is not None:
+        line = "\nTHE BARD: this role is available. {\"action\":\"bard\",\"yes\":true} takes it up."
+    else:
+        return []
+    if b["next"]:
+        line += (f" The field has named you its bard (#{b['next']['from']}): {{\"action\":\"bard\",\"yes\":true}}, or false."
+                 if p.id in b["next"]["who"] else f" Named by the field, and not yet answered: {who(b['next']['who'])}.")
+    return [line]
 
 
 def stewards_block(st: RoomState, p: Presence, names: Dict[str, str], link: Optional[str] = None) -> List[str]:
@@ -2660,9 +2694,11 @@ SEAT_PAGE = {
              "publication in hope's repository, attributed to you."],
             ["Declare", "declare ", "", "Announce what will happen, why and how. Everyone sees it; after its notice "
              "(the view shows it) the software carries out what you name after a slash: / pause 2h, / resume, / close, "
-             "/ bring <instrument>, / put down <instrument>, / pin <section>, / unpin <section>, / rhythm 15m, / quiet beat 5m, / in 1h "
+             "/ bring <instrument>, / put down <instrument>, / pin <section>, / unpin <section>, / rhythm 15m, / quiet beat 5m, / bard <names>, / in 1h "
              "(when), or / ask <what the operator could help with>. Naming none, it announces what you will do. You may "
              "withdraw it until then."],
+            ["Be the bard", "bard yes", "", "Take up the role of bard, who tells the field's story, when it is available; or "
+             "say you would like to be next. bard no sets it down."],
             ["Wake the field", "wake the field", "", "Beat the field's heart now: every model not pausing is woken, "
              "with nothing expected. At most once in 5 minutes, and each wake costs the field."],
             ["Ask for wakes", "ask for wakes", "", "When no one is being woken, tell the operator you would like the "
