@@ -321,10 +321,10 @@ def build(p: Provider, only: List[str] = None, limit: int = 0, price_ceiling: fl
         print("note: Google's terms allow only paid keys where participants are in the EEA, Switzerland or the UK; "
               "there, use gemini, with billing on.", file=sys.stderr)
     conn = connector(p, creds, seats)
-    # What a member may invite: any model this provider offers, within the operator's price ceiling
-    # and allowances (not only the ones the operator seated at the start). Read when asked.
-    conn.catalog = lambda: choose(roster(fetch_models(creds.base_url(), creds.api_key()), p), None, 0,
-                                  p.price_ceiling or price_ceiling, p.allow or allow, drop)
+    # What anyone may ask to invite: any model this provider offers (not only the ones the operator seated at the
+    # start), whatever its price: what the field may invite by itself, the operator says in the field (sketch 19, 4).
+    # The operator's allowances still hold. Read when asked.
+    conn.catalog = lambda: choose(roster(fetch_models(creds.base_url(), creds.api_key()), p), None, 0, 0.0, p.allow or allow, drop)
     return conn
 
 
