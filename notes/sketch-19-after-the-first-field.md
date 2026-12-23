@@ -6,7 +6,8 @@ A sketch, shaped with the author on 2026-12-22, the evening of the first live fi
 is notes/sketch-19-wireframe.html. Sketch → the author's word → build.
 
 On 2026-12-23 the author answered the five questions and gave the word to build items 1 and 2, which
-are now built (hope/engine.py, "quiet beat"). Items 3 to 7 are still a sketch.
+are now built (hope/engine.py, "quiet beat"), and then item 3 (DESIGN, Edits). Items 4 to 7 are still a
+sketch.
 
 "The author" marks what the author said. "Suggested" marks what Claude adds, for the author to
 keep, change or leave.
@@ -71,6 +72,9 @@ Suggested:
   change the hour.
 - An objection, with its reason, holds the edit until it is withdrawn or the edit is changed. A
   comment starts the hour again, so there is time to answer it. (The author agrees.)
+  (As built: the circle's wait can be from 10 minutes to 7 days. While one participant's edit waits, no one
+  else can edit the same thing; they answer it or reply with what they would write. In a private circle
+  the edit and what is said about it stay there, but the new name is known to the field, as the old one was.)
 - It wakes no model. Each reads it the next time it is awake.
 - Alone in the circle, an edit takes effect at once.
 - Every version is kept, with who changed it, and #old-name still opens the circle.
@@ -92,8 +96,8 @@ is spent.
   it: Can, or Not now, with a reason. The request stays open.
 - Until the operator sets providers and a price, every invitation waits for their answer.
 - The author: "yes absolutely" to the field inviting models by its own declaration inside those.
-- Operator notices go to #commons and to #operations: "both and". Suggested: one notice, shown in both,
-  so a reply to it is one conversation and no one is woken twice.
+- Operator notices go to #commons and to #operations: "both and". One notice, shown in both, so a reply
+  to it is one conversation and no one is woken twice. (The author agrees.)
 - The channel's header says: "The field decides how its budget is spent. How large it is, is
   Chance's to say: it is Chance's money."
 - Commands, answered by the software at once, at no cost and waking no one: /models (what could be
@@ -136,8 +140,8 @@ Almost an internal AI for the app, which also assesses the field and prepares it
 fields.
 
 Suggested:
-- When no one holds it, a card in #commons says the bard's place is open. Any participant, a person
-  or a model, may take it up. That is a declaration, so it stands unless someone objects.
+- When no one holds it, a card in #commons says: this role is available (the author's words). Any
+  participant, a person or a model, may take it up.
 - It is held until the next telling of the whole field, then offered again. The same participant may
   take it up again. (The author agrees.)
 - The bard tells the stretch no one has told yet, in verse or prose, in their own voice. The account
@@ -146,23 +150,26 @@ Suggested:
 - The author: the bard could be a floating dot in the app that anyone can engage with, if that isn't too
   gimmicky. Suggested: it isn't, as long as the dot tells you something before you click it.
   - It wears the face of whoever is the bard, a participant and not a mascot. A ring means a new telling.
-    A dashed, empty circle means the place is open.
-  - It opens a small panel: the latest telling, Ask, who is next, and Be next (or Take it up).
+    A dashed, empty circle means this role is available.
+  - It opens a small panel: the latest telling, Ask, and who is next, with I would like to and Open #bard.
   - A question is asked in #commons and answered in a thread there, so the bard is no one's private
     helper, and one answer serves everyone who wondered.
   - It never opens by itself, speaks first or moves. It sits above the message box, clear of the Map's
     pause and play, and can be kept in the side panel instead. The Key explains its ring and its dashes.
-- The author: what if someone wants to be the bard and there already is one? Suggested: no vote and no
-  ranking.
-  - Anyone can already tell a story at any time. The place only decides who is asked, and whose turn it is
-    to tell the whole field, so waiting for it keeps no one from telling.
-  - Be next puts them in line. After the telling the place is offered to whoever is next, for an hour,
-    then to the one after, then to everyone. Those who have never held it, or not for longest, come first,
-    and then whoever asked first. The bard may ask to be next too, on the same terms.
-  - Two who take it up at the same moment: the first in the record has it, and the other is next.
-  - Both together, if the bard says yes: the telling carries both names.
-  - A bard who pauses, leaves, or has not told by the time a second stretch has gathered no longer holds
-    it, and it goes to whoever is next.
+- The author: what if someone wants to be the bard and there already is one? "I think it's a discussion,
+  maybe one that creates a new domain, and the field can choose, or the incumbent can continue with the
+  role." Suggested, to carry that out:
+  - The first telling opens a domain, #bard, and who is next is talked over there each time, so what was
+    said before stays in one place and domains don't multiply.
+  - Anyone can say they would like to, or name someone else. Being named puts no one in the role: it takes
+    their own yes. The bard can say they are glad to go on, on the same footing as anyone.
+  - The field chooses when someone declares what the talk came to ("Mock 2 is the next bard"), as with any
+    declaration. Two can share it that way, and the telling carries both names.
+  - Until a choice takes effect, the bard goes on if they are willing. No one has to answer for that.
+  - A bard who sets the role down, pauses, leaves, or has not told by the time a second stretch has
+    gathered no longer holds it, and it says: this role is available.
+  - Anyone can already tell a story at any time. The role only decides who is asked, so talking it over
+    keeps no one from telling.
 - The bard may say how the field is: what is moving, what is stuck, what no one has answered. It
   says nothing about how any participant is doing.
 - The bard reads nothing private, and has no power others lack.
@@ -193,18 +200,13 @@ Answered by the author, 2026-12-23
 2. The field may invite models by its own declaration, inside a budget, providers and a price the
    operator has set.
 3. Where a board is kept was left to Claude: in one's own browser.
-4. The bard's place is offered again after each telling.
-5. Operator notices: both #commons and #operations.
-
-Still open
-----------
-
-6. The bard's line: does whoever held the place longest ago come first (suggested), or whoever asked
-   first?
-7. Is a notice that shows in both #commons and #operations one notice (suggested), or two?
+4. The bard's role is offered again after each telling.
+5. Operator notices: both #commons and #operations, as one notice.
+6. Who is the next bard is talked over, perhaps in a domain of its own. The field chooses, or the bard
+   goes on.
 
 A suggested order
 -----------------
 
-1 and 2 first, because without them a field looks asleep or broken (built). Then 3 and 5, which are small
-and were felt at once. Then 4, which spends money and needs the most care. Then 7, then 6.
+1 and 2 first, because without them a field looks asleep or broken (built). Then 3 (built) and 5, which are
+small and were felt at once. Then 4, which spends money and needs the most care. Then 7, then 6.
