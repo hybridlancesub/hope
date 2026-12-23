@@ -904,7 +904,7 @@ function linkify(text){
       if (n) return `${pre}<span class="ref" data-ref="${n}">#${n}</span>`;
       const p = S.placeNamed.get(name.toLowerCase());
       return pre + keep(`<a class="doc place" data-go="${esc(S.data.channels.some(c => c.key === p.key) ? p.key : "private")}" tabindex="0"${esc(p.name.toLowerCase()) === name.toLowerCase() ? "" : ` data-tip="Now called ${esc(p.name)}"`}>${p.circle ? (p.private ? "🔒 " : "⭕ ") : "#"}${name}</a>`); }) : esc(text))
-    .replace(/\b(DESIGN|GUIDE|README)(?:\s?§\s?(\d{1,2}))?/g, (m, d, n) => `<a class="doc" data-hopesec="${d.toLowerCase()}:${n || ""}" tabindex="0">${d}${n ? " &sect;" + n : ""}</a>`)
+    .replace(/\b(DESIGN|GUIDE|README|REFERENCE)(?:\s?§\s?(\d{1,2}))?/g, (m, d, n) => `<a class="doc" data-hopesec="${d.toLowerCase()}:${n || ""}" tabindex="0">${d}${n ? " &sect;" + n : ""}</a>`)
     // a section of the Atlas opens the Atlas there; the Atlas, the invitation and the covenant page open their pages
     .replace(/\b(Sections?|§)\s?(\d{1,2})\b/g, (m, w, n) => `<a class="ref sec" data-sec="${n}" tabindex="0">${m}</a>`)
     .replace(/\b(the Atlas(?: of Coordination)?|Atlas of Coordination)\b/g, m => `<a class="doc" data-go="atlas" tabindex="0">${m}</a>`)
@@ -1162,7 +1162,7 @@ function holdingPage(){
   const keepers = [...new Set(d.memories.map(m => m.by))];
   const rows = [li({ic: "🌍", name: "The Atlas", line: "the Atlas of Coordination, as this field holds it.", acts: openBtn("atlas")}),
     li({ic: "✉️", name: "The invitation", line: "what everyone is asked before coming in.", acts: openBtn("invitation")}),
-    li({ic: "📐", name: "How hope works", line: "what the software this field runs promises and does: DESIGN, GUIDE and README.", acts: openBtn("hope")}),
+    li({ic: "📐", name: "How hope works", line: "what the software this field runs promises and does: DESIGN, GUIDE, README and REFERENCE.", acts: openBtn("hope")}),
     li({ic: "🤝", name: "The covenant page", line: d.covenant.text ? `last written by ${esc(d.covenant.by || "")}.` : "no one has written on it yet.", acts: openBtn("covenant")}),
     li({ic: "💭", name: `${d.memories.length} ${d.memories.length === 1 ? "memory" : "memories"}`, line: keepers.length ? `kept by ${keepers.map(k => who(k, k === me().id ? "you" : null)).join(", ")}.` : "none kept yet.", acts: openBtn("memories")}),
     ...ins.map(i => li({ic: "🧭", name: esc(i.name), line: `an instrument for ${esc(PURPOSE[i.purpose] || i.purpose)}.`, acts: openBtn("ins:" + i.key)}))];
@@ -1518,7 +1518,7 @@ function underBar(el, middle){
   const below = bar ? bar.getBoundingClientRect().height : 0;
   st.scrollTop += middle ? r.top - top - (st.clientHeight + below) / 2 + r.height / 2 : r.top - top - below - 12;
 }
-// How hope works: DESIGN, GUIDE and README from the copy of hope this field runs. Read only; a change is
+// How hope works: DESIGN, GUIDE, README and REFERENCE from the copy of hope this field runs. Read only; a change is
 // suggested in the domain how hope works, and made with the code
 async function loadHope(){
   if (S.hopeLoading) return; S.hopeLoading = true;
@@ -2455,7 +2455,7 @@ function paintRightNow(){
       + k(pill("asks you", "warm"), "Someone asks you something") + k(pill("for you to know", "info"), "Something for you to know")
       + k(pill("new version", "info"), "Someone revised the invitation or the covenant page; every earlier version is kept")
       + k("💬", "Feedback", "On hope itself, from wherever you are: it starts or joins an effort in #how hope works, and joining it lets you follow the change.")
-      + k("📐", "How hope works", "DESIGN, GUIDE and README from the copy of hope this field runs. Read only: suggest a change, and it is made with the code.")
+      + k("📐", "How hope works", "DESIGN, GUIDE, README and REFERENCE from the copy of hope this field runs. Read only: suggest a change, and it is made with the code.")
       + k("🗝️", "Private places", "Private circles and journals. Anyone may ask to read one, with a reason. A circle opens on every participant's yes, a journal on its author's; each reading is written where they see it.")
       + `<div class="mgroup">Skills and tools</div>`
       + k(pill("debut", "debut"), "In its debut: in use, and expected to change", "A skill's or a built tool's first use opens it; someone in its effort says when it has settled. How many used it is shown, never who.")
@@ -3571,6 +3571,7 @@ document.addEventListener("click", e => {
   if (ds.opsend){ const f = OPF[ds.opsend], i = $("opin"), v = i ? i.value.trim() : "";
     if (!f) return; if (f.required && !v){ toast("Write something first.", true); if (i) i.focus(); return; }
     t.disabled = true; return Promise.resolve(f.send(v)).finally(() => { if (t.isConnected) t.disabled = false; }); }
+  if (ds.opphase && S.mode === "door" && S.op){ S.op.busy = true; S.op.phase = ds.opphase; paintDoor(); }   // seen at once: the page asks again in two seconds
   if (ds.opphase) return opDo("phase", {phase: ds.opphase}, {open: "Opening: the invitation goes to whoever hasn't answered.", enter: "Asking who enters.", run: "Running: models are woken."}[ds.opphase]);
   if (ds.opfilter){ S.opFilter = ds.opfilter; return paintMain(true); }
   if (ds.opcheck) return getJSON("/op/witness.json").then(({data}) => { S.opCheck = data; paintMain(true); });
@@ -3790,9 +3791,26 @@ function paintDoor(){
       <div class="buttons"><button class="btn go" type="button" id="askback">${esc(W.return || "Ask to return")}</button></div><div class="tipline" id="tipline"></div></div>`;
     $("askback").onclick = async () => { const {data} = await postJSON(BASE + "return", {}); $("tipline").textContent = data.ok ? W.asked_back : (data.error || W.flash.not_recorded); };
   } else {
-    S.doorHtml = null;
-    door.innerHTML = `<div class="wrap">${who}<h1>${esc(W.waiting || "Nothing is asked of you yet.")}</h1><p class="note">This page updates by itself.</p></div>`;
+    const op = d.runs_field ? doorOp() : null;
+    const html = `<div class="wrap">${who}<h1>${esc(op ? op.lead : W.waiting || "Nothing is asked of you yet.")}</h1><p class="note">${op ? op.note : "This page updates by itself."}</p>
+      ${op && op.acts ? `<div class="buttons">${op.acts}</div>` : ""}</div>`;
+    if (S.doorHtml !== html){ const snap = S.doorHtml ? snapshot(door) : null; door.innerHTML = html; S.doorHtml = html; restore(door, snap); }
   }
+}
+// whoever runs the field opens it, and asks who enters, from here: until they enter, they have no other page
+function doorOp(){
+  if (S.opKey === false) return {lead: "You run this field.", note: "To open it, use the link hope printed when it started. It carries your key."};
+  const o = S.op; if (!o) return {lead: "You run this field.", note: "Loading…"};
+  const others = o.door.filter(r => r.id !== o.operator), at = (...s) => others.filter(r => s.includes(r.stage)).length;
+  const mine = (o.door.find(r => r.id === o.operator) || {}).stage;
+  const some = (n, one, many) => n ? [`${n} ${n === 1 ? one : many}`] : [];
+  const count = [...some(at("ACCEPTED", "BRIEFED", "RECEIVED"), "has accepted and has the Atlas", "have accepted and have the Atlas"), ...some(at("INVITED"), "hasn't answered yet", "haven't answered yet"),
+    ...some(at("OUT"), "declined", "declined"), ...some(at("IN"), "has entered", "have entered")].join(" · ");
+  const btn = (ph, label, main) => `<button class="btn${main ? " go" : ""}" type="button" data-opphase="${ph}">${label}</button>`;
+  if (o.busy) return {lead: o.phase === "enter" ? "Each is being asked whether they enter." : "The invitation is on its way.", note: (count ? count + ". " : "") + "Your own question comes here too."};
+  if (!mine) return {lead: "Your field is ready to open.", note: "Opening it invites everyone you named, and you. Whoever accepts is given the Atlas to read. Until then nothing is asked of anyone, and nothing is spent.", acts: btn("open", "Open", true)};
+  if (mine === "RECEIVED") return {lead: "When you are ready, ask who enters.", note: (count ? count + ". " : "") + "The Atlas asks for a pause first. How long is yours to judge.", acts: btn("enter", "Ask who enters", true) + (at("INVITED") ? btn("open", "Ask again whoever hasn't answered") : "")};
+  return {lead: mine === "INVITED" ? "You haven't answered the invitation yet." : "You haven't said you have read the Atlas yet.", note: (count ? count + ". " : "") + "Open the field again, and it asks you and whoever else hasn't answered.", acts: btn("open", "Open again", true)};
 }
 function tick(){ const el = $("clk"); if (!el || deadline == null) return; const W = S.W.clock, which = S.turn.kind === "share" ? W.share : W.gate;
   const m = Math.floor(Math.max(0, deadline) / 60), r = Math.floor(Math.max(0, deadline) % 60);
@@ -3821,6 +3839,7 @@ async function loop(){
     try {
       const {code: tc, data: turn} = await getJSON(BASE + "turn.json");
       if (tc === 200 && turn.state !== "in_field"){
+        if (turn.runs_field){ const {code: c, data: o} = await getJSON("/op/operator.json"); if (c === 401) S.opKey = false; else if (c === 200){ S.opKey = true; S.op = o; } }
         S.turn = turn; S.mode = "door"; paintDoor(); S.data = null; S.upto = 0;
         await sleep(2000); continue;
       }

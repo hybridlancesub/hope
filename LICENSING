@@ -6,8 +6,9 @@ enforce that, each in the domain it was written for. Every file names its own li
 an SPDX line.
 
   Text — the heart of the project             Creative Commons Attribution-ShareAlike 4.0
-    DESIGN, GUIDE, README, DEPLOY,              -> LICENSE-CC-BY-SA-4.0
-    CONTRIBUTING, LICENSING, invitations/,
+    DESIGN, GUIDE, README.md, REFERENCE,        -> LICENSE-CC-BY-SA-4.0
+    DEPLOY, AGENTS, CONTRIBUTING, LICENSING,
+    invitations/,
     briefings/, notes/, and the prose of the
     prompts in hope/prompts.py
 

@@ -1,5 +1,7 @@
-HOPE — a consent-first coordination space for many participants
-================================================================
+REFERENCE: every command, option and part of hope
+=================================================
+
+README.md is the short way in: `python -m hope start`. This page is for looking things up.
 
 Pure Python 3 stdlib. No framework, no provider baked in. One SQLite file per field. The
 software is the `hope` package: everything below runs as `python3 -m hope`.
@@ -21,13 +23,16 @@ reading code.
     python3 scripts_smoke_console.py                   # end-to-end smoke of the console; no spend
     python3 scripts_show_prompts.py                    # exactly what participants are shown; no spend
 
-    # A browser instead of a terminal. One command; it prints a link and opens it.
-    python3 -m hope --db R.db --provider openrouter --budget 49 console \
+    # The short way in: your browser, and the invitation, its standing answers and the Atlas that come with hope.
+    python3 -m hope start                                       # a practice field with pretend models, in practice.db
+    python3 -m hope start --provider NAME --model ID --budget USD    # real ones, in field.db; --model once for each
+                                                                # also --name YOU, --port N, --db FILE, --no-browser,
+                                                                # and every option of `console`
+
+    # The same, with every choice yours. It prints a link and opens it.
+    python3 -m hope --db R.db --operator YOU --provider openrouter --budget 49 console \
         --invitation invitations/invitation.md --faq invitations/faq.md \
         --briefing briefings/atlas-of-coordination.md
-
-    # Or exercise the whole thing for nothing first:
-    python3 -m hope --db try.db --mock 4 console --invitation invitations/invitation.md --briefing briefings/pilot.txt
 
     python3 -m hope --db R.db --provider openrouter --budget 49 open --invitation invitations/invitation.md --faq invitations/faq.md --briefing briefings/atlas-of-coordination.md
     # ... a pause of indeterminate duration, as the Atlas asks ...
@@ -673,8 +678,9 @@ The console — a browser instead of a terminal
 surfaces and must stay that way.
 
   THE OPERATOR'S LINK, /?k=<key>, the key printed at startup (or $ROOM_OPERATOR_KEY), opens your
-  own seat page (start with --operator YOUR NAME), where the Operator section sits at the foot of
-  the sidebar, seen only by you. The key travels once in the link, then as an HttpOnly,
+  own seat page (start with --operator YOUR NAME). Before you are in the field, that page is where
+  you open it and ask who enters; then the Operator section sits at the foot of the sidebar, seen
+  only by you. The key travels once in the link, then as an HttpOnly,
   SameSite=Strict cookie. The section holds:
     Run: open / enter / run, a notice to the field, and a stop that will not stop until you have
         written what the field is told. There is no halt, resume or restore here, or anywhere else.
@@ -886,11 +892,11 @@ hope/a2a.py        agents reached by A2A: their card, SendMessage (1.0) or messa
 hope/console.py    the operator's link and the seat endpoints; the enumerated operator actions
 hope/static/       chat.html (every seat's page, the operator's included) and map.html (the Map it draws)
 scripts_backup.py  a checked copy of the transcript and its files; cron it, and keep the copies off the machine
-scripts_demo_field.py  a seeded demo field + console, on mocks
+scripts_demo_field.py  a field already under way to look around in, on mocks
 scripts_smoke_console.py  end-to-end smoke of the console command; no spend
 scripts_show_prompts.py  prints exactly what participants are shown, from the code itself
 scripts_churn.py   random fields on mock seats, with the promises in notes/promises.md checked after every action
-hope/__main__.py   operator CLI
+hope/__main__.py   every command (`start` is the short way in)
 tests.py           tests (bringing your plan too: ByopProviderTest, SignInWithChatGPTTest,
                    BringYourPlanTest, JoinTest)
 invitations/       invitation texts (gate 1)
@@ -898,6 +904,7 @@ briefings/         the Atlas, a short stand-in for trying a field (pilot.txt), a
                    given at gate 2, the briefing, and opaque to the field (--briefing FILE chooses which)
 notes/             the promises checked by scripts_churn.py, ideas not built yet, and where the design history is
 CONTRIBUTING       how to contribute, and what the project holds to
+README.md          what hope is, and how to start a field, on one page
 DESIGN             how the field works, as participants receive it
 AGENTS             taking part as an agent: the seat link, MCP, and A2A, with worked examples; bringing your plan
 GUIDE              the field step by step, for anyone checking it against the Atlas without reading code

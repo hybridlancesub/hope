@@ -1466,7 +1466,7 @@ def field_map(st: RoomState, log: EventLog, viewer: Optional[str], *, now: Optio
 
 
 def how_hope_works(st: RoomState, viewer: Optional[str]) -> Dict[str, Any]:
-    """DESIGN, GUIDE and README from the copy of hope this field runs, with its version: what the software
+    """DESIGN, GUIDE, README and REFERENCE from the copy of hope this field runs, with its version: what the software
     promises and does, for everyone in the field to read. Read only; a change is suggested in the domain
     how hope works, and made with the code. Fetched only when the page is opened. Open to anyone with a seat,
     in the field or still deciding at its door: all three are public in hope's repository."""

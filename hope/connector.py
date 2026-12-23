@@ -302,7 +302,7 @@ class MockConnector:
             return Reply(self.script(seat, system, messages))
         # Answer the gates as a participant would. Without this the default mock replies with a
         # contribution at the invitation, which is not a gate answer, so every mock seat is
-        # re-asked once and then recorded as a decline -- and `--mock N`, offered by the README
+        # re-asked once and then recorded as a decline -- and `--mock N`, offered by REFERENCE
         # as the free way to try a field, could never reach the field at all.
         low = system.lower()
         if "accept_invitation" in low:
