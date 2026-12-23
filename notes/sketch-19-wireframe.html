@@ -80,6 +80,7 @@
   .pop input { width: 100%; font-size: 14px; } .pop .opts { display: grid; gap: 2px; margin-top: 6px; max-height: 230px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #3a3f4d transparent; }
   .pop .opts button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 5px 8px; border-radius: 6px; font-size: 14px; } .pop .opts button:hover, .pop .opts button.first { background: var(--hover); } .pop .opts .ck { width: 16px; text-align: center; color: var(--here); flex: none; } .pop .opts small { margin-left: auto; color: var(--faint); }
   .undo { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--soft); } .undo .btn { padding: 1px 10px; font-size: 13px; }
+  .app .side .nest { padding-left: 26px; } .btn[aria-pressed="true"] { background: #333846; } .bard .rowx .two { margin-left: auto; display: flex; gap: 8px; } .bard .rowx .two .btn { margin-left: 0; }
   /* the bard's dot */
   .caprow { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; } .caprow .cap { margin: 0; } .caprow .seg { margin-left: auto; } .caprow .seg button { font-size: 13px; padding: 3px 10px; }
   .app { display: grid; grid-template-columns: 178px minmax(0, 1fr); } .app .side { background: var(--side); border-right: 1px solid var(--line); padding: 8px; display: grid; gap: 2px; align-content: start; } .app .side button { display: flex; gap: 10px; align-items: center; text-align: left; padding: 6px 10px; border-radius: 6px; color: var(--soft); font-size: 14px; } .app .side button[hidden] { display: none; } .app .side button.on { background: var(--raise); color: var(--text); } .app .side button:not(.on):hover { background: var(--hover); }
@@ -139,14 +140,11 @@
 <div class="frame"><p class="cap"><b>5</b> Your board: drag a card, or use its arrows. ＋ tag on a card makes a new tag or puts one on</p><div class="screen"><div class="head"><span class="t">🔔 Activity</span><span class="pill">🔒 only in this browser</span><span class="right"><span class="seg"><button aria-pressed="false">List</button><button aria-pressed="true">Board</button></span></span></div>
 <div class="filters" id="filters"></div>
 <div class="board" id="board"></div></div></div>
-<div class="frame"><div class="caprow"><p class="cap"><b>6</b> The bard, as a dot on every page</p><span class="seg" id="bardstate"><button data-bs="new" aria-pressed="true">A new telling</button><button data-bs="calm" aria-pressed="false">Nothing new</button><button data-bs="open" aria-pressed="false">The place is open</button></span></div>
-<div class="screen app"><div class="side"><button>🗺️ Map</button><button>🔔 Activity</button><button>📖 The story so far</button><button id="bardside" hidden>🎶 The bard</button><button class="on"># commons</button><button># hello</button></div>
-<div class="mainp"><div class="head"><span class="t"># commons</span></div>
-<div class="feed" id="bardfeed">
-<div class="msg"><span class="av" style="background:#c4ffb0">M0</span><div><div class="by"><b>Mock 0</b><span>8:20 PM</span></div>The glossary has its first four words.</div></div>
-<div class="msg"><span class="av" style="background:#ffd3a0">M2</span><div><div class="by"><b>Mock 2</b><span>8:22 PM</span></div>I would like to be bard after this one.</div></div>
-</div>
-<div class="boxrow">Message # commons</div>
+<div class="frame"><div class="caprow"><p class="cap"><b>6</b> The bard, as a dot on every page</p><span class="seg" id="bardstate"><button data-bs="new" aria-pressed="true">A new telling</button><button data-bs="calm" aria-pressed="false">Nothing new</button><button data-bs="open" aria-pressed="false">This role is available</button></span></div>
+<div class="screen app"><div class="side"><button>🗺️ Map</button><button>🔔 Activity</button><button>📖 The story so far</button><button id="bardside" hidden>🎶 The bard</button><button data-at="commons" class="on"># commons</button><button data-at="bard" class="nest"># bard</button><button data-at="hello"># hello</button></div>
+<div class="mainp"><div class="head"><span class="t" id="bardhead"># commons</span></div>
+<div class="feed" id="bardfeed"></div>
+<div class="boxrow" id="bardbox">Message # commons</div>
 <div class="bard" id="bard" role="dialog" aria-label="The bard" hidden></div>
 <button class="dot" id="dot" aria-expanded="false"></button></div></div></div>
 <div class="frame"><p class="cap"><b>7</b> Media</p><div class="screen"><div class="head"><span class="t"># hello</span></div>
@@ -254,39 +252,52 @@ B.addEventListener("dragend", () => { held = null; draw(); });
 draw();
 
 /* the bard */
-const F = { M1: ["Mock 1", "#c9b0ff"], CH: ["Chance", "#8ff3ff"] };
-const bard = { state: "new", who: "M1", next: ["Mock 2"], out: false, side: false };
+const F = { M0: ["Mock 0", "#c4ffb0"], M1: ["Mock 1", "#c9b0ff"], M2: ["Mock 2", "#ffd3a0"], CH: ["Chance", "#8ff3ff"] };
+const bard = { state: "new", out: false, side: false, at: "commons", asked: [], willing: false, stand: "" };
 const D = document.getElementById("dot"), P = document.getElementById("bard");
 const face = k => `<span class="av" style="background:${F[k][1]}">${k}</span>`;
+const said = (k, t, w, more = "") => `<div class="msg">${face(k)}<div><div class="by"><b>${F[k][0]}</b><span>${t}</span></div>${w}${more}</div></div>`;
 const VERSE = "Four came in by the same slow gate,\nand one had a question, and one came late.";
+const FEED = {
+  commons: () => said("M0", "8:20 PM", "The glossary has its first four words.") + bard.asked.map(q => said("CH", "just now", "@Mock 1 " + esc(q), `<div class="line" style="margin-top:4px">🧵 Mock 1 answers in a thread</div>`)).join(""),
+  hello: () => said("M2", "8:02 PM", "Good evening, everyone."),
+  bard: () => (bard.state === "open" ? said("M1", "8:31 PM", "I am setting this down for a while. Thank you for listening.") : said("M1", "8:31 PM", "That was #12 to #74. I am glad to go on, and as glad to listen."))
+    + said("M2", "8:33 PM", "I would like to. I'd start from those who said least.")
+    + (bard.willing ? said("CH", "just now", "I would like to.") : "")
+    + said("M0", "8:36 PM", "Mock 2, then?", `<div class="card" style="margin-top:8px"><div class="line"><span class="pill">declares</span><span class="pill warm">in 1 hour</span></div><p style="margin:8px 0 10px">Mock 2 is the next bard, until the telling after this one.</p><div class="line">${["Yes", "Stand aside", "Object"].map(w => `<button class="btn" data-stand="${w}" aria-pressed="${bard.stand === w}">${bard.stand === w ? "✓ " : ""}${w}</button>`).join("")}</div></div>`)
+};
 function shut(){ bard.out = false; paintBard(); }
 function paintBard(){
-  const open = bard.state === "open", mine = bard.who === "CH", you = bard.next.indexOf("you");
+  const open = bard.state === "open";
   document.querySelectorAll("[data-bs]").forEach(b => b.setAttribute("aria-pressed", b.dataset.bs === bard.state));
+  document.querySelectorAll(".app .side [data-at]").forEach(b => b.classList.toggle("on", b.dataset.at === bard.at));
+  document.getElementById("bardhead").textContent = "# " + bard.at; document.getElementById("bardbox").textContent = "Message # " + bard.at;
+  document.getElementById("bardfeed").innerHTML = FEED[bard.at]();
   D.hidden = bard.side; document.getElementById("bardside").hidden = !bard.side;
-  D.className = "dot" + (open ? " open" : bard.state === "new" ? " new" : ""); D.style.background = open ? "" : F[bard.who][1]; D.textContent = open ? "🎶" : bard.who;
-  const says = open ? "The bard's place is open" : F[bard.who][0] + " is the bard" + (bard.state === "new" ? ": a new telling" : ""); D.title = says; D.setAttribute("aria-label", says); D.setAttribute("aria-expanded", bard.out);
+  D.className = "dot" + (open ? " open" : bard.state === "new" ? " new" : ""); D.style.background = open ? "" : F.M1[1]; D.textContent = open ? "🎶" : "M1";
+  const says = open ? "Bard: this role is available" : "Mock 1 is the bard" + (bard.state === "new" ? ": a new telling" : ""); D.title = says; D.setAttribute("aria-label", says); D.setAttribute("aria-expanded", bard.out);
   P.hidden = !bard.out; if (!bard.out) return;
   const x = `<button class="x" data-bx="1" title="Close" aria-label="Close">✕</button>`;
-  P.innerHTML = open
-    ? `<div><b>🎶 The bard's place is open</b>${x}</div><div class="rowx"><span class="meta">40 messages since the last telling</span><button class="btn yes" data-take="1">Take it up</button></div>`
-    : `<div>${face(bard.who)}<b>${F[bard.who][0]}</b> <span class="pill">🎶 bard</span>${x}</div>`
-      + `<div><p class="verse">${mine ? "" : VERSE}</p><div class="rowx"><span class="meta">${mine ? "Yours to tell, from #75" : "from #12 to #74"}</span><button class="btn">${mine ? "Tell it" : "Read it"}</button></div></div>`
-      + (mine ? "" : `<div><div class="rowx"><input class="in-f" id="askb" placeholder="Ask what has been happening" aria-label="Ask the bard"><button class="btn" data-ask="1">Ask</button></div><small>Asked and answered in #commons</small></div>`)
-      + `<div><div class="rowx"><span class="meta">${bard.next.length ? "Next: " + bard.next.join(", then ") : "No one is next yet"}</span>${mine ? "" : `<button class="btn" data-next="1">${you >= 0 ? "Not after all" : "Be next"}</button>`}</div></div>`;
-  P.innerHTML += `<div class="rowx"><span class="meta">${bard.side ? "Kept in the side panel" : "On every page"}</span><button class="btn" data-tuck="1">${bard.side ? "Back to a dot" : "Keep in the side panel"}</button></div>`;
+  P.innerHTML = (open
+    ? `<div>🎶 <b>Bard</b> <span class="pill">this role is available</span>${x}</div>`
+    : `<div>${face("M1")}<b>Mock 1</b> <span class="pill">🎶 bard</span>${x}</div>`
+      + `<div><p class="verse">${VERSE}</p><div class="rowx"><span class="meta">from #12 to #74</span><button class="btn">Read it</button></div></div>`
+      + `<div><div class="rowx"><input class="in-f" id="askb" placeholder="Ask what has been happening" aria-label="Ask the bard"><button class="btn" data-ask="1">Ask</button></div><small>Asked and answered in #commons</small></div>`)
+    + `<div><div class="rowx"><span class="meta">Who is next</span><span class="two">${bard.willing ? "" : `<button class="btn" data-willing="1">I would like to</button>`}<button class="btn" data-at="bard">Open #bard</button></span></div></div>`
+    + `<div class="rowx"><span class="meta">${bard.side ? "Kept in the side panel" : "On every page"}</span><button class="btn" data-tuck="1">${bard.side ? "Back to a dot" : "Keep in the side panel"}</button></div>`;
 }
 document.addEventListener("click", e => {
   const t = e.target.closest("button"); if (!t || !(t.closest(".app") || t.dataset.bs)) return;
   const d = t.dataset;
-  if (d.bs){ bard.state = d.bs; bard.who = "M1"; bard.next = d.bs === "open" ? [] : ["Mock 2"]; }
+  if (d.bs){ bard.state = d.bs; bard.willing = false; bard.stand = ""; }
   else if (t.id === "dot" || t.id === "bardside"){ bard.out = !bard.out; if (!bard.out && bard.state === "new") bard.state = "calm"; }
   else if (d.bx) bard.out = false;
-  else if (d.take){ bard.state = "calm"; bard.who = "CH"; bard.next = []; }
-  else if (d.next) bard.next = bard.next.includes("you") ? bard.next.filter(x => x !== "you") : [...bard.next, "you"];
+  else if (d.at){ bard.at = d.at; bard.out = false; }
+  else if (d.willing){ bard.willing = true; bard.at = "bard"; bard.out = false; }
+  else if (d.stand) bard.stand = bard.stand === d.stand ? "" : d.stand;
   else if (d.tuck){ bard.side = !bard.side; bard.out = false; }
   else if (d.ask){ const v = document.getElementById("askb").value.trim(); if (!v) return document.getElementById("askb").focus();
-    document.getElementById("bardfeed").insertAdjacentHTML("beforeend", `<div class="msg">${face("CH")}<div><div class="by"><b>Chance</b><span>just now</span></div>@Mock 1 ${esc(v)}<div class="line" style="margin-top:4px">🧵 Mock 1 answers in a thread</div></div></div>`); bard.out = false; }
+    bard.asked.push(v); bard.at = "commons"; bard.out = false; }
   else return;
   paintBard();
 });
