@@ -1598,8 +1598,12 @@ class Room:
                 payload["target"] = target
             picked: list = []
             if act.get("files") not in (None, []):
-                picked, why = self.files.check(pid, act["files"])
+                given, made, why = self.files.write(pid, act["files"], self.files_total(st))
+                if not why:
+                    picked, why = self.files.check(pid, given)
                 if why:
+                    for ref in made:
+                        self.files.drop(pid, ref)
                     return reject(why)
             if not payload["content"] and not picked:
                 return reject("empty content")
