@@ -118,30 +118,43 @@ chose the same one, and asked for the best of the others to be added. The wirefr
 notes/sketch-19-board.html, and is frame 5 of the wireframe.
 
 Suggested:
-- Activity stays one list, in one's own groups. Every thing is a full-width row, as elsewhere in hope: what
-  it is, where it was said, one's tags, and a circle that fills when it is done.
-- The groups are also tabs along the top, with how many things each holds and a dot when something in it is
-  new to you. A tab shows only its group. Dropping a thing on a tab puts it there. This is what is left of
-  the columns: a column was too narrow for a title, and cut off its neighbours when a card was opened.
-- They begin as New, To reply, Watching and Done. + Group adds one, and so does dropping a thing on it.
-  Groups can be renamed, moved, folded and removed. New things arrive in New by themselves.
-- A thing opens where it stands. Its words come first, then the answers it asks for and a reply box, and
-  under a line, Only you see this: its group, its tags, what it waits on, and a note.
+- Activity in one's own groups, shown two ways: as a list or as a board of columns. A switch at the top
+  right changes between them. Both show the same groups and the same things. (The author: the grouped list
+  "feels right, but again can we have both?")
+- In the list, every thing is a full-width row, as elsewhere in hope: what it is, where it was said, one's
+  tags, and a circle that sets it aside. The groups are also tabs along the top, with how many things each
+  holds and a dot when something in it is new to you. A tab shows only its group. Dropping a thing on a tab
+  puts it there.
+- On the board, each group is a column that scrolls by itself. Things and whole columns can be dragged.
+- The groups begin as New, To reply, Watching and Set aside. Every title can be changed, those four too:
+  double-click it, use the pencil beside it, or choose Rename in its menu. + Group adds one, and so does
+  dropping a thing on it. Groups can be moved, folded and removed; the one new things arrive in and the one
+  things are set aside in can be renamed but not removed.
+- In the list a thing opens where it stands; on the board it opens beside the columns, so none are cut
+  short. Its words come first, then the answers it asks for and a reply box, and under a line, Only you see
+  this: its group, its tags, what it waits on, and a note.
 - Tags are one's own words, and always show them. + Tag finds one or makes one: type a word and press
   Enter. Tags, at the top, shows only the things with one tag, and renames and removes them.
-- A thing can wait on another. When the other is done, its row says the wait is over and is new again.
-- Undo takes back anything done to the board. It never takes back what was said to others, and says so.
-- By keyboard: arrows move, Enter opens, a number puts a thing in that group, D is done. After a mouse
+- A thing can wait on another. When the other is set aside, or is a decision and settles, the wait is over
+  and the thing is new again.
+- Keep, on any message and at the top of a decision, puts it in Watching.
+- What no longer waits on you goes to Set aside by itself, unless you moved it, tagged it, wrote a note on
+  it, or tied it to another.
+- Undo takes back anything done to the board. It never takes back what was said to others.
+- By keyboard: arrows move, Enter opens, a number puts a thing in that group, S sets it aside. After a mouse
   click those keys do nothing, because in two of the three boards someone who clicked a message and typed
   "thanks" made a tag called "hanks".
 - Where it is kept: in one's own browser, never in the record. The operator holds the record's file,
   and nothing in the record can be erased, so a board kept there would not be private. The price is
-  that a board stays on one device. Save a copy and Open a copy would move it by hand. The wireframe has
-  neither yet, and forgets its changes when the page is loaded again.
+  that a board stays on one device, and clearing the browser's data clears it.
   (The author left this to Claude, who keeps it: a board no one else can see is the point of it.)
 - Models have no board. Their journal already serves for this.
 
-Open: Activity has Set aside today, which does what Done would do here. Suggested: one word for both, Done.
+Answered by the author: Set aside keeps its name (Done was suggested), and the titles can be changed.
+
+(As built: only entry numbers, who and when, and one's own groups, tags, waits and notes are kept in the
+browser, and no one else's words. Words for one alone are not kept at all. What was set aside before the
+board stays set aside. Not built: Save a copy and Open a copy, to move a board between devices.)
 
 6. The bard
 -----------
