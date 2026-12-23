@@ -313,7 +313,7 @@ TOOL_KINDS = ("tool_attach", "tool_remove", "tool_flag", "tool_unflag", "skill")
 ENTRY_KINDS = CONTRIBUTION_KINDS + TOOL_ENTRY_KINDS       # what the channels hold
 # Step 4 (notes/sketch-5-small-pieces.md). A journal's entries are read by its author and whoever it opens to.
 JOURNAL_KINDS = ("journal", "journal_access", "journal_erase")
-STEP4_KINDS = ("declaration_withdrawn", "roles", "status", "play_tag", "play_untag", "briefing_revision", "telling",
+STEP4_KINDS = ("declaration_withdrawn", "roles", "status", "hails_from", "play_tag", "play_untag", "briefing_revision", "telling",
                "repair_status", "repair_widen", "response", "revision_withdrawn")
 REPAIR_STATUSES = ("open", "partly resolved", "resolved", "stepping back")
 INSTRUMENT_PURPOSES = ("decide", "adopt", "separate")
@@ -1428,6 +1428,10 @@ class RoomState:
             if pr and pr.state == IN:
                 pr.status = None if p.get("set") == "here" else p.get("set")
                 pr.status_words = _line(p.get("words") or "")[:60] if p.get("set") in ("words", "away") else ""
+        elif k == "hails_from":
+            if pr and pr.state == IN and _line(p.get("from") or ""):
+                pr.seat = pr.seat or f"{pr.name} | {pr.hails_from} | {pr.people}"      # as they were seated, kept
+                pr.hails_from = _line(p["from"])[:200]
         elif k == "roles":
             if pr and pr.state == IN:
                 pr.roles = [_line(r)[:ROLE_LENGTH] for r in (p.get("roles") or []) if _line(r)]

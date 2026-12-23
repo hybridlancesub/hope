@@ -145,6 +145,8 @@ class Churn:
             (1, lambda: {"action": "journal", "open_to": rng.choice(["everyone", [self.names[rng.choice(others)]]])}),
             (1, lambda: {"action": "journal", "close": True}),
             (1, lambda: {"action": "status", "set": rng.choice(["here", "away", "📖 reading", "back soon"])}),
+            (1, lambda: {"action": "status", "set": "away", "words": rng.choice(["back in an hour", "tending something else"])}),
+            (1, lambda: {"action": "hails_from", "from": rng.choice(["a harbour town", "a machine in Ana's kitchen"])}),
             (3, lambda: {"action": "remember", "text": f"worth carrying {tok}", "_token": tok}),
             (2 if my_memories else 0, lambda: {"action": "let_go", "memory": rng.choice(my_memories)}),
             (1 if their_memories else 0, lambda: {"action": "let_go", "memory": rng.choice(their_memories)}),

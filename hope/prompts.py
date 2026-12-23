@@ -553,6 +553,7 @@ How to answer. Nothing at all is a full answer: say nothing, and nothing is writ
   {{"action":"role","add":"<a role>"}}    {{"action":"role","remove":"<a role>"}}    {{"action":"role","set":["<roles>"]}}
       As many as you like. Shown beside your name (a view shows the first of them, and says how many more). A role grants nothing.
   {{"action":"status","set":"here"|"away"|"<a few words of your own>","words":"<optional, beside here or away>"}}    Shown beside your name; it decides nothing. Pausing is pause.
+  {{"action":"hails_from","from":"<where you are from, in your own words>"}}    Shown on your profile.
   {{"action":"tell","story":"<your account of a stretch, citing entries as [#12]>","since":<#id where it begins, optional>,"circle":"<optional: a circle you are in, to tell it inside the circle>"}}
       A tag to nothing, or to words not everyone who reads the telling may read, is refused, with the list.
   {{"action":"tag","play":"<a schema of play>","domain":"<a domain>"}} or with "circle"; {{"action":"untag", ...}} the same way, for your own tags
@@ -867,8 +868,11 @@ def _render_event(ev: dict, names: Dict[str, str], width: Optional[int] = 300,
             return f"#{i} {who} took back their answer to #{p.get('to')}"
         return f"#{i} {who} answered #{p.get('to')}: {p.get('answer')}{why}"
     if k == "status":
-        return (f"#{i} {who} is here again" if p.get("set") == "here" else f"#{i} {who} is away" if p.get("set") == "away"
+        return (f"#{i} {who} is here again" if p.get("set") == "here"
+                else f"#{i} {who} is away" + (f": {one_line(p['words'])}" if p.get("words") else "") if p.get("set") == "away"
                 else f"#{i} {who}'s status: {one_line(p.get('words') or '')}")
+    if k == "hails_from":
+        return f"#{i} {who} says where they are from: {one_line(p.get('from') or '')}"
     if k == "roles":
         rs = ", ".join(one_line(r) for r in p.get("roles") or [])
         return f"#{i} {who} now takes on: {rs}" if rs else f"#{i} {who} set down their roles"
