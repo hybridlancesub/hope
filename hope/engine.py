@@ -62,7 +62,7 @@ from .model import FLOOR, PRIVACY_EVERY, QUIET_HOURS, WAKE_ACTIONS, TOOL_ENTRY_K
 from .model import FIRM_DEFAULT, PLAY_WORDS, ROLE_LENGTH, firm_ranges, touches_firm
 from .model import INVITE_PAUSE, REPAIR_STATUSES, VISIBLE_KINDS, JOURNAL_KINDS
 from .model import INSTRUMENT_PURPOSES, RESPONSES
-from .model import BEAT_SHARE, EDIT_WAITS, EFFECTS, EVERYONE, FRICTION_FOR, RHYTHM_MIN, WAKE_AGAIN, duration, effects_words, friction_words
+from .model import BARDS, BEAT_SHARE, EDIT_WAITS, EFFECTS, EVERYONE, FRICTION_FOR, RHYTHM_MIN, WAKE_AGAIN, duration, effects_words, friction_words
 from .model import STEWARD_RECORD
 from .model import acts_as_model, powered_problem
 from . import steward as stewardship
@@ -86,7 +86,7 @@ PARTICIPANT_ACTIONS = {"contribute", "remember", "let_go", "covenant", "revise_i
                        "use_tool", "read", "offer_tool", "flag_tool", "unflag_tool", "remove_tool", "skill",
                        "settled", "debut", "how_it_went", "tool_draft",   # building skills and tools (notes/sketch-18-building-together.md)
                        # step 4 (notes/sketch-5-small-pieces.md)
-                       "journal", "role", "status", "hails_from", "tell", "tag", "untag", "revise_briefing", "withdraw_declaration",
+                       "journal", "role", "bard", "status", "hails_from", "tell", "tag", "untag", "revise_briefing", "withdraw_declaration",
                        "withdraw_revision", "steward", "host", "travel",
                        # step 5 (notes/sketch-6-repair-and-invitations.md)
                        "repair", "announce", "invite", "answer_question",
@@ -990,6 +990,10 @@ class Room:
                 return {"why": "awaiting", "where": f"c:{asks[-1]['circle']}"}
         if p.wake.get("addressed", True) and p.id in st.steward_asks and st.steward_asks[p.id]["at"] > p.last_seen:
             return {"why": "steward", "where": None}        # the field asks them to keep a copy of its record
+        if p.wake.get("addressed", True) and st.bard["next"] and p.id in st.bard["next"]["who"] and st.bard["next"]["at"] > p.last_seen:
+            return {"why": "bard_next", "where": None}      # the field names them its bard: it takes their own yes
+        if p.id in st.bard["who"] and (st.bard["due"] or 0) > p.last_seen:
+            return {"why": "bard_tell", "where": None}      # a stretch has gathered, and it is theirs to tell
         if p.wake.get("addressed", True) and st.host_ask and st.host_ask["to"] == p.id and st.host_ask["at"] > p.last_seen:
             return {"why": "host", "where": None}           # the field asks them to host it
         if p.wake.get("addressed", True) and st.moving and st.moving["yes_at"] > p.last_seen:
@@ -1149,7 +1153,7 @@ class Room:
         """What a woken model reads: everything new since it was last woken, and why it was woken. Never
         words for a participant alone (a seat link is a key): a model's view goes to the service that runs it."""
         return prompts.wake_view(st, p, w["why"], w.get("where"), limits=self.limits(st), funding=self.runway_now(st),
-                                 untold=self.untold(st, p) if w["why"] == "untold" else None,
+                                 untold=self.untold(st, p) if w["why"] == "untold" else sorted(st.untold()) if w["why"] == "bard_tell" else None,
                                  recalled=self.recalled.pop(p.id, ""), witness=self.log.witness(),
                                  steward_link=self.steward_link(st, p.id),
                                  people_ids=set(self._people_ids(st)), context=self.recent_n,
@@ -1424,10 +1428,12 @@ class Room:
 
     def _tell_if_due(self) -> None:
         """Start a telling in the background once `tell_every` contributions have been written
-        since the last, so no wake ever waits on the narrator."""
+        since the last, so no wake ever waits on the narrator. While the field has a bard, the telling is theirs."""
         if not self.narrator:
             return
         st = self.state()
+        if st.bard["who"]:
+            return
         told = st.field_tellings()
         since = told[-1]["upto"] if told else 0
         if sum(1 for eid, ev in st.contributions.items() if eid > since and ev["kind"] in CONTRIBUTION_KINDS) < self.tell_every:
@@ -1598,8 +1604,12 @@ class Room:
                 payload["target"] = target
             picked: list = []
             if act.get("files") not in (None, []):
-                picked, why = self.files.check(pid, act["files"])
+                given, made, why = self.files.write(pid, act["files"], self.files_total(st))
+                if not why:
+                    picked, why = self.files.check(pid, given)
                 if why:
+                    for ref in made:
+                        self.files.drop(pid, ref)
                     return reject(why)
             if not payload["content"] and not picked:
                 return reject("empty content")
@@ -2422,6 +2432,20 @@ class Room:
             if set_ == (cur.status or "here") and (set_ == "here" or word == cur.status_words):
                 return "that is already your status"
             self.emit(pid, "status", {"set": set_, **({"words": word} if word and set_ != "here" else {})})
+        elif a == "bard":
+            yes, b = act.get("yes", True), st.bard
+            if not isinstance(yes, bool):
+                return "bard takes \"yes\": true (to take the role up, to be next, or to answer the field naming you) or false"
+            asked = bool(b["next"]) and pid in b["next"]["who"]
+            if yes and not asked and pid in b["who"]:
+                return "you are the field's bard already; {\"action\":\"bard\",\"yes\":false} sets it down"
+            if yes and not asked and pid in b["would"]:
+                return "you have said you would like to be the bard; who is next is talked over in the domain \"bard\""
+            if not yes and not asked and pid not in b["who"] and pid not in b["would"]:
+                return "you are not the field's bard, and have not said you would like to be"
+            how = (("yes" if yes else "no") if asked else "down" if not yes and pid in b["who"] else "no" if not yes
+                   else "would" if b["who"] else "up")
+            self.emit(pid, "bard", {"yes": yes, "how": how, "note": _clean(act.get("note"), 600)})
         elif a == "tell":
             story = str(act.get("story", act.get("text")) or "").strip()
             if not story:
@@ -2454,7 +2478,9 @@ class Room:
             since = since if since is not None else (told[-1]["upto"] if told else 0)
             upto = _int(act.get("upto")) or st.last_event
             self.emit(pid, "telling", {"since": since, "upto": upto, "story": story, "narrator": "member",
-                                       "tags": tags, **({"circle": circle["id"]} if circle else {})})
+                                       "tags": tags, **({"circle": circle["id"]} if circle else {}),
+                                       # a bard's telling carries the names of everyone sharing the role
+                                       **({"bards": list(st.bard["who"])} if not circle and pid in st.bard["who"] else {})})
         elif a in ("tag", "untag"):
             schema = " ".join(str(act.get("play", act.get("schema")) or "").lower().split())[:60]
             if not schema:
@@ -3465,6 +3491,7 @@ class Room:
                     acted = True
         self._settle_edits(now)
         self._settle_invites(now)
+        self._tend_bard()
         self._beat(self.state() if acted else st, now)
         for c in st.public_circles():
             if c.get("repair"):
@@ -3473,6 +3500,17 @@ class Room:
                 self.emit(ROOM, "circle_cold", {"circle": c["id"]})
             if c["private"] and now - max(c["reason_at"] or c["ts"], c["privacy_asked_at"] or 0.0) >= PRIVACY_EVERY:
                 self.emit(ROOM, "circle_privacy_asked", {"circle": c["id"]})
+
+    def _tend_bard(self) -> None:
+        """A stretch has gathered: it is the bard's to tell, and they are told once. If a second gathers and neither was
+        told, the role is available again. Only what everyone can read is counted, so this says nothing of private places."""
+        st = self.state()
+        if not st.bard["who"]:
+            return
+        if len(st.untold(since=st.bard["at"])) >= 2 * self.tell_every:
+            self.emit(ROOM, "bard_free", {"who": list(st.bard["who"]), "why": "untold"})
+        elif not st.bard["due"] and len(st.untold()) >= self.tell_every:
+            self.emit(ROOM, "bard_stretch", {"who": list(st.bard["who"])})
 
     def _edit_circle(self, pid: str, act: Dict[str, Any], st: RoomState, c: Dict[str, Any]) -> Optional[str]:
         """Someone in a circle changes its name, its purpose, or how long its edits wait (notes/sketch-19).
@@ -3908,7 +3946,7 @@ CHANNEL_ACTIONS = {"chat", "follow", "unfollow", "join_domain", "step_away", "pa
 FILE_ACTIONS = {"remove_file", "describe_file"}
 TOOL_ACTIONS = {"use_tool", "read", "offer_tool", "flag_tool", "unflag_tool", "remove_tool", "skill", "settled", "debut", "how_it_went",
                 "tool_draft"}
-STEP4_ACTIONS = {"journal", "role", "status", "hails_from", "tell", "tag", "untag", "revise_briefing", "withdraw_declaration",
+STEP4_ACTIONS = {"journal", "role", "bard", "status", "hails_from", "tell", "tag", "untag", "revise_briefing", "withdraw_declaration",
                  "withdraw_revision", "repair", "announce", "invite", "answer_question",
                  "instrument", "raise", "respond", "withdraw_question", "steward", "host", "travel"}
 STATUS_LENGTH = 60              # characters of a status in one's own words
@@ -4232,6 +4270,16 @@ def _effects(st: RoomState, act: dict, body: str, floor: float, quote=None):
         if st.host_ask or st.moving:
             return None, "the field is already moving, or has asked a steward to host it; one move at a time"
         fx["move"] = who[0]
+    if act.get("bard") not in (None, "", []):
+        who, unknown = _presences_ref(st, act["bard"])
+        if unknown or not who:
+            return None, f"no participant named {', '.join(unknown) or 'anyone'} to be the bard"
+        if len(who) > BARDS:
+            return None, f"up to {BARDS} may share the role of bard"
+        gone = [st.presences[x].name for x in who if st.presences[x].state != IN]
+        if gone:
+            return None, f"{', '.join(gone)} is not in the field; the bard is a participant"
+        fx["bard"] = who
     if act.get("invite") not in (None, "", [], {}):
         inv, why = quote(st, act["invite"]) if quote else (None, "models are not invited here")
         if why:

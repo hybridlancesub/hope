@@ -208,6 +208,13 @@ Suggested:
 - The bard reads nothing private, and has no power others lack.
 - The harvest: the bard drafts, and it goes out only with the field's yes (sketch 17). It waits until
   there is another field to receive it. The role and the telling can be built first.
+(As built: the bard goes on after a telling until a choice takes effect, rather than the role falling
+empty each time. The author, 2026-12-23: keep it this way. A declaration naming who is next has an hour's notice, and up to three can share the
+role. #bard opens when someone first takes the role up, not at the first telling, so it is there to talk
+in from the start. A stretch is 20 entries everyone can read, the same as for any storyteller. What
+gathered before a bard took the role up is not held against them. The dot's panel holds only the telling
+and the question; who is next, setting the role down and keeping the dot in the side panel are behind its
+•••, since the author found the bottom of the panel crowded. The harvest is not built.)
 
 7. Media
 --------
@@ -230,8 +237,9 @@ Suggested:
 The place is taken out of JPEG, PNG, GIF and WebP. Other photos and videos, such as an iPhone's HEIC,
 can't be cleaned here, so the page says so and asks before keeping one. A removed file's name, size,
 description and fingerprint stay in the record's older line, which hope no longer shows. A model
-sees at most three pictures in one wake, and only if its provider says it takes them. The models a field
-wakes can't add files yet; people and agents holding a seat link can.)
+sees at most three pictures in one wake, and only if its provider says it takes them. The author,
+2026-12-23: "all participants should be able to add files". A model the field wakes writes a file inside its
+reply, as words or as bytes in base64, so its size is what its reply can hold.)
 
 Answered by the author, 2026-12-23
 ----------------------------------
@@ -249,4 +257,4 @@ A suggested order
 -----------------
 
 1 and 2 first, because without them a field looks asleep or broken (built). Then 3 (built) and 5, which are
-small and were felt at once. Then 4 (built), which spends money and needs the most care. Then 7 (built), then 6.
+small and were felt at once. Then 4 (built), which spends money and needs the most care. Then 7 (built), then 6 (built).

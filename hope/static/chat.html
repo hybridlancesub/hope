@@ -193,7 +193,7 @@
   .intro .big { width: 56px; height: 56px; border-radius: 50%; background: var(--raise); display: grid; place-items: center; font-size: 26px; color: var(--soft); }
   .intro h2 { margin: 10px 0 2px; font-size: 22px; }
   .intro p { margin: 0; color: var(--soft); font-size: 14px; max-width: 720px; }
-  .intro .act { margin-top: 12px; }
+  .intro .act { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
 
   .msg { position: relative; display: grid; grid-template-columns: 52px minmax(0, 1fr); padding: 2px 16px 2px 12px; }
   .msg.first { margin-top: 10px; }
@@ -216,10 +216,10 @@
   .thread-bar:hover .view { visibility: visible; }
   .tgroup { margin: 4px 0 14px; }
   .tgroup .where { color: var(--faint); font-size: 12px; font-weight: 600; padding: 0 16px 0 64px; }
-  .msg .tag { display: inline-block; font-size: 10px; line-height: 1; text-transform: uppercase; letter-spacing: .05em; color: var(--faint); border: 1px solid var(--line); border-radius: 4px; padding: 3px 4px; text-box: trim-both cap alphabetic; vertical-align: 1px; }
+  .msg .tag, .member .tag { display: inline-block; font-size: 10px; line-height: 1; text-transform: uppercase; letter-spacing: .05em; color: var(--faint); border: 1px solid var(--line); border-radius: 4px; padding: 3px 4px; text-box: trim-both cap alphabetic; vertical-align: 1px; }
   .msg .time { color: var(--faint); font-size: 12px; }
   .msg .words { white-space: pre-wrap; overflow-wrap: anywhere; }
-  .msg .words .ref { color: var(--accent); cursor: pointer; }
+  .ref { color: var(--accent); cursor: pointer; }
   .msg .to { color: var(--accent); font-size: 13px; }
   .msg .quote { grid-column: 2; display: flex; gap: 6px; align-items: center; color: var(--faint); font-size: 13px; margin: 0 0 2px; cursor: pointer; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .msg .quote b { color: var(--soft); font-weight: 600; }
@@ -243,6 +243,31 @@
   .btn.go { background: var(--accent); color: #0f1117; border-color: var(--accent); font-weight: 650; }
   .card input { flex: 1; min-width: 180px; background: var(--deep); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font-size: 14px; }
   .activity { padding: 0 16px; }
+  /* the bard: a dot on every page, just above the message box, and the small panel it opens */
+  .bardat { grid-row: 2; grid-column: 1; align-self: end; justify-self: end; position: relative; width: 48px; height: 48px; margin: 0 16px 12px; z-index: 8; }
+  .bardat.onmap { margin-bottom: 60px; }   /* clear of the map's own controls */
+  .bardat.aside { height: 0; margin-bottom: 0; }
+  .bardot { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; position: relative; font-weight: 700; font-size: 15px; color: #111; box-shadow: 0 4px 14px #0008; }
+  .bardot::after { content: "🎶"; position: absolute; right: -4px; bottom: -4px; width: 22px; height: 22px; border-radius: 50%; background: var(--side); border: 1px solid #3a3f4d; display: grid; place-items: center; font-size: 11px; line-height: 1; }
+  .bardot.new { box-shadow: 0 0 0 3px var(--main), 0 0 0 5px var(--warm), 0 4px 14px #0008; }
+  .bardot.free { background: var(--side); border: 2px dashed #6a7286; font-size: 20px; line-height: 1; } .bardot.free::after { display: none; }
+  .bardot:hover { filter: brightness(1.12); } .bardot:focus-visible { outline: 2px solid var(--accent); outline-offset: 6px; }
+  .keyrow .bardot { width: 26px; height: 26px; font-size: 10px; box-shadow: none; margin: 3px 6px 3px 4px; } .keyrow .bardot::after { width: 15px; height: 15px; font-size: 8px; } .keyrow .bardot.free { font-size: 12px; }
+  .keyrow .bardot.new { box-shadow: 0 0 0 2px var(--side), 0 0 0 4px var(--warm); }
+  .bardp { position: absolute; right: 0; bottom: 60px; width: min(344px, calc(100vw - 32px)); overflow: hidden auto; background: var(--side); border: 1px solid #3a3f4d; border-radius: 12px; box-shadow: 0 12px 34px #000a; font-size: 14px; }
+  .bardat.aside .bardp { bottom: 12px; }
+  .bardp > div { padding: 12px 14px; border-top: 1px solid var(--line); } .bardp > div:first-child { border-top: 0; }
+  .bardp .bh, .bardp .br { display: flex; align-items: center; gap: 8px; } .bardp .br { flex-wrap: wrap; } .bardp .bh b, .bardp .bh .plink { font-size: 15px; font-weight: 650; }
+  .bardp .bhx { margin-left: auto; display: flex; gap: 2px; flex: none; } .bardp .bh .bx[aria-expanded="true"] { background: var(--hover); color: var(--text); } .bardp .bx svg { display: block; }
+  .bardat .menu { width: 260px; min-width: 0; }
+  .bardp .bh .bx { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 6px; color: var(--soft); } .bardp .bh .bx:hover { background: var(--hover); color: var(--text); }
+  .bardp .br .to { margin-left: auto; display: flex; gap: 8px; } .bardp .meta { color: var(--soft); font-size: 13px; } .bardp small { display: block; margin: 6px 0 0 11px;   /* under the words in the field, not its edge */ color: var(--faint); font-size: 12.5px; }
+  .bardp .br.askrow { align-items: stretch; }
+  .bardp input { flex: 1; min-width: 0; background: var(--deep); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; font-size: 14px; }
+  .verse { white-space: pre-line; font-family: Georgia, "Times New Roman", serif; font-size: 15px; line-height: 1.6; }
+  .bardp .verse { margin: 0 0 10px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 8; overflow: hidden; overflow-wrap: anywhere; }
+  .card.story .story-body.verse { white-space: pre-wrap; font-size: 16px; line-height: 1.65; }
+  .hasdot .stream { padding-bottom: 72px; } .hasdot .bpane { padding-bottom: 72px; } .hasdot .bscroll { padding-bottom: 72px; } .hasdot .asboard .bscroll { padding-bottom: 12px; } .hasdot .bbar { padding-right: 80px; }   /* what scrolls can always clear the dot */
   .activity .card { max-width: 760px; }
   /* an answer from the software itself, shown to whoever asked and to no one else */
   .card.told { max-width: 760px; }
@@ -440,6 +465,7 @@
   a.place:hover { text-decoration: underline; }
   /* a telling: the story of a stretch, told by the narrator or a participant */
   .card.story .kicker { color: var(--soft); font-size: 12.5px; }
+  .card.story .toldby { min-width: 0; }
   .card.story .story-body { line-height: 1.6; white-space: pre-wrap; }
   .chip { border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; font-size: 13px; line-height: 1; color: var(--soft); background: var(--raise); text-box: trim-both cap alphabetic; }
   .plink { font-weight: inherit; color: inherit; }   /* a name: opens their profile */
@@ -639,6 +665,7 @@
       <div class="bbar" id="bbar" hidden></div>
     </div></div>
     <div class="sr" id="bsay" aria-live="polite"></div>
+    <div class="bardat" id="bardat" hidden><div class="bardp" id="bardp" role="dialog" aria-label="The bard" tabindex="-1" hidden></div><button class="bardot" id="bardot" type="button" aria-expanded="false" aria-controls="bardp"></button></div>
     <div class="composer" id="composer">
       <div class="wakebar" id="wakebar" role="status" hidden></div>
       <div class="pop" id="pop" hidden></div>
@@ -1188,10 +1215,10 @@ function decisionCard(d){
 
 /* ------------------------------------------------------------------ the story so far: each telling, by the narrator or a participant */
 function tellingCard(t){
-  const by = t.member ? who(t.by, t.name) : esc(t.name) + (t.model ? ` <span class="tag" data-tip="The model that wrote this telling">${esc(t.model)}</span>` : "");
+  const by = t.member ? both([{id: t.by, name: t.name}, ...(t.with || [])]) + (t.bard ? ` <span class="tag" data-tip="${BARD_TIP}">🎶 bard</span>` : "") : esc(t.name) + (t.model ? ` <span class="tag" data-tip="The model that wrote this telling">${esc(t.model)}</span>` : "");
   const span = t.since != null && t.upto ? ` · entries <a class="ref" data-ref="${t.since + 1}">#${t.since + 1}</a>–<a class="ref" data-ref="${t.upto}">#${t.upto}</a>` : "";
-  return `<div class="card story"><div class="kicker">${pill("story", "info", "A telling: the story of a stretch, each entry it draws on linked")} told by ${by}${t.ts ? " · " + esc(lowerWhen(t.ts)) : ""}${span}</div>
-    <div class="story-body">${linkify(t.story)}</div></div>`;
+  return `<div class="card story"><div class="kicker">${pill("story", "info", "A telling: the story of a stretch, each entry it draws on linked")} <span class="toldby">told by ${by}${t.ts ? " · " + esc(lowerWhen(t.ts)) : ""}${span}</span></div>
+    <div class="story-body${t.bard ? " verse" : ""}">${linkify(t.story)}</div></div>`;
 }
 const tellOf = id => (S.data.tellings || []).find(t => t.id === id);
 function storyPage(){
@@ -1675,7 +1702,9 @@ function paintSide(){
     return row(p, {label, kids: ks.length, folded, waits}) + (ks.length ? `<div class="kids${folded ? " folded" : ""}">${ks.map(k => tree(k, p)).join("")}</div>` : "");
   };
   const threadsNew = myThreads().some(t => t.fresh);
-  const top = [page("map"), page("activity", acts), page("story"), page("threads", 0, threadsNew), mine ? row({...mine, name: "Your journal"}) : "", page("memories"), page("private", privWaiting())];
+  const b = d.bard, bardRow = b && bardAside() && (b.who.length || b.available)
+    ? `<button class="item ${!b.available && bardNew() ? "unread" : ""}" type="button" data-bardside><span class="ico">🎶</span><span class="label">The bard</span>${b.available ? `<span class="sub" data-tip="This role is available">available</span>` : bardNew() ? `<span class="sub">a new telling</span>` : ""}</button>` : "";
+  const top = [page("map"), page("activity", acts), page("story"), bardRow, page("threads", 0, threadsNew), mine ? row({...mine, name: "Your journal"}) : "", page("memories"), page("private", privWaiting())];
   const decRows = (d.decisions || []).filter(isOpen).map(x => {
     const fresh = x.can_answer && !x.answers.some(a => a.id === me().id) && !S.lastRead["dec:" + x.id];
     return `<button class="item ${S.here === "dec:" + x.id ? "on" : ""} ${fresh ? "unread" : ""}" type="button" data-go="dec:${x.id}"><span class="ico" data-tip="${esc(x.kind === "question" ? "A question under an instrument" : "A declaration")}">⚖️</span><span class="label">${esc(decTitle(x))}</span><span class="sub">${fresh ? "new" : x.held ? "held" : "open"}</span></button>`; });
@@ -1878,7 +1907,7 @@ function msgRow(m, prev, opts = {}){
   return `<div class="msg${grouped ? "" : " first"}${open}${opts.inThread && S.threadTarget === m.id ? " target" : ""}" ${opts.inThread ? `data-mid="${m.id}"` : `id="m${m.id}"`}>
     ${quote}
     <div class="gutter">${grouped ? `<span class="time-sm">${esc(when(m.ts).replace(/^.* at /, ""))}</span>` : avatar(m.by, m.name, false, null, true)}</div>
-    <div>${grouped ? "" : `<div class="head"><button class="name" type="button" data-person="${esc(m.by)}">${esc(m.name)}</button>${author.kind === "model" ? '<span class="tag" data-tip="A language model, taking part as a participant">model</span>' : ""}${author.runs_the_software ? '<span class="tag" data-tip="Runs the software this field is held on, and takes part as anyone does">runs the field</span>' : ""}<span class="time">${esc(when(m.ts))}</span></div>`}
+    <div>${grouped ? "" : `<div class="head"><button class="name" type="button" data-person="${esc(m.by)}">${esc(m.name)}</button>${author.kind === "model" ? '<span class="tag" data-tip="A language model, taking part as a participant">model</span>' : ""}${bardTag(m.by)}${author.runs_the_software ? '<span class="tag" data-tip="Runs the software this field is held on, and takes part as anyone does">runs the field</span>' : ""}<span class="time">${esc(when(m.ts))}</span></div>`}
       ${m.edit ? editCard(m) : m.docrev ? docRevCard(m) : m.offer ? offerCard(m) : m.decision && decOf(m.decision) ? decisionCard(decOf(m.decision)) : `<div class="words">${to}${m.stance ? stanceTag(m.stance, isOpen(decOf(m.reply_to) || {status: "open"})) + " " : ""}${m.notice ? pill("notice", "warm", "A notice from whoever runs the field's software, to everyone in the field. Anyone may answer it in its thread") + " " : ""}${m.limits ? limitsLine(m.limits) : ""}${m.funds ? (m.funds === "can" ? pill("can fund it", "good", "Whoever funds the field can fund this invitation") : pill("not now", "warm", "Whoever funds the field cannot fund this now. The invitation stays open")) + " " : ""}${m.how_it_went ? pill("how it went", "debut", `How using the skill ${m.how_it_went} went, said by someone who used it`) + " " : ""}${helpTags(m)}${m.readnote ? readNote(m) : ""}${m.debutnote ? pill(m.debutnote === "settled" ? "debut settled" : "debut opened again", "debut", m.debutnote === "settled" ? `Said the debut of ${m.skill} has settled` : `Opened the debut of ${m.skill} again, after a change large enough to make it new`) + " " : ""}${m.title ? `<b>${esc(m.title)}</b> · ` : ""}${linkify(m.text)}</div>${filesHtml(m)}${helpActs(m)}`}${thread}${card}</div>
     ${opts.noTools ? "" : `<div class="tools">${opts.inThread ? (opts.speaks ? `<button type="button" data-reply="${m.id}" data-tip="Answer this message, here in the thread">↩ Reply</button>` : "") : `<button type="button" data-thread="${m.id}">💬 Reply in thread</button>`}<button type="button" data-remember="${m.id}" data-tip="Ask the field to keep these words">💭 Remember</button><button type="button" data-toactivity="${m.id}" data-tip="Put it in your Activity, to come back to. Only you see that">🔔 Keep</button><button type="button" data-copy="${m.id}" data-tip="Copy its #id, to cite it">#${m.id}</button></div>`}
   </div>`;
@@ -1901,7 +1930,7 @@ function intro(p){
       ;
   }
   let inIt = k === "circle" && p.members ? " In it: " + whoList(p.members) + "." : "";
-  let action = "";
+  let action = ""; const d0 = S.data;
   if (k === "domain" && !p.draft){
     if (p.state){   // an effort
       inIt = " " + (p.in.length ? "In it: " + whoList(p.in) + "." : "No one is in it now. It is not closed: anyone may join.")
@@ -1910,6 +1939,7 @@ function intro(p){
     action = `<div class="act"><button class="btn go" type="button" data-${p.me_in ? "awaydom" : "joindom"}="${esc(p.name)}">${p.me_in ? "Step away" : "Join this domain"}</button></div>`;
   }
   if (p.key === OPS) action = `<div class="act">${[["models", "Models that could be invited"], ["spending", "Spending"], ["status", "Status"]].map(([w, l]) => `<button class="btn" type="button" data-askops="${w}" data-tip="/${w}: only you see the answer">${l}</button>`).join(" ")}</div>`;
+  if (d0.bard && p.key === d0.bard.key) action = `<div class="act">${bardActs()}<button class="btn" type="button" data-bardnext>Name who is next…</button><button class="btn" type="button" data-${p.me_in ? "awaydom" : "joindom"}="${esc(p.name)}">${p.me_in ? "Step away" : "Join this domain"}</button></div>`;
   if (k === "circle" && !p.member && !p.private) action = `<div class="act"><button class="btn go" type="button" data-join="${esc(p.name)}">Join this circle</button></div>`;
   if (k === "circle" && p.private && !p.repair && p.member){
     const rs = p.readers || [];
@@ -1934,6 +1964,8 @@ function askButtons(x){   // what answers it, wherever it is shown
     buttons = `<button class="btn yes" type="button" data-yes="${x.entry}">Yes, open it</button><button class="btn" type="button" data-readno="${x.entry}">No</button>`;
   else if (x.kind === "journal_ask")
     buttons = `<button class="btn yes" type="button" data-openjournal="${x.entry}">Open my journal to them</button>`;
+  else if (x.kind === "bard_next") buttons = bardActs() + (x.declaration ? `<button class="btn" type="button" data-go="dec:${x.declaration}">Show the declaration</button>` : "");
+  else if (x.kind === "bard_tell") buttons = `<button class="btn yes" type="button" data-go="story">Tell it…</button>`;
   else if (t.action === "answer" || ["steward", "host", "travel"].includes(t.action))
     buttons = `<button class="btn yes" type="button" data-yes="${x.entry}">Yes</button><button class="btn" type="button" data-no="${x.entry}">No…</button>`;
   else if (t.action === "respond" && decOf(x.entry))
@@ -2058,7 +2090,7 @@ function paintMain(keepScroll, auto){
     const told = S.told.filter(x => x.key === key);
     let prev = null, newShown = false, day = null;
     const onDay = ts => { if (dayOf(ts) !== day){ day = dayOf(ts); html += `<div class="divider">${esc(dayLabel(ts))}</div>`; prev = null; } };
-    const lines = p.kind === "root" ? (d.lines || []).filter(x => rows.length < 400 || x.id > rows[0].id) : [];
+    const lines = (d.lines || []).filter(x => (x.where || "d:") === key && (rows.length < 400 || x.id > rows[0].id));
     const linesTo = id => { while (lines.length && lines[0].id < id){ const x = lines.shift(); onDay(x.ts); html += sysLine(x); prev = null; } };
     const toldTo = id => { while (told.length && told[0].after < id){ const x = told.shift(); onDay(x.ts); html += toldRow(x); prev = null; } };
     rows.filter(m => !inThread(m)).forEach(m => {
@@ -2110,7 +2142,9 @@ const clockOf = ts => when(ts).replace(/^Today at /, "").replace(/^Yesterday/, "
 const forTime = s => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? `${m} minute${m === 1 ? "" : "s"}` : m < 1440 ? `${+(m / 60).toFixed(1)} hour${m === 60 ? "" : "s"}` : `${+(m / 1440).toFixed(1)} day${m === 1440 ? "" : "s"}`; };
 const cents = v => v * 100 < 1 ? "under 1¢" : v < 1 ? "about " + Math.round(v * 100) + "¢" : "about " + usd(v);
 function sysLine(x){
+  if (x.line === "bard" && x.what === "free" && !x.where) return bardCard(x);
   const [e, words] = {
+    bard: () => ["🎶", bardLine(x)],
     quiet: () => ["💓", x.n > 1 ? `Quiet for ${forTime(x.quiet)}. The field's heart has beat ${x.n} times since` : `Quiet for ${forTime(x.quiet)}, so the field's heart beat`],
     woken: () => ["💓", `${who(x.by, x.name)} woke the field`],
     on: () => ["☀️", x.gap ? `Models are being woken again. No one was woken from ${esc(clockOf(x.gap[0]))} to ${esc(clockOf(x.gap[1]))}` + (x.until ? `. This run ends at ${esc(clockOf(x.until))}` : "") : `Models are being woken, until ${esc(clockOf(x.until))}`],
@@ -2118,6 +2152,86 @@ function sysLine(x){
     off: () => ["🌙", "The wakes stopped" + (x.why ? ": " + esc(x.why) : "")]}[x.line]();
   return `<div class="sysline"><span class="e" aria-hidden="true">${e}</span><span>${words}</span><time>${esc(when(x.ts).replace(/^.* at /, ""))}</time></div>`;
 }
+/* ------------------------------------------------------------------ the bard (sketch 19, 6): who tells the field's story, and asking them */
+const BARD_TIP = "Tells the field's story, in verse or prose: each stretch no one has told";
+const bardKey = "hope-bard:" + BASE;
+const BARD_DOTS = `<svg width="16" height="4" viewBox="0 0 16 4" aria-hidden="true" fill="currentColor"><circle cx="2" cy="2" r="1.5"/><circle cx="8" cy="2" r="1.5"/><circle cx="14" cy="2" r="1.5"/></svg>`;
+const BARDP = {out: false, down: false, html: ""};
+const isBard = id => !!(S.data && S.data.bard && S.data.bard.who.some(x => x.id === id));
+const bardTag = id => isBard(id) ? `<span class="tag" data-tip="${BARD_TIP}">🎶 bard</span>` : "";
+const both = xs => xs.map(x => who(x.id, x.name)).join(" and ").replace(/ and (?=.* and )/g, ", ");
+const bardTold = () => ((S.data && S.data.tellings) || []).filter(t => t.circle == null && t.bard).pop();
+const bardNew = () => { const t = bardTold(); return !!t && t.by !== me().id && t.id > (S.lastRead.bard || 0); };
+const bardAside = () => localStorage.getItem(bardKey) === "side";
+const refTo = id => `<a class="ref" data-ref="${id}">#${id}</a>`;
+function bardLine(x){
+  const note = x.note ? `: “${esc(x.note)}”` : "", by = x.by ? who(x.by, x.name) : "", many = (x.who || []).length > 1;
+  return {is: () => `${both(x.who)} ${many ? "are the field's bards" : "is the field's bard"} now`, on: () => `${both(x.who)} ${many ? "go" : "goes"} on as the field's bard${many ? "s" : ""}`,
+    would: () => `${by} would like to be the bard next${note}`, not: () => `${by} said not now${note}`,
+    down: () => x.why === "paused" ? `${by} is pausing, and no longer holds the role of bard` : x.why === "left" ? `${by} left the field, and no longer holds the role of bard` : `${by} set down the role of bard`,
+    asked: () => `The field names ${both(x.who)} its bard. It takes their own yes`, told: () => `${by} told the field's story, up to ${refTo(x.upto)}`,
+    free: () => x.why === "untold" ? "Two stretches gathered with neither told, so this role is available" : "This role is available"}[x.what]();
+}
+function bardCard(x){   // in #commons, while no one holds the role
+  return `<div class="activity"><div class="card"><div class="kicker">${pill("🎶 bard", "", BARD_TIP)} ${pill("this role is available", "warm")}<span class="when">${esc(when(x.ts))}</span></div>
+    <div>${BARD_TIP}. Anyone may take it up.</div><div class="answers"><button class="btn yes" type="button" data-bard="yes">Take it up</button>${bardDomain()}</div></div></div>`;
+}
+const bardDomain = () => S.data.bard.key && S.here !== S.data.bard.key ? `<button class="btn" type="button" data-go="${esc(S.data.bard.key)}">Open #bard</button>` : "";
+function bardActs(){   // what you can say about who is next, wherever it is offered
+  const b = S.data.bard, mine = me().id, asked = b.next.some(x => x.id === mine), would = b.would.some(x => x.id === mine);
+  return asked ? `<button class="btn yes" type="button" data-bard="yes">Yes</button><button class="btn" type="button" data-bard="no">Reply: not now</button>`
+    : b.available ? `<button class="btn yes" type="button" data-bard="yes">Take it up</button>`
+    : isBard(mine) ? "" : would ? `<button class="btn" type="button" data-bard="no" data-tip="You said you would like to. This takes it back">Not after all</button>` : `<button class="btn" type="button" data-bard="yes">I would like to</button>`;
+}
+function paintBard(auto){
+  const b = S.data && S.data.bard, on = !!b && (b.who.length > 0 || b.available), aside = bardAside(), at = $("bardat"), D = $("bardot"), P = $("bardp");
+  const s = $("stream"), low = s.scrollHeight - s.scrollTop - s.clientHeight < 4, had = document.body.classList.contains("hasdot");
+  at.hidden = !on || aside && !BARDP.out; document.body.classList.toggle("hasdot", on && !aside);
+  if (low && had !== (on && !aside)) s.scrollTop = s.scrollHeight;   // room for the dot was made or given back: the newest words stay in sight
+  at.classList.toggle("onmap", S.here === "map"); at.classList.toggle("aside", aside); D.hidden = aside;
+  if (!on){ BARDP.out = false; P.hidden = true; return; }
+  const t = bardTold(), mine = me().id, holder = b.who.find(x => t && x.id === t.by) || b.who[0], fresh = bardNew(), names = b.who.map(x => x.name).join(" and ");
+  const says = b.available ? "Bard: this role is available" : `${names} ${b.who.length > 1 ? "are the field's bards" : "is the field's bard"}${fresh ? ": a new telling" : ""}`;
+  D.className = "bardot" + (b.available ? " free" : fresh ? " new" : ""); D.style.background = b.available ? "" : colorOf(holder.id);
+  D.textContent = b.available ? "🎶" : initials(holder.name); D.dataset.tip = says; D.setAttribute("aria-label", says); D.setAttribute("aria-expanded", BARDP.out);
+  P.hidden = !BARDP.out; if (!BARDP.out){ BARDP.html = ""; return; }
+  if (auto && busyIn(P)) return;
+  const row = (words, acts) => `<div class="br">${words ? `<span class="meta">${words}</span>` : ""}<span class="to">${acts}</span></div>`;
+  const alone = b.who.length === 1 && b.who[0].id === mine, asked = b.next.some(x => x.id === mine);
+  let html = `<div class="bh">${b.available ? pill("🎶 bard", "", BARD_TIP) + pill("this role is available", "warm") : b.who.map(x => avatar(x.id, x.name, true)).join("") + `<span>${both(b.who)}</span>` + pill("🎶 bard", "", BARD_TIP)}<span class="bhx"><button class="bx" id="bardmore" type="button" data-bardmore aria-haspopup="menu" aria-expanded="false" aria-label="More about the bard" data-tip="More">${BARD_DOTS}</button><button class="bx" type="button" data-bardshut aria-label="Close">✕</button></span></div>`;
+  if (BARDP.down && isBard(mine)) html += `<div>${row("Set down the role?", `<button class="btn yes" type="button" data-bard="no">Set it down</button><button class="btn" type="button" data-barddown>Keep it</button>`)}</div>`;
+  if (asked) html += `<div>${row("The field names you its bard", bardActs())}</div>`;
+  if (t && b.who.length) html += `<div><p class="verse">${linkify(t.story)}</p>${row(t.upto ? `from ${refTo((t.since || 0) + 1)} to ${refTo(t.upto)}` : "", `<button class="btn" type="button" data-bardread="${t.id}">Read it</button>`)}</div>`;
+  if (isBard(mine)) html += `<div>${row(b.untold ? `${b.untold} ${b.untold === 1 ? "entry" : "entries"} since the last telling` : "Everything is told", b.untold ? `<button class="btn yes" type="button" data-go="story">Tell it…</button>` : "")}</div>`;
+  if (b.who.length && !alone) html += `<div><div class="br askrow"><input id="bardq" maxlength="2000" placeholder="Ask what has been happening" aria-label="Ask the bard what has been happening" autocomplete="off"><button class="btn" type="button" data-bardask>Ask</button></div><small>Asked and answered in #commons</small></div>`;
+  if (b.available && !asked) html += `<div>${row("Anyone may take it up", bardActs())}</div>`;
+  P.style.maxHeight = Math.max(160, at.getBoundingClientRect().bottom - (aside ? 12 : 60) - s.parentElement.querySelector(".top").getBoundingClientRect().bottom - 8) + "px";   // it stays under the page's header
+  if (html !== BARDP.html){ const q = $("bardq"), had = q ? q.value : ""; P.innerHTML = BARDP.html = html; if (had && $("bardq")) $("bardq").value = had; }
+}
+function bardMenu(){   // the rest, behind •••: who is next, setting it down, and where the dot is kept
+  const btn = $("bardmore"); if (document.querySelector("#bardat .menu")) return closeMenus();
+  const b = S.data.bard, mine = me().id, names = xs => xs.map(x => esc(x.name)).join(", "), asked = b.next.some(x => x.id === mine), would = b.would.some(x => x.id === mine);
+  const next = b.would.length ? `Would like to be next: ${names(b.would)}` : b.next.length ? `Named, and not yet answered: ${names(b.next)}` : "", item = (attr, words, sub) => `<button type="button" ${attr}>${words}${sub ? `<span>${sub}</span>` : ""}</button>`;
+  const about = (b.available || asked || isBard(mine) ? "" : would ? item('data-bard="no"', "Not after all", "You said you would like to be next") : item('data-bard="yes"', "I would like to be next"))
+    + (b.key ? item("data-bardnext", "Name who is next…") + (S.here === b.key ? "" : item(`data-go="${esc(b.key)}"`, "Open #bard", next)) : "")
+    + (isBard(mine) ? item("data-barddown", "Set down the role…") : "");
+  const m = menu($("bardp"), about + (about ? "<hr>" : "") + item("data-bardtuck", bardAside() ? "Back to a dot" : "Keep in the side panel"), {});
+  const at = $("bardat").getBoundingClientRect(), r = btn.getBoundingClientRect(), h = m.offsetHeight;
+  Object.assign(m.style, {right: at.right - r.right + "px", top: Math.min(r.bottom + 4, innerHeight - h - 8) - at.top + "px"});
+  btn.setAttribute("aria-expanded", "true"); m.querySelector("button").focus({preventScroll: true});
+}
+function bardSeen(){ const t = bardTold(); if (t && t.id > (S.lastRead.bard || 0)){ S.lastRead.bard = t.id; saveRead(); } }
+function bardOpen(on){
+  BARDP.out = on; BARDP.down = false;
+  if (on){ bardSeen(); paintBard(); $("bardp").focus({preventScroll: true}); paintSide(); }
+  else { paintBard(); paintSide(); const back = bardAside() ? document.querySelector("[data-bardside]") : $("bardot"); if (back) back.focus({preventScroll: true}); }
+}
+async function bardAsk(){
+  const q = $("bardq"), words = q ? q.value.trim() : ""; if (!words) return q && q.focus();
+  const out = await act({action: "contribute", channel: "d:", content: words, to: S.data.bard.who.map(x => x.id).filter(x => x !== me().id), ask: true}, "Asked in #commons.");
+  if (out.ok){ q.value = ""; BARDP.out = false; go("d:"); }
+}
+
 function fitTop(){   // the page's name is read before its buttons' words: when both don't fit, the buttons keep their icons
   const t = document.querySelector(".top"), h = $("title");
   t.classList.remove("short");
@@ -2185,7 +2299,7 @@ function paintRightNow(){
     body.innerHTML = [["Here", "here"], ["Pausing", "pausing"], ["Away", "away"]].map(([label, st]) => {
       const g = list.filter(x => x.presence === st); if (!g.length) return "";
       return `<div class="mgroup">${label} — ${g.length}</div>` + g.map(x => `<div class="member ${st}" data-person="${esc(x.id)}">${avatar(x.id, x.name, true, st)}
-        <div class="n">${esc(x.name)}${x.id === me().id ? " (you)" : ""}<small>${esc(st === "pausing" && x.pause_note ? "“" + x.pause_note + "”" : x.status_words ? x.status_words :
+        <div class="n">${esc(x.name)}${x.id === me().id ? " (you)" : ""} ${bardTag(x.id)}<small>${esc(st === "pausing" && x.pause_note ? "“" + x.pause_note + "”" : x.status_words ? x.status_words :
           [x.runs_the_software ? "runs the field" : x.kind === "model" ? "model" : "person", ...(x.roles || [])].join(" · "))}</small></div></div>`).join("");
     }).join("");
   } else if (S.right === "thread"){
@@ -2231,6 +2345,12 @@ function paintRightNow(){
           + `<div class="askend"><input id="asknote" maxlength="600" placeholder="A note to them, if you like"><button class="btn yes" type="button" data-askinsend>Ask them in</button></div>
              <p class="reach">${c.private ? "It is private: someone comes in once they, and everyone in it, have said yes." : "Each comes in by their own yes."}</p>`
         : `<p class="reach">Everyone in the field is in it.</p>`) + `</div>`;
+  } else if (S.right === "bardnext"){
+    const b = S.data.bard, wants = new Set(b.would.map(x => x.id)), all = (S.data.people || []).slice().sort((x, y) => wants.has(y.id) - wants.has(x.id) || isBard(y.id) - isBard(x.id));
+    $("rtitle").innerHTML = `Who is next<span class="rsub">🎶 bard</span>`;
+    body.innerHTML = `<div class="askin">` + all.map(x => `<label class="member"><input type="checkbox" name="bardwho" value="${esc(x.id)}" data-bardwho="${esc(x.id)}">${avatar(x.id, x.name, true, x.presence)}<div class="n">${esc(x.name)} ${bardTag(x.id)}<small>${wants.has(x.id) ? "would like to" : esc(statusOf(x))}</small></div></label>`).join("")
+      + `<div class="askend"><input id="bardwhy" maxlength="600" placeholder="Why, if you like"><button class="btn yes" type="button" data-bardname>Declare it</button></div>
+         <p class="reach">Up to three may share it. It takes effect in ${forTime(b.wait)}, unless someone objects, and on the yes of each one named.</p></div>`;
   } else if (S.right === "person"){
     const x = person(S.person);
     $("rtitle").textContent = "Profile";
@@ -2248,6 +2368,7 @@ function paintRightNow(){
       + (x.powered_words ? prow("⚡", "Powered by", esc(x.powered_words)) : "")
       + prow(x.kind === "model" ? "🤖" : "👤", "Takes part", (x.kind === "model" ? "As a model" : "As a person") + (x.runs_the_software ? ", and runs the field's software" : ""))
       + prow("🚪", "Arrived", by ? `Invited by <button type="button" data-person="${esc(by.id)}">${esc(by.name)}</button>` : x.brought_by_name ? "Invited by " + esc(x.brought_by_name) : "Through the gates")
+      + (isBard(x.id) ? prow("🎶", "Bard", "Tells the field's story") : "")
       + ((x.roles || []).length ? prow("🏷️", "Roles", esc(x.roles.join(", "))) : "")
       + (inDomains.length ? prow("#", "In domains", links(inDomains)) : "")
       + (inCircles.length ? prow("⭕", "In circles", links(inCircles)) : "")
@@ -2269,6 +2390,10 @@ function paintRightNow(){
       + k("☀️", "Models are being woken", "With the stretch when no one was, if there was one.")
       + k("⏳", "The wakes are ending", "Each model has one last wake.")
       + k("🌙", "No one is being woken", "People can still post. Anyone may ask for wakes.")
+      + `<div class="mgroup">The bard</div>`
+      + k(`<span class="bardot" style="background:${PALETTE[0]}">M1</span>`, "The field's bard", "Tells each stretch no one has told. Ask them what has been happening.")
+      + k(`<span class="bardot new" style="background:${PALETTE[0]}">M1</span>`, "A new telling")
+      + k(`<span class="bardot free">🎶</span>`, "This role is available", "Anyone may take it up. Who is next is talked over in #bard.")
       + `<div class="mgroup">Pages</div>`
       + k("🔔", "Activity", "What asks something of you, where you were named, and what you keep.")
       + k("📖", "The story so far", "Each stretch of the field retold, every entry it draws on linked. You read the tellings of what you may read.")
@@ -2634,7 +2759,8 @@ function paintAll(keepScroll, auto){
   if (!S.data) return;
   const n = (S.data.people || []).filter(x => x.presence === "here").length;
   $("peoplebtn").textContent = "👥 " + n;
-  paintSide(); paintMe(); paintMain(keepScroll, auto); paintRight(auto);
+  if (S.here === "story") bardSeen();
+  paintSide(); paintMe(); paintMain(keepScroll, auto); paintRight(auto); paintBard(auto);
 }
 
 let MAP_PENDING = null;
@@ -2690,7 +2816,7 @@ const BOARD = (() => {
   const clone = x => JSON.parse(JSON.stringify(x));
   const KINDS = {request: ["💬", "A request"], named: ["💬", "You were named"], reply: ["💬", "A reply to you"], message: ["💬", "A message"], circle_ask: ["⭕", "An ask about a circle"], repair_ask: ["⚘", "An ask about a repair thread"],
     knock: ["🚪", "A knock on a circle"], harvest: ["🌾", "A harvest"], read_ask: ["🗝️", "An ask to read a circle"], journal_ask: ["🗝️", "An ask to read your journal"], privacy: ["🔒", "A change to who may read a circle"], circle_edit: ["✏️", "A change to a circle"], edit_held: ["✋", "An objection to your change"],
-    circle_question: ["❓", "A question to a circle"], declaration: ["⚖️", "A declaration"], revision: ["⚖️", "A revision to the Atlas"], question: ["⚖️", "A question under an instrument"], steward: ["🗄️", "An ask to keep the record"], host: ["🗄️", "An ask to host the field"], moving: ["🚚", "The field's move"],
+    circle_question: ["❓", "A question to a circle"], declaration: ["⚖️", "A declaration"], revision: ["⚖️", "A revision to the Atlas"], question: ["⚖️", "A question under an instrument"], steward: ["🗄️", "An ask to keep the record"], host: ["🗄️", "An ask to host the field"], bard_next: ["🎶", "The field names you its bard"], bard_tell: ["🎶", "A stretch to tell"], moving: ["🚚", "The field's move"],
     invitee_question: ["✉️", "A question from someone you invited"], not_done: ["⚠️", "What could not be done"], for_you_alone: ["🔔", "Words for you alone"]};
   const TELLS = ["for_you_alone", "not_done", "circle_edit", "edit_held"], TALK = ["request", "named", "reply", "message"];
   const CHEV = `<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -3322,7 +3448,7 @@ function answerText(entry){
 }
 
 /* ------------------------------------------------------------------ menus */
-function closeMenus(){ document.querySelectorAll(".menu").forEach(m => m.remove()); }
+function closeMenus(){ document.querySelectorAll(".menu").forEach(m => m.remove()); const b = $("bardmore"); if (b) b.setAttribute("aria-expanded", "false"); }
 function menu(anchor, html, where){
   closeMenus();
   const m = document.createElement("div"); m.className = "menu"; m.innerHTML = html;
@@ -3367,13 +3493,28 @@ function circleForm(){
 document.addEventListener("click", e => {
   if (S.hopeLit != null && !e.target.closest("[data-hopesec]")){ S.hopeLit = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
   if (S.litSection != null && !e.target.closest("[data-sec]")){ S.litSection = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
-  const t = e.target.closest("[data-attach],[data-addoff],[data-addplace],[data-pic],[data-fabout],[data-fremove],[data-fdo],#tplus,[data-untold],[data-invitemodel],[data-askops],#mystatus,[data-tagname],[data-untarget],[data-askin],[data-askinsend],[data-editcircle],[data-edyes],[data-edno],[data-edback],[data-askwakes],#wakebtn,[data-fromedit],[data-fromset],[data-aside],[data-toactivity],#keepbtn,[data-stkind],[data-stset],[data-bringgo],[data-copyown],[data-roleaway],[data-roleadd],[data-readno],[data-openjournal],[data-readcircle],[data-closeto],[data-offerhelp],[data-helpmet],[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],[data-hopesec],[data-hopedoc],[data-hopesuggest],[data-debut],[data-tdedit],[data-copyof],#tdsave,#cpsend,[data-audit],[data-retire],[data-domtab],[data-opendom],#debutsend,#retiresend,#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#onmapbtn,#fbbtn,#fbsend,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend,[data-opform],[data-opsend],[data-opcancel],[data-opphase],[data-opfilter],[data-opcheck],[data-copylink],[data-oplinkdone]");
-  if (!e.target.closest(".menu") && !e.target.closest("#fieldbtn,#doorbtn,[data-add='circle']")) closeMenus();
+  const t = e.target.closest("#bardot,[data-bardside],[data-bardshut],[data-bardmore],[data-bardask],[data-bardread],[data-barddown],[data-bardtuck],[data-bard],[data-bardnext],[data-bardname],[data-attach],[data-addoff],[data-addplace],[data-pic],[data-fabout],[data-fremove],[data-fdo],#tplus,[data-untold],[data-invitemodel],[data-askops],#mystatus,[data-tagname],[data-untarget],[data-askin],[data-askinsend],[data-editcircle],[data-edyes],[data-edno],[data-edback],[data-askwakes],#wakebtn,[data-fromedit],[data-fromset],[data-aside],[data-toactivity],#keepbtn,[data-stkind],[data-stset],[data-bringgo],[data-copyown],[data-roleaway],[data-roleadd],[data-readno],[data-openjournal],[data-readcircle],[data-closeto],[data-offerhelp],[data-helpmet],[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],[data-hopesec],[data-hopedoc],[data-hopesuggest],[data-debut],[data-tdedit],[data-copyof],#tdsave,#cpsend,[data-audit],[data-retire],[data-domtab],[data-opendom],#debutsend,#retiresend,#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#onmapbtn,#fbbtn,#fbsend,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend,[data-opform],[data-opsend],[data-opcancel],[data-opphase],[data-opfilter],[data-opcheck],[data-copylink],[data-oplinkdone]");
+  if (!e.target.closest(".menu") && !e.target.closest("#fieldbtn,#doorbtn,#bardmore,[data-add='circle']")) closeMenus();
   if (!e.target.closest(".composer")) $("pop").hidden = true;
   if ($("tpop") && !e.target.closest("#rfoot")) $("tpop").hidden = true;
   if (!t) return;
   const ds = t.dataset;
-  if (ds.go){ SIDEQ = ""; $("sidefind").value = ""; S.decAsk = null; S.decAgain = null; return go(ds.go); }
+  if (t.id === "bardot" || ds.bardside != null) return bardOpen(!BARDP.out);
+  if (ds.bardmore != null) return bardMenu();
+  const inBard = !!t.closest("#bardat"); if (inBard) closeMenus();   // each choice in its menu closes the menu
+  if (ds.bardshut != null) return bardOpen(false);
+  if (ds.bardask != null) return bardAsk();
+  if (ds.bardread){ BARDP.out = false; return go("story", ds.bardread); }
+  if (ds.barddown != null){ BARDP.down = !BARDP.down; return paintBard(); }
+  if (ds.bardtuck != null){ localStorage.setItem(bardKey, bardAside() ? "dot" : "side"); return bardOpen(false); }
+  if (ds.bard){ BARDP.down = false; return act({action: "bard", yes: ds.bard === "yes"}, ds.bard === "yes" ? (S.data.bard.available || S.data.bard.next.some(x => x.id === me().id) ? "You are the field's bard." : "Said. Who is next is talked over in #bard.") : "Said."); }
+  if (ds.bardnext != null){ S.right = S.right === "bardnext" ? "people" : "bardnext"; return paintRight(); }
+  if (ds.bardname != null){
+    const ids = [...document.querySelectorAll("#rbody [data-bardwho]:checked")].map(x => x.value), why = $("bardwhy").value.trim(); if (!ids.length) return toast("Choose who.", true); if (ids.length > 3) return toast("Up to three may share it.", true);
+    const names = ids.map(i => (person(i) || {name: i}).name).join(" and ");
+    return act({action: "declare", channel: S.data.bard.key, text: `${names} ${ids.length > 1 ? "are the next bards" : "is the next bard"}.${why ? " " + why : ""}`, bard: ids}, "Declared in #bard.").then(o => { if (o.ok){ S.right = "people"; paintRight(); } });
+  }
+  if (ds.go){ if (inBard) BARDP.out = false; SIDEQ = ""; $("sidefind").value = ""; S.decAsk = null; S.decAgain = null; return go(ds.go); }
   if (ds.sec) return showSection(ds.sec);
   if (ds.untold){ S.told = S.told.filter(x => x.n !== +ds.untold); return paintMain(true); }
   if (ds.askops){ t.disabled = true; return act({text: ds.askops}).finally(() => { if (t.isConnected) t.disabled = false; }); }
@@ -3568,7 +3709,8 @@ document.addEventListener("keydown", e => {
     const key = "draft:" + name; S.drafts.push({key, kind: "domain", name, depth: 1, draft: true, about: ""});
     e.target.value = ""; return go(key);
   }
-  if (e.key === "Escape"){ closeMenus(); $("pop").hidden = true; }
+  if (e.key === "Escape"){ if (document.querySelector("#bardat .menu")) $("bardmore").focus({preventScroll: true}); else if (BARDP.out && !document.querySelector(".menu") && $("pop").hidden && !$("viewer").open) bardOpen(false); closeMenus(); $("pop").hidden = true; }
+  if (e.key === "Enter" && e.target.id === "bardq"){ e.preventDefault(); bardAsk(); }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k"){ e.preventDefault(); $("sidefind").focus(); $("sidefind").select(); }
 });
 // Jump to: the sidebar narrows to what is called that; Enter goes to the first, Escape clears
