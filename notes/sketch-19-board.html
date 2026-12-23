@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hope · sketch 19 · your board</title>
+<style>
+  /* Wireframe, sample words only; nothing here talks to a field. Three builders each made a board, two reviewers
+     tried all three, and this is the one they both chose with what they liked best in the others. */
+  :root { color-scheme: dark;
+    --side: #17191f; --main: #1e2027; --raise: #262933; --line: #2c303b; --hover: #23262e;
+    --text: #e8eaf0; --soft: #a4abba; --faint: #737b8c; --accent: #8fb3ff; --warm: #f0c27a; --here: #7fd1a0; --op: #ff7b5c; --dom: #7fd3dc; --edge: #3a3f4d; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #121318; color: var(--text); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  button, input, textarea { font: inherit; color: inherit; }
+  button { background: none; border: 0; padding: 0; cursor: pointer; }
+  [hidden] { display: none !important; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :focus { outline: none; } :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  /* outside the frame: for whoever is looking at the wireframe */
+  .outside { max-width: 920px; margin: 0 auto; padding: 14px 0 12px; display: flex; gap: 10px; align-items: center; }
+  .outside .btn { margin-left: auto; }
+  .seg { display: inline-flex; border: 1px solid var(--edge); border-radius: 6px; overflow: clip; } .seg button { padding: 4px 12px; font-size: 14px; color: var(--soft); } .seg button[aria-pressed="true"] { background: #333846; color: var(--text); }
+  .seg button:focus-visible { outline-offset: -2px; }
+
+  .btn { border: 1px solid var(--edge); background: #2a2e39; border-radius: 6px; padding: 5px 12px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .btn:hover { background: #333846; } .btn.yes { background: var(--warm); color: #1b1608; border-color: var(--warm); } .btn.yes:hover { background: #f7cf90; }
+  .btn.sm { padding: 1px 10px; font-size: 13px; }
+  .pill { font-size: 12px; line-height: 18px; border: 1px solid var(--line); border-radius: 10px; padding: 0 8px; color: var(--soft); white-space: nowrap; }
+  .pill.good { color: var(--here); border-color: #2f5a41; } .pill.warm { color: var(--warm); border-color: #5c4a2a; }
+  .tag { border: 1px solid #434958; border-radius: 10px; padding: 0 8px; font-size: 12px; line-height: 18px; color: var(--soft); white-space: nowrap; max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
+  button.tag:hover { color: var(--text); border-color: #5a6275; } .tag.on { border-color: var(--warm); color: var(--warm); } .tag.one { display: none; }
+  .in-f { background: var(--side); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; font-size: 14px; } .in-f:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); } .in-f::placeholder { color: var(--faint); opacity: 1; }
+  .ib { width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; line-height: 1; color: var(--soft); font-size: 14px; flex: none; } .ib:hover { background: #333846; color: var(--text); }
+  kbd { font: 600 11px/16px "Segoe UI", system-ui, sans-serif; min-width: 18px; text-align: center; padding: 0 4px; border: 1px solid var(--edge); border-bottom-width: 2px; border-radius: 4px; color: var(--soft); background: var(--main); }
+
+  .screen { position: relative; max-width: 920px; margin: 0 auto; height: min(800px, calc(100vh - 76px)); min-height: 480px; background: var(--main); border: 1px solid var(--line); border-radius: 12px; overflow: clip; display: flex; flex-direction: column; container: scr / inline-size; }
+  .head { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); flex: none; }
+  .head .t { font-weight: 700; font-size: 16px; white-space: nowrap; } .head .right { margin-left: auto; display: flex; gap: 8px; align-items: center; min-width: 0; }
+  .find { width: 190px; min-width: 90px; }
+  .tagsel { display: inline-flex; } .tagsel.on .btn { border-color: var(--warm); color: var(--warm); } .tagsel.on .btn:first-child { border-radius: 6px 0 0 6px; border-right: 0; } .tagsel.on .btn + .btn { border-radius: 0 6px 6px 0; padding: 5px 9px; }
+
+  /* the groups as tabs: see one, drop into one, put them in order */
+  .strip { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 16px 0; flex: none; }
+  .cell { position: relative; min-width: 0; height: 34px; padding: 0 12px; display: flex; align-items: center; gap: 7px; border: 1px solid var(--line); border-radius: 8px; background: var(--side); font-size: 14px; font-weight: 600; user-select: none; touch-action: manipulation; }
+  .cell:hover { background: var(--hover); } .cell[aria-pressed="true"] { background: #333846; border-color: #5a6275; }
+  .cell .nm { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cell .n { color: var(--soft); font-weight: 400; font-size: 13px; }
+  .cell.plus { border-style: dashed; border-color: #4a5164; background: none; color: var(--soft); font-weight: 400; } .cell.plus:hover { color: var(--text); border-color: #6a7286; }
+  .cell kbd { display: none; position: absolute; top: -9px; left: 8px; } .screen:has(.row:focus-visible) .cell kbd { display: block; }
+  .rowdrag .cell:not([data-all]) { border: 1px dashed #6a7286; } .rowdrag .cell.into { border: 1px solid var(--warm); box-shadow: 0 0 0 1px var(--warm); background: var(--raise); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
+
+  .cols { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 12px; }
+  .listcol { min-height: 0; min-width: 0; display: flex; flex-direction: column; container: ls / inline-size; }
+  .scroll { position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 0 6px 20px 16px; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+
+  /* a group: its name, then its things in hope's row format */
+  .grp { padding-bottom: 6px; }
+  .gh { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 11px 0 10px; background: var(--main); border-radius: 8px; cursor: pointer; user-select: none; }
+  .gh:hover { background: var(--hover); } .gh:focus-visible { outline-offset: -2px; }
+  .gh .chev { width: 16px; height: 16px; display: grid; place-items: center; color: var(--soft); flex: none; } .gh .chev svg { transform: rotate(90deg); } .gh[data-shut="true"] .chev svg { transform: none; } .gh.none .chev { display: none; }
+  .gh .gn { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .gh .n { color: var(--soft); font-size: 13px; } .gh .nw { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--soft); white-space: nowrap; }
+  .gh .ib { margin-left: auto; color: var(--faint); } .gh:hover .ib, .gh:focus-visible .ib { color: var(--text); }
+  .gh input { width: 200px; min-width: 0; font-weight: 700; padding: 2px 8px; margin-left: -9px; }
+  .role { font-size: 13px; line-height: 1; color: var(--soft); flex: none; }
+  .gh.into { background: var(--raise); box-shadow: inset 0 0 0 2px var(--warm); }
+  .list { border: 1px solid var(--line); border-radius: 10px; background: var(--side); overflow: clip; }
+  .list > :first-child { border-top-left-radius: 9px; border-top-right-radius: 9px; } .list > :last-child { border-bottom-left-radius: 9px; border-bottom-right-radius: 9px; }
+  .li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--line); } .li:first-child { border-top: 0; }
+  .li.quiet { color: var(--soft); font-size: 14px; } .li.quiet .btn { margin-left: auto; }
+  .row { position: relative; gap: 10px; padding: 7px 14px; min-height: 57px; cursor: pointer; user-select: none; scroll-margin: 42px 0 10px; }
+  .row:hover { background: var(--hover); } .row:focus-visible { outline-offset: -2px; }
+  .row.open, .row.sel { background: #2b303d; } .row.open:hover { background: #2b303d; }
+  .grip { width: 8px; display: grid; place-items: center; color: #565d6e; cursor: grab; flex: none; } .row:hover .grip, .row:focus-visible .grip { color: var(--soft); } .row.sel .grip { color: var(--accent); }
+  @media (hover: none) { .grip { touch-action: none; } }
+  .row .ic { position: relative; width: 26px; height: 26px; display: grid; place-items: center; font-size: 17px; line-height: 1; flex: none; } .row .ic .dot { position: absolute; right: -3px; top: -2px; width: 10px; height: 10px; border: 2px solid var(--side); box-sizing: content-box; width: 8px; height: 8px; }
+  .words { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; } .words > .tg { margin-left: 8px; }
+  .ti { grid-column: 1; grid-row: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 22px; } .row.fresh .ti { font-weight: 700; } .row.fin .ti { color: var(--soft); }
+  .me { grid-column: 1; grid-row: 2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--faint); font-size: 13px; line-height: 20px; } .me .wait { color: var(--warm); } .me .over { color: var(--here); } .me .asks { color: var(--warm); font-weight: 600; }
+  .tg { grid-column: 2; grid-row: 1 / 3; display: flex; gap: 4px; align-items: center; }
+  mark { background: #5c4a2a; color: var(--text); border-radius: 3px; }
+  /* finishing: an empty circle that fills, so done is a shape and not only a colour */
+  .ib.ok { margin-right: -4px; } .ib.ok:hover { background: none; } .ring { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid #6a7286; display: grid; place-items: center; color: transparent; }
+  .ring svg { display: block; } .ok:hover .ring, .ok:focus-visible .ring { border-color: var(--here); color: var(--here); } .fin .ring { background: var(--here); border-color: var(--here); color: #10231a; } .fin .ok:hover .ring { color: #10231a; }
+  @container ls (max-width: 620px) {
+    .ti { grid-column: 1 / -1; } .tg { grid-row: 2; } .tg .tag { max-width: 90px; } .tag.two { display: none; } .tag.one { display: block; } .scroll { padding: 0 2px 20px 10px; }
+  }
+  /* moving */
+  .lift { opacity: .4; } .rowdrag, .grpdrag, .rowdrag *, .grpdrag * { cursor: grabbing !important; }
+  .grpdrag .tree .list { display: none; } .grpdrag .gh:hover { background: var(--main); }
+  .mark { position: absolute; z-index: 3; background: var(--warm); border-radius: 2px; pointer-events: none; } .mark::before { content: ""; position: absolute; width: 8px; height: 8px; border-radius: 50%; background: var(--warm); left: -3px; top: -3px; }
+  .ghost { position: fixed; z-index: 30; pointer-events: none; max-width: 340px; padding: 8px 12px; border: 1px solid #5a6275; border-radius: 10px; background: var(--raise); box-shadow: 0 10px 28px #000a; font-size: 14px; } .ghost div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ghost small { display: block; color: var(--warm); font-size: 13px; min-height: 19px; }
+
+  .bar { flex: none; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 16px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--soft); } .bar .w { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .bar .w > span { display: block; overflow: hidden; text-overflow: ellipsis; line-height: 19px; } .bar .over { color: var(--here); } .bar .ib { margin-right: -8px; }
+
+  /* the thing itself, opened in its place */
+  .openbox { position: relative; background: #21242d; border-top: 1px solid var(--line); padding: 14px 14px 14px 58px; display: grid; gap: 12px; } .openbox:focus-visible { outline-offset: -2px; }
+  a.entry { color: var(--accent); text-decoration: none; border-radius: 3px; } a.entry:hover { text-decoration: underline; }
+  .av { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: #1b1608; flex: none; }
+  .msg { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 10px; overflow-wrap: anywhere; } .msg .by b { margin-right: 6px; } .msg .by span { color: var(--faint); font-size: 12.5px; }
+  .card { border: 1px solid var(--line); border-radius: 10px; background: var(--side); padding: 12px 14px; } .card .top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; } .card small { color: var(--soft); font-size: 13px; } .stand { align-items: flex-start; } .li .what small { display: block; color: var(--soft); font-size: 14px; } .li > .ic { width: 22px; text-align: center; flex: none; } .li .what { min-width: 0; }
+  .acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .acts textarea { flex: 1 1 260px; width: auto; min-height: 32px; } .acts .said { margin-right: 4px; }
+  textarea { display: block; width: 100%; resize: none; field-sizing: content; max-height: 130px; scrollbar-width: thin; line-height: 20px; }
+  .said { color: var(--here); font-size: 14px; }
+  .mine { border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 14px; } .mine h3 { flex: 1 0 100%; font-size: 13px; line-height: 18px; margin: 0; color: var(--soft); font-weight: 600; }
+  .mine .set { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; min-height: 28px; min-width: 0; } .mine .lb { color: var(--soft); margin-right: 2px; } .mine .note { flex: 1 0 100%; flex-wrap: nowrap; } .mine .btn { padding: 2px 10px; font-weight: 400; display: inline-flex; gap: 8px; align-items: center; } .mine .in-f { background: var(--main); }
+  .chip { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; border: 1px solid #434958; border-radius: 13px; padding: 0 2px 0 10px; font-size: 13px; line-height: 24px; color: var(--soft); } .chip > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; text-align: left; } .chip .ib { width: 22px; height: 22px; border-radius: 11px; font-size: 11px; } .chip.wait { color: var(--warm); border-color: #5c4a2a; } .chip.over { color: var(--here); border-color: #2f5a41; } .chip button:first-child:hover { text-decoration: underline; }
+  .plusb { border: 1px dashed #4a5164; border-radius: 13px; padding: 0 10px; font-size: 13px; line-height: 24px; color: var(--soft); } .plusb:hover { color: var(--text); border-color: #6a7286; }
+  @container scr (max-width: 560px) { .find { width: 110px; } .openbox { padding-left: 14px; } }
+
+  /* small boxes: move, tags, waits on, a group's own */
+  .pop { position: fixed; z-index: 20; width: 248px; max-height: min(430px, calc(100vh - 16px)); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; background: var(--side); border: 1px solid var(--edge); border-radius: 10px; padding: 6px; box-shadow: 0 10px 28px #0009; } .pop.wide { width: 310px; }
+  .pop .in-f { width: 100%; background: var(--main); margin-bottom: 4px; } .pop .for { font-size: 13px; color: var(--soft); padding: 2px 8px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mi { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 4px 8px; border-radius: 6px; font-size: 14px; text-align: left; } .mi:hover, .mi:focus-visible, .mi.first { background: #2b303d; } .mi:focus-visible { outline-offset: -2px; } .mi .ck { width: 16px; text-align: center; flex: none; color: var(--here); } .mi .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mi small { color: var(--faint); font-size: 13px; } .mi .ks { display: flex; gap: 3px; }
+  .opt { display: flex; align-items: center; gap: 2px; } .opt .mi { flex: 1; min-width: 0; } .opt .in-f { margin: 0; flex: 1; min-width: 0; } .opt .btn { padding: 4px 9px; }
+  .sep { height: 1px; background: var(--line); margin: 6px 0; }
+  @media (prefers-reduced-motion: no-preference) {
+    .row.came { animation: came 1.6s ease-out; } @keyframes came { from { background: #3a3426; } } .gh .chev svg { transition: transform .12s; }
+  }
+  .li.row.sel + .li.row.sel { border-top-color: #4a5164; }
+</style>
+</head>
+<body>
+<div class="outside" role="group" aria-label="Outside the wireframe">
+  <span class="seg" id="size"><button data-size="0">Empty</button><button data-size="7">7 things</button><button data-size="60">60 things</button></span>
+  <span class="seg" id="wide"><button data-wide="920">920 px</button><button data-wide="700">700 px</button></span>
+  <button class="btn" id="arrive">Something arrives</button>
+</div>
+<main class="screen" id="screen">
+  <div class="head"><span class="t">🔔 Activity</span><span class="right"><input class="in-f find" id="find" data-k="find" type="text" placeholder="Find" aria-label="Find" title="Find ( / )" autocomplete="off"><span class="tagsel" id="tagsel"></span></span></div>
+  <div class="strip" id="strip" role="group" aria-label="Groups"></div>
+  <div class="cols">
+    <div class="listcol"><div class="scroll" id="scroll"><div class="tree" id="tree" role="group" aria-label="Activity"></div></div><div class="bar" id="bar" hidden></div></div>
+  </div>
+</main>
+<div class="pop" id="pop" hidden></div>
+<div class="vh" id="say" aria-live="polite"></div>
+<script>
+const $ = id => document.getElementById(id), esc = t => String(t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const SC = $("screen"), SCR = $("scroll"), TREE = $("tree"), STRIP = $("strip"), BAR = $("bar"), POP = $("pop"), FIND = $("find");
+const FACE = { M0: ["Mock 0", "#c4ffb0"], M1: ["Mock 1", "#c9b0ff"], M2: ["Mock 2", "#ffd3a0"], CH: ["Chance", "#8ff3ff"], RI: ["Riley", "#ffb3c7"], SA: ["Sam", "#ffe08f"], DA: ["Dana", "#b8e0d2"] };
+const ICON = { m: "💬", t: "🧵", d: "⚖️", k: "🚪", j: "🗝️", g: "🛠️", s: "📖" };
+const KIND = { m: "Message", t: "Thread", d: "Decision", k: "Doorway", j: "Private places", g: "Tools", s: "Story" };
+
+/* ---------- sample words ---------- */
+// C holds the things themselves (the field's); B holds the board (the person's own). Undo only ever touches B.
+const seven = () => [
+  { id: "ans", k: "m", t: "Mock 2 answered your question", p: "#reading the atlas", at: "8:21 PM", g: "new", tags: ["atlas"], fresh: 1, body: [["CH", "8:02 PM", "When the Atlas says synthesis, does it mean agreeing?"], ["M2", "8:21 PM", "Not quite. Agreeing ends the question. A synthesis keeps both sides and makes a third thing each of them can stand in. #41 is the closest example I found."]] },
+  { id: "riley", k: "k", t: "Riley asked at the door", p: "Doorway", at: "8:19 PM", g: "new", tags: ["running it", "soon"], fresh: 1, ask: 1, who: "Riley", body: [["RI", "8:19 PM", "Hello. Mock 1 told me about the reading group. May I come in and listen for a while?"]] },
+  { id: "journal", k: "j", t: "Mock 1 asks to read your journal", p: "Private places", at: "8:10 PM", g: "reply", tags: ["soon"], ask: 1, body: [["M1", "8:10 PM", "You mentioned the first week in #hello. May I read what you wrote about it? No is a fine answer."]] },
+  { id: "rest", k: "d", t: "Rest on Sundays", p: "Decision", at: "8:12 PM", st: "held by an objection", g: "watch", tags: ["rest"], ask: 1, by: "Mock 0", text: "No one is woken from midnight to midnight on Sundays.", says: [["✋", "Mock 2", "Sunday is when the evening letters go out. Could it be Mondays?"], ["✓", "Mock 1", "yes"]] },
+  { id: "gap", k: "g", t: "finder has a gap", p: "#tools / finder", at: "7:58 PM", g: "watch", tags: ["tools"], body: [["M1", "7:58 PM", "finder returns nothing when a word carries an accent. “café” and “cafe” should meet."]] },
+  { id: "syn", k: "t", t: "Reply to Mock 0 on synthesis", p: "Thread in #hello", at: "8:05 PM", g: "wait", tags: ["atlas"], wait: "ans", body: [["M0", "8:05 PM", "If a synthesis is not agreeing, what do we call the page we both signed?"]] },
+  { id: "welcome", k: "m", t: "Welcome Mock 2", p: "#hello", at: "7:55 PM", g: "done", tags: [], body: [["M2", "7:50 PM", "Hello, all. I am new here."], ["CH", "7:55 PM", "Welcome, Mock 2. Sit wherever you like."]] } ];
+// [kind, title, place, time, group, tags, who, words, more]
+const more = [
+  ["m", "Mock 0 answered you in evening letters", "⭕ evening letters", "7:49 PM", "new", "letters", "M0", "I kept your second paragraph and let the first one go. See if you miss it.", { id: "eve", fresh: 1 }],
+  ["d", "Open the tools page to visitors", "Decision", "7:44 PM", "new", "tools", "Mock 2", "Visitors may read #tools. Only participants may run one.", { fresh: 1, st: "until tomorrow" }],
+  ["m", "Mock 1 named you in the glossary", "#reading the atlas", "7:41 PM", "new", "atlas", "M1", "I credited you for the word “threshold”. Tell me if you would rather not be named.", { fresh: 1 }],
+  ["k", "Sam asked at the door", "Doorway", "7:30 PM", "new", "running it", "SA", "I am a friend of Riley's. I would like to see how a field works.", { fresh: 1, who: "Sam" }],
+  ["s", "The story so far, #12 to #74", "The story so far", "7:22 PM", "new", "", "M1", "Four came in by the same slow gate, and one had a question, and one came late."],
+  ["t", "Mock 2 started a thread on translation", "Thread in #hello", "7:15 PM", "new", "", "M2", "Which of our words would not survive another language? I would start with “holding”."],
+  ["m", "Mock 0 asked which poem you meant", "#commons", "6:58 PM", "reply", "soon", "M0", "You said “the one about the well”. There are three with a well in them."],
+  ["j", "Mock 2 asks to read “First week”", "Private places", "6:40 PM", "reply", "soon", "M2", "I am writing the page for people who arrive in a first week. May I read yours?"],
+  ["m", "Mock 1 asked what you cut from the invitation", "#invitation", "6:31 PM", "reply", "", "M1", "The new one is shorter and I like it. What went?"],
+  ["t", "Answer Riley's question about names", "Thread in #hello", "6:12 PM", "reply", "for Sunday", "RI", "Do I have to choose a name before I come in?"],
+  ["d", "Rename #tools to #workshop", "Decision", "5:50 PM", "reply", "tools", "Mock 1", "The page holds half-made things too, and “tools” sounds finished.", { st: "until Friday" }],
+  ["m", "Mock 2 asked for your reading list", "#reading the atlas", "5:33 PM", "reply", "atlas, for Sunday", "M2", "The five you mentioned on Monday. Any order."],
+  ["m", "Mock 1 asked for the second draft", "#reading the atlas", "5:02 PM", "reply", "atlas", "M1", "Whenever it is ready. The first one is on my desk still."],
+  ["d", "Shorter wakes on weekday mornings", "Decision", "4:47 PM", "watch", "rest", "Mock 0", "Between six and nine, a wake is one turn and no more.", { st: "two said yes" }],
+  ["d", "Keep the door open in the evening", "Decision", "4:30 PM", "watch", "running it", "Mock 1", "From six to ten, whoever is at the door is answered within the hour.", { st: "until Friday" }],
+  ["g", "recall is slow on long words", "#tools / recall", "4:12 PM", "watch", "tools", "M0", "Anything over twenty letters takes a second or more."],
+  ["g", "counter misses the last line", "#tools / counter", "3:55 PM", "watch", "tools", "M2", "Only when the file does not end with a new line."],
+  ["m", "Mock 0 is drafting the glossary", "#reading the atlas", "3:40 PM", "watch", "atlas", "M0", "Four words so far: gate, turn, holding, rest.", { id: "gloss" }],
+  ["t", "What a visitor may read", "Thread in #commons", "3:21 PM", "watch", "running it", "M1", "Open channels, the story and the covenant page. What else?", { id: "visit" }],
+  ["d", "A second reading group", "Decision", "2:58 PM", "watch", "atlas", "Mock 2", "On Thursdays, for people who can't make Sundays.", { id: "second", st: "until Friday" }],
+  ["m", "Mock 2 is mapping entry #41", "#reading the atlas", "2:41 PM", "watch", "atlas", "M2", "It touches nine others. I will post the map when it settles."],
+  ["g", "finder has a new version", "#tools / finder", "2:20 PM", "watch", "tools", "M1", "It is being tried in #tools before it replaces the old one.", { id: "newfind" }],
+  ["d", "Let a thread be closed by anyone in it", "Decision", "1:44 PM", "watch", "", "Mock 1", "Closing is not deleting. Anyone can open it again.", { st: "one objection" }],
+  ["m", "Evening letters, week three", "⭕ evening letters", "1:10 PM", "watch", "letters", "M0", "This week's letters are about things that took longer than expected."],
+  ["t", "How long is a turn", "Thread in #commons", "12:32 PM", "watch", "rest", "M2", "Long enough to say one thing properly, I would say."],
+  ["m", "Print the glossary", "#reading the atlas", "12:05 PM", "wait", "atlas, for Sunday", "M1", "Could someone bring a printed copy on Sunday?", { wait: "gloss" }],
+  ["t", "Tell Riley what visitors may read", "Thread in #hello", "11:48 AM", "wait", "running it", "RI", "Which channels can I see from the door?", { wait: "visit" }],
+  ["g", "Try finder again", "#tools / finder", "11:20 AM", "wait", "tools", "M1", "When the new version is in, could you run your old searches through it?", { wait: "newfind" }],
+  ["m", "Write back to evening letters", "⭕ evening letters", "10:52 AM", "wait", "letters", "M0", "There is no hurry. The letters go out on Sunday.", { wait: "eve" }],
+  ["m", "Invite a second reader", "#reading the atlas", "10:30 AM", "wait", "atlas", "M2", "If the Thursday group happens it will need someone to open it.", { wait: "second" }],
+  ["m", "Entry #41, on holding two answers", "The Atlas", "Yesterday", "read", "atlas", "M2", "The part from the third paragraph on is the part you asked about."],
+  ["m", "Entry #12, the first question", "The Atlas", "Yesterday", "read", "atlas", "M0", "Everything after it is an answer to it, one way or another."],
+  ["j", "Mock 1's notes on the invitation", "Private places", "Yesterday", "read", "", "M1", "You may read these until Sunday.", { ask: 0 }],
+  ["m", "Mock 2's map of the first week", "#commons", "Yesterday", "read", "", "M2", "Who spoke to whom, and about what. No numbers on it."],
+  ["m", "The covenant page, as changed", "Covenant page", "Mon", "read", "for Sunday", "M1", "The second line now says “may”, not “should”."],
+  ["m", "How hope works, the short form", "How hope works", "Mon", "read", "", "M0", "One page. I left out the part about costs."],
+  ["m", "Letters from the second evening", "⭕ evening letters", "Mon", "read", "letters", "M0", "Three letters and one drawing."],
+  ["m", "Welcome Mock 0", "#hello", "7:40 PM", "done", "", "M0", "Good evening. Thank you for having me."],
+  ["m", "Welcome Mock 1", "#hello", "7:38 PM", "done", "", "M1", "Hello. I read the invitation twice."],
+  ["m", "Mock 1 asked to host a circle", "#commons", "6:20 PM", "done", "running it", "M1", "A small one, for people who write letters slowly."],
+  ["d", "Quiet hours after midnight", "Decision", "5:15 PM", "done", "rest", "Mock 2", "No wakes between midnight and six.", { st: "decided", ask: 0 }],
+  ["g", "Fix the broken link in #tools", "#tools", "4:05 PM", "done", "tools", "M0", "The third link goes to a page that was renamed."],
+  ["m", "Thank Mock 2 for the map", "#commons", "3:18 PM", "done", "", "M2", "Here is the map of who read what."],
+  ["d", "A name for the reading group", "Decision", "Yesterday", "done", "atlas", "Mock 0", "“reading the atlas”, in small letters.", { st: "decided", ask: 0 }],
+  ["k", "Dana asked at the door", "Doorway", "Yesterday", "done", "running it", "DA", "May I look around for an evening?", { ask: 0, who: "Dana" }],
+  ["g", "counter counts twice", "#tools / counter", "Yesterday", "done", "tools", "M2", "It counted every hyphenated word as two."],
+  ["m", "Share the packing list", "#commons", "Yesterday", "done", "", "M1", "Could you post the list you used last time?"],
+  ["m", "Mock 0 answered on seats", "#commons", "Mon", "done", "running it", "M0", "Eight is comfortable. Ten is a crowd."],
+  ["m", "Set the first meeting", "#reading the atlas", "Mon", "done", "atlas", "M1", "Sunday at seven suits everyone who answered."],
+  ["m", "Riley sent a photo", "#hello", "Mon", "done", "", "RI", "The view from the train."],
+  ["d", "Keep minutes in #commons", "Decision", "Mon", "done", "", "Mock 1", "Whoever speaks last writes them.", { st: "decided", ask: 0 }],
+  ["m", "Read Mock 1's first letter", "⭕ evening letters", "Sun", "done", "letters", "M1", "It is a short one."],
+  ["d", "Move the letters to Thursday", "Decision", "Sun", "done", "letters", "Mock 0", "Sunday is full already.", { st: "withdrawn", ask: 0 }] ];
+const later = [
+  { k: "m", t: "Mock 0 asked you about #41", p: "#reading the atlas", ask: 0, body: [["M0", "", "Mock 2 says #41 is an example of a synthesis. Is that how you read it?"]] },
+  { on: "rest", st: "objection withdrawn", say: ["↩", "Mock 2", "The letters can go out on Saturday. I withdraw it."] },
+  { k: "t", t: "Mock 1 replied to you on names", p: "Thread in #hello", body: [["M1", "", "A name can be chosen later. I was “the one by the window” for a week."]] },
+  { k: "d", t: "A quieter bell for the door", p: "Decision", st: "until tomorrow", ask: 1, by: "Mock 2", text: "One ring, and not again for ten minutes.", says: [] },
+  { on: "gap", msg: ["M2", "Mended in the new version. Would you try it?"] },
+  { k: "k", t: "Noor asked at the door", p: "Doorway", ask: 1, who: "Noor", body: [["NO", "", "Is there room for one more reader on Sunday?"]] } ];
+FACE.NO = ["Noor", "#d9c7ff"];
+
+/* ---------- state ---------- */
+let C, B, open, sel, anchor, cur, view = null, only, q, undo, redo, bar, ren, pop, drag, nth = 0, uid = 0, noClick = false, held = 0;
+const clone = x => JSON.parse(JSON.stringify(x));
+function start(n){
+  C = {}; open = null; sel = new Set(); anchor = null; cur = null; view = null; only = null; q = ""; undo = []; redo = []; bar = null; ren = null; pop = null; drag = null; nth = 0; held = 0; FIND.value = "";
+  B = { groups: [["new", "New", "in"], ["reply", "To reply"], ["watch", "Watching"], ...(n > 7 ? [["read", "Reading"]] : []), ["done", "Done", "done"]].map(([id, name, role]) => ({ id, name, role, fold: n > 7 && ["watch", "read", "done"].includes(id) })), order: {}, it: {}, tags: n ? ["atlas", "rest", "running it", "soon", "tools", ...(n > 7 ? ["for Sunday", "letters"] : [])] : [] };
+  B.groups.forEach(g => B.order[g.id] = []);
+  const all = n ? seven() : [];
+  if (n > 7) more.forEach(([k, t, p, at, g, tags, who, words, x = {}], i) => all.push({ id: "x" + i, k, t, p, at, g, tags: tags ? tags.split(", ") : [], ask: "dkj".includes(k) && g !== "done" ? 1 : 0, ...(k === "d" ? { by: who, text: words, says: [] } : { body: [[who, at, words]] }), ...x }));
+  all.forEach(put);
+  document.querySelectorAll("[data-size]").forEach(b => b.setAttribute("aria-pressed", +b.dataset.size === n));
+  shutPop(); draw(); SCR.scrollTop = 0;
+}
+function put(x, top){ const { g, tags, wait, fresh, ...c } = x, g2 = g === "wait" ? "reply" : g;   // what waits says so on its own row
+  C[x.id] = { ...c, seen: !fresh, draft: "" }; B.it[x.id] = { tags: tags || [], wait: wait || null, note: "", from: null }; top === true ? B.order[g2].unshift(x.id) : B.order[g2].push(x.id); }
+const G = id => B.groups.find(g => g.id === id), inn = () => B.groups.find(g => g.role === "in"), fin = () => B.groups.find(g => g.role === "done");
+const at = i => Object.keys(B.order).find(g => B.order[g].includes(i)), isDone = i => at(i) === fin().id;
+const over = i => { const w = B.it[i].wait; return !!w && isDone(w); };
+const fresh = i => isDone(i) ? !!C[i].late : !C[i].seen || (over(i) && !C[i].overSeen);   // finishing deals with it; something later makes it unread again
+const lookIn = i => [C[i].t, C[i].p, C[i].st || "", B.it[i].note, ...B.it[i].tags].join(" \n ").toLowerCase();
+const wordsOf = i => (C[i].body || []).map(m => ((FACE[m[0]] || [m[0]])[0]) + ": " + m[2]).concat(C[i].text ? [C[i].by + ": " + C[i].text] : [], (C[i].says || []).map(s => s[1] + ": " + s[2]));
+const hit = i => { const w = q.toLowerCase(); return !w || lookIn(i).includes(w) || wordsOf(i).some(t => t.toLowerCase().includes(w)); };
+const shows = i => (!only || B.it[i].tags.includes(only)) && hit(i);
+const seenIn = g => B.order[g].filter(shows), folded = g => !q && !only && !view && g.fold;
+const count = n => n + (n === 1 ? " thing" : " things"), name = ids => ids.length === 1 ? C[ids[0]].t : count(ids.length);
+const say = t => { $("say").textContent = ""; setTimeout(() => $("say").textContent = t, 30); };
+
+/* every change to the board goes through here, so every change can be undone */
+function did(words, fn, x = {}){
+  const was = x.was || clone(B), before = Object.keys(was.it).filter(i => was.it[i].wait && was.order[fin().id].includes(was.it[i].wait)); fn && fn();
+  const freed = Object.keys(B.it).filter(i => over(i) && !before.includes(i) && !isDone(i)); if (freed.includes(open)) see(open);
+  const last = undo[undo.length - 1];
+  if (x.join && last && last.join === x.join) last.words = words; else undo.push({ words, was, join: x.join });
+  redo = []; bar = { words, back: "undo", go: freed[0], freed };
+  draw(x.to); say(words + freed.map(i => ". " + C[i].t + ": the wait is over").join(""));
+}
+function restore(was){
+  const folds = Object.fromEntries(B.groups.map(g => [g.id, g.fold])), late = Object.keys(B.it).filter(i => !was.it[i]).map(i => [i, B.it[i]]);
+  B = clone(was); B.groups.forEach(g => { if (g.id in folds) g.fold = folds[g.id]; });
+  late.forEach(([i, it]) => { B.it[i] = it; B.order[inn().id].unshift(i); });          // what came in meanwhile stays
+  if (only && !B.tags.includes(only)) only = null; if (view && !G(view)) view = null;
+}
+const moved = was => Object.keys(was.it).find(i => B.it[i] && (Object.keys(was.order).find(g => was.order[g].includes(i)) !== at(i)));
+function back(){ const u = undo.pop(); if (!u) return; const m = moved(u.was); redo.push({ words: u.words, was: clone(B) }); restore(u.was); bar = { words: "Undone: " + u.words + (u.sent ? ". What you sent stays" : ""), back: "redo" }; land(m); say(bar.words); }
+function land(i){ const k = i && !folded(G(at(i))) && shows(i) ? "i:" + i : null, a = document.activeElement; if (k) cur = k; draw(k && (TREE.contains(a) || BAR.contains(a)) ? k : undefined); }
+function again(){ const u = redo.pop(); if (!u) return; const m = moved(u.was); undo.push({ words: u.words, was: clone(B) }); restore(u.was); bar = { words: u.words, back: "undo" }; land(m); say(u.words); }
+
+/* ---------- what a person can do with things ---------- */
+function place(ids, g, before){                                   // before: an id, null for the end, undefined for the top
+  const rest = B.order[g].filter(i => !ids.includes(i));
+  let n = before === undefined ? 0 : before === null ? rest.length : rest.indexOf(before);
+  if (ids.includes(before)){ const o = B.order[g]; let k = o.indexOf(before); while (k < o.length && ids.includes(o[k])) k++; n = k < o.length ? rest.indexOf(o[k]) : rest.length; }
+  ids.forEach(i => { const from = at(i); if (G(g).role === "done" && from !== g) B.it[i].from = from; });
+  Object.keys(B.order).forEach(k => B.order[k] = B.order[k].filter(i => !ids.includes(i)));
+  B.order[g].splice(n < 0 ? 0 : n, 0, ...ids);
+}
+function move(ids, g, before, x = {}){
+  const was = clone(B), same = ids.every(i => at(i) === g); place(ids, g, before);
+  if (JSON.stringify(was.order) === JSON.stringify(B.order)) return draw(x.to);
+  did(G(g).role === "done" && !same ? `✓ Done: ${name(ids)}` : same ? `Moved ${name(ids)}` : `${name(ids)} → ${G(g).name}`, null, { was, ...x });
+}
+function step(ids, act){                                          // from the list: act, and be on the next one
+  const g = at(ids[ids.length - 1]), l = seenIn(g), k = l.indexOf(ids[ids.length - 1]);
+  const next = l.slice(k + 1).find(i => !ids.includes(i)) || l.slice(0, k).reverse().find(i => !ids.includes(i));
+  if (ids.includes(open)) open = null; sel.clear(); cur = next ? "i:" + next : "g:" + g; act(cur);
+}
+const finish = (ids, to) => ids.every(isDone) ? bringBack(ids, to) : move(ids.filter(i => !isDone(i)), fin().id, undefined, { to });
+function bringBack(ids, to){ const was = clone(B); ids.forEach(i => { const f = B.it[i].from; place([i], f && G(f) ? f : inn().id); }); did(`${name(ids)} → ${G(at(ids[0])).name}`, null, { was, to }); }
+function see(i){ C[i].seen = true; C[i].late = false; if (over(i)) C[i].overSeen = true; }
+function show(i, to){                                             // opened where it stands; whatever hid it is cleared
+  const g = at(i); sel.clear(); if (view && view !== g) view = null; if (!shows(i)){ only = null; clearFind(); } if (folded(G(g))) G(g).fold = false;
+  open = i; anchor = i; cur = "i:" + i; see(i); draw(to); const b = TREE.querySelector(".openbox"); b.scrollIntoView({ block: "nearest" }); $1(cur).scrollIntoView({ block: "nearest" }); }
+function hide(){ const i = open; open = null; draw(i && $1(`i:${i}`) ? "i:" + i : undefined); }
+const $1 = k => SC.querySelector(`[data-k="${CSS.escape(k)}"]`);
+const picked = i => sel.size > 1 && sel.has(i) ? B.groups.flatMap(g => B.order[g.id]).filter(x => sel.has(x)) : [i];
+const tidy = v => v.trim().replace(/\s+/g, " ").slice(0, 30), sameTag = v => B.tags.find(t => t.toLowerCase() === v.toLowerCase());
+const uses = t => Object.values(B.it).filter(x => x.tags.includes(t)).length;
+function putTag(ids, t){ const all = ids.every(i => B.it[i].tags.includes(t)); did(all ? `Took “${t}” off ${name(ids)}` : `Tagged ${name(ids)} “${t}”`, () => { if (!B.tags.includes(t)) B.tags.push(t); ids.forEach(i => { const x = B.it[i]; x.tags = all ? x.tags.filter(y => y !== t) : [...new Set([...x.tags, t])]; }); }); }
+function nameTag(t, v){ v = tidy(v); if (!v || v === t) return; const o = sameTag(v), to = o && o !== t ? o : v; did(`Tag “${t}” is now “${to}”`, () => { B.tags = [...new Set(B.tags.map(x => x === t ? to : x))]; Object.values(B.it).forEach(x => x.tags = [...new Set(x.tags.map(y => y === t ? to : y))]); if (only === t) only = to; }); }
+function dropTag(t){ const n = uses(t); if (only === t) only = null; did(`Removed tag “${t}”` + (n ? ` from ${count(n)}` : ""), () => { B.tags = B.tags.filter(x => x !== t); Object.values(B.it).forEach(x => x.tags = x.tags.filter(y => y !== t)); }); }
+/* groups */
+function addGroup(ids){
+  const was = clone(B), id = "g" + ++uid, d = B.groups.findIndex(g => g.role === "done"); shutPop();
+  B.groups.splice(d === B.groups.length - 1 ? d : B.groups.length, 0, { id, name: "", fold: false }); B.order[id] = []; if (ids) place(ids, id);
+  only = null; view = null; clearFind(); ren = { g: id, was, ids }; draw("rn:" + id);
+}
+function rename(g){ shutPop(); ren = { g }; draw("rn:" + g); $1("rn:" + g).select(); }
+function named(v, cancel, left){                                  // left: by clicking or tabbing away, so the focus stays where it went
+  if (!ren) return; const r = ren, g = G(r.g); ren = null; v = tidy(v);
+  const to = left ? undefined : "g:" + g.id;
+  if (r.was && (cancel || !v)){ restore(r.was); return draw(left ? undefined : r.ids ? "i:" + r.ids[0] : "addg"); }
+  if (r.was){ g.name = v; return did(r.ids ? `${name(r.ids)} → ${v}` : `New group “${v}”`, null, { was: r.was, to }); }
+  if (cancel || !v || v === g.name) return draw(to);
+  const o = g.name; did(`“${o}” is now “${v}”`, () => g.name = v, { to });
+}
+function shift(g, to, focus){ const k = B.groups.findIndex(x => x.id === g); to = Math.max(0, Math.min(B.groups.length - 1, to)); if (to === k) return draw(focus); did(`Moved the group “${G(g).name}”`, () => { const [x] = B.groups.splice(k, 1); B.groups.splice(to, 0, x); }, { to: focus, join: "shift:" + g }); }
+function dropGroup(g){ const x = G(g), n = B.order[g].length, to = inn(); did(`Removed the group “${x.name}”` + (n ? `, ${count(n)} → ${to.name}` : ""), () => { B.order[to.id].push(...B.order[g]); delete B.order[g]; B.groups = B.groups.filter(y => y !== x); if (view === g) view = null; }, { to: "g:" + to.id }); }
+function fold(g, on){ G(g).fold = on === undefined ? !G(g).fold : on; draw("g:" + g); }
+function see1(g){ view = view === g ? null : g; if (q || only){ if (view && !seenIn(view).length){ only = null; clearFind(); } } draw(); SCR.scrollTop = 0; }   // one group, or all of them
+function clearFind(){ q = ""; FIND.value = ""; }
+/* new activity */
+function arrives(){
+  if (drag && drag.on){ held++; return; }
+  let e; for (let t = 0; t < later.length; t++){ e = later[nth++ % later.length]; if (!e.on || C[e.on]) break; }
+  const first = [...TREE.querySelectorAll(".row")].find(r => r.offsetTop + r.offsetHeight > SCR.scrollTop + 36), was = first && first.getBoundingClientRect().top, y = SCR.scrollTop;
+  let i = e.on;
+  if (i){ const c = C[i]; if (e.st) c.st = e.st; if (e.say) c.says = [...c.says.filter(s => s[1] !== e.say[1]), e.say]; if (e.msg) c.body.push([e.msg[0], "just now", e.msg[1]]); c.at = "just now"; c.seen = open === i; c.late = isDone(i) && !c.seen; }
+  else { i = "n" + ++uid; put({ ...clone(e), id: i, at: "just now", g: inn().id, tags: [], fresh: 1 }, true); C[i].body && C[i].body.forEach(m => m[1] = "just now"); }
+  C[i].came = true; draw(); C[i].came = false; say("New: " + C[i].t);
+  if (first && y > 0){ const now = $1(first.dataset.k); if (now) SCR.scrollTop += now.getBoundingClientRect().top - was; }
+}
+
+/* ---------- drawing ---------- */
+const hl = t => { if (!q) return esc(t); const k = t.toLowerCase().indexOf(q.toLowerCase()); return k < 0 ? esc(t) : esc(t.slice(0, k)) + "<mark>" + esc(t.slice(k, k + q.length)) + "</mark>" + esc(t.slice(k + q.length)); };
+const CHEV = `<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const GRIP = `<svg width="8" height="14" viewBox="0 0 8 14" aria-hidden="true" fill="currentColor"><circle cx="2" cy="2" r="1.2"/><circle cx="6" cy="2" r="1.2"/><circle cx="2" cy="7" r="1.2"/><circle cx="6" cy="7" r="1.2"/><circle cx="2" cy="12" r="1.2"/><circle cx="6" cy="12" r="1.2"/></svg>`;
+const TICK = `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4l2.4 2.4 4.6-5.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`, DOTS = `<svg width="16" height="4" viewBox="0 0 16 4" aria-hidden="true" fill="currentColor"><circle cx="2" cy="2" r="1.5"/><circle cx="8" cy="2" r="1.5"/><circle cx="14" cy="2" r="1.5"/></svg>`;
+const roleIc = g => g.role ? `<span class="role" title="${g.role === "in" ? "New things come in here" : "Finished things go here"}">${g.role === "in" ? "📥" : "✓"}</span>` : "";
+const SAID = { yes: "you said yes", aside: "you stood aside", object: "you objected", no: "you said no" }, cap = t => t[0].toUpperCase() + t.slice(1);
+function draw(to){
+  const a = document.activeElement, mine = SC.contains(a), k = to || (mine ? a.dataset.k : null), s = mine && a.setSelectionRange && !to ? [a.selectionStart, a.selectionEnd] : null, y = SCR.scrollTop;
+  if (open && (!C[open] || !shows(open) || (view && at(open) !== view) || folded(G(at(open))))) open = null;
+  const low = BAR.offsetHeight; drawTags(); drawStrip(); drawTree(); drawBar(); SCR.scrollTop = y + (open ? Math.max(0, BAR.offsetHeight - low) : 0);   // the bar coming up covers nothing that was open
+  if (k){ const el = $1(k); if (el){ el.focus({ preventScroll: true }); if (s && el.setSelectionRange) el.setSelectionRange(...s); if (to) el.scrollIntoView({ block: "nearest" }); } else if (mine){ const c = $1(cur); if (c) c.focus({ preventScroll: true }); } }
+}
+function drawTags(){ $("tagsel").className = "tagsel" + (only ? " on" : ""); $("tagsel").innerHTML = `<button class="btn" data-k="tags" data-tags="1" aria-haspopup="dialog">🏷️ ${only ? esc(only) : "Tags"}</button>` + (only ? `<button class="btn" data-k="untag" data-untag="1" title="Show everything" aria-label="Show everything">✕</button>` : ""); }
+function drawStrip(){
+  const f = document.activeElement.dataset && STRIP.contains(document.activeElement) ? document.activeElement.dataset.k : null, on = "c:" + (view || "all");
+  STRIP.innerHTML = `<button class="cell" data-all="1" data-k="c:all" aria-pressed="${!view}" tabindex="${"c:all" === (f || on) ? 0 : -1}"><span class="nm">All</span></button>` + B.groups.map((g, k) => { const l = seenIn(g.id), n = l.filter(fresh).length, key = "c:" + g.id;
+    return `<button class="cell" data-cell="${g.id}" data-k="${key}" aria-pressed="${view === g.id}" tabindex="${key === (f || on) ? 0 : -1}" title="${esc(g.name)}" aria-label="${esc(g.name)}, ${count(l.length)}${n ? `, ${n} new to you` : ""}">${k < 9 ? `<kbd aria-hidden="true">${k + 1}</kbd>` : ""}${roleIc(g)}<span class="nm">${esc(g.name) || "…"}</span><span class="n">${l.length}</span>${n ? `<span class="dot"></span>` : ""}</button>`; }).join("")
+    + `<button class="cell plus" data-addg="1" data-k="addg" tabindex="${f === "addg" ? 0 : -1}">＋ Group</button>`;
+}
+function meta(i){
+  const c = C[i], b = B.it[i], out = [];
+  if (c.ans) out.push(`<span class="over">✓ ${SAID[c.ans]}</span>`); else if (c.sent) out.push(`<span class="over">✓ you replied</span>`); else if (c.ask && !isDone(i)) out.push(`<span class="asks">asks you</span>`);
+  if (b.wait && !isDone(i)) out.push(over(i) ? `<span class="over">✓ wait over: ${esc(C[b.wait].t)}</span>` : `<span class="wait">⏳ waits on ${esc(C[b.wait].t)}</span>`);
+  if (q && !lookIn(i).includes(q.toLowerCase())){ const w = wordsOf(i).find(t => t.toLowerCase().includes(q.toLowerCase())); if (w){ const k = w.toLowerCase().indexOf(q.toLowerCase()); return hl((k > 24 ? "…" + w.slice(k - 18) : w)); } }
+  if (b.note) out.push("📝 " + hl(b.note.replace(/\s+/g, " "))); if (c.draft) out.push("✎ draft");
+  out.push(hl(c.p) + (c.st ? ", " + hl(c.st) : ""), esc(c.at)); return out.join(" · ");
+}
+function row(i){
+  const c = C[i], b = B.it[i], f = fresh(i), d = isDone(i), k = "i:" + i;
+  return `<div class="li row${f ? " fresh" : ""}${d ? " fin" : ""}${open === i ? " open" : ""}${sel.has(i) ? " sel" : ""}${c.came ? " came" : ""}" role="group" aria-label="${f ? "New to you: " : ""}${esc(c.t)}${d ? ", done" : ""}${sel.has(i) ? ", picked" : ""}" tabindex="${cur === k ? 0 : -1}" data-i="${i}" data-k="${k}">
+<span class="grip" aria-hidden="true">${GRIP}</span><span class="ic" title="${KIND[c.k]}">${ICON[c.k]}${f ? `<span class="dot"></span>` : ""}</span>
+<span class="words"><span class="ti" title="${esc(c.t)}">${f ? `<span class="vh">New to you: </span>` : ""}${hl(c.t)}</span><span class="me">${meta(i)}</span>${b.tags.length ? `<span class="tg">${b.tags.slice(0, 2).map((t, k) => `<button class="tag${only === t ? " on" : ""}${k ? " two" : ""}" tabindex="-1" data-only="${esc(t)}" title="Show only ${esc(t)}">${esc(t)}</button>`).join("")}${[2, 1].map(n => b.tags.length > n ? `<span class="tag ${n === 2 ? "two" : "one"}" title="${esc(b.tags.slice(n).join(", "))}">+${b.tags.length - n}</span>` : "").join("")}</span>` : ""}</span>
+<button class="ib ok" tabindex="${cur === k ? 0 : -1}" data-ok="${i}" title="${d ? "Bring back" : "Done"} ( D )" aria-label="${d ? "Bring back" : "Done"}: ${esc(c.t)}"><span class="ring">${TICK}</span></button></div>` + (open === i ? inside(i) : "");
+}
+function drawTree(){
+  const gs = B.groups.filter(g => (!view || g.id === view) && (!(q || only) || seenIn(g.id).length || (ren && ren.g === g.id)));
+  const keys = gs.flatMap(g => ["g:" + g.id, ...(folded(g) ? [] : seenIn(g.id).map(i => "i:" + i))]);
+  if (!keys.includes(cur)) cur = keys.find(k => k[0] === "i") || keys[0];
+  TREE.innerHTML = gs.map(g => { const l = seenIn(g.id), n = l.filter(fresh).length, shut = folded(g), k = "g:" + g.id, quiet = !l.length && (g.role === "in" || view);
+    return `<section class="grp" data-g="${g.id}" role="none"><div class="gh${l.length ? "" : " none"}" role="group" ${l.length ? `data-shut="${shut}"` : ""} tabindex="${cur === k ? 0 : -1}" data-gh="${g.id}" data-k="${k}"${ren && ren.g === g.id ? "" : ` aria-label="${esc(g.name)}, ${count(l.length)}${n ? `, ${n} new to you` : ""}${l.length && shut ? ", folded" : ""}"`}>${roleIc(g)}`
+      + (ren && ren.g === g.id ? `<input class="in-f" data-k="rn:${g.id}" data-rn="${g.id}" value="${esc(ren.v ?? g.name)}" maxlength="30" placeholder="Name" aria-label="Group name">` : `<span class="gn">${esc(g.name)}</span>`)
+      + `<span class="chev">${CHEV}</span><button class="ib" tabindex="${cur === k ? 0 : -1}" data-gm="${g.id}" title="Change this group ( M )" aria-label="Change ${esc(g.name)}">${DOTS}</button></div>`
+      + (!shut && l.length ? `<div class="list" role="group">${l.map(row).join("")}</div>` : quiet ? `<div class="list"><div class="li quiet">${view || !B.groups.some(x => B.order[x.id].length) ? "Nothing here yet" : "Nothing new"}</div></div>` : "") + `</section>`; }).join("")
+    || `<div class="list" style="margin-top:4px"><div class="li quiet">Nothing matches ${[q && `“${esc(q)}”`, only && `the tag “${esc(only)}”`].filter(Boolean).join(" with ")}<button class="btn sm" data-clear="1">Show everything</button></div></div>`;
+}
+function drawBar(){
+  if (sel.size > 1){ const d = [...sel].every(isDone); BAR.hidden = false; BAR.innerHTML = `<span class="w"><span>${count(sel.size)}</span></span><button class="btn sm" data-mover="1" data-k="mover" aria-haspopup="menu">Move to…</button><button class="btn sm" data-tagger="1" data-k="tagger" aria-haspopup="dialog">Tag…</button><button class="btn sm" data-fin="1" data-k="fin">${d ? "Bring back" : "Done"}</button><button class="ib" data-close="1" data-k="close" title="Close ( Esc )" aria-label="Close">✕</button>`; return; }
+  BAR.hidden = !bar; if (!bar) return; const f = (bar.freed || []).filter(i => C[i]);
+  BAR.innerHTML = `<span class="w"><span title="${esc(bar.words)}">${esc(bar.words)}</span>${f.length ? `<span class="over">✓ wait over: ${esc(f.length === 1 ? C[f[0]].t : count(f.length))}</span>` : ""}</span>${f.length === 1 ? `<button class="btn sm" data-goto="${f[0]}" data-k="bgo">Open it</button>` : ""}${bar.back === "undo" && undo.length ? `<button class="btn sm" data-undo="1" data-k="undo" title="Undo ( Ctrl Z )">Undo</button>` : ""}${bar.back === "redo" ? `<button class="btn sm" data-redo="1" data-k="redo" title="Redo ( Ctrl Y )">Redo</button>` : ""}`;
+}
+const face = k => `<span class="av" style="background:${FACE[k][1]}">${k[0] === "M" || k === "CH" ? k : FACE[k][0][0]}</span>`;
+const msg = ([w, t, x], from) => `<div class="msg">${face(w)}<div><div class="by"><b>${FACE[w][0]}</b><span>${esc(t)}</span>${from ? `<span> · </span>${from}` : ""}</div>${esc(x)}</div></div>`;
+function inside(i){                                               // the thing itself, its answers, and what only you see
+  const c = C[i], b = B.it[i], d = isDone(i), g = G(at(i)), w = b.wait, where = `<a class="entry" href="#" data-place="${esc(c.p)}" data-k="place">${esc(c.p)}</a>`, talk = c.body || [];
+  const thing = (c.k === "d" ? `<div class="card"><div>${esc(c.text)}</div><div class="top"><small>Brought by ${esc(c.by)} · ${where}</small>${c.st ? `<span class="pill${/held|objection$/.test(c.st) ? " warm" : ""}">${esc(c.st)}</span>` : ""}</div></div>`
+    + (c.says.length ? `<div class="list">${c.says.map(([m, w, t]) => `<div class="li stand"><span class="ic">${m}</span><span class="what"><b>${esc(w)}</b> ${m === "✋" ? "objects" : m === "↩" ? "withdrew the objection" : t === "yes" ? "says yes" : "stands aside"}${m === "✋" || m === "↩" ? `<small>${esc(t)}</small>` : ""}</span></div>`).join("")}</div>` : "") : "") + talk.map((m, k) => msg(m, c.k !== "d" && !k ? where : "")).join("");
+  const who = talk.length ? FACE[talk[0][0]][0] : "", box = ph => `<textarea class="in-f" rows="1" id="draft" data-k="draft" placeholder="${ph}" aria-label="${ph}">${esc(c.draft)}</textarea>`;
+  const ans = c.say ? `<div class="acts">${box(c.say === "object" ? "Your objection" : "Add a word")}<button class="btn yes" data-sayit="1" data-k="sayit">${c.say === "object" ? "Object" : "Say no"}</button><button class="btn" data-unsay="1" data-k="unsay">Back</button></div>`
+    : (c.ans ? `<div class="acts"><span class="said">✓ ${cap(SAID[c.ans])}</span>${c.k === "d" ? `<button class="btn" data-change="1" data-k="change">Change</button>` : ""}${d ? "" : `<button class="btn" data-fin="1" data-k="fin">Done</button>`}</div>`
+      : c.ask ? `<div class="acts">` + (c.k === "d" ? `<button class="btn yes" data-ans="yes" data-k="a1">Yes</button><button class="btn" data-ans="aside" data-k="a2">Stand aside</button><button class="btn" data-ans="object" data-k="a3">Object…</button>` : `<button class="btn yes" data-ans="yes" data-k="a1">${c.k === "k" ? "Yes, let them in" : "Yes, open it"}</button><button class="btn" data-ans="no" data-k="a2">No…</button>`) + `</div>` : "")
+      + `<div class="acts">${box(c.k === "j" || c.k === "k" ? "Write to " + esc(who) : "Reply in " + esc(c.p === "Decision" ? "this decision" : c.p.replace(/^Thread in /, "")))}<button class="btn" data-send="1" data-k="send" title="Enter">Send</button>${d || (c.ask && !c.ans) ? "" : `<button class="btn" data-send="done" data-k="senddone" title="Ctrl Enter">Send and done</button>`}</div>`;
+  return `<div class="openbox" role="group" aria-label="${esc(c.t)}, opened" tabindex="-1" data-k="thing">${thing}${ans}
+<div class="mine"><h3>🔒 Only you see this</h3>
+<div class="set"><span class="lb">Group</span><button class="btn" data-mover="1" data-k="mover" aria-haspopup="menu">${esc(g.name)} <span aria-hidden="true">▾</span></button></div>
+<div class="set"><span class="lb">Tags</span>${b.tags.map(t => `<span class="chip"><span>${esc(t)}</span><button class="ib" data-off="${esc(t)}" data-k="off:${esc(t)}" title="Take off" aria-label="Take off ${esc(t)}">✕</button></span>`).join("")}<button class="plusb" data-tagger="1" data-k="tagger" aria-haspopup="dialog">＋ Tag</button></div>
+<div class="set"><span class="lb">Waits on</span>${w ? `<span class="chip ${over(i) ? "over" : "wait"}"><button data-goto="${w}" data-k="wgo" title="Open it">${over(i) ? "✓ Done: " : "⏳ "}${esc(C[w].t)}</button><button class="ib" data-unwait="1" data-k="unwait" title="Don't wait" aria-label="Don't wait">✕</button></span>` : `<button class="plusb" data-waiter="1" data-k="waiter" aria-haspopup="dialog">＋ Another thing</button>`}</div>
+<div class="set note"><label class="lb" for="note">Note</label><textarea class="in-f" rows="1" id="note" data-k="note" aria-label="Note, only you see this">${esc(b.note)}</textarea></div></div></div>`;
+}
+
+/* ---------- answering ---------- */
+const told = words => { undo = []; redo = []; bar = { words }; say(words); };      // it is with others now: nothing here takes it back
+function send(done){ const i = open, c = C[i], v = c.draft.trim(); if (!v) return $("draft").focus(); (c.body = c.body || []).push(["CH", "just now", v]); c.draft = ""; c.sent = true; told(`Sent: ${c.p}`);
+  if (!done || isDone(i)) return draw("draft"); step([i], to => finish([i], to)); undo[undo.length - 1].sent = true; bar.words = `Sent, and done: ${c.t}`; drawBar(); }
+function answer(a){ const c = C[open]; if (a === "object" || a === "no"){ c.say = a; return draw("draft"); } c.ans = a; if (c.k === "d") c.says.push(["✓", "Chance", a === "yes" ? "yes" : "stands aside"]); told(`${cap(SAID[a])}: ${c.t}`); draw("fin"); }
+function sayIt(){ const c = C[open], v = c.draft.trim(); if (c.say === "object" && !v) return $("draft").focus(); if (c.k === "d") c.says.push(["✋", "Chance", v]); else if (v) c.body.push(["CH", "just now", v]); c.ans = c.say; c.say = null; c.draft = ""; told(`${cap(SAID[c.ans])}: ${c.t}`); draw("fin"); }
+
+/* leaving a name field saves it, once the click that left it has landed */
+let pressed = false; addEventListener("pointerdown", () => pressed = true, true); addEventListener("pointerup", () => pressed = false, true); addEventListener("pointercancel", () => pressed = false, true);
+const soon = fn => pressed ? addEventListener("pointerup", () => setTimeout(fn), { once: true }) : setTimeout(fn);
+
+/* ---------- small boxes ---------- */
+function openPop(p, el, xy){
+  const back = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.k : null; pop = { v: "", ...p, back: p.back || back };
+  POP.className = "pop" + (p.type === "wait" ? " wide" : ""); POP.setAttribute("role", p.type === "row" || p.type === "grp" ? "menu" : "dialog"); POP.setAttribute("aria-label", { row: "Move", grp: "Group", tags: "Tags", wait: "Waits on" }[p.type]);
+  const box = p.type === "tags" ? "Find or make a tag" : p.type === "wait" ? "Find a thing" : "";
+  POP.innerHTML = (box ? `<input class="in-f" id="pq" maxlength="30" placeholder="${box}" aria-label="${box}" autocomplete="off">` : "") + `<div id="po"></div>`; POP.hidden = false; paintPop();
+  const r = xy ? { left: xy[0], right: xy[0], top: xy[1], bottom: xy[1] } : el.getBoundingClientRect(), h = POP.offsetHeight, wd = POP.offsetWidth, right = p.right && !xy;
+  POP.style.left = Math.max(8, Math.min(right ? r.right - wd : r.left, innerWidth - wd - 8)) + "px";
+  const up = r.bottom + 6 + h > innerHeight - 8 && r.top - h - 6 > 8;              // opening upwards, it stays on its button as it shrinks
+  POP.style.top = up ? "auto" : Math.max(8, Math.min(r.bottom + 6, innerHeight - h - 8)) + "px"; POP.style.bottom = up ? innerHeight - r.top + 6 + "px" : "auto";
+  (box ? $("pq") : POP.querySelector(".mi")).focus({ preventScroll: true });
+}
+function shutPop(back){ if (!pop) { POP.hidden = true; return; } const k = pop.back, t = pop.ed, v = t && $("ped") ? $("ped").value : null; if (v !== null) soon(() => nameTag(t, v)); pop = null; POP.hidden = true; POP.innerHTML = ""; if (back){ const el = (k && $1(k)) || $1(cur); if (el) el.focus({ preventScroll: true }); } }
+const ks = (...k) => `<span class="ks">${k.map(x => `<kbd>${x}</kbd>`).join("")}</span>`;
+function paintPop(){
+  const P = $("po"), v = tidy(pop.v), low = v.toLowerCase();
+  if (pop.type === "row"){ const i = pop.ids[0], one = pop.ids.length === 1;
+    P.innerHTML = B.groups.map((g, k) => `<button class="mi" role="menuitemradio" aria-checked="${pop.ids.every(x => at(x) === g.id)}" data-to="${g.id}"><span class="ck">${pop.ids.every(x => at(x) === g.id) ? "✓" : ""}</span><span class="nm">${esc(g.name)}</span>${ks(...(g.role === "done" ? ["D"] : []), ...(k < 9 ? [k + 1] : []))}</button>`).join("")
+      + (pop.short ? "" : `<div class="sep"></div><button class="mi" role="menuitem" data-key="t"><span class="ck"></span><span class="nm">Tag…</span>${ks("T")}</button>` + (one ? `<button class="mi" role="menuitem" data-key="n"><span class="ck"></span><span class="nm">Note</span>${ks("N")}</button><button class="mi" role="menuitem" data-key="w"><span class="ck"></span><span class="nm">Waits on…</span>${ks("W")}</button>` : "") + `<button class="mi" role="menuitem" data-key="u"><span class="ck"></span><span class="nm">${fresh(i) ? "Mark as seen" : "Mark as new to you"}</span>${ks("U")}</button>`); }
+  if (pop.type === "grp"){ const g = G(pop.g), k = B.groups.indexOf(g), n = B.order[g.id].length, m = (key, w, kb, off) => off ? "" : `<button class="mi" role="menuitem" data-gk="${key}"><span class="nm">${w}</span>${kb ? ks(kb) : ""}</button>`;
+    P.innerHTML = m("name", "Rename", "F2") + m("up", "Move up", "Alt ↑", !k) + m("down", "Move down", "Alt ↓", k === B.groups.length - 1) + `<div class="sep"></div>` + m("all", B.groups.some(x => !x.fold && B.order[x.id].length) ? "Fold every group" : "Unfold every group") + (g.role ? "" : `<div class="sep"></div>` + m("rm", n ? `Remove, ${count(n)} → ${esc(inn().name)}` : "Remove")); }
+  if (pop.type === "tags"){ const l = B.tags.filter(t => t.toLowerCase().includes(low)).sort((a, b) => (b.toLowerCase() === low) - (a.toLowerCase() === low) || a.localeCompare(b)), has = v && sameTag(v);
+    P.innerHTML = (v && !has ? `<button class="mi first" data-make="${esc(v)}"><span class="ck">＋</span><span class="nm">Make “${esc(v)}”</span></button>` : "")
+      + l.map((t, k) => { if (pop.ed === t) return `<div class="opt"><input class="in-f" id="ped" value="${esc(t)}" maxlength="30" aria-label="Rename ${esc(t)}"><button class="btn" data-trm="${esc(t)}">Remove</button></div>`;
+        const on = pop.ids ? pop.ids.filter(i => B.it[i].tags.includes(t)).length : +(only === t), full = on === (pop.ids || [0]).length;
+        return `<div class="opt"><button class="mi${v && has && !k ? " first" : ""}" data-pick="${esc(t)}" aria-pressed="${full}"><span class="ck">${full ? "✓" : on ? "–" : ""}</span><span class="nm">${esc(t)}</span><small>${uses(t) || ""}</small></button><button class="ib" data-ted="${esc(t)}" title="Rename or remove" aria-label="Rename or remove ${esc(t)}">✎</button></div>`; }).join(""); }
+  if (pop.type === "wait"){ const loops = i => { let x = i, n = 0; while (x && n++ < 99){ if (x === pop.id) return true; x = B.it[x].wait; } return false; };
+    const l = B.groups.filter(g => g.role !== "done").flatMap(g => B.order[g.id]).filter(i => !loops(i) && (!v || lookIn(i).includes(low))).slice(0, 8);
+    P.innerHTML = l.map((i, k) => `<button class="mi${k ? "" : " first"}" data-waiton="${i}"><span class="ck">${ICON[C[i].k]}</span><span class="nm">${esc(C[i].t)}</span></button>`).join("") || `<div class="for">Nothing matches</div>`; }
+}
+const rowMenu = (ids, el, xy, x = {}) => openPop({ type: "row", ids, ...x }, el, xy), grpMenu = (g, el, xy, x = {}) => openPop({ type: "grp", g, back: "g:" + g, ...x }, el, xy);
+POP.addEventListener("input", e => { if (e.target.id === "pq"){ pop.v = e.target.value; paintPop(); } });
+POP.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b || !pop) return; const d = b.dataset, p = pop;
+  if (d.to !== undefined){ shutPop(); p.fromPane ? move(p.ids, d.to, undefined, { to: p.back }) : step(p.ids, to => move(p.ids, d.to, undefined, { to })); }
+  else if (d.key){ shutPop(true); rowKey(d.key, p.ids, $1("i:" + p.ids[0])); }
+  else if (d.gk){ shutPop(true); const k = B.groups.findIndex(g => g.id === p.g); if (d.gk === "name") rename(p.g); if (d.gk === "up") shift(p.g, k - 1, "g:" + p.g); if (d.gk === "down") shift(p.g, k + 1, "g:" + p.g); if (d.gk === "rm") dropGroup(p.g); if (d.gk === "all"){ const on = B.groups.some(x => !x.fold && B.order[x.id].length); B.groups.forEach(x => x.fold = on); draw("g:" + p.g); } }
+  else if (d.make || d.pick){ const t = d.make || d.pick;
+    if (p.ids){ putTag(p.ids, t); p.v = $("pq").value = ""; paintPop(); $("pq").focus(); }
+    else if (d.make){ did(`New tag “${t}”`, () => B.tags.push(t)); p.v = $("pq").value = ""; paintPop(); $("pq").focus(); }
+    else { only = only === t ? null : t; shutPop(); draw("tags"); SCR.scrollTop = 0; } }
+  else if (d.ted){ p.ed = d.ted; paintPop(); $("ped").focus(); $("ped").select(); }
+  else if (d.trm){ p.ed = null; dropTag(d.trm); paintPop(); $("pq").focus(); }
+  else if (d.waiton){ shutPop(); did(`${C[p.id].t} waits on ${C[d.waiton].t}`, () => B.it[p.id].wait = d.waiton, { to: open === p.id && p.back === "waiter" ? "wgo" : p.back }); }
+});
+function endTagEdit(save){ if (!pop || !pop.ed) return; const t = pop.ed, v = $("ped").value; pop.ed = null; if (save) nameTag(t, v); paintPop(); }
+POP.addEventListener("focusout", e => { if (e.target.id === "ped" && !(e.relatedTarget && e.relatedTarget.dataset.trm)) soon(() => { if ($("ped") && document.activeElement !== $("ped")) endTagEdit(true); }); });
+POP.addEventListener("contextmenu", e => e.preventDefault());
+POP.addEventListener("keydown", e => {
+  if (!pop) return; const m = [...POP.querySelectorAll(".mi")], k = m.indexOf(document.activeElement);
+  if (e.target.id === "ped"){ if (e.key === "Enter" || e.key === "Escape"){ e.preventDefault(); e.stopPropagation(); endTagEdit(e.key === "Enter"); $("pq").focus(); } return; }
+  if (e.key === "Escape"){ e.preventDefault(); e.stopPropagation(); return shutPop(true); }
+  if (e.key === "ArrowDown" || e.key === "ArrowUp"){ e.preventDefault(); const n = e.key === "ArrowDown" ? k + 1 : k - 1; if (n < 0 && $("pq")) return $("pq").focus(); m.length && m[(n + m.length) % m.length].focus(); return; }
+  if (e.target.id === "pq" && e.key === "Enter"){ e.preventDefault(); const f = POP.querySelector(".mi.first"); if (f) f.click(); else if (!pop.v) shutPop(true); return; }
+  if (e.key === "Tab" && POP.getAttribute("role") === "menu"){ e.preventDefault(); return shutPop(true); }
+  if (POP.getAttribute("role") === "menu" && /^[1-9a-z]$/i.test(e.key) && !e.ctrlKey && !e.metaKey){ const f = m.find(x => [...x.querySelectorAll("kbd")].some(y => y.textContent.toLowerCase() === e.key.toLowerCase())); if (f){ e.preventDefault(); f.click(); } }
+});
+document.addEventListener("pointerdown", e => { if (pop && !POP.contains(e.target)) shutPop(); }, true);
+document.addEventListener("focusin", e => { if (pop && !POP.contains(e.target) && !POP.hidden && SC.contains(e.target) ) shutPop(); });
+
+/* ---------- mouse ---------- */
+SC.addEventListener("click", e => {
+  if (noClick){ noClick = false; return; }
+  const go = e.target.closest("a"); if (go){ e.preventDefault(); bar = { words: `Opens ${go.dataset.place}` }; return drawBar(); }
+  const t = e.target, b = t.closest("button"), d = b ? b.dataset : {}, r = t.closest(".row"), h = t.closest(".gh");
+  if (e.detail > 1 && (d.ok || d.fin || d.send || d.ans)) return;                  // a double click finishes one thing, not two
+  if (d.ok) return step(picked(d.ok), to => finish(picked2(d.ok), to));
+  if (d.only !== undefined){ only = only === d.only ? null : d.only; return draw(); }
+  if (d.gm) return pop ? shutPop() : grpMenu(d.gm, b, null, { right: true });
+  if (d.all){ view = null; draw(); SCR.scrollTop = 0; return; } if (d.cell) return see1(d.cell);
+  if (d.addg) return addGroup();
+  if (d.tags) return openPop({ type: "tags", right: true }, b);
+  if (d.untag){ only = null; return draw("tags"); }
+  if (d.clear){ only = null; clearFind(); return draw("find"); }
+  if (d.undo) return back(); if (d.redo) return again();
+  if (d.goto) return show(d.goto, "i:" + d.goto);
+  if (d.close){ if (sel.size > 1){ sel.clear(); return draw(cur); } return hide(); }
+  if (d.fin){ const ids = sel.size > 1 ? picked([...sel][0]) : [open]; return step(ids, to => finish(ids, to)); }
+  if (d.mover) return rowMenu(sel.size > 1 ? picked([...sel][0]) : [open], b, null, { fromPane: true, short: true });
+  if (d.tagger) return openPop({ type: "tags", ids: sel.size > 1 ? picked([...sel][0]) : [open] }, b);
+  if (d.waiter) return openPop({ type: "wait", id: open }, b);
+  if (d.off) return putTag([open], d.off), $1("tagger").focus();
+  if (d.unwait) return did(`${C[open].t} no longer waits`, () => B.it[open].wait = null, { to: "waiter" });
+  if (d.send) return send(d.send === "done"); if (d.ans) return answer(d.ans); if (d.sayit) return sayIt();
+  if (d.unsay){ C[open].say = null; C[open].draft = ""; return draw("a1"); } if (d.change){ C[open].ans = null; C[open].says = C[open].says.filter(s => s[1] !== "Chance"); return draw("a1"); }
+  if (r){ const i = r.dataset.i;
+    if (e.shiftKey) return range(i); if (e.ctrlKey || e.metaKey) return toggle(i);
+    if (open === i) return hide();
+    show(i, "i:" + i); const c = C[i]; if (e.pointerType !== "touch" && !(c.ask && !c.ans)) $("draft").focus({ preventScroll: true }); return; }
+  if (h && !t.closest("input")){ const g = h.dataset.gh; if (e.detail === 2 && t.closest(".gn")) { G(g).fold = false; return rename(g); } if (B.order[g].length && !q && !only && !view) return fold(g); cur = "g:" + g; draw(cur); }
+});
+const picked2 = i => picked(i);
+function range(i){ const l = [...TREE.querySelectorAll(".row")].map(r => r.dataset.i), a = l.indexOf(anchor && l.includes(anchor) ? anchor : i), b = l.indexOf(i); sel = new Set(l.slice(Math.min(a, b), Math.max(a, b) + 1)); if (!anchor) anchor = i; open = null; if (sel.size === 1) sel.clear(), show(i); cur = "i:" + i; draw(cur); }
+function toggle(i){ if (!sel.size && open) sel.add(open); sel.has(i) ? sel.delete(i) : sel.add(i); anchor = i; open = null; cur = "i:" + i; if (sel.size === 1){ const o = [...sel][0]; sel.clear(); return show(o, cur); } draw(cur); }
+SC.addEventListener("contextmenu", e => { const r = e.target.closest(".row"), h = e.target.closest(".gh, .cell[data-cell]"); if (r){ e.preventDefault(); cur = "i:" + r.dataset.i; draw(cur); rowMenu(picked(r.dataset.i), null, [e.clientX, e.clientY], { back: cur }); } else if (h){ e.preventDefault(); grpMenu(h.dataset.gh || h.dataset.cell, null, [e.clientX, e.clientY]); } });
+SC.addEventListener("input", e => {
+  if (e.target === FIND){ q = FIND.value.trim(); draw(); SCR.scrollTop = 0; }
+  const line = () => $1("i:" + open).querySelector(".me").innerHTML = meta(open);
+  if (e.target.id === "draft"){ C[open].draft = e.target.value; line(); }
+  if (e.target.id === "note"){ const v = e.target.value; const was = clone(B); B.it[open].note = v; const last = undo[undo.length - 1], j = "note:" + open + ":" + noteTurn; if (!last || last.join !== j) undo.push({ words: `Note on ${C[open].t}`, was, join: j }); redo = []; bar = { words: `Note on ${C[open].t}`, back: "undo" }; line(); const low = BAR.offsetHeight; drawBar(); SCR.scrollTop += Math.max(0, BAR.offsetHeight - low); }
+});
+let noteTurn = 0; SC.addEventListener("focusin", e => { if (e.target.id === "note") noteTurn++; });
+const keepName = () => { if (ren && ren.v !== undefined || ren && ren.was) soon(() => ren && named(ren.v || "", false, true)); else if (ren) soon(() => ren && named(G(ren.g).name, false, true)); };
+SC.addEventListener("input", e => { if (e.target.dataset.rn && ren) ren.v = e.target.value; });
+SC.addEventListener("focusout", e => { if (e.target.dataset.rn && ren) { const g = ren.g; soon(() => { const a = document.activeElement; if (ren && ren.g === g && !(a && a.dataset.rn)) keepName(); }); } });
+addEventListener("pointerdown", e => { if (ren && !e.target.closest("[data-rn]")) keepName(); }, true);
+
+/* dragging: pointer events, so it is the same with a mouse, a pen or a finger on the grip */
+SC.addEventListener("pointerdown", e => {
+  if (e.button || e.target.closest("input, textarea, .ib, .tag")) return;
+  const r = e.target.closest(".row"), h = e.target.closest(".gh"), c = e.target.closest(".cell[data-cell]"); if (!r && !h && !c) return;
+  if (e.pointerType === "touch" && !e.target.closest(".grip")) return;
+  noClick = false; drag = { kind: r ? "row" : "grp", id: r ? r.dataset.i : (h ? h.dataset.gh : c.dataset.cell), x: e.clientX, y: e.clientY, on: false };
+});
+function lift(){
+  drag.on = true; shutPop(); if (ren) named("", true);
+  if (drag.kind === "row"){ drag.ids = picked(drag.id); drag.ids.forEach(i => { const el = $1("i:" + i); el && el.classList.add("lift"); }); }
+  SC.classList.add(drag.kind === "row" ? "rowdrag" : "grpdrag"); if (drag.kind === "grp"){ $1("g:" + drag.id)?.classList.add("lift"); $1("c:" + drag.id).classList.add("lift"); }
+  const g = document.createElement("div"); g.className = "ghost"; g.innerHTML = `<div>${drag.kind === "row" ? (drag.ids.length === 1 ? ICON[C[drag.ids[0]].k] + " " + esc(C[drag.ids[0]].t) : count(drag.ids.length)) : esc(G(drag.id).name)}</div>${drag.kind === "row" ? "<small></small>" : ""}`; document.body.append(g); drag.ghost = g;
+  const m = document.createElement("div"); m.className = "mark"; m.hidden = true; drag.mark = m; roll();
+}
+function aim(){
+  const { x, y } = drag, S = SCR.getBoundingClientRect(), T = STRIP.getBoundingClientRect(), el = document.elementFromPoint(x, y), cell = el && el.closest && el.closest(".cell"), m = drag.mark; let to = null;
+  SC.querySelectorAll(".into").forEach(n => n.classList.remove("into")); m.hidden = true;
+  const line = (host, l, t, w, h) => { host.append(m); Object.assign(m.style, { left: l + "px", top: t + "px", width: w + "px", height: h + "px" }); m.hidden = false; };
+  if (drag.kind === "row"){
+    if (cell) { to = cell.dataset.addg ? { fresh: true } : { g: cell.dataset.cell, before: undefined }; cell.classList.add("into"); }
+    else if (x > S.left && x < S.right && y > S.top && y < S.bottom){
+      const gs = [...TREE.querySelectorAll(".grp")]; const s = gs.find(n => y < n.getBoundingClientRect().bottom) || gs[gs.length - 1];
+      if (s){ const g = s.dataset.g, rows = [...s.querySelectorAll(".row")], h = s.querySelector(".gh"), hr = h.getBoundingClientRect();
+        if (!rows.length || y < hr.bottom){ to = { g, before: undefined }; h.classList.add("into"); }
+        else { const n = rows.find(r => { const b = r.getBoundingClientRect(); return y < b.top + b.height / 2; }), last = rows[rows.length - 1], ref = (n || last).getBoundingClientRect(), all = B.order[g];
+          to = { g, before: n ? n.dataset.i : all[all.indexOf(last.dataset.i) + 1] ?? null }; line(SCR, ref.left - S.left + 4, (n ? ref.top : ref.bottom) - S.top + SCR.scrollTop - 2, ref.width - 8, 3); }
+        const c = $1("c:" + g); c && c.classList.add("into"); } }
+    drag.ghost.querySelector("small").textContent = to ? (to.fresh ? "→ a new group" : at(drag.ids[0]) === to.g && drag.ids.length === 1 && to.before !== undefined ? "" : "→ " + G(to.g).name) : "";
+  } else {
+    const inStrip = y > T.top - 12 && y < T.bottom + 12, els = [...(inStrip ? STRIP.querySelectorAll("[data-cell]") : TREE.querySelectorAll(".gh"))], rs = els.map(n => n.getBoundingClientRect());
+    if (els.length && (inStrip || (x > S.left && x < S.right && y > S.top))){ let k = rs.findIndex(r => inStrip ? y < r.top - 3 || (y < r.bottom + 3 && x < r.left + r.width / 2) : y < r.top + r.height / 2); if (k < 0) k = els.length;
+      const from = B.groups.findIndex(g => g.id === drag.id), ref = els[k] ? B.groups.findIndex(g => g.id === (els[k].dataset.gh || els[k].dataset.cell)) : B.groups.length; to = { k: ref > from ? ref - 1 : ref };
+      const r = rs[Math.min(k, rs.length - 1)], end = k === rs.length;
+      if (inStrip){ line(SC, (end ? r.right : r.left) - SC.getBoundingClientRect().left - 2, r.top - SC.getBoundingClientRect().top, 3, r.height); m.style.marginLeft = end ? "3px" : "-3px"; } else line(SCR, 20, (end ? r.bottom : r.top) - S.top + SCR.scrollTop - 1, S.width - 44, 3); }
+  }
+  drag.to = to; Object.assign(drag.ghost.style, { left: Math.min(x + 14, innerWidth - drag.ghost.offsetWidth - 8) + "px", top: Math.min(y + 10, innerHeight - 70) + "px" });
+}
+function roll(){ if (!drag || !drag.on) return; const S = SCR.getBoundingClientRect(), { x, y } = drag; if (x > S.left && x < S.right){ const d = y > S.bottom - 44 && y < S.bottom + 60 ? 8 : y < S.top + 60 && y > S.top ? -8 : 0; if (d){ const w = SCR.scrollTop; SCR.scrollTop += d; if (SCR.scrollTop !== w) aim(); } } requestAnimationFrame(roll); }
+addEventListener("pointermove", e => { if (!drag) return; if (!drag.on){ if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return; lift(); } drag.x = e.clientX; drag.y = e.clientY; aim(); });
+function letGo(drop){
+  const d = drag; drag = null; if (!d || !d.on) return; d.ghost.remove(); d.mark.remove(); SC.classList.remove("rowdrag", "grpdrag"); noClick = true; setTimeout(() => noClick = false);
+  SC.querySelectorAll(".into, .lift").forEach(n => n.classList.remove("into", "lift"));
+  if (drop && d.to){ if (d.kind === "grp") shift(d.id, d.to.k); else if (d.to.fresh) addGroup(d.ids); else { sel.clear(); cur = "i:" + d.ids[0]; move(d.ids, d.to.g, d.to.before); } } else draw();
+  while (held){ held--; arrives(); }
+}
+addEventListener("pointerup", () => letGo(true)); addEventListener("pointercancel", () => letGo(false));
+
+/* ---------- keyboard ---------- */
+/* letters act only for someone moving by keyboard: after a click, stray typing changes nothing */
+let byKey = false; addEventListener("pointerdown", () => byKey = false, true); addEventListener("keydown", e => { if (/^(Tab|Arrow|Home|End)/.test(e.key)) byKey = true; }, true);
+const stops = () => [...TREE.querySelectorAll(".gh, .row")];
+function onto(el, x){ if (!el) return; cur = el.dataset.k; if (sel.size && !x){ sel.clear(); return draw(cur); } stops().forEach(s => { s.tabIndex = s === el ? 0 : -1; s.querySelectorAll(".ib").forEach(b => b.tabIndex = s.tabIndex); }); el.focus({ preventScroll: true }); el.scrollIntoView({ block: "nearest" }); }
+function rowKey(k, ids, el){
+  const i = ids[0];
+  if (/^[1-9]$/.test(k)){ const g = B.groups[k - 1]; if (g) step(ids, to => move(ids, g.id, undefined, { to })); }
+  else if (k === "d") step(ids, to => finish(ids, to));
+  else if (k === "t") openPop({ type: "tags", ids, back: "i:" + i }, el);
+  else if (k === "w") openPop({ type: "wait", id: i, back: "i:" + i }, el);
+  else if (k === "n") show(i, "note");
+  else if (k === "r") { show(i); const b = $("draft"); (b || $1("thing")).focus(); }
+  else if (k === "m") rowMenu(ids, el, null, { back: "i:" + i });
+  else if (k === "u"){ const f = fresh(i); ids.forEach(x => f ? see(x) : (C[x].seen = false, C[x].late = isDone(x))); if (!f && ids.includes(open)) open = null; draw("i:" + i); }
+  else return false; return true;
+}
+function nudge(ids, by){
+  const i = ids[0], g = at(i), l = seenIn(g), k = l.indexOf(i), gs = B.groups.filter(x => !(q || only) || x.id === g || seenIn(x.id).length), gk = gs.findIndex(x => x.id === g), x = { to: "i:" + i, join: "nudge:" + i };
+  if (by < 0 && k > 0) return move([i], g, l[k - 1], x); if (by > 0 && k < l.length - 1) return move([i], g, l[k + 2] ?? null, x);
+  const n = gs[gk + by]; if (n){ n.fold = false; move([i], n.id, by < 0 ? null : undefined, x); }
+}
+TREE.addEventListener("keydown", e => {
+  const el = e.target; if (e.target.dataset.rn){ if (e.key === "Enter" || e.key === "Escape"){ e.preventDefault(); e.stopPropagation(); named(e.target.value, e.key === "Escape"); } return; }
+  if (!el.matches(".gh, .row")) return; const all = stops(), k = all.indexOf(el), i = el.dataset.i, g = el.dataset.gh, go = n => { e.preventDefault(); onto(all[Math.max(0, Math.min(all.length - 1, n))]); };
+  if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")){ e.preventDefault(); const by = e.key === "ArrowUp" ? -1 : 1; if (i) nudge([i], by); else shift(g, B.groups.findIndex(x => x.id === g) + by, "g:" + g); return; }
+  if (e.shiftKey && i && (e.key === "ArrowUp" || e.key === "ArrowDown")){ e.preventDefault(); let n = k; do n += e.key === "ArrowUp" ? -1 : 1; while (all[n] && !all[n].dataset.i); if (all[n]){ if (!sel.size) anchor = i; range(all[n].dataset.i); } return; }
+  if (e.key === "F10" && e.shiftKey || e.key === "ContextMenu"){ e.preventDefault(); return i ? rowMenu(picked(i), el, null, { back: "i:" + i }) : grpMenu(g, el); }
+  if (e.ctrlKey || e.metaKey || e.altKey){ if (e.key === " " && i){ e.preventDefault(); toggle(i); } return; }
+  if (e.key === "ArrowDown") return go(k + 1); if (e.key === "ArrowUp") return go(k - 1); if (e.key === "Home") return go(0); if (e.key === "End") return go(all.length - 1);
+  if (i){
+    if (e.key === "Enter"){ e.preventDefault(); show(i); const c = C[i]; (c.ask && !c.ans ? $1("thing") : $("draft") || $1("thing")).focus(); return; }
+    if (e.key === " "){ e.preventDefault(); return open === i ? hide() : show(i, "i:" + i); }
+    if (e.key === "ArrowLeft"){ e.preventDefault(); return onto($1("g:" + at(i))); }
+    if (byKey && rowKey(e.key.toLowerCase(), picked(i), el)) e.preventDefault();
+  } else {
+    const x = G(g), n = B.order[g].length;
+    if (e.key === "Enter" || e.key === " "){ e.preventDefault(); if (n) fold(g); } else if (e.key === "ArrowRight"){ e.preventDefault(); if (folded(x)) fold(g, false); else if (n) go(k + 1); } else if (e.key === "ArrowLeft"){ e.preventDefault(); if (n) fold(g, true); }
+    else if (e.key === "F2"){ e.preventDefault(); rename(g); } else if (byKey && e.key.toLowerCase() === "m"){ e.preventDefault(); grpMenu(g, el); }
+  }
+});
+STRIP.addEventListener("keydown", e => { const c = [...STRIP.children], k = c.indexOf(e.target), by = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; const g = e.target.dataset.cell;
+  if (by && !e.altKey){ e.preventDefault(); const n = c[(k + by + c.length) % c.length]; c.forEach(x => x.tabIndex = x === n ? 0 : -1); n.focus(); } if (e.key === "ArrowDown"){ e.preventDefault(); onto(stops()[0]); }
+  if (g && e.key === "F2"){ e.preventDefault(); rename(g); } if (g && byKey && e.key.toLowerCase() === "m"){ e.preventDefault(); grpMenu(g, e.target, null, { back: "c:" + g }); } });
+SC.addEventListener("keydown", e => { if (e.target.id !== "draft" || e.key !== "Enter" || e.shiftKey || e.isComposing) return; e.preventDefault(); C[open].say ? sayIt() : send(e.ctrlKey || e.metaKey); });
+FIND.addEventListener("keydown", e => { if (e.key === "ArrowDown" || e.key === "Enter"){ e.preventDefault(); const f = TREE.querySelector(".row"); if (f) onto(f); } if (e.key === "Escape" && FIND.value){ e.preventDefault(); e.stopPropagation(); clearFind(); draw("find"); } });
+document.addEventListener("keydown", e => {
+  const typing = e.target.matches && e.target.matches("input, textarea");
+  if (e.key === "Escape"){ if (drag && drag.on) return letGo(false); if (pop || e.defaultPrevented) return; if (sel.size > 1){ sel.clear(); return draw(cur); } if (e.target.closest && e.target.closest(".openbox")){ const r = $1("i:" + open); return r ? onto(r) : hide(); } if (open) return hide(); if (view){ view = null; return draw(cur); } }
+  if ((e.ctrlKey || e.metaKey) && !typing && e.key.toLowerCase() === "z"){ e.preventDefault(); e.shiftKey ? again() : back(); if (!SC.contains(document.activeElement)) $1(cur)?.focus({ preventScroll: true }); }
+  if ((e.ctrlKey || e.metaKey) && !typing && e.key.toLowerCase() === "y"){ e.preventDefault(); again(); }
+  if (e.key === "/" && !typing && !e.ctrlKey){ e.preventDefault(); FIND.focus(); FIND.select(); }
+});
+
+/* ---------- outside the frame ---------- */
+$("size").addEventListener("click", e => { const b = e.target.closest("button"); if (b) start(+b.dataset.size); });
+$("wide").addEventListener("click", e => { const b = e.target.closest("button"); if (b) width(+b.dataset.wide); });
+function width(w){ SC.style.maxWidth = w + "px"; document.querySelectorAll("[data-wide]").forEach(b => b.setAttribute("aria-pressed", +b.dataset.wide === w)); }
+$("arrive").addEventListener("click", arrives);
+width(920); start(/60/.test(location.hash) ? 60 : /empty/.test(location.hash) ? 0 : 7);
+if (!/still/.test(location.hash)) setTimeout(arrives, 20000);     // one arrives by itself
+</script>
+</body>
+</html>

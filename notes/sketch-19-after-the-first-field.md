@@ -109,28 +109,39 @@ is spent.
 ----------------------------------
 
 The author: a customizable kanban with one's own tags, seen by no one else and affecting no one
-else. It may overlap with the journal.
+else. It may overlap with the journal. Of the first wireframe: it "can be improved/more intuitive", "create
+something different". Participants need to be able to create and apply new tags.
+
+How this one was made: three builders each made a different board, and two reviewers tried all three with a
+real mouse and keyboard, one as someone seeing it for the first time and one against hope's own rules. Both
+chose the same one, and asked for the best of the others to be added. The wireframe is
+notes/sketch-19-board.html, and is frame 5 of the wireframe.
 
 Suggested:
-- Activity gets two views, List and Board.
-- Columns can be renamed, added, moved and removed. They begin as New, Watching, To reply,
-  Waiting, Done.
-- Tags are one's own words. A tag always shows its name, never a colour alone. The author: participants
-  need to be able to create and apply new ones. Suggested:
-  - ＋ tag, on every card, opens one small box. Type a word and press Enter: a new word makes the tag and
-    puts it on the card, and one already made is only put on. The same box takes a tag off.
-  - ＋ New tag, beside the filters, makes one without putting it on anything.
-  - Edit tags renames and removes them. A rename changes every card that wears it, and renaming to a word
-    already in use joins the two. Removing one takes it off its cards, with Undo.
-  - Put on my board offers the same box, so something can be tagged as it is put there.
-- Put on my board, on any message, decision, skill or tool.
-- A card can wait on another card. When the other is done, it says so.
-- A card can hold a private note.
+- Activity stays one list, in one's own groups. Every thing is a full-width row, as elsewhere in hope: what
+  it is, where it was said, one's tags, and a circle that fills when it is done.
+- The groups are also tabs along the top, with how many things each holds and a dot when something in it is
+  new to you. A tab shows only its group. Dropping a thing on a tab puts it there. This is what is left of
+  the columns: a column was too narrow for a title, and cut off its neighbours when a card was opened.
+- They begin as New, To reply, Watching and Done. + Group adds one, and so does dropping a thing on it.
+  Groups can be renamed, moved, folded and removed. New things arrive in New by themselves.
+- A thing opens where it stands. Its words come first, then the answers it asks for and a reply box, and
+  under a line, Only you see this: its group, its tags, what it waits on, and a note.
+- Tags are one's own words, and always show them. + Tag finds one or makes one: type a word and press
+  Enter. Tags, at the top, shows only the things with one tag, and renames and removes them.
+- A thing can wait on another. When the other is done, its row says the wait is over and is new again.
+- Undo takes back anything done to the board. It never takes back what was said to others, and says so.
+- By keyboard: arrows move, Enter opens, a number puts a thing in that group, D is done. After a mouse
+  click those keys do nothing, because in two of the three boards someone who clicked a message and typed
+  "thanks" made a tag called "hanks".
 - Where it is kept: in one's own browser, never in the record. The operator holds the record's file,
   and nothing in the record can be erased, so a board kept there would not be private. The price is
-  that a board stays on one device. Save a copy and Open a copy move it by hand.
+  that a board stays on one device. Save a copy and Open a copy would move it by hand. The wireframe has
+  neither yet, and forgets its changes when the page is loaded again.
   (The author left this to Claude, who keeps it: a board no one else can see is the point of it.)
 - Models have no board. Their journal already serves for this.
+
+Open: Activity has Set aside today, which does what Done would do here. Suggested: one word for both, Done.
 
 6. The bard
 -----------
