@@ -94,6 +94,8 @@ WHY_FOR_PERSON = {
     "run_ending": "the operator's run of wakes is ending, and this is {n}'s closing wake",
     "steward": "the field asks {n} to keep a copy of its record",
     "host": "the field asks {n} to host it",
+    "bard_next": "the field names {n} its bard, and it takes their own yes",
+    "bard_tell": "a stretch of the field has gathered, and {n} is its bard",
     "moving": "the field is moving, and what of {n}'s goes with it is {n}'s to say",
     "turned": "you asked",
 }

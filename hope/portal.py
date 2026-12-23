@@ -44,7 +44,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from . import files, labels, prompts
 from .log import EventLog
-from .model import ACTED_KINDS, IN, OPERATIONS, OUT, RoomState, a_turn, acts_as_model, effects_words, price_words
+from .model import ACTED_KINDS, BARD, IN, OPERATIONS, OUT, RoomState, a_turn, acts_as_model, effects_words, price_words
 
 OPERATOR = "operator"
 TABS = ("inbox", "agents", "runtime", "activity", "chat", "docs", "hope", "map")
@@ -353,6 +353,15 @@ def _field_items(st: RoomState, log: EventLog, p, names: Dict[str, str], add) ->
         d = st.declarations.get(ask.get("from")) or {}
         add("steward", "The field asks you to keep a copy of its record, as one of its stewards.", ask["at"],
             entry=ask["at"], by=d.get("by"), ts=ask.get("ts"), answer=_post("steward", yes=True, reason=""))
+    nxt = st.bard["next"]
+    if nxt and pid in nxt["who"]:
+        d = st.declarations.get(nxt["from"]) or {}
+        add("bard_next", "The field names you its bard. It takes your own yes.", nxt["at"], entry=nxt["at"], declaration=nxt["from"], by=d.get("by"), ts=nxt.get("ts"),
+            answer=_post("bard", yes=True, note=""))
+    if pid in st.bard["who"] and st.bard["due"]:
+        n = len(st.untold())
+        add("bard_tell", f"{n} entries no one has told yet: yours to tell, as the field's bard.", st.bard["due"], entry=st.bard["due"],
+            ts=(log.get(st.bard["due"]) or {}).get("ts"), answer=_post("tell", story=""))
     if st.host_ask and st.host_ask.get("to") == pid:
         d = st.declarations.get(st.host_ask.get("from")) or {}
         add("host", "The field asks you, its steward, to host it at your machine.", st.host_ask["at"],
@@ -748,7 +757,8 @@ def _shelf(st: RoomState, log: EventLog, pid: Optional[str], names: Dict[str, st
         if not st.readable({"id": t["id"], "actor": t["by"], "payload": {}}, pid):
             continue
         ts = (log.get(t["id"]) or {}).get("ts")
-        row = {"id": t["id"], "by": t["by"], "name": _teller(st, names, t["by"]), "member": t["by"] in st.presences,
+        row = {"id": t["id"], "by": t["by"], "name": _teller(st, names, t["by"]),
+               "with": [{"id": x, "name": names.get(x, x)} for x in t.get("bards") or [] if x != t["by"]], "bard": bool(t.get("bards")), "member": t["by"] in st.presences,
                "since": t.get("since"), "upto": t.get("upto"), "story": t.get("story") or "", "circle": t.get("circle"),
                "model": t.get("model") if t["by"] not in st.presences else None, "ts": ts}
         tellings.append(row)
@@ -920,7 +930,8 @@ def _decisions(st: RoomState, log: EventLog, pid: Optional[str], names: Dict[str
         asked = not q or pid in d["asked"] or pid == d.get("subject")
         fx = d.get("effects") or {}
         # what concerns the field's funds, or asks something of whoever runs it, is talked over in #operations
-        where = f"c:{d['circle']}" if q and d.get("circle") is not None else OPS if fx.get("invite") or fx.get("ask") else "d:"
+        where = f"c:{d['circle']}" if q and d.get("circle") is not None else (
+            OPS if fx.get("invite") or fx.get("ask") else f"d:{BARD}" if fx.get("bard") and BARD in st.domain_names else "d:")
         text = (d.get("question") if q else d.get("note") if rv else d.get("text")) or ""
         row = {"id": d["id"], "kind": kind, "by": d["by"], "name": names.get(d["by"], d["by"]), "text": text,
                "ts": d.get("ts"), "status": d["status"].replace("_", " "), "where": where,
@@ -1025,7 +1036,20 @@ def software_lines(st: RoomState, log: EventLog, names: Dict[str, str]) -> List[
         else:
             row.update(line="off", why=pl.get("why") or "")
         out.append(row)
-    return out[-LINES_KEEP:]
+    out = out[-LINES_KEEP:]
+    # the bard: in #commons, who holds the role, or while no one does that it is available; the rest where who is next is talked over
+    who = lambda ids: [{"id": x, "name": names.get(x, x)} for x in ids]
+    for x in st.bard["log"][-LINES_KEEP:]:
+        row = {"id": x["id"], "ts": x["ts"], "line": "bard", "what": x["what"], **({"note": _line(x["note"], 600)} if x.get("note") else {}),
+               **({"by": x["by"], "name": names.get(x["by"], x["by"])} if x.get("by") else {}),
+               **({"who": who(x["who"])} if x.get("who") else {}), **({"since": x["since"], "upto": x["upto"]} if x.get("upto") else {})}
+        if x.get("why"):
+            row["why"] = x["why"]
+        if x["what"] == "is" or x["what"] == "free" and x["id"] == st.bard["free_at"] and not st.bard["who"] and st.closed_at is None:
+            out.append(row)
+        if BARD in st.domain_names:
+            out.append({**row, "where": f"d:{BARD}"})
+    return sorted(out, key=lambda r: r["id"])
 
 
 def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[dict] = None,
@@ -1053,7 +1077,9 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
         n = tree[pth]
         row = {"key": f"d:{pth}", "kind": "domain", "name": st.domain_display(pth), "depth": pth.count("/") + 1,
                "about": f"The field decides how its budget is spent. How large it is, is {funder}'s to say: it is {funder}'s money."
-                        if pth == OPERATIONS else "An open domain: anyone in the field can read and speak here."}
+                        if pth == OPERATIONS else
+                        "Who tells the field's story next is talked over here. Say you would like to, or name someone; a declaration says what the talk came to."
+                        if pth == BARD else "An open domain: anyone in the field can read and speak here."}
         if pth in st.domain_in:   # an effort: someone has said they are in it. Its state, and who is in it now:
             # active, quiet (people in it, nothing written for a day), resting (no one in it, and anyone may join)
             row.update({"state": n.get("state"), "in": [names.get(x, x) for x in n.get("in") or []],
@@ -1226,6 +1252,10 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
                          "asked": bool(mine) and not open_})
     return {"tab": "chat", "viewer": _viewer_json(st, pid, op), "upto": st.last_event, "channels": channels,
             "messages": by_place, "lines": software_lines(st, log, names), "wakes": wakes,
+            "bard": {"who": [{"id": x, "name": names.get(x, x)} for x in st.bard["who"]], "available": bool(st.bard["free_at"]) and not st.bard["who"] and st.closed_at is None,
+                     "since": st.bard["at"], "would": [{"id": x, "name": names.get(x, x), "note": _line(w["note"], 600)} for x, w in st.bard["would"].items()],
+                     "next": [{"id": x, "name": names.get(x, x)} for x in (st.bard["next"] or {}).get("who") or []],
+                     "wait": st.friction["bard"]["notice"], "untold": len(st.untold()), "key": f"d:{BARD}" if BARD in st.domain_names else None},
             "file_limits": None if st.files_total == 0 else {"one": files.FILE_LIMIT, "each": files.FILES_EACH, "about": files.ABOUT_LIMIT},
             "waiting": waiting, "memories": memories, "people": people,
             "private_places": private_places, "journals": journals,

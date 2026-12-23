@@ -107,6 +107,8 @@ def status_words(st: RoomState, wakes: Dict[str, Any], models: int, now: Optiona
                                                                                   and st.readable({"id": q["id"], "payload": {}}, None)]
     waits = len(st.waiting_on_operator()) + len(st.invites_waiting())
     out.append(f"Open decisions: {len(open_)}. Waiting on {prompts.operator_name(st)} as operator: {waits}.")
+    if st.bard["who"] or st.bard["free_at"] is not None:
+        out.append(f"Bard: {', '.join(prompts.names_of(st).get(x, x) for x in st.bard['who']) or 'this role is available'}.")
     if kept and (kept[0] or not kept[1]):
         out.append(f"Files you can open: {kept[0]}. " + (f"The field keeps up to {files.size_words(kept[1])} in all." if kept[1] else "No more can be added."))
     return "\n".join(out)

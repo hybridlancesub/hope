@@ -16,6 +16,8 @@ nothing added here can run in anyone's page.
 """
 from __future__ import annotations
 
+import base64
+import binascii
 import hashlib
 import os
 import re
@@ -394,6 +396,31 @@ class Store:
             self._waiting[ref] = {"pid": pid, "at": time.time(), "name": name, "size": len(data), "type": got["type"],
                                   "sha256": hashlib.sha256(data).hexdigest(), "w": got["w"], "h": got["h"]}
             return {"ok": True, "ref": ref, **{k: self._waiting[ref][k] for k in ("name", "size", "type", "w", "h")}}
+
+    def write(self, pid: str, given: Any, total: int) -> Tuple[Any, List[str], Optional[str]]:
+        """Files written in the message itself, as a model writes them: "text" (its words) or "data" (base64),
+        with a "name". Each is taken in like any other. Returns what the message then carries, the names under
+        which the written ones wait, and why one could not be taken in; then none of them is."""
+        if not isinstance(given, list) or len(given) > FILES_EACH:
+            return given, [], None                       # check() says what is wrong with it
+        out, made = [], []
+        for g in given:
+            if not isinstance(g, dict) or g.get("ref") or not ("text" in g or "data" in g):
+                out.append(g)
+                continue
+            why = None
+            try:
+                body = base64.b64decode("".join(str(g["data"]).split()), validate=True) if "data" in g else str(g["text"]).encode("utf-8", "replace")
+            except (binascii.Error, ValueError):
+                body, why = b"", "\"data\" is a file's bytes in base64; for words, use \"text\""
+            got = {"ok": False, "error": why} if why else self.add(pid, g.get("name"), body, total, g.get("keep_place") is True)
+            if not got["ok"]:
+                for ref in made:
+                    self.drop(pid, ref)
+                return given, [], got["error"] + ('. To add it as it is, say "keep_place": true' if got.get("place") else "")
+            made.append(got["ref"])
+            out.append({"ref": got["ref"], "about": g.get("about")})
+        return out, made, None
 
     def drop(self, pid: str, ref: str) -> bool:
         """Take back a file that was added and not sent."""
