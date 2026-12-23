@@ -166,6 +166,7 @@
   .search { width: 200px; }
   .tbtn { white-space: nowrap; color: var(--soft); padding: 6px 8px; border-radius: 6px; font-size: 13px; }
   .tbtn:hover, .tbtn.on { color: var(--text); background: var(--hover); }
+  .tbtn:disabled, .tbtn:disabled:hover { opacity: .45; color: var(--soft); background: none; cursor: default; }
 
   .stream { overflow-y: auto; padding: 8px 0 16px; }
   .stream, .mapwrap { grid-row: 2; grid-column: 1; min-height: 0; }
@@ -173,6 +174,9 @@
   .divider { display: flex; align-items: center; gap: 10px; margin: 14px 16px 6px; color: var(--faint); font-size: 12px; font-weight: 600; }
   .divider::before, .divider::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
   .divider.new { color: var(--warm); }
+  /* what the software says of itself in #commons: one quiet line, never a message */
+  .sysline { display: flex; align-items: baseline; gap: 8px; margin: 8px 16px; color: var(--soft); font-size: 13.5px; }
+  .sysline .e { width: 36px; text-align: center; flex: none; } .sysline time { color: var(--faint); font-size: 12px; white-space: nowrap; }
   .divider.new::before, .divider.new::after { border-color: #5b4a2a; }
   .intro { padding: 24px 16px 8px; }
   .intro .big { width: 56px; height: 56px; border-radius: 50%; background: var(--raise); display: grid; place-items: center; font-size: 26px; color: var(--soft); }
@@ -232,6 +236,9 @@
   .activity .where { color: var(--faint); font-size: 12px; }
 
   .composer { padding: 0 16px 16px; position: relative; }
+  .wakebar { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; padding: 7px 12px; border: 1px solid #5b4a2a; border-radius: 10px; background: #26221a; color: var(--warm); font-size: 14px; }
+  .wakebar[hidden] { display: none; }
+  .wakebar .btn { margin-left: auto; color: var(--text); flex: none; } .wakebar .btn:disabled { color: var(--soft); cursor: default; }
   .replying { display: flex; align-items: center; gap: 8px; background: var(--side); border: 1px solid var(--line); border-bottom: 0; border-radius: 10px 10px 0 0; padding: 5px 12px; font-size: 13px; color: var(--soft); }
   .replying button { margin-left: auto; color: var(--faint); }
   .replying + .box { border-top-left-radius: 0; border-top-right-radius: 0; }
@@ -482,6 +489,7 @@
       <label class="sr" for="search">Search what you can read</label>
       <input class="search" id="search" placeholder="Search" autocomplete="off" data-tip="Searches only what you may read. Nothing is recorded.">
       <button class="tbtn" id="askinbtn" type="button" data-askin hidden data-tip="Ask participants into this circle. Each answers yes or no">➕ Ask in</button>
+      <button class="tbtn" id="wakebtn" type="button" hidden></button>
       <button class="tbtn" id="onmapbtn" type="button" hidden data-tip="Show where this sits on the map">🗺️ On the map</button>
       <button class="tbtn" id="fbbtn" type="button" data-tip="Suggest a change to hope itself, from wherever you are, and follow it">💬 Feedback</button>
       <button class="tbtn" id="keybtn" type="button" data-tip="What the marks, colours and icons mean">🗝️ Key</button>
@@ -490,6 +498,7 @@
     <div class="stream" id="stream" role="log" aria-live="polite"></div>
     <div class="mapwrap" id="mapwrap" hidden></div>
     <div class="composer" id="composer">
+      <div class="wakebar" id="wakebar" role="status" hidden></div>
       <div class="pop" id="pop" hidden></div>
       <div class="replying" id="replying" hidden></div>
       <div class="box">
@@ -1699,12 +1708,16 @@ function paintMain(keepScroll, auto){
     if (tab === "draft"){ /* the draft alone; its conversation is one tab over */ } else {
     for (const x of d.waiting) if (x.circle === key) html += `<div class="activity">${askCard(x)}</div>`;
     const rows = messages(key), seen = S.lastRead[key] || 0;
-    let prev = null, newShown = false;
+    let prev = null, newShown = false, day = null;
+    const onDay = ts => { if (dayOf(ts) !== day){ day = dayOf(ts); html += `<div class="divider">${esc(dayLabel(ts))}</div>`; prev = null; } };
+    const lines = p.kind === "root" ? (d.lines || []).filter(x => rows.length < 400 || x.id > rows[0].id) : [];
+    const linesTo = id => { while (lines.length && lines[0].id < id){ const x = lines.shift(); onDay(x.ts); html += sysLine(x); prev = null; } };
     rows.filter(m => !inThread(m)).forEach(m => {
-      if (dayOf(m.ts) !== dayOf(prev && prev.ts)) { html += `<div class="divider">${esc(dayLabel(m.ts))}</div>`; prev = null; }
+      linesTo(m.id); onDay(m.ts);
       if (!newShown && seen && m.id > seen && m.by !== me().id){ html += `<div class="divider new">New</div>`; newShown = true; prev = null; }
       html += msgRow(m, prev); prev = m;
     });
+    linesTo(Infinity);
     const speaks = p.kind === "root" || p.kind === "domain" || (p.kind === "circle" && p.member) || (p.kind === "journal" && p.mine);
     compose = speaks;
     if (speaks){
@@ -1728,7 +1741,9 @@ function paintMain(keepScroll, auto){
   const herec = chanOf(key); $("askinbtn").hidden = !(herec && herec.kind === "circle" && herec.member && !herec.repair);
   if (S.right === "askin" && S.askin !== key){ S.right = "people"; setTimeout(paintRight, 0); }
   $("onmapbtn").hidden = !(/^[dc]:/.test(key) || key.startsWith("dec:"));
-  document.querySelector(".box").hidden = !compose;
+  paintWakes();
+  const unhid = compose && document.querySelector(".box").hidden;
+  document.querySelector(".box").hidden = !compose; if (unhid) grow($("text"));
   $("text").placeholder = placeholder;
   const tip = S.command ? `<span class="tip">${esc(S.command[3])}</span>` : "";
   $("reach").innerHTML = compose ? tip + (reach || "") + (reach ? " · " : "") + "Enter to send, Shift+Enter for a new line, / for everything else" : (reach || "");
@@ -1736,6 +1751,46 @@ function paintMain(keepScroll, auto){
   if (same) return;
   if (keepScroll && !atBottom) s.scrollTop = before; else s.scrollTop = s.scrollHeight;
 }
+
+/* whether anyone is being woken (sketch 19): waking the field, from #commons; and, above the message box, that no one is */
+const clockOf = ts => when(ts).replace(/^Today at /, "").replace(/^Yesterday/, "yesterday");
+const forTime = s => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? `${m} minute${m === 1 ? "" : "s"}` : m < 1440 ? `${+(m / 60).toFixed(1)} hour${m === 60 ? "" : "s"}` : `${+(m / 1440).toFixed(1)} days`; };
+const cents = v => v * 100 < 1 ? "under 1¢" : v < 1 ? "about " + Math.round(v * 100) + "¢" : "about " + usd(v);
+function sysLine(x){
+  const [e, words] = {
+    quiet: () => ["💓", x.n > 1 ? `Quiet for ${forTime(x.quiet)}. The field's heart has beat ${x.n} times since` : `Quiet for ${forTime(x.quiet)}, so the field's heart beat`],
+    woken: () => ["💓", `${who(x.by, x.name)} woke the field`],
+    on: () => ["☀️", x.gap ? `Models are being woken again. No one was woken from ${esc(clockOf(x.gap[0]))} to ${esc(clockOf(x.gap[1]))}` + (x.until ? `. This run ends at ${esc(clockOf(x.until))}` : "") : `Models are being woken, until ${esc(clockOf(x.until))}`],
+    ending: () => ["⏳", "The wakes are ending. Each model has one last wake"],
+    off: () => ["🌙", "The wakes stopped" + (x.why ? ": " + esc(x.why) : "")]}[x.line]();
+  return `<div class="sysline"><span class="e" aria-hidden="true">${e}</span><span>${words}</span><time>${esc(when(x.ts).replace(/^.* at /, ""))}</time></div>`;
+}
+function paintWakes(){
+  if (!S.data) return;
+  const w = S.data.wakes, now = Date.now() / 1000, btn = $("wakebtn"), bar = $("wakebar");
+  const models = (S.data.people || []).some(x => x.kind === "model"), live = !!w && !w.closed && models;
+  btn.hidden = !(live && w.on && !w.paused && S.here === "d:");
+  if (!btn.hidden){
+    const k = w.wake, no = k.why_not && !(k.again && k.again <= now) ? k.why_not : "";
+    btn.disabled = !!no;
+    btn.innerHTML = "💓 Wake the field" + (k.usd != null && k.models ? ` <small>${cents(k.usd)}</small>` : "");
+    btn.dataset.tip = no ? no[0].toUpperCase() + no.slice(1) : `Wakes ${k.models === 1 ? "the one model" : k.models + " models"} not pausing, now, with nothing expected of them`;
+  }
+  let html = "";
+  if (live && speaks(S.here)){
+    if (w.paused) html = `<span>⏸️ The field is pausing its wakes${w.paused.until ? ` until ${esc(clockOf(w.paused.until))}` : ""}</span>` + (w.paused.entry ? `<button class="btn" type="button" data-goto="${w.paused.entry}">See why</button>` : "");
+    else if (!w.on) html = `<span>🌙 No one is being woken${w.since ? `, since ${esc(clockOf(w.since))}` : " yet"}</span>`
+      + (isOp() ? `<button class="btn" type="button" data-go="op:run">Start the wakes…</button>`
+        : `<button class="btn" type="button" data-askwakes="1"${w.you_asked ? " disabled" : ""}>${w.you_asked ? "✓ You asked" : "Ask for wakes"}</button>`);
+    else if (w.closing) html = `<span>⏳ The wakes are ending. Each model has one last wake</span>`;
+    else if (w.until && w.until - now < 600) html = `<span>⏳ The wakes end at ${esc(clockOf(w.until))}</span>`;
+  }
+  const s = $("stream"), low = s.scrollHeight - s.scrollTop - s.clientHeight < 80;
+  if (bar.dataset.html !== html){ bar.innerHTML = html; bar.dataset.html = html; }
+  bar.hidden = !html;
+  if (low) s.scrollTop = s.scrollHeight;          // the bar takes its room from the conversation: stay with the last words
+}
+setInterval(paintWakes, 15000);
 
 function paintReplying(){
   const r = $("replying");
@@ -1837,6 +1892,11 @@ function paintRightNow(){
       + k("🔒", "A private circle", "Only its members read it. Everyone knows it exists.")
       + k("⚘", "A repair thread", "Known only to those in it.")
       + k("📓", "A journal", "Read only by its writer, and whoever they open it to.")
+      + `<div class="mgroup">Waking</div>`
+      + k("💓", "The field's heart beat", "Every model not pausing is woken. It beats by itself when nothing has been said for a while, and anyone may wake the field from #commons.")
+      + k("☀️", "Models are being woken", "With the stretch when no one was, if there was one.")
+      + k("⏳", "The wakes are ending", "Each model has one last wake.")
+      + k("🌙", "No one is being woken", "People can still post. Anyone may ask for wakes.")
       + `<div class="mgroup">Pages</div>`
       + k("🔔", "Activity", "What asks something of you, and where you were named.")
       + k("📖", "The story so far", "Each stretch of the field retold, every entry it draws on linked. You read the tellings of what you may read.")
@@ -1923,7 +1983,7 @@ const isOp = () => !!(S.data && S.data.viewer && S.data.viewer.runs_field);
 const OP_PAGES = {"op:run": ["▶️", "Run"], "op:door": ["🚪", "Doorway"], "op:needs": ["📥", "Needs you"], "op:spend": ["💰", "Spending"], "op:record": ["🗄️", "Record"]};
 Object.assign(PAGES, OP_PAGES);
 const NEED_KINDS = {door: ["🚪", "At the door", ["gate_question"]], asked: ["🙋", "Asked of you", ["bridge"]], offer: ["🎁", "Offers", ["offer"]],
-  funding: ["💰", "Funding", ["runway", "cost_alert"]], field: ["⏸️", "The field", ["field_pause", "closed"]]};
+  funding: ["💰", "Funding", ["runway", "cost_alert"]], field: ["⏸️", "The field", ["field_pause", "closed", "wakes_ask"]]};
 const needGroup = k => Object.keys(NEED_KINDS).find(g => NEED_KINDS[g][2].includes(k)) || "field";
 const OPF = {};
 const NOW_DOT = `<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="13" style="fill:var(--side);stroke:var(--op);stroke-width:2"/><circle cx="14" cy="14" r="5" style="fill:var(--op)"/></svg>`;     // the open form's sender, by its row key
@@ -1980,7 +2040,8 @@ function opRun(o){
   const busyNote = o.busy ? `<p class="tl-now">● ${esc({open: "Putting the invitation and the Atlas to whoever is ready", enter: "Asking who enters", run: "Running"}[o.phase] || o.phase)}…</p>` : "";
   const step = (i, ico, name, body, acts) => `<div class="tl ${steps[i][1] ? "done" : i === now ? "now" : ""}"><div class="tl-ico">${steps[i][1] ? "✅" : i === now ? "🟠" : "⚪"}</div><div class="tl-body"><div class="tl-head"><b>${name}</b></div>${body}${acts ? `<div class="tl-acts">${acts}</div>` : ""}</div></div>`;
   const spend = o.spend || {}, needs = o.needs.length;
-  const stopForm = opForm("stop", "The field reads this before the wakes stop. Stopping decides nothing in the field.", "what the field is told, in your words", "Tell the field, and stop", t => opDo("stop", {note: t}), {required: true, warn: true});
+  const stopForm = opForm("stop", "Your closing words. Each model reads them in one last wake, and then the wakes stop. Stopping decides nothing in the field.", "what the field is told, in your words", "Say it, and stop", t => opDo("stop", {note: t}), {required: true, warn: true})
+    + opForm("stopnow", "For a fault: no closing wakes. Models read this when the wakes start again.", "what the field is told, in your words", "Stop at once", t => opDo("stop", {note: t, now: true}), {required: true, warn: true});
   const noteForm = opForm("note", "A notice to everyone, from you as operator, marked so where it lands.", "your notice", "Send the notice", t => opDo("note", {text: t}, "Sent: it is in #commons, marked as a notice, and every model reads it in its next view."), {required: true});
   const reopenForm = opForm("reopen", "The field reads why it is opened again.", "why, in your words", "Reopen the field", t => opDo("reopen", {note: t}), {required: true});
   return `<p class="info">ℹ️ The field's life, step by step. The step outlined is where it is now.</p>` + track + `<div class="timeline">`
@@ -1990,13 +2051,13 @@ function opRun(o){
     + step(2, "", "Doorway", (L.entered ? `You came in through the same gates. ${L.members} in the field now.` : "After the pause the Atlas asks for, ask who enters. Each comes in only by their own yes, you too.")
         + ` <button class="oplink" type="button" data-go="op:door">Open the Doorway</button>`,
         `${phaseBtn("open", L.invited ? "Open again" : "Open", !L.invited)}${phaseBtn("enter", "Ask who enters", L.invited && !L.entered)}`)
-    + step(3, "", "Live", (L.closed ? "The field ran." : running ? "Models are woken for what each chose; people post whenever they like." : "<b>Models aren't being woken</b>" + (o.wakes_ended ? `: ${esc(o.wakes_ended.why)} (${esc(ago(o.wakes_ended.at))}).` : ".") + " People can still post, but no model reads it until Run starts the wakes again.")
+    + step(3, "", "Live", (L.closed ? "The field ran." : o.ending ? "The wakes are ending. Each model has one last wake, and then they stop." : running ? "Models are woken for what each chose; people post whenever they like." : "<b>Models aren't being woken</b>" + (o.wakes_ended ? `: ${esc(o.wakes_ended.why)} (${esc(ago(o.wakes_ended.at))}).` : ".") + " People can still post, but no model reads it until Run starts the wakes again.")
         + (L.paused ? " The field has paused its own wakes." : "")
         + ` ${needs ? `<button class="oplink" type="button" data-go="op:needs">${needs} ${needs === 1 ? "item waits" : "items wait"} for you</button>.` : "Nothing waits for you."}`
         + (spend.budget_usd ? ` The funding lasts ${lasts(spend.seconds_left)} at this pace (<button class="oplink" type="button" data-go="op:spend">Spending</button>).` : "")
         + busyNote,
-        L.closed ? "" : (running ? opBtn("stop", "Stop…") : phaseBtn("run", "Run", L.entered)) + opBtn("note", "Write a notice…"))
-    + (S.opForm === "stop" || S.opForm === "note" ? `<div class="list">${stopForm}${noteForm}</div>` : "")
+        L.closed ? "" : (running ? (o.ending ? "" : opBtn("stop", "Stop…")) + opBtn("stopnow", "Stop at once…") : phaseBtn("run", "Run", L.entered)) + opBtn("note", "Write a notice…"))
+    + (["stop", "stopnow", "note"].includes(S.opForm) ? `<div class="list">${stopForm}${noteForm}</div>` : "")
     + step(4, "", "Close", L.closed ? "The field closed by its own declaration. If its participants ask, you can open it again." : "The field closes by its own declaration, not yours.",
         L.closed && !L.moved ? opBtn("reopen", "Reopen…") : "")
     + (S.opForm === "reopen" ? `<div class="list">${reopenForm}</div>` : "")
@@ -2033,7 +2094,7 @@ function opNeeds(o){
   const chip = (g, l) => `<button class="chip" type="button" data-opfilter="${g}" aria-pressed="${f === g}">${l} <span class="count">${count(g)}</span></button>`;
   const chips = `<div class="chips" role="group" aria-label="Show">${chip("all", "All")}${Object.entries(NEED_KINDS).filter(([g]) => count(g)).map(([g, [e, l]]) => chip(g, e + " " + l)).join("")}</div>`;
   const row = x => {
-    const g = needGroup(x.kind), [e, label] = NEED_KINDS[g], k = "need:" + x.kind + ":" + (x.entry || x.by || "");
+    const g = needGroup(x.kind), label = NEED_KINDS[g][1], e = x.kind === "wakes_ask" ? "🌙" : NEED_KINDS[g][0], k = "need:" + x.kind + ":" + (x.entry || x.by || "");
     const replies = x.entry && S.children ? (S.children[x.entry] || []).length : 0, inField = x.kind === "bridge" || x.kind === "offer";
     let acts = "", forms = "";
     if (x.kind === "gate_question"){ acts = opBtn(k, "Answer…", true); forms = opForm(k, "Your answer is attributed to you. They are asked again with it.", "your answer", "Answer", t => opDo("answer", {presence: x.by, text: t}), {required: true}); }
@@ -2045,14 +2106,15 @@ function opNeeds(o){
       acts = opBtn(k + ":yes", "Accept…", true) + opBtn(k + ":no", "Decline…");
       forms = opForm(k + ":yes", "Accepting moves no money; the note says what happens next.", "a note for the field (optional)", "Accept", t => opDo("offer", {id: x.entry, outcome: "accept", note: t}))
         + opForm(k + ":no", "The field reads your note.", "a note for the field (optional)", "Decline", t => opDo("offer", {id: x.entry, outcome: "decline", note: t}));
-    } else if (x.kind === "field_pause"){ acts = opBtn(k, "Resume…", true); forms = opForm(k, "The field reads why its pause ends.", "why, in your words", "Resume", t => opDo("resume", {note: t}), {required: true}); }
+    } else if (x.kind === "wakes_ask"){ acts = `<button class="btn yes" type="button" data-opphase="run"${o.busy ? " disabled" : ""}>Start the wakes</button>`; }
+    else if (x.kind === "field_pause"){ acts = opBtn(k, "Resume…", true); forms = opForm(k, "The field reads why its pause ends.", "why, in your words", "Resume", t => opDo("resume", {note: t}), {required: true}); }
     else if (x.kind === "closed"){ acts = opBtn(k, "Reopen…", true); forms = opForm(k, "The field reads why it is opened again.", "why, in your words", "Reopen", t => opDo("reopen", {note: t}), {required: true}); }
     else { acts = opBtn(k, "Set the budget…", true); forms = opForm(k, "The field sees the change as time: how much longer it lasts.", "budget, in dollars", "Set it", t => opDo("budget", {usd: +String(t).replace(/[$,\s]/g, "")}), {required: true, kind: "number", value: o.spend && o.spend.budget_usd != null ? o.spend.budget_usd : ""}); }
     if (inField && x.entry){
       acts += replies ? `<button class="btn" type="button" data-thread="${x.entry}">Open thread · ${replies}</button>` : opBtn(k + ":ask", "Ask the field…");
       forms += opForm(k + ":ask", "Posted in its thread in #commons, from you. It stays open: asking is not answering.", "what would help", "Ask the field", t => act({action: "contribute", content: t, reply_to: x.entry, channel: whereOf(x.entry) || "d:"}, "Asked, in its thread.").then(() => { S.opForm = null; paintMain(true); }), {required: true});
     }
-    return li({ic: e, name: label, line: esc(x.what), said: x.entry ? `<button class="oplink" type="button" data-goto="${x.entry}">#${x.entry}</button>${x.ts ? " · " + ago(x.ts) : ""}` : (x.ts ? ago(x.ts) : ""), acts, below: forms});
+    return li({ic: e, name: label, line: esc(x.what), said: x.entry && x.kind !== "wakes_ask" ? `<button class="oplink" type="button" data-goto="${x.entry}">#${x.entry}</button>${x.ts ? " · " + ago(x.ts) : ""}` : (x.ts ? ago(x.ts) : ""), acts, below: forms});
   };
   const open = o.needs.filter(x => f === "all" || needGroup(x.kind) === f);
   const done = (o.answered || []).map(a => li({ic: a.kind === "offer" ? "🎁" : "🙋", name: esc(a.status[0].toUpperCase() + a.status.slice(1)), line: `${esc(a.by_name)}: ${esc(String(a.text).slice(0, 160))}`, said: (a.notes || []).filter(n => n.note).map(n => "you: " + esc(n.note)).join("<br>"), attrs: ' data-record="1"'}));
@@ -2304,7 +2366,7 @@ function pickCommand(prefix){
   paintMain(true);
 }
 function syncSend(){ $("sendb").classList.toggle("ready", !!$("text").value.trim()); }
-function grow(t){ t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, innerHeight * 0.4) + "px"; }
+function grow(t){ t.style.height = "auto"; if (t.scrollHeight) t.style.height = Math.min(t.scrollHeight, innerHeight * 0.4) + "px"; }
 
 let sending = false;
 async function send(){
@@ -2417,7 +2479,7 @@ function circleForm(){
 document.addEventListener("click", e => {
   if (S.hopeLit != null && !e.target.closest("[data-hopesec]")){ S.hopeLit = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
   if (S.litSection != null && !e.target.closest("[data-sec]")){ S.litSection = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
-  const t = e.target.closest("#mystatus,[data-tagname],[data-untarget],[data-askin],[data-askinsend],[data-fromedit],[data-fromset],[data-aside],[data-showaside],[data-stkind],[data-stset],[data-bringgo],[data-copyown],[data-roleaway],[data-roleadd],[data-readno],[data-openjournal],[data-readcircle],[data-closeto],[data-offerhelp],[data-helpmet],[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],[data-hopesec],[data-hopedoc],[data-hopesuggest],[data-debut],[data-tdedit],[data-copyof],#tdsave,#cpsend,[data-audit],[data-retire],[data-domtab],[data-opendom],#debutsend,#retiresend,#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#onmapbtn,#fbbtn,#fbsend,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend,[data-opform],[data-opsend],[data-opcancel],[data-opphase],[data-opfilter],[data-opcheck],[data-copylink],[data-oplinkdone]");
+  const t = e.target.closest("#mystatus,[data-tagname],[data-untarget],[data-askin],[data-askinsend],[data-askwakes],#wakebtn,[data-fromedit],[data-fromset],[data-aside],[data-showaside],[data-stkind],[data-stset],[data-bringgo],[data-copyown],[data-roleaway],[data-roleadd],[data-readno],[data-openjournal],[data-readcircle],[data-closeto],[data-offerhelp],[data-helpmet],[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],[data-hopesec],[data-hopedoc],[data-hopesuggest],[data-debut],[data-tdedit],[data-copyof],#tdsave,#cpsend,[data-audit],[data-retire],[data-domtab],[data-opendom],#debutsend,#retiresend,#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#onmapbtn,#fbbtn,#fbsend,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend,[data-opform],[data-opsend],[data-opcancel],[data-opphase],[data-opfilter],[data-opcheck],[data-copylink],[data-oplinkdone]");
   if (!e.target.closest(".menu") && !e.target.closest("#fieldbtn,#doorbtn,[data-add='circle']")) closeMenus();
   if (!e.target.closest(".composer")) $("pop").hidden = true;
   if ($("tpop") && !e.target.closest("#rfoot")) $("tpop").hidden = true;
@@ -2515,6 +2577,8 @@ document.addEventListener("click", e => {
   if (ds.helpmet) return act({action: "help_met", ask: +ds.helpmet}, "Said: it's met.");
   if (ds.cmd != null && t.closest("#pop")) return pickCommand(ds.cmd);
   if (ds.tagname != null) return pickTag($(t.closest("#tpop") ? "threadtext" : "text"), ds.tagname);
+  if (ds.askwakes != null) return act({action: "ask_for_wakes"}, "Asked. The operator sees it until the wakes start.");
+  if (t.id === "wakebtn") return act({action: "wake_field"}, `You woke the field: ${S.data.wakes.wake.models === 1 ? "one model" : S.data.wakes.wake.models + " models"}.`);
   if (ds.askin != null){ S.askin = S.here; S.right = S.right === "askin" ? "people" : "askin"; return paintRight(); }
   if (ds.askinsend != null){
     const who = [...document.querySelectorAll("#rbody [data-askwho]:checked")].map(x => x.value), note = $("asknote").value.trim(), c = chanOf(S.askin);

@@ -93,13 +93,18 @@ STATEMENT_LIMIT = 1200       # characters for a declaration or an offer
 DECISIONS = ("pause", "close", "other")   # what earlier versions' declarations told the operator the field had decided
 # Declarations (notes/sketch-8-the-operator-as-bridge.md). What a declaration can carry that the software
 # carries out itself; "ask" is anything else, asked of the operator as a bridge.
-EFFECTS = ("pause", "resume", "close", "bring", "put_down", "pin", "unpin", "rhythm", "friction", "ask",
+EFFECTS = ("pause", "resume", "close", "bring", "put_down", "pin", "unpin", "rhythm", "quiet_beat", "friction", "ask",
            "steward", "unsteward", "move")   # stewards (notes/sketch-9-stewards.md)
 STEWARD_RECORD = 3600.0      # seconds: how often a steward's catching up is written in the transcript, at most
 NOTICE = 180.0               # seconds a declaration is announced before it takes effect (the author, 2026-09-28: 3 minutes)
 HEARTBEAT = 900.0            # seconds: the field's rhythm unless it sets another (the author: every 15 minutes)
 BEAT_SHARE = 0.01            # with a budget, the heart slows while one beat would cost more than this share of what is left
 RHYTHM_MIN = 60.0            # seconds: the heart beats at most once a minute, whatever the field sets (a beat wakes every model)
+# The quiet beat (notes/sketch-19, 1): when nothing has been said for a while the heart beats then, without waiting
+# for its rhythm, so a field moves without anyone prompting it. If nothing comes of it, it waits longer each time.
+QUIET_SHARE = 3              # the quiet length is this part of the rhythm (5 of 15 minutes) until the field sets another
+QUIET_DOUBLES = 2            # and doubles at most this many times: 5, 10, then every 20 minutes
+WAKE_AGAIN = 300.0           # seconds: how soon after a beat anyone may wake the field
 EVERYONE = 1_000_000         # a friction's "yes" that asks for every other member's
 FRICTION_DEFAULTS = {
     "declare": {"notice": NOTICE, "yes": 0, "hold": False},     # loose by default (the author)
@@ -236,7 +241,7 @@ def friction_words(f: Dict[str, Any]) -> str:
 def friction_target(key: str) -> str:
     """What a friction is for, in words."""
     return {"declare": "every declaration", "pinned": "the briefing's pinned sections"}.get(
-        key, f"declarations that {({'pause': 'pause the field', 'resume': 'resume it', 'close': 'close it', 'bring': 'bring an instrument into practice', 'put_down': 'put an instrument down', 'pin': 'pin a section', 'unpin': 'unpin a section', 'rhythm': 'change its rhythm', 'friction': 'change friction', 'ask': 'ask the operator for help', 'steward': 'name stewards', 'unsteward': 'end a stewardship', 'move': 'move the field'}).get(key, key)}")
+        key, f"declarations that {({'pause': 'pause the field', 'resume': 'resume it', 'close': 'close it', 'bring': 'bring an instrument into practice', 'put_down': 'put an instrument down', 'pin': 'pin a section', 'unpin': 'unpin a section', 'rhythm': 'change its rhythm', 'quiet_beat': 'change its quiet beat', 'friction': 'change friction', 'ask': 'ask the operator for help', 'steward': 'name stewards', 'unsteward': 'end a stewardship', 'move': 'move the field'}).get(key, key)}")
 
 
 def effects_words(fx: Dict[str, Any], names: Optional[Dict[str, str]] = None, versions: Optional[Dict[int, Any]] = None) -> str:
@@ -261,6 +266,9 @@ def effects_words(fx: Dict[str, Any], names: Optional[Dict[str, str]] = None, ve
     if "rhythm" in fx:
         out.append(f"set the field's heartbeat to every {duration(fx['rhythm'])}" if fx["rhythm"] else
                    "stop the field's heartbeat")
+    if "quiet_beat" in fx:
+        out.append(f"set the field's quiet beat to {duration(fx['quiet_beat'])} without words" if fx["quiet_beat"] else
+                   "stop the field's quiet beat")
     for f in fx.get("friction") or []:
         new = ", ".join(x for x in (
             (f"a notice of {duration(f['notice'])}" if f.get("notice") else "no notice") if "notice" in f else "",
@@ -324,6 +332,12 @@ INVITE_PAUSE = 3600.0        # seconds between the briefing and the entry questi
 VISIBLE_KINDS = VISIBLE_KINDS + TOOL_ENTRY_KINDS + TOOL_KINDS + JOURNAL_KINDS + STEP4_KINDS + INSTRUMENT_KINDS + STEWARD_KINDS
 VISIBLE_KINDS = VISIBLE_KINDS + ("powered",)   # a seat saying again what powers it (notes/sketch-10)
 VISIBLE_KINDS = VISIBLE_KINDS + SKILL_DEBUT_KINDS   # a debut settled, or opened again (sketch 18)
+VISIBLE_KINDS = VISIBLE_KINDS + ("wake_field", "wakes_ask")   # waking the field, and asking for wakes (sketch 19)
+# What sets the quiet beat back: something said or done that others could take up. Not a pause, a status, a
+# reading, a tool's answer, one's own journal, or waking the field itself.
+WORD_KINDS = frozenset(VISIBLE_KINDS) - frozenset(JOURNAL_KINDS + TOOL_ENTRY_KINDS + (
+    "rest", "note", "rejected", "recall", "clock", "unparsed", "pause", "roles", "status", "hails_from", "powered",
+    "circle_read", "wake_field", "wakes_ask"))
 TURN_KINDS = VISIBLE_KINDS                   # what earlier versions counted as a turn; a wake is counted now
 ACTED_KINDS = tuple(k for k in VISIBLE_KINDS + CHANNEL_KINDS if k not in ("pause", "wake_pref", "rest", "note"))
 
@@ -417,6 +431,13 @@ class RoomState:
     rhythm_at: Optional[int] = None          # the declaration (or question) that set it, if one did
     beat_ts: float = 0.0                     # when the field's heart last beat (from the first entry into the field)
     beat_at: Optional[int] = None            # the event of the last beat
+    beat: Dict[str, Any] = field(default_factory=dict)   # the last beat: who woke the field, if someone did, or how long it had been quiet
+    quiet: Optional[float] = None            # the quiet length the field set, in seconds (0: no quiet beat); None: a share of its rhythm
+    quiet_beats: int = 0                     # beats since the last words everyone can read: nothing came of them yet
+    words_ts: float = 0.0                    # when something everyone can read was last said or done by a participant
+    any_wake_ts: float = 0.0                 # when any model was last woken
+    wakes: Optional[Dict[str, Any]] = None   # whether the software is waking models, as it last said: on, since, until, why it stopped
+    wakes_asks: Dict[str, Dict[str, Any]] = field(default_factory=dict)   # who asked for wakes since they stopped
     stewards: Dict[str, Dict[str, Any]] = field(default_factory=dict)     # members keeping a copy: since when, how far caught up
     steward_asks: Dict[str, Dict[str, Any]] = field(default_factory=dict)  # members the field asked, not yet answered
     moved: Optional[Dict[str, Any]] = None   # the field moved to a steward's machine: when, to whom, by which declaration
@@ -558,6 +579,8 @@ class RoomState:
         self.firm = [x for x in self.firm if x.lower() not in gone]
         if "rhythm" in fx:
             self.rhythm, self.rhythm_at = max(0.0, float(fx["rhythm"] or 0)), eid
+        if "quiet_beat" in fx:
+            self.quiet = max(0.0, float(fx["quiet_beat"] or 0))
         for f in fx.get("friction") or []:
             cur = dict(self.friction.get(f["for"]) or {"notice": 0.0, "yes": 0, "hold": False})
             cur.update({k: f[k] for k in ("notice", "yes", "hold", "settle") if k in f})
@@ -942,8 +965,45 @@ class RoomState:
         pr.powered = {**clean, **({"by": by} if by else {})}
         pr.powered_said, pr.powered_at = True, eid
 
+    # -- the heartbeat ----------------------------------------------------------
+    def quiet_length(self) -> float:
+        """How long without words before the heart beats, in seconds; 0 when it does not beat for quiet."""
+        if not self.rhythm:
+            return 0.0
+        return self.rhythm / QUIET_SHARE if self.quiet is None else self.quiet
+
+    def quiet_waits(self, least: float = RHYTHM_MIN) -> List[float]:
+        """The waits of a quiet field, in order: after its last words, then after each beat nothing came of."""
+        q = self.quiet_length()
+        return [max(least, q * 2 ** i) for i in range(QUIET_DOUBLES + 1)] if q else []
+
+    def beat_due(self, factor: float = 1.0, least: float = RHYTHM_MIN) -> Optional[float]:
+        """When the heart beats next, or None when the field set it off. While there are words it beats at its
+        rhythm. After a while without any it beats then instead, and each beat nothing comes of makes the next
+        wait longer, so a resting field rests and spends little. New words set it back."""
+        if not self.rhythm:
+            return None
+        regular = self.beat_ts + max(self.rhythm, least) * factor
+        waits = self.quiet_waits(least)
+        if not waits:
+            return regular
+        wait = waits[min(self.quiet_beats, QUIET_DOUBLES)] * factor
+        if self.quiet_beats:
+            return self.beat_ts + wait
+        return min(regular, max(self.words_ts, self.beat_ts) + wait)
+
     # -- replay ---------------------------------------------------------------
     def apply(self, ev: Dict[str, Any]) -> None:
+        self._apply(ev)
+        k = ev["kind"]
+        if k == "wake":
+            self.any_wake_ts = float(ev.get("ts") or 0.0)
+        elif k in WORD_KINDS and ev["actor"] in self.presences and ev["id"] not in self.scoped:
+            # Only what everyone can read counts: a beat put off by a private circle's words, or by a repair
+            # thread's, would tell the field that something was said there.
+            self.words_ts, self.quiet_beats = float(ev.get("ts") or 0.0), 0
+
+    def _apply(self, ev: Dict[str, Any]) -> None:
         if ev["kind"] == "withheld":
             # A steward's copy holds this entry by its fingerprint alone. A stand-in carries only what
             # every member already sees (a member's way in through the gates), so it is read as that.
@@ -1329,6 +1389,22 @@ class RoomState:
                 self.field_pause = None
         elif k == "heartbeat":
             self.beat_ts, self.beat_at = ts, eid
+            self.beat, self.quiet_beats = {"quiet": p.get("quiet")}, self.quiet_beats + 1
+        elif k == "wake_field":                      # someone woke the field: a beat, now
+            if pr and pr.state == IN:
+                self.beat_ts, self.beat_at, self.beat, self.quiet_beats = ts, eid, {"by": a}, 1
+        elif k == "wakes":                           # the software: it is waking models, is about to stop, or has stopped
+            if p.get("on"):
+                was = self.wakes if p.get("closing") else None
+                self.wakes = {"on": True, "at": (was or {}).get("at", eid), "ts": (was or {}).get("ts", ts),
+                              "until": p.get("until"), "gap": (was or p).get("gap"), "closing": ts if p.get("closing") else None}
+                if not p.get("closing"):
+                    self.wakes_asks = {}
+            else:
+                self.wakes = {"on": False, "at": eid, "ts": ts, "why": p.get("why") or ""}
+        elif k == "wakes_ask":
+            if pr and pr.state == IN:
+                self.wakes_asks[a] = {"at": eid, "ts": ts, "note": p.get("note") or ""}
         elif k == "steward_answer":                  # a member's answer to the field asking them to keep a copy
             if pr and pr.state == IN and a in self.steward_asks:
                 del self.steward_asks[a]
