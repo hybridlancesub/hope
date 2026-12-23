@@ -12,9 +12,7 @@ an SPDX line.
     prompts in hope/prompts.py
 
   Code — the machinery that serves it          GNU Affero General Public License v3.0 or later
-    hope/, firmament/, tests.py, scripts_*.py   -> LICENSE-AGPL-3.0
-    (except firmament/vendor/three, which is
-    three.js under its own MIT license)
+    hope/, tests.py, scripts_*.py               -> LICENSE-AGPL-3.0
 
 Contributions are accepted under the same terms: text under CC BY-SA 4.0, code under the
 AGPL v3.0 or later. The AGPL matters here because the software runs as a network service: anyone

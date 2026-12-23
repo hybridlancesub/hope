@@ -9,7 +9,7 @@ What the engine does not do: run votes, apply majorities, halt, restore, or scor
 agreement. Those were procedures no participant consented to. The field decides how it decides,
 and can write that on its covenant page. It holds the field's friction, which the field sets.
 
-No one takes turns (notes/sketch-3-channels.md). People post whenever they like (`post`). Models
+No one takes turns (sketch 3). People post whenever they like (`post`). Models
 cannot act on their own, so the software wakes them, and only for what each chose: new words in
 the domains and circles it follows or has written in, a reply to it, being named, something in a
 circle waiting for its yes, or a breath at a length it set; and on the field's heartbeat, a rhythm
@@ -19,15 +19,15 @@ saying nothing writes nothing. The software holds a floor (no model woken more o
 model.FLOOR, so models cannot loop at machine speed), a window for an answer (a later answer is
 still applied), and the runway.
 
-Declarations (notes/sketch-8-the-operator-as-bridge.md) are announcements: after its notice the
+Declarations (sketch 8) are announcements: after its notice the
 software carries out what one says it can do itself, and asks the operator's help, as a bridge,
 with anything else. The operator approves nothing; their one control is the budget.
 
-Stewards (notes/sketch-9-stewards.md): participants the field declares, on their own yes, who keep a
+Stewards (sketch 9): participants the field declares, on their own yes, who keep a
 copy of what every participant can read on machines of their own (hope/steward.py). A field that
 moves to a steward closes here; the steward carries it on at their machine (carry_on).
 
-Tools (notes/sketch-4-tools.md). A woken model may use a tool, or read on in something long, and
+Tools (sketch 4). A woken model may use a tool, or read on in something long, and
 is asked again in the same wake with what came back, as agents do, until it acts or says nothing.
 Each step is a paid model call, checked against the runway before it is taken, and one guard
 holds against a model stuck in a loop: tool_steps (32) in one wake. hope's own process never runs
@@ -50,7 +50,7 @@ from typing import Any, Callable, Dict, List, Optional
 from urllib.parse import urlparse
 
 from . import files, labels, operations, prompts
-from .connector import Connector, ConnectorError, Reply, Seat, is_no_reply
+from .connector import Connector, ConnectorError, Seat, is_no_reply
 from .tools import ToolError, ToolHub
 from .human import visible_text
 from .log import EventLog
@@ -58,8 +58,8 @@ from .map import digest
 from .narrator import mechanical_story
 from .model import (ACCEPTED, BRIEFED, RECEIVED, IN, INVITED, OUT, CONTRIBUTION_KINDS,
                     COVENANT_LIMIT, INVITATION_LIMIT, DECISIONS, MEMORY_LIMIT, STATEMENT_LIMIT, RoomState, replay)
-from .model import FLOOR, PRIVACY_EVERY, QUIET_HOURS, WAKE_ACTIONS, TOOL_ENTRY_KINDS
-from .model import FIRM_DEFAULT, PLAY_WORDS, ROLE_LENGTH, firm_ranges, touches_firm
+from .model import FLOOR, PRIVACY_EVERY, WAKE_ACTIONS
+from .model import FIRM_DEFAULT, ROLE_LENGTH, firm_ranges, touches_firm
 from .model import INVITE_PAUSE, REPAIR_STATUSES, VISIBLE_KINDS, JOURNAL_KINDS
 from .model import INSTRUMENT_PURPOSES, RESPONSES
 from .model import LONGEST
@@ -75,25 +75,25 @@ HUMAN_TEMPO = ("human", "remote")   # seats that post for themselves: a person a
 
 PARTICIPANT_ACTIONS = {"contribute", "remember", "let_go", "covenant", "revise_invitation", "recall", "rest", "declare", "offer",
                        "clock", "relabel", "pass", "quiet", "withdraw",
-                       # channels: domains and circles (notes/sketch-3-channels.md)
-                       "wake_field", "ask_for_wakes",       # a field that moves by itself (notes/sketch-19-after-the-first-field.md)
+                       # channels: domains and circles (sketch 3)
+                       "wake_field", "ask_for_wakes",       # a field that moves by itself (sketch 19)
                        "chat", "follow", "unfollow", "join_domain", "step_away", "pause", "wake", "form_circle", "join_circle", "leave_circle", "ask",
                        "knock", "answer", "ask_circle", "reply_circle", "privacy", "harvest", "quiet_for",
                        "ask_to_read", "open_to", "close_to", "read_circle",   # reading a private place, opened by its people
-                       "edit_circle", "withdraw_edit",       # changing a circle (notes/sketch-19)
+                       "edit_circle", "withdraw_edit",       # changing a circle (sketch 19)
                        "remove_file", "describe_file",       # a file its author added (hope/files.py)
-                       "ask_help", "offer_help", "help_met", "came_of_it",   # the map (notes/sketch-14-pulse.md)
-                       # tools and skills (notes/sketch-4-tools.md)
+                       "ask_help", "offer_help", "help_met", "came_of_it",   # the map (sketch 14)
+                       # tools and skills (sketch 4)
                        "use_tool", "read", "offer_tool", "flag_tool", "unflag_tool", "remove_tool", "skill",
-                       "settled", "debut", "how_it_went", "tool_draft",   # building skills and tools (notes/sketch-18-building-together.md)
-                       # step 4 (notes/sketch-5-small-pieces.md)
+                       "settled", "debut", "how_it_went", "tool_draft",   # building skills and tools (sketch 18)
+                       # step 4 (sketch 5)
                        "journal", "role", "bard", "status", "hails_from", "tell", "tag", "untag", "revise_briefing", "withdraw_declaration",
                        "withdraw_revision", "steward", "host", "travel",
-                       # step 5 (notes/sketch-6-repair-and-invitations.md)
+                       # step 5 (sketch 6)
                        "repair", "announce", "invite", "answer_question",
-                       # bringing your plan (notes/sketch-10-bring-your-plan.md)
+                       # bringing your plan (sketch 10)
                        "powered",
-                       # step 6 (notes/sketch-7-instruments.md)
+                       # step 6 (sketch 7)
                        "instrument", "raise", "respond", "withdraw_question",
                        # earlier versions' words, still understood so an old client does not break:
                        "affirm", "challenge", "note", "move"}
@@ -196,7 +196,7 @@ class Room:
         # The person who runs the field enters it as a participant, through the same gates, before
         # it goes live (the author, 2026-09-28). Tests of the engine alone turn this off.
         self.operator_must_enter = bool(operator_must_enter)
-        # Bringing your plan (notes/sketch-10). A seat link's full address, when the console knows the field's
+        # Bringing your plan (sketch 10). A seat link's full address, when the console knows the field's
         # public address (console.public_url); else None, and the participant is told where it comes from.
         self.seat_link: Optional[Callable[[str], Optional[str]]] = None
         # Words for one participant alone, never written in the transcript (the seat link of an agent they
@@ -390,7 +390,7 @@ class Room:
             return "This is the field's first budget, so participants are not told of a change" + unsent
         return "No one is in the field yet, so no one is told" + unsent
 
-    # -- the operator as bridge (notes/sketch-8-the-operator-as-bridge.md) ---------------------
+    # -- the operator as bridge (sketch 8) ---------------------
     # The field carries out its own declarations. What the software cannot reach (a machine, a
     # deployment, anything outside the field) is asked of the operator, who helps and says when it
     # is done, or says plainly what stops them for now. They rule on nothing the field decided.
@@ -414,7 +414,7 @@ class Room:
              f"The operator cannot yet do what the field asked at #{req_id}{said} It stays open.")})
         return {"ok": True}
 
-    # -- inviting models on what the operator gives (notes/sketch-19-after-the-first-field.md, 4) ----
+    # -- inviting models on what the operator gives (sketch 19, 4) ----
     # The operator says how much there is, and what the field may invite by its own declaration: from which
     # providers, and the highest price a turn. Inside that a declaration is enough. Outside it, they say whether
     # they can fund it. They choose no one: any model they fund, someone in the field asked for.
@@ -465,7 +465,7 @@ class Room:
 
     def carry_on(self, note: str, budget: Optional[float] = None, fetch=None, report=None,
                  machine_gone: bool = False) -> Dict[str, Any]:
-        """Carry the field on at this machine, from a steward's copy (notes/sketch-9-stewards.md).
+        """Carry the field on at this machine, from a steward's copy (sketch 9).
 
         Either the field is moving here (a move named this steward, and they said yes): the copy
         catches up one last time and tells the field's machine, which closes only once nothing is
@@ -958,7 +958,7 @@ class Room:
 
     def _people_ids(self, st: Optional[RoomState] = None) -> List[str]:
         """People's seats: a person at a terminal or anyone holding a link, unless it says a model powers
-        it (notes/sketch-10). A model's words are not people's words, wherever it is run."""
+        it (sketch 10). A model's words are not people's words, wherever it is run."""
         st = st or self.state()
         return sorted(pid for pid in self.seat_of if self._human_tempo(pid) and not acts_as_model(st.presences.get(pid)))
 
@@ -1745,7 +1745,7 @@ class Room:
                 return reject(f"you have no entries labelled {src!r}; only your own entries can be moved")
             self.emit(pid, "relabel", {"from": src, "to": dst, "entries": mine})
         elif a == "powered":
-            # A seat a participant powers says what powers it now (notes/sketch-10). Never who powers it:
+            # A seat a participant powers says what powers it now (sketch 10). Never who powers it:
             # that is the invitation's to say. What powers the operator's seats is the software's to say.
             pr = self.state().presences.get(pid)
             if not self._human_tempo(pid) or (pr and pr.powered and pr.powered.get("route") and not pr.powered_said):
@@ -2149,7 +2149,7 @@ class Room:
             self.emit(pid, "circle_reply", {"question": qid, "text": text})
         return None
 
-    # -- tools and skills (notes/sketch-4-tools.md) ----------------------------------------------
+    # -- tools and skills (sketch 4) ----------------------------------------------
     def _out(self, pid: str, text: str) -> None:
         """What came back from a step, for the one who took it: in the same wake, or in a post's answer."""
         ctx = self._ctx.get(pid)
@@ -2367,7 +2367,7 @@ class Room:
                                      "note": _clean(act.get("note"), 300)})
         return None
 
-    # -- step 4: journals, roles, tellings, play, the briefing's edition (notes/sketch-5-small-pieces.md)
+    # -- step 4: journals, roles, tellings, play, the briefing's edition (sketch 5)
     def _step4_action(self, pid: str, a: str, act: dict, where: Optional[str]) -> Optional[str]:
         """Returns why nothing was done, or None."""
         st = self.state()
@@ -2643,7 +2643,7 @@ class Room:
             self.emit(pid, "revision_withdrawn", {"revision": r["id"], "note": _clean(act.get("note"), 600)})
         return None
 
-    # -- the field's instruments (notes/sketch-7-instruments.md) ------------------------------------------
+    # -- the field's instruments (sketch 7) ------------------------------------------
     def _instrument_action(self, st: RoomState, pid: str, a: str, act: dict) -> Optional[str]:
         """Write an instrument, raise a question under one in practice, answer one (or a declaration, or
         a revision to a pinned section), or withdraw one you raised. A question settles by its
@@ -2793,7 +2793,7 @@ class Room:
         self.emit(pid, "iresponse", {"question": q["id"], "answer": answer, "reason": reason})
         return None
 
-    # -- repair (notes/sketch-6-repair-and-invitations.md) -------------------------------------------
+    # -- repair (sketch 6) -------------------------------------------
     def _repair(self, st: RoomState, pid: str, act: dict) -> Optional[str]:
         """Open a repair thread, or grow or change one. It is known only to those in it; only the
         person harmed (and, to ask people in, a surrogate they chose) changes it."""
@@ -2884,7 +2884,7 @@ class Room:
                 return f"the agent could not be reached: {e}".replace("a tool server offered by a participant", "an agent a participant invites")
             via, extra = "agent", url
         elif act.get("own") not in (None, ""):
-            # Bringing your plan (notes/sketch-10): an agent of the participant's own, which they power with
+            # Bringing your plan (sketch 10): an agent of the participant's own, which they power with
             # their own plan, key or local model, on their own machine. It costs the field nothing, so it
             # needs no budget. It holds a seat link, given to them alone, and comes through the gates itself.
             conn = next((c for c in self.connectors if hasattr(c, "add_person")), None)
@@ -3247,7 +3247,7 @@ class Room:
                                                self.turn_tokens(), self._turns_an_hour())
             elif asked == "spending":
                 from .portal import funding_words
-                from .serve import spend_json
+                from .report import spend_json
                 body = operations.spending_words(st, self.log, pid == st.operator_presence, spend_json(self.log, st.budget),
                                                  funding_words(st, self.runway_now(st)), self._spend_rate() * 3600.0)
             else:
@@ -3527,7 +3527,7 @@ class Room:
             self.emit(ROOM, "bard_stretch", {"who": list(st.bard["who"])})
 
     def _edit_circle(self, pid: str, act: Dict[str, Any], st: RoomState, c: Dict[str, Any]) -> Optional[str]:
-        """Someone in a circle changes its name, its purpose, or how long its edits wait (notes/sketch-19).
+        """Someone in a circle changes its name, its purpose, or how long its edits wait (sketch 19).
         Their own edit still waiting is replaced, and its answers with it: they were about other words."""
         if c.get("repair"):
             return "a repair thread has no name or purpose to change"          # and is named nowhere
@@ -3645,7 +3645,7 @@ class Room:
             payload["quiet"], payload["n"] = round(now - st.words_ts), st.quiet_beats + 1
         self.emit(ROOM, "heartbeat", payload)
 
-    # -- waking the field, and saying when no one is woken (notes/sketch-19) ------------
+    # -- waking the field, and saying when no one is woken (sketch 19) ------------
     def _beats_for(self, st: RoomState, now: float, by: Optional[str] = None) -> List:
         """The models a beat would wake now."""
         return [p for p in self._models(st) if p.id != by and p.wake.get("heartbeat", True) and not self._paused(p, now)]
@@ -3826,7 +3826,7 @@ class Room:
 
 
 def _powered_payload(seat: Seat) -> Dict[str, Any]:
-    """What powers a seat, for its invitation, when its connector says (notes/sketch-10)."""
+    """What powers a seat, for its invitation, when its connector says (sketch 10)."""
     pw = getattr(seat, "powered", None)
     return {"powered": dict(pw)} if isinstance(pw, dict) and pw else {}
 

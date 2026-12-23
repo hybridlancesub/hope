@@ -158,7 +158,7 @@ class Churn:
             (1 if mine else 0, lambda: {"action": "leave_circle", "circle": rng.choice(mine)["id"]}),
             (3 if mine else 0, lambda: {"action": "ask", "circle": rng.choice(mine)["id"], "who": rng.choice(others)}),
             (2 if closed else 0, lambda: {"action": "knock", "circle": rng.choice(closed)["id"], "note": "may I?"}),
-            # private places read only by their people's yes (notes/proposal-operator-asks.md)
+            # private places read only by their people's yes (DESIGN, sections 4 and 9)
             (2 if closed else 0, lambda: {"action": "ask_to_read", "circle": rng.choice(closed)["id"], "reason": "to understand"}),
             (2 if mine else 0, lambda: {"action": "open_to", "circle": rng.choice(mine)["id"], "who": self.names[rng.choice(others)]}),
             (1 if mine else 0, lambda: {"action": "close_to", "circle": rng.choice(mine)["id"], "who": self.names[rng.choice(others)]}),

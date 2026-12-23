@@ -20,7 +20,7 @@ Files written by earlier versions of this software still open. Their old chain c
 past, and their rows are given fingerprints the first time they are opened here; `verify` says
 from which entry witnessing began.
 
-A steward's copy (notes/sketch-9-stewards.md) is a file of this same kind, holding the field's
+A steward's copy (sketch 9) is a file of this same kind, holding the field's
 rows as the field wrote them (`put`), except that some are held only by their leaf: rows of the
 kind "withheld". Its tree, and so its fingerprints, are the field's.
 """

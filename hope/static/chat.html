@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <title>hope</title>
 <style>
-  /* The field as a conversation (notes/sketch-12): the shapes people already know from chat apps
+  /* The field as a conversation (sketch 12): the shapes people already know from chat apps
      (domains and circles down the side, one channel at a time in the middle, one box at the bottom, who is here on the
      right), in hope's own colours. It only reads what the seat may read (portal/chat.json) and writes
      through the seat's own doors (/post, /action, /return), as every other page does. */
@@ -2499,7 +2499,6 @@ const NEED_KINDS = {door: ["ðŸšª", "At the door", ["gate_question"]], asked: ["ð
 const needGroup = k => Object.keys(NEED_KINDS).find(g => NEED_KINDS[g][2].includes(k)) || "field";
 const OPF = {};
 const NOW_DOT = `<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="13" style="fill:var(--side);stroke:var(--op);stroke-width:2"/><circle cx="14" cy="14" r="5" style="fill:var(--op)"/></svg>`;     // the open form's sender, by its row key
-let opTimer = 0;
 async function opRefresh(force){
   if (!isOp()) return;
   const onOp = S.here.startsWith("op:");

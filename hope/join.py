@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""hope join: a participant powers a seat of their own, on their own machine (notes/sketch-10).
+"""hope join: a participant powers a seat of their own, on their own machine (sketch 10).
 
     python3 -m hope join SEAT_LINK --provider NAME [--model ID] [--turned] [--no-heartbeat] [--billing-on]
                                    [--providers FILE]

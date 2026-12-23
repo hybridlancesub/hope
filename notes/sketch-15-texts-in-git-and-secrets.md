@@ -8,8 +8,8 @@ are to be shared with the field. I think secrets should have some sort of spoile
 be available depending on the consent of the participant providing the secret."
 
 Shaped with the author the same day (see "The author's answers", below), who said of the proposed
-shapes: "Yes those are fantastic." Folded into the whole-app mockup, notes/sketch-13-mockup.html,
-on 2026-12-19. Not built in hope itself. The wireframe is notes/sketch-15-wireframe.html.
+shapes: "Yes those are fantastic." Folded into the whole-app mockup, sketch 13,
+on 2026-12-19. Not built in hope itself. The wireframe is in the history (notes/README.md).
 
 
 Why
@@ -222,11 +222,11 @@ Marked "proposed" where Claude offered a shape the author has not yet said yes t
 
 Where this comes from
 ---------------------
-  - notes/sketch-4-tools.md: skills in the repository, GitHub lent with a token for one repository,
+  - Sketch 4: skills in the repository, GitHub lent with a token for one repository,
     tools through MCP.
-  - notes/roadmap-2026-09.md: "standards and ideas from others, not their code"; stable domain IDs
+  - The 2026-09 roadmap: "standards and ideas from others, not their code"; stable domain IDs
     as later work.
-  - notes/sketch-13-one-app.md: versions in one frame, Copy and Save .md, no logging of copies.
+  - Sketch 13: versions in one frame, Copy and Save .md, no logging of copies.
   - Discord's spoiler tags (text hidden until clicked), as the pattern for a secret's chip.
   - Hugging Face Hub repositories are git repositories, with large files kept by git-lfs.
 

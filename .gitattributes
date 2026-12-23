@@ -1,3 +1,2 @@
 # The pages the console serves are compared byte for byte with what is served: keep them as committed, LF, on every system
 hope/static/* text eol=lf
-firmament/*.html text eol=lf

@@ -629,7 +629,7 @@ class RoomTest(unittest.TestCase):
         self.assertEqual([e for e in room.log.iter(kind="runway")], [])
         self.assertFalse(any("FUNDING" in m for ms in seen.values() for m in ms))
 
-    # declarations: announcements the field carries out itself (notes/sketch-8-the-operator-as-bridge.md) ------
+    # declarations: announcements the field carries out itself (sketch 8) ------
     def test_a_declaration_is_announced_and_takes_effect_after_its_notice_carried_out_by_the_software(self):
         import time
         room, conn = self.make(3)
@@ -2277,7 +2277,7 @@ class ViewerTest(unittest.TestCase):
 
     # the gates are visible, including the people who never became members --------------------------
     def test_admission_shows_every_seat_at_its_gate_including_decliners(self):
-        from hope.serve import state_json
+        from hope.report import state_json
         room, log = self._room({"mock-1": [{"action": "decline_invitation", "reason": "not this time"}]})
         s = state_json(log)
         rows = {r["name"]: r for r in s["admission"]}
@@ -2291,7 +2291,7 @@ class ViewerTest(unittest.TestCase):
 
     # a question asked at the gate is surfaced as waiting on the operator ---------------------------
     def test_a_pending_gate_question_is_flagged_for_the_operator(self):
-        from hope.serve import admission_json
+        from hope.report import admission_json
         conn = MockConnector(1, lambda seat, system, messages:
                              json.dumps({"action": "question", "content": "Who reads the record?"})
                              if "accept_invitation" in system.lower() else json.dumps({"action": "pass"}))
@@ -2305,7 +2305,7 @@ class ViewerTest(unittest.TestCase):
 
     # spend is on the window, not only behind a separate command ------------------------------------
     def test_spend_reports_totals_and_a_runway_in_time(self):
-        from hope.serve import spend_json
+        from hope.report import spend_json
         log = EventLog(os.path.join(self.tmp, "s.db"))
         for _ in range(3):
             log.charge("mock-0", "mock/model-0", 1000, 100, 0.50)
@@ -2319,7 +2319,7 @@ class ViewerTest(unittest.TestCase):
 
     # a field of free seats has a real median of zero, which is not the same as unknown --------------
     def test_a_zero_median_is_a_measurement_not_a_missing_number(self):
-        from hope.serve import spend_json
+        from hope.report import spend_json
         log = EventLog(os.path.join(self.tmp, "free.db"))
         log.charge("mock-0", "mock/model-0", 10, 1, 0.0)
         s = spend_json(log, budget=10.0)
@@ -2328,7 +2328,7 @@ class ViewerTest(unittest.TestCase):
 
     # the raw stream the operator could not see, and the file export, are one text ------------------
     def test_record_text_is_the_raw_stream_and_matches_export(self):
-        from hope.serve import record_text
+        from hope.report import record_text
         room, log = self._room(db="r.db")
         room.step()
         text = record_text(log)
@@ -2342,28 +2342,6 @@ class ViewerTest(unittest.TestCase):
         with contextlib.redirect_stdout(buf):
             cli.main(["--db", os.path.join(self.tmp, "r.db"), "export"])
         self.assertEqual(buf.getvalue().strip(), text.strip(), "one implementation, two doors")
-
-    # still read-only, always -----------------------------------------------------------------------
-    def test_the_window_accepts_nothing(self):
-        import threading, urllib.request, urllib.error
-        from http.server import ThreadingHTTPServer
-        from hope.serve import make_handler
-        room, log = self._room(db="ro.db")
-        room.step()
-        httpd = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(log, "", budget=5.0))
-        threading.Thread(target=httpd.serve_forever, daemon=True).start()
-        base = "http://127.0.0.1:%d" % httpd.server_address[1]
-        try:
-            with urllib.request.urlopen(base + "/state.json") as r:
-                self.assertIn("admission", json.loads(r.read()))
-            with urllib.request.urlopen(base + "/record.txt") as r:
-                self.assertIn("contribute by", r.read().decode())
-            with self.assertRaises(urllib.error.HTTPError) as cm:
-                urllib.request.urlopen(urllib.request.Request(base + "/state.json", data=b"{}"))
-            self.assertEqual(cm.exception.code, 405, "the viewer never accepts a write")
-        finally:
-            httpd.shutdown()
-            httpd.server_close()
 
 
 class RendezvousTest(unittest.TestCase):
@@ -2615,13 +2593,12 @@ class RendezvousTest(unittest.TestCase):
     # a retelling of a sitting holds participants' words, and must never be committed --------------
     def test_retellings_and_maps_of_a_sitting_are_ignored_by_git(self):
         """A retelling or map of a sitting quotes participants, who are told nothing they say leaves
-        the field without their yes. `map` writes firmament/story.json into the repository's own
-        folder, so a rule keeps it, and any saved map, out of every commit."""
+        the field without their yes. `map` writes into records/ unless told otherwise, so a rule keeps
+        that folder out of every commit."""
         here = os.path.dirname(os.path.abspath(__file__))
         with open(os.path.join(here, ".gitignore"), encoding="utf-8") as f:
             patterns = [l.strip() for l in f if l.strip() and not l.startswith("#")]
-        for pattern in ("firmament/story.json", "firmament/map-*.html", "records/"):
-            self.assertIn(pattern, patterns)
+        self.assertIn("records/", patterns)
 
 
     # an answer written for one question can never land on the next ------------------------------
@@ -2964,7 +2941,7 @@ class HeadlinesTest(unittest.TestCase):
 
 
 class ChannelTest(unittest.TestCase):
-    """Domains and circles (notes/sketch-3-channels.md). A domain is about what, a circle about who.
+    """Domains and circles (sketch 3). A domain is about what, a circle about who.
     Domain channels are open to everyone and never private; circles are open by default and may be
     private, but never secret. Nobody is ever put anywhere, and a no always has a reason."""
 
@@ -3036,7 +3013,7 @@ class ChannelTest(unittest.TestCase):
         st = self.st()
         self.assertTrue(st.follows(st.presences[self.d], ev))
 
-    # efforts: saying you are in a domain (notes/proposal-efforts-in-hope.md) ---------------------
+    # efforts: saying you are in a domain (sketch 16) ---------------------
     def test_joining_a_domain_is_shown_there_and_above_and_follows_it(self):
         self.act(self.a, action="join_domain", domain="Timing / Clocks", note="I keep the clocks")
         ev = self.last("domain_join")
@@ -3494,7 +3471,7 @@ class WakeTest(unittest.TestCase):
         self.act(room, "mock-0", action="form_circle", name="harbour", private=True, reason="resources")
         cid = [e for e in room.log.iter(kind="circle_form")][-1]["id"]
         self.act(room, "mock-0", action="contribute", circle=cid, content="private words")
-        from hope.serve import state_json, record_text
+        from hope.report import state_json, record_text
         self.assertNotIn("private words", json.dumps(state_json(room.log)), "the viewers leave it out")
         self.assertNotIn("private words", record_text(room.log))
         con = Console(room, operator_key="K")
@@ -3674,32 +3651,28 @@ class TruthTest(unittest.TestCase):
             self.assertNotIn("the two JSON objects", f.read())
 
     def test_narrators_are_never_handed_a_dollar_figure(self):
-        from hope.map import digest, digest_text
+        from hope.map import digest
         room, _ = self._field()
         room.step()
-        self.assertNotIn("$", digest_text(digest(room.log, 0)))
+        self.assertNotIn("$", json.dumps(digest(room.log, 0), default=str))
 
     def test_a_map_hands_members_words_to_no_model_the_field_was_not_told_of(self):
         import argparse, contextlib, io
-        import hope.map as hmap
         from hope.__main__ import cmd_map
         room, _ = self._field(db="m.db")
         room.step()
-        saved, hmap.publish_story = hmap.publish_story, (lambda *a, **k: None)
         buf = io.StringIO()
-        try:
-            with contextlib.redirect_stdout(buf):
-                cmd_map(argparse.Namespace(db=room.log.path, since=None, upto=None, title=None,
-                                           out=os.path.join(self.tmp, "map.html"), no_story=False))
-        finally:
-            hmap.publish_story = saved
+        with contextlib.redirect_stdout(buf):
+            cmd_map(argparse.Namespace(db=room.log.path, since=None, upto=None, title=None,
+                                       out=os.path.join(self.tmp, "map.html"), no_story=False))
         self.assertIn("story told by the software", buf.getvalue())
 
-    def test_the_viewer_that_asks_for_no_key_never_listens_beyond_this_machine(self):
-        import argparse
-        from hope.__main__ import cmd_serve
-        with self.assertRaises(SystemExit):
-            cmd_serve(argparse.Namespace(db=os.path.join(self.tmp, "x.db"), port=0, viewer=None, bind="0.0.0.0"))
+    def test_there_is_no_way_in_that_asks_for_no_key(self):
+        """`hope serve` gave the whole transcript, private words included, to anything on the operator's machine."""
+        import contextlib, io
+        from hope.__main__ import main
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            main(["--db", os.path.join(self.tmp, "x.db"), "serve"])
 
 
 class WitnessTest(unittest.TestCase):
@@ -4264,7 +4237,7 @@ class DoorTest(unittest.TestCase):
         self.assertFalse(any("a2a-secret-7777" in json.dumps(e) for e in room.log.iter()))
 
 
-# -- tools (notes/sketch-4-tools.md) -------------------------------------------------------------------
+# -- tools (sketch 4) -------------------------------------------------------------------
 FAKE_STDIO_SERVER = r'''
 import json, os, sys
 print("a log line that is not JSON, as some servers write", flush=True)
@@ -4372,7 +4345,7 @@ class FakeHttpMcp:
 
 
 class ToolTest(unittest.TestCase):
-    """Tools for the field (notes/sketch-4-tools.md). Tools come from everyone: the operator attaches
+    """Tools for the field (sketch 4). Tools come from everyone: the operator attaches
     them, any participant may offer one, and anyone may bring their own. Every use is written where the
     field can see it; what comes back is from outside the field; keys stay in the environment; and
     hope's own process never runs a participant's code."""
@@ -4984,7 +4957,7 @@ ATLAS_LIKE = ("1 Greetings\nHello there, field.\n\n2 Purpose\nTo coordinate, tog
 
 
 class StepFourTest(unittest.TestCase):
-    """Step 4 (notes/sketch-5-small-pieces.md): journals whose authors choose who reads them; roles
+    """Step 4 (sketch 5): journals whose authors choose who reads them; roles
     that grant nothing; storytellers, with no outside model reading the field; play, and schemas of
     play; the field's own edition of the briefing, passages freely and its firmer sections by the
     field's declared decision; and taking back a declaration."""
@@ -5031,7 +5004,7 @@ class StepFourTest(unittest.TestCase):
 
     # journals ------------------------------------------------------------------------------------------
     def test_a_journal_is_read_by_its_author_and_those_it_opens_to_and_no_one_else(self):
-        from hope.serve import record_text, state_json
+        from hope.report import record_text, state_json
         self.act(self.a, action="journal", text="A-PRIVATE-THOUGHT about the quiet")
         ev = self.last("journal")
         st = self.st()
@@ -5217,7 +5190,7 @@ class StepFourTest(unittest.TestCase):
             self.assertIn(told["id"], [m.get("telling") for m in chat["messages"]["d:"]], "said in #commons, where its stretch ends")
 
     def test_a_telling_in_a_private_circle_never_reaches_the_operators_feed(self):
-        from hope.serve import state_json
+        from hope.report import state_json
         self.act(self.a, action="form_circle", name="harbour", private=True, reason="a quiet place")
         cid = self.last("circle_form")["id"]
         self.act(self.a, action="contribute", content="said in the harbour", circle=cid)
@@ -5226,7 +5199,7 @@ class StepFourTest(unittest.TestCase):
         self.act(self.a, action="contribute", content="said in the open")
         self.act(self.a, action="tell", story=f"An open telling [#{self.last('contribute')['id']}].")
         told = json.dumps(state_json(self.room.log)["tellings"])
-        self.assertNotIn("HARBOUR-STORY", told, "the Loom and the operator's feed leave it out")
+        self.assertNotIn("HARBOUR-STORY", told, "the operator's feed leaves it out")
         self.assertIn("An open telling", told, "an open telling still shows")
 
     def test_a_telling_citing_an_entry_that_does_not_exist_is_refused_with_the_list(self):
@@ -5454,7 +5427,7 @@ class PaidMock(MockConnector):
 
 
 class StepFiveTest(unittest.TestCase):
-    """Step 5 (notes/sketch-6-repair-and-invitations.md): repair threads, known only to those in
+    """Step 5 (sketch 6): repair threads, known only to those in
     them, opened by the person harmed, who alone says where the repair stands; announcements; and
     invitations by participants, with their lineage, their gates beside the field, bounded by the budget."""
 
@@ -5523,7 +5496,7 @@ class StepFiveTest(unittest.TestCase):
         self.assertFalse([e for e in self.room.log.iter(kind="invite") if e["payload"].get("model") == model], "announced first")
         self.room._timers(self.st(), time.time() + 901)
 
-    # private places: read only by their people's yes (notes/proposal-operator-asks.md) --------------------------
+    # private places: read only by their people's yes (DESIGN, sections 4 and 9) --------------------------
     def private_circle(self):
         self.act(self.a, action="form_circle", name="harbour", reason="resources")
         cid = self.last("circle_form")["id"]
@@ -5625,7 +5598,7 @@ class StepFiveTest(unittest.TestCase):
 
     # repair --------------------------------------------------------------------------------------------
     def test_a_repair_thread_is_known_only_to_those_in_it(self):
-        from hope.serve import record_text, state_json
+        from hope.report import record_text, state_json
         cid = self.open_thread(ask=["Mock 1"])
         st = self.st()
         self.assertFalse(st.readable(self.last("circle_form"), self.c), "even its forming is known only to those in it")
@@ -5852,7 +5825,7 @@ class StepFiveTest(unittest.TestCase):
 
 
 class StepSixTest(unittest.TestCase):
-    """Step 6 (notes/sketch-7-instruments.md), with the operator as bridge (sketch 8): the field's
+    """Step 6 (sketch 7), with the operator as bridge (sketch 8): the field's
     own instruments. One is put into practice when a declaration brings it in. A question under one
     gathers answers and holds its pause, then settles by the instrument's own rule, carried out by
     the software: unless it says otherwise, unless an objection stands. Separation comes with
@@ -6150,7 +6123,7 @@ class SpiralTreeTest(unittest.TestCase):
 
 
 class StewardTest(unittest.TestCase):
-    """Stewards (roadmap 8a, notes/sketch-9-stewards.md): participants the field declares, on their own
+    """Stewards (roadmap 8a, sketch 9): participants the field declares, on their own
     yes, who keep a copy of what every participant can read on machines of their own, and the rest only
     as fingerprints; the copy checks itself each time; a field that moves to a steward closes here
     and is carried on there, where every participant is asked again."""
@@ -6534,7 +6507,7 @@ class RoutingTest(unittest.TestCase):
 
 
 # ======================================================================================================
-# Bringing your plan (notes/sketch-10-bring-your-plan.md): the providers a seat may run on, Sign in
+# Bringing your plan (sketch 10): the providers a seat may run on, Sign in
 # with ChatGPT, the field's side, and hope join, the participant's side.
 import base64
 import contextlib
@@ -7667,7 +7640,7 @@ class BringYourPlanTest(unittest.TestCase):
         self.assertIn(words, self.room.person_view("mock-1"))
         read = self.room.post("mock-1", {"action": "read", "member": "Robin"})
         self.assertIn(f"What powers it: {words}", read["results"][0])
-        from hope.serve import admission_json, state_json
+        from hope.report import admission_json, state_json
         row = next(r for r in admission_json(st) if r["id"] == pid)
         self.assertEqual(row["powered_words"], words, "and the operator's console shows it")
         self.assertEqual(next(m for m in state_json(self.room.log)["members"] if m["id"] == pid)["powered_words"], words)
@@ -8658,7 +8631,7 @@ from hope import portal
 
 
 class CircleEditTest(unittest.TestCase):
-    """Changing a circle's name or purpose (notes/sketch-19). The circle is told; it takes effect after a
+    """Changing a circle's name or purpose (sketch 19). The circle is told; it takes effect after a
     wait unless someone in it objects, because a name can be changed back. It wakes no one."""
     setUp, act, st, last, rejected, say, form = (ChannelTest.setUp, ChannelTest.act, ChannelTest.st, ChannelTest.last,
                                                  ChannelTest.rejected, ChannelTest.say, ChannelTest.form)
@@ -9083,7 +9056,7 @@ class PagesParseTest(unittest.TestCase):
 
 
 class OperationsTest(unittest.TestCase):
-    """#operations (notes/sketch-19-after-the-first-field.md, 4): the operator says how much there is and what the field
+    """#operations (sketch 19, 4): the operator says how much there is and what the field
     may invite by itself; the field decides how it is spent; and what anyone asks of it is answered at once, to them."""
 
     def setUp(self):
@@ -10342,7 +10315,7 @@ def _jpeg(turn=1, after=b""):
 
 
 class FilesTest(unittest.TestCase):
-    """Files on what people say (hope/files.py; notes/sketch-19-after-the-first-field.md, 7): kept beside the record,
+    """Files on what people say (hope/files.py; sketch 19, 7): kept beside the record,
     which holds only a file's name, size, fingerprint and description; read by whoever may read the words they are on."""
 
     def setUp(self):
@@ -10504,7 +10477,7 @@ class FilesTest(unittest.TestCase):
         view = self.wake(json.dumps({"action": "quiet"}))[0][1][0]["content"]
         self.assertIn("[file 1: removed by whoever added it]", view)
         for words in (view, self.room._recall_from(self.st(), "transcript", f"#{eid}", self.b)[0], self.room._recall_from(self.st(), "transcript", "PLAN-WORDS secret-plan", self.b)[0],
-                      __import__("hope.serve", fromlist=["x"]).record_text(self.room.log)):
+                      __import__("hope.report", fromlist=["x"]).record_text(self.room.log)):
             self.assertNotIn("secret-plan", words)
             self.assertNotIn("PLAN-WORDS", words)
 
@@ -10517,7 +10490,7 @@ class FilesTest(unittest.TestCase):
         self.room.post(self.a, {"action": "describe_file", "entry": eid, "file": 1, "about": "LANTERN-AGAIN"})
         self.assertIn("no such file", self.room.post(self.c, {"action": "read", "entry": eid, "file": 1})["error"])
         self.assertIn("no such file", self.room.post(self.c, {"action": "remove_file", "entry": eid, "file": 1})["error"])
-        from hope.serve import record_text
+        from hope.report import record_text
         how = lambda pid: self.room.post(pid, {"action": "read", "about": "status"})["results"][0]
         self.assertIn("Files you can open: 1.", how(self.a))
         self.assertNotIn("Files", how(self.c), "nor can anyone else tell from a count that one was added there")
@@ -10707,7 +10680,7 @@ class FilesTest(unittest.TestCase):
 
 
 class BardTest(unittest.TestCase):
-    """The bard (notes/sketch-19-after-the-first-field.md, 6): a role the field offers, held by one participant or a few
+    """The bard (sketch 19, 6): a role the field offers, held by one participant or a few
     together, each by their own yes. They tell each stretch no one has told; nothing else is theirs alone."""
 
     setUp, tearDown, st = FilesTest.setUp, FilesTest.tearDown, FilesTest.st
