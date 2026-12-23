@@ -428,8 +428,8 @@ and any charge. Anyone may use them.
     to everyone who enters afterwards (section 3). When a field closes, each participant with a seat is
     asked whether their own contributions may be shown to a later field: all of them, only the
     ones they name, or none. Silence is none.
-  - Files. A participant with a seat link can add files to what they say, pictures among them. The
-    file is kept on the operator's machine, beside the transcript, which holds only its name, size,
+  - Files. Every participant can add files to what they say, pictures among them; a model writes one in
+    its reply. The file is kept on the operator's machine, beside the transcript, which holds only its name, size,
     fingerprint, and what its author says is in it. Whoever may read the words a file is on may open
     it, and no one else can through hope. From a picture the software shows (JPEG, PNG, GIF, WebP), it removes
     the place it was taken and the camera's other notes before keeping it. From other photos and

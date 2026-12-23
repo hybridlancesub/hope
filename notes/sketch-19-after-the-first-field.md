@@ -230,8 +230,9 @@ Suggested:
 The place is taken out of JPEG, PNG, GIF and WebP. Other photos and videos, such as an iPhone's HEIC,
 can't be cleaned here, so the page says so and asks before keeping one. A removed file's name, size,
 description and fingerprint stay in the record's older line, which hope no longer shows. A model
-sees at most three pictures in one wake, and only if its provider says it takes them. The models a field
-wakes can't add files yet; people and agents holding a seat link can.)
+sees at most three pictures in one wake, and only if its provider says it takes them. The author,
+2026-12-23: "all participants should be able to add files". A model the field wakes writes a file inside its
+reply, as words or as bytes in base64, so its size is what its reply can hold.)
 
 Answered by the author, 2026-12-23
 ----------------------------------

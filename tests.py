@@ -10184,6 +10184,7 @@ class FilesTest(unittest.TestCase):
         self.says, self.shown = list(says), []
         reply, err, _ = self.room._wake(self.m, {"why": "news"})
         self.assertIsNone(err)
+        self.room._apply_reply(self.m, reply if isinstance(reply, str) else reply.text)
         return self.shown
 
     # -- before anything is kept --------------------------------------------------
@@ -10375,6 +10376,30 @@ class FilesTest(unittest.TestCase):
         self.models.ask = picky
         sent = self.wake(json.dumps({"action": "read", "entry": eid, "file": 1}), json.dumps({"action": "quiet"}))
         self.assertIn("did not take the picture", sent[-1][1][-1]["content"])
+
+    def test_a_model_adds_files_by_writing_them_in_its_reply(self):
+        import base64
+        out = lambda **kw: self.wake(json.dumps({"action": "contribute", "domain": "drafts", **kw}))
+        out(content="A first draft", files=[{"name": "../draft.md", "text": "# Draft\nMODEL-WORDS", "about": "three lines"},
+                                            {"name": "dot.png", "data": base64.b64encode(_png(extra=[(b"tEXt", b"PLACE")])).decode()}])
+        eid = max(self.st().contributions)
+        self.assertEqual([(f["name"], f.get("about"), f.get("type")) for f in self.row(self.b, eid)["files"]],
+                         [("draft.md", "three lines", None), ("dot.png", None, "image/png")])
+        self.assertEqual(self.room.files.read(self.st().file_on(eid, 2)["sha256"]), _png(), "rebuilt like anyone's")
+        self.assertIn("MODEL-WORDS", self.room.post(self.b, {"action": "read", "entry": eid, "file": 1})["results"][0])
+        self.assertNotIn("MODEL-WORDS", json.dumps(list(self.room.log.iter())), "its words are in the file, not the record")
+        self.assertTrue(self.room.log.verify()["ok"])
+        n = len(self.kept())
+        for bad, why in (({"name": "x.png", "data": "not base64!"}, "bytes in base64"), ({"name": "IMG.HEIC", "data": base64.b64encode(b"\0\0\0\x18ftypheic....").decode()}, "keep_place"),
+                         ({"name": "empty.md", "text": ""}, "empty"), ({"ref": "someone-elses"}, "add it again")):
+            out(content="again", files=[{"name": "fine.md", "text": "fine"}, bad])
+            self.assertIn(why, [e for e in self.room.log.iter(kind="rejected")][-1]["payload"]["why"])
+        self.assertEqual((max(self.st().contributions), len(self.kept())), (eid, n), "a message goes with all of its files, or not at all")
+        self.assertEqual(os.listdir(os.path.join(self.room.files.folder, "waiting")), [])
+        out(content="", files=[{"name": "fine.md", "text": "fine"}])
+        mine = max(self.st().contributions)
+        self.wake(json.dumps({"action": "remove_file", "entry": mine, "file": 1}))
+        self.assertEqual(self.row(self.b, mine)["files"], [{"gone": True}], "and takes one away like anyone")
 
     def test_a_provider_says_which_models_take_pictures(self):
         from hope import providers
