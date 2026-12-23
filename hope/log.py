@@ -29,6 +29,8 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import math
+import re
 import secrets
 import sqlite3
 import threading
@@ -59,6 +61,19 @@ create index if not exists events_kind on events(kind);
 # files still open; nothing a participant sees calls it that.
 ERASED = {"erased": True}
 WITHHELD = "withheld"   # a row a steward's copy holds only by its leaf (and, for a stand-in, what members already see)
+
+
+def writable(v: Any) -> Any:
+    """The same words and numbers, as they can be kept and read back. Half of an emoji (a model's answer cut off in
+    the middle of one) becomes the mark for a missing letter, and a number that is no number (NaN, infinity) becomes
+    nothing: neither can be written as UTF-8 or read by a browser."""
+    if isinstance(v, str):
+        return re.sub("[\ud800-\udfff]", "\ufffd", v)
+    if isinstance(v, float):
+        return v if math.isfinite(v) else None
+    if isinstance(v, dict):
+        return {writable(k): writable(x) for k, x in v.items()}
+    return [writable(x) for x in v] if isinstance(v, (list, tuple)) else v
 
 
 def payload_hash(body: str) -> str:
@@ -288,7 +303,12 @@ class EventLog:
 
     # -- events -------------------------------------------------------------
     def append(self, actor: str, kind: str, payload: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-        body = json.dumps(payload or {}, sort_keys=True, ensure_ascii=False)
+        try:
+            body = json.dumps(payload or {}, sort_keys=True, ensure_ascii=False, allow_nan=False)
+            body.encode("utf-8")
+        except ValueError:                      # half a letter, or a number that is no number (UnicodeEncodeError is one too)
+            payload = writable(payload)
+            body = json.dumps(payload, sort_keys=True, ensure_ascii=False)
         ph = payload_hash(body)
         with self.lock:
             ts = time.time()

@@ -164,7 +164,7 @@ class Console:
 
     # -- operator key -----------------------------------------------------------
     def authorized(self, given: str) -> bool:
-        return bool(given) and hmac.compare_digest(given, self.key)
+        return bool(given) and hmac.compare_digest(given.encode("utf-8", "replace"), self.key.encode("utf-8"))
 
     def _alert(self, msg: str) -> None:
         self.alerts.append(msg)
@@ -382,8 +382,8 @@ class Console:
                 usd = float(payload.get("usd"))
             except (TypeError, ValueError):
                 return {"ok": False, "error": "a budget is a number of US dollars"}
-            if usd <= 0:
-                return {"ok": False, "error": "a budget must be more than zero"}
+            if not 0 < usd < float("inf"):              # NaN too: a limit that is no number is never reached
+                return {"ok": False, "error": "a budget must be a number more than zero"}
             told = self.room.set_budget(usd, payload.get("note") or "")
             self.budget = usd
             self._say(f"budget set to ${usd:.2f}")
@@ -697,6 +697,21 @@ def make_console_handler(console: Console):
 
     class H(BaseHTTPRequestHandler):
         server_version = "field-console"
+        timeout = 120                                   # a caller that stops halfway does not hold its line for good
+
+        def handle_one_request(self):
+            """Whatever goes wrong with one request, its caller hears so, and the fault is printed for the operator."""
+            try:
+                super().handle_one_request()
+            except ConnectionError:                     # the page was closed before its answer came
+                self.close_connection = True
+            except Exception:
+                traceback.print_exc()
+                self.close_connection = True
+                try:
+                    self._json({"ok": False, "error": "something went wrong on the machine that runs the field; look whether what you sent is there before sending it again"}, 500)
+                except OSError:
+                    pass
 
         # -- plumbing ----------------------------------------------------------
         def _send(self, code: int, body: bytes, ctype: str, headers: Optional[dict] = None):
@@ -714,7 +729,7 @@ def make_console_handler(console: Console):
                 self.wfile.write(body)
 
         def _json(self, obj, code=200):
-            self._send(code, json.dumps(obj, ensure_ascii=False).encode(), "application/json; charset=utf-8")
+            self._send(code, json.dumps(obj, ensure_ascii=False).encode("utf-8", "replace"), "application/json; charset=utf-8")
 
         def _static(self, name: str, headers: Optional[dict] = None):
             if name in ("chat.html", "map.html"):
@@ -744,13 +759,14 @@ def make_console_handler(console: Console):
             return jar[COOKIE].value.strip() if COOKIE in jar else ""
 
         def _body(self) -> dict:
-            n = int(self.headers.get("Content-Length") or 0)
+            n = _int(self.headers.get("Content-Length")) or 0
             if n <= 0 or n > MAX_BODY:
                 return {}
             try:
-                return json.loads(self.rfile.read(n) or b"{}")
-            except (ValueError, UnicodeDecodeError):
+                got = json.loads(self.rfile.read(n) or b"{}")
+            except (ValueError, RecursionError):
                 return {}
+            return got if isinstance(got, dict) else {}
 
         def _seat_token(self, route: str) -> Optional[str]:
             parts = [p for p in route.split("/") if p]
@@ -846,7 +862,7 @@ def make_console_handler(console: Console):
             origin = self.headers.get("Origin")
             if origin and urlparse(origin).netloc != (self.headers.get("Host") or ""):
                 return self._json({"jsonrpc": "2.0", "error": {"code": -32600, "message": "Origin not allowed"}}, 403)
-            n = int(self.headers.get("Content-Length") or 0)
+            n = _int(self.headers.get("Content-Length")) or 0
             if n <= 0 or n > MAX_BODY:
                 return self._json({"jsonrpc": "2.0", "error": {"code": -32600, "message": "Invalid Request"}}, 400)
             raw = self.rfile.read(n)

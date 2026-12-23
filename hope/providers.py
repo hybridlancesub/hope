@@ -59,7 +59,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
-from .connector import USER_AGENT, ConnectorError, OpenAICompatibleConnector, Seat
+from .connector import USER_AGENT, ConnectorError, OpenAICompatibleConnector, Seat, open_url
 
 EMBED_HINTS = ("embed", "bge-", "e5-", "gte-", "minilm", "mpnet", "voyage", "pplx-embed", "relace-search")
 NON_CHAT_HINTS = ("gpt-audio", "voxtral", "-image", "safeguard", "nano-banana", "native-audio")
@@ -160,7 +160,7 @@ def fetch_models(base_url: str, api_key: str) -> List[dict]:
     req = urllib.request.Request(base_url.rstrip("/") + "/models",
                                  headers={"Authorization": f"Bearer {api_key}", "Accept": "application/json",
                                           "User-Agent": USER_AGENT})
-    with urllib.request.urlopen(req, timeout=30) as r:
+    with open_url(req, 30) as r:
         return json.loads(r.read()).get("data", [])
 
 
