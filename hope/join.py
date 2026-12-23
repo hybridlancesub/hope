@@ -91,6 +91,7 @@ WHY_FOR_PERSON = {
     "untold": "a stretch of the field has gone untold, and {n} asked to hear of it",
     "asked": "a question under the field's instruments asks {n}",
     "heartbeat": "the field's heartbeat",
+    "run_ending": "the operator's run of wakes is ending, and this is {n}'s closing wake",
     "steward": "the field asks {n} to keep a copy of its record",
     "host": "the field asks {n} to host it",
     "moving": "the field is moving, and what of {n}'s goes with it is {n}'s to say",

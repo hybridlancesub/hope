@@ -72,6 +72,25 @@
   .file { display: flex; align-items: center; gap: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--side); padding: 10px 12px; margin-top: 6px; max-width: 420px; } .file small { display: block; color: var(--faint); font-size: 13px; } .file .btn { margin-left: auto; }
   .attach { display: grid; grid-template-columns: 84px minmax(0, 1fr) 28px; gap: 12px; align-items: center; } .attach .th { width: 84px; height: 56px; border-radius: 8px; border: 1px solid var(--line); }
   .verse { white-space: pre-line; font-family: Georgia, "Times New Roman", serif; font-size: 16px; line-height: 1.65; margin: 8px 0 0 !important; color: var(--text) !important; }
+  /* one's own tags: made and put on from one small box */
+  .tag.plus { border-style: dashed; color: var(--faint); } .tag.plus:hover, .kc .tags button:hover { color: var(--text); border-color: #5a6275; }
+  .kc .tags { min-height: 22px; } .filters .sp { margin-left: auto; }
+  .tagedit { display: inline-flex; align-items: center; border: 1px solid #434958; border-radius: 9px; padding: 0 2px 0 8px; } .tagedit input { width: 84px; background: none; border: 0; font-size: 13px; line-height: 24px; } .tagedit input:focus { outline: none; } .tagedit:focus-within { border-color: var(--accent); } .tagedit button { width: 24px; height: 24px; display: grid; place-items: center; color: var(--soft); font-size: 12px; }
+  .pop { position: absolute; z-index: 5; width: 232px; background: var(--side); border: 1px solid #3a3f4d; border-radius: 10px; padding: 8px; box-shadow: 0 10px 28px #0009; } .pop[hidden] { display: none; }
+  .pop input { width: 100%; font-size: 14px; } .pop .opts { display: grid; gap: 2px; margin-top: 6px; max-height: 230px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #3a3f4d transparent; }
+  .pop .opts button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 5px 8px; border-radius: 6px; font-size: 14px; } .pop .opts button:hover, .pop .opts button.first { background: var(--hover); } .pop .opts .ck { width: 16px; text-align: center; color: var(--here); flex: none; } .pop .opts small { margin-left: auto; color: var(--faint); }
+  .undo { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--soft); } .undo .btn { padding: 1px 10px; font-size: 13px; }
+  /* the bard's dot */
+  .caprow { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; } .caprow .cap { margin: 0; } .caprow .seg { margin-left: auto; } .caprow .seg button { font-size: 13px; padding: 3px 10px; }
+  .app { display: grid; grid-template-columns: 178px minmax(0, 1fr); } .app .side { background: var(--side); border-right: 1px solid var(--line); padding: 8px; display: grid; gap: 2px; align-content: start; } .app .side button { display: flex; gap: 10px; align-items: center; text-align: left; padding: 6px 10px; border-radius: 6px; color: var(--soft); font-size: 14px; } .app .side button[hidden] { display: none; } .app .side button.on { background: var(--raise); color: var(--text); } .app .side button:not(.on):hover { background: var(--hover); }
+  .app .mainp { position: relative; min-height: 560px; display: flex; flex-direction: column; } .app .feed { flex: 1; align-content: start; }
+  .dot { position: absolute; right: 16px; bottom: 76px; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 15px; color: #1b1608; box-shadow: 0 4px 14px #0008; } .dot[hidden] { display: none; }
+  .dot::after { content: "🎶"; position: absolute; right: -4px; bottom: -4px; width: 22px; height: 22px; border-radius: 50%; background: var(--side); border: 1px solid #3a3f4d; display: grid; place-items: center; font-size: 11px; }
+  .dot.new { box-shadow: 0 0 0 3px var(--main), 0 0 0 5px var(--warm), 0 4px 14px #0008; }
+  .dot.open { background: var(--side); border: 2px dashed #5a6275; font-size: 20px; } .dot.open::after { display: none; }
+  .bard { position: absolute; right: 16px; bottom: 136px; width: 344px; max-width: calc(100% - 32px); background: var(--side); border: 1px solid #3a3f4d; border-radius: 12px; box-shadow: 0 12px 34px #000a; } .bard[hidden] { display: none; }
+  .bard > * { padding: 12px 14px; border-top: 1px solid var(--line); } .bard > :first-child { border-top: 0; display: flex; align-items: center; gap: 10px; } .bard .x { margin-left: auto; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; color: var(--soft); } .bard .x:hover { background: var(--hover); }
+  .bard .verse { font-size: 15px; margin: 0 0 10px !important; } .bard .rowx { display: flex; align-items: center; gap: 8px; } .bard .rowx .btn { margin-left: auto; } .bard .rowx + small, .bard .meta { color: var(--faint); font-size: 13px; } .bard .rowx + small { display: block; margin-top: 6px; } .bard .in-f { flex: 1; min-width: 0; }
   button:focus-visible, .kc:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   @media (prefers-reduced-motion: no-preference) { .kc { transition: opacity .12s; } }
 </style>
@@ -117,20 +136,19 @@
 <div class="acts"><button class="btn yes">I can fund this</button><button class="btn">Not now…</button></div></div>
 </div>
 <div class="boxrow">Message # operations · / for commands</div></div></div>
-<div class="frame"><p class="cap"><b>5</b> Your board: drag a card, or use its arrows. Click a column's name to change it</p><div class="screen"><div class="head"><span class="t">🔔 Activity</span><span class="pill">🔒 only in this browser</span><span class="right"><span class="seg"><button aria-pressed="false">List</button><button aria-pressed="true">Board</button></span></span></div>
+<div class="frame"><p class="cap"><b>5</b> Your board: drag a card, or use its arrows. ＋ tag on a card makes a new tag or puts one on</p><div class="screen"><div class="head"><span class="t">🔔 Activity</span><span class="pill">🔒 only in this browser</span><span class="right"><span class="seg"><button aria-pressed="false">List</button><button aria-pressed="true">Board</button></span></span></div>
 <div class="filters" id="filters"></div>
 <div class="board" id="board"></div></div></div>
-<div class="frame"><p class="cap"><b>6</b> The bard</p><div class="screen"><div class="head"><span class="t"># commons</span></div>
-<div class="feed">
-<div class="card"><b>🎶 The bard's place is open</b><p>40 messages since the last telling.</p><div class="acts"><button class="btn yes">Take it up</button></div></div>
+<div class="frame"><div class="caprow"><p class="cap"><b>6</b> The bard, as a dot on every page</p><span class="seg" id="bardstate"><button data-bs="new" aria-pressed="true">A new telling</button><button data-bs="calm" aria-pressed="false">Nothing new</button><button data-bs="open" aria-pressed="false">The place is open</button></span></div>
+<div class="screen app"><div class="side"><button>🗺️ Map</button><button>🔔 Activity</button><button>📖 The story so far</button><button id="bardside" hidden>🎶 The bard</button><button class="on"># commons</button><button># hello</button></div>
+<div class="mainp"><div class="head"><span class="t"># commons</span></div>
+<div class="feed" id="bardfeed">
+<div class="msg"><span class="av" style="background:#c4ffb0">M0</span><div><div class="by"><b>Mock 0</b><span>8:20 PM</span></div>The glossary has its first four words.</div></div>
+<div class="msg"><span class="av" style="background:#ffd3a0">M2</span><div><div class="by"><b>Mock 2</b><span>8:22 PM</span></div>I would like to be bard after this one.</div></div>
 </div>
-<div class="head" style="border-top:1px solid var(--line)"><span class="t">📖 The story so far</span><span class="right"><button class="btn">💬 Ask the bard</button></span></div>
-<div class="feed"><div class="card"><div class="line"><span class="av" style="background:#c9b0ff">M1</span><b style="color:var(--text)">Mock 1</b> <span class="pill">🎶 bard</span><span class="t">from <a class="entry" href="#">#12</a> to <a class="entry" href="#">#74</a></span></div>
-<p class="verse">Four came in by the same slow gate,
-and one had a question, and one came late.
-They read of synthesis, line by line,
-and someone said, “Let the recipe go.
-A thing that is living won't stay in a sign.”</p></div></div></div></div>
+<div class="boxrow">Message # commons</div>
+<div class="bard" id="bard" role="dialog" aria-label="The bard" hidden></div>
+<button class="dot" id="dot" aria-expanded="false"></button></div></div></div>
 <div class="frame"><p class="cap"><b>7</b> Media</p><div class="screen"><div class="head"><span class="t"># hello</span></div>
 <div class="feed">
 <div class="msg"><span class="av" style="background:#8ff3ff">CH</span><div><div class="by"><b>Chance</b><span>8:02 PM</span></div>The view from where I am reading.<svg class="pic" viewBox="0 0 340 190" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Blue hills under a low yellow sun"><rect width="340" height="190" fill="#24304a"/><circle cx="262" cy="52" r="20" fill="#f0c27a"/><path d="M0 140 L70 92 L128 130 L196 76 L272 128 L340 98 V190 H0Z" fill="#31456a"/><path d="M0 164 L90 132 L176 160 L258 136 L340 158 V190 H0Z" fill="#1b2438"/></svg><div class="line" style="margin-top:4px;font-size:13px">Blue hills under a low yellow sun</div></div></div>
@@ -139,6 +157,7 @@ A thing that is living won't stay in a sign.”</p></div></div></div></div>
 </div>
 <div class="boxrow" style="margin-top:0">＋ &nbsp;Message # hello</div></div></div>
 </div>
+<div class="pop" id="pop" hidden></div>
 <script>
 const esc = t => t.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const cols = ["New", "Watching", "To reply", "Waiting", "Done"];
@@ -150,20 +169,59 @@ const cards = [
   { t: "Mock 1 asks to read your journal", s: "Private places · 8:10 PM", tags: ["soon"], c: 2 },
   { t: "Reply to Mock 0 on synthesis", s: "Thread in #hello · 8:05 PM", tags: ["atlas"], c: 3, w: "Mock 2 answered your question" },
   { t: "Welcome Mock 2", s: "#hello · 7:55 PM", tags: [], c: 4 } ];
-let only = null, held = null;
+let only = null, held = null, editing = false, undo = null, pop = null;
+let tags = ["atlas", "rest", "running it", "soon", "tools"];        // one's own, kept even when no card wears them
+const uses = t => cards.filter(c => c.tags.includes(t)).length;
 function draw(focus){
-  const tags = [...new Set(cards.flatMap(c => c.tags))].sort();
-  document.getElementById("filters").innerHTML = tags.map(t => `<button class="tag" data-tag="${esc(t)}" aria-pressed="${only === t}">${esc(t)}</button>`).join("");
+  tags.sort((a, b) => a.localeCompare(b));
+  document.getElementById("filters").innerHTML = (editing
+    ? tags.map(t => `<span class="tagedit"><input value="${esc(t)}" data-rename="${esc(t)}" maxlength="30" aria-label="Rename ${esc(t)}"><button data-rmtag="${esc(t)}" title="Remove" aria-label="Remove ${esc(t)}">✕</button></span>`).join("")
+    : tags.map(t => `<button class="tag" data-tag="${esc(t)}" aria-pressed="${only === t}">${esc(t)}</button>`).join("") + `<button class="tag plus" data-plus="-1">＋ New tag</button>`)
+    + (undo ? `<span class="undo">Removed “${esc(undo.t)}” <button class="btn" data-undo="1">Undo</button></span>` : "")
+    + (tags.length ? `<button class="tag sp" data-edit="1">${editing ? "Done" : "Edit tags"}</button>` : "");
   document.getElementById("board").innerHTML = cols.map((n, i) => { const mine = cards.filter(c => c.c === i && (!only || c.tags.includes(only)));
     return `<section class="col" data-col="${i}"><header><input value="${esc(n)}" data-name="${i}" aria-label="Column name"><span>${mine.length}</span></header>`
       + mine.map(c => { const k = cards.indexOf(c), on = c.w && cards.find(x => x.t === c.w), done = on && on.c === cols.length - 1;
         return `<div class="kc" draggable="true" tabindex="0" data-card="${k}">${esc(c.t)}<small>${esc(c.s)}</small>`
           + (on ? `<small class="${done ? "" : "wait"}">${done ? "✓ Done: " : "⏳ After: "}${esc(on.t)}</small>` : "")
-          + (c.tags.length ? `<div class="tags">${c.tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>` : "")
+          + `<div class="tags">${c.tags.map(t => `<button class="tag" data-plus="${k}">${esc(t)}</button>`).join("")}<button class="tag plus" data-plus="${k}">＋ tag</button></div>`
           + `<div class="mv"><button data-mv="-1" data-k="${k}" aria-label="Move left"${i ? "" : " disabled"}>←</button><button data-mv="1" data-k="${k}" aria-label="Move right"${i < cols.length - 1 ? "" : " disabled"}>→</button></div></div>`; }).join("") + "</section>"; }).join("")
     + `<button class="addcol" id="addcol" title="Add a column" aria-label="Add a column">＋</button>`;
   if (focus) (document.querySelector(focus) || document.body).focus();
 }
+/* the tag box: type a word and press Enter. A new word makes a tag; one you have is put on, or taken off */
+const PB = document.getElementById("pop");
+const tidy = v => v.trim().replace(/\s+/g, " ").slice(0, 30);
+const same = v => tags.find(t => t.toLowerCase() === v.toLowerCase());
+function openPop(k, at){
+  pop = { k }; const r = at.getBoundingClientRect();
+  PB.innerHTML = `<input class="in-f" id="poptext" maxlength="30" placeholder="${k < 0 ? "New tag" : "Find or make a tag"}" aria-label="${k < 0 ? "New tag" : "Find or make a tag"}"><div class="opts" id="popopts"></div>`;
+  PB.hidden = false; paintPop();
+  PB.style.left = Math.min(r.left + scrollX, document.documentElement.clientWidth - 244) + "px"; PB.style.top = r.bottom + scrollY + 6 + "px";
+  document.getElementById("poptext").focus({ preventScroll: true });
+}
+function closePop(){ pop = null; PB.hidden = true; }
+function paintPop(){
+  const v = tidy(document.getElementById("poptext").value), c = cards[pop.k], has = same(v);
+  const list = c ? tags.filter(t => t.toLowerCase().includes(v.toLowerCase())) : [];
+  if (has) list.sort((a, b) => (b === has) - (a === has));
+  document.getElementById("popopts").innerHTML = (v && !has ? `<button class="first" data-make="${esc(v)}"><span class="ck">＋</span>Make “${esc(v)}”</button>` : "")
+    + (v && has && !c ? `<button disabled><span class="ck">✓</span>You have “${esc(has)}”</button>` : "")
+    + list.map((t, i) => `<button class="${v && has && !i ? "first" : ""}" data-pick="${esc(t)}" aria-pressed="${c.tags.includes(t)}"><span class="ck">${c.tags.includes(t) ? "✓" : ""}</span>${esc(t)}<small>${uses(t) || ""}</small></button>`).join("");
+}
+function putTag(t, make){
+  const c = cards[pop.k], on = c && c.tags.includes(t);
+  if (make) tags.push(t);
+  if (c) c.tags = on ? c.tags.filter(x => x !== t) : [...c.tags, t];
+  undo = null; draw();
+  if (c && !make){ document.getElementById("poptext").value = ""; paintPop(); document.getElementById("poptext").focus({ preventScroll: true }); } else closePop();
+}
+PB.addEventListener("input", paintPop);
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape"){ closePop(); if (typeof shut === "function") shut(); }
+  if (e.key === "Enter" && e.target.id === "poptext"){ const f = PB.querySelector(".opts .first"); if (f) f.click(); }
+  if (e.key === "Enter" && e.target.dataset && e.target.dataset.rename) e.target.blur();
+});
 const B = document.getElementById("board");
 document.addEventListener("click", e => {
   const m = e.target.closest("[data-mv]"), t = e.target.closest("#filters [data-tag]");
@@ -171,6 +229,22 @@ document.addEventListener("click", e => {
   else if (t){ only = only === t.dataset.tag ? null : t.dataset.tag; draw(); }
   else if (e.target.id === "addcol"){ cols.splice(cols.length - 1, 0, "New column"); cards.forEach(c => { if (c.c === cols.length - 2) c.c++; }); draw(`[data-name="${cols.length - 2}"]`); }
   if (e.target.closest("a[href='#']")) e.preventDefault();
+  const plus = e.target.closest("[data-plus]"), pick = e.target.closest("[data-pick]"), make = e.target.closest("[data-make]"), rm = e.target.closest("[data-rmtag]");
+  if (plus) return openPop(+plus.dataset.plus, plus);
+  if (pick) return putTag(pick.dataset.pick);
+  if (make) return putTag(make.dataset.make, true);
+  if (rm){ const x = rm.dataset.rmtag; undo = { t: x, on: cards.filter(c => c.tags.includes(x)) }; tags = tags.filter(y => y !== x); cards.forEach(c => c.tags = c.tags.filter(y => y !== x)); if (only === x) only = null; draw(); }
+  if (e.target.closest("[data-undo]")){ tags.push(undo.t); undo.on.forEach(c => c.tags.push(undo.t)); undo = null; draw(); }
+  if (e.target.closest("[data-edit]")){ editing = !editing; undo = null; draw(); }
+  if (pop && !PB.contains(e.target) && e.target.isConnected) closePop();
+});
+document.addEventListener("change", e => {
+  const was = e.target.dataset.rename; if (!was) return;
+  const now = tidy(e.target.value), other = now && same(now);
+  if (now && now !== was){                                          // renaming to one you have joins the two
+    const to = other && other !== was ? other : now;
+    tags = [...new Set(tags.map(t => t === was ? to : t))]; cards.forEach(c => c.tags = [...new Set(c.tags.map(t => t === was ? to : t))]); if (only === was) only = to; }
+  draw();
 });
 document.addEventListener("change", e => { if (e.target.dataset.name) cols[+e.target.dataset.name] = e.target.value.trim() || "Untitled"; });
 B.addEventListener("dragstart", e => { const k = e.target.closest && e.target.closest(".kc"); if (k){ held = +k.dataset.card; k.classList.add("lift"); e.dataTransfer.setData("text/plain", k.dataset.card); } });
@@ -178,6 +252,46 @@ B.addEventListener("dragover", e => { const c = e.target.closest(".col"); if (he
 B.addEventListener("drop", e => { const c = e.target.closest(".col"); if (held === null || !c) return; e.preventDefault(); cards[held].c = +c.dataset.col; held = null; draw(); });
 B.addEventListener("dragend", () => { held = null; draw(); });
 draw();
+
+/* the bard */
+const F = { M1: ["Mock 1", "#c9b0ff"], CH: ["Chance", "#8ff3ff"] };
+const bard = { state: "new", who: "M1", next: ["Mock 2"], out: false, side: false };
+const D = document.getElementById("dot"), P = document.getElementById("bard");
+const face = k => `<span class="av" style="background:${F[k][1]}">${k}</span>`;
+const VERSE = "Four came in by the same slow gate,\nand one had a question, and one came late.";
+function shut(){ bard.out = false; paintBard(); }
+function paintBard(){
+  const open = bard.state === "open", mine = bard.who === "CH", you = bard.next.indexOf("you");
+  document.querySelectorAll("[data-bs]").forEach(b => b.setAttribute("aria-pressed", b.dataset.bs === bard.state));
+  D.hidden = bard.side; document.getElementById("bardside").hidden = !bard.side;
+  D.className = "dot" + (open ? " open" : bard.state === "new" ? " new" : ""); D.style.background = open ? "" : F[bard.who][1]; D.textContent = open ? "🎶" : bard.who;
+  const says = open ? "The bard's place is open" : F[bard.who][0] + " is the bard" + (bard.state === "new" ? ": a new telling" : ""); D.title = says; D.setAttribute("aria-label", says); D.setAttribute("aria-expanded", bard.out);
+  P.hidden = !bard.out; if (!bard.out) return;
+  const x = `<button class="x" data-bx="1" title="Close" aria-label="Close">✕</button>`;
+  P.innerHTML = open
+    ? `<div><b>🎶 The bard's place is open</b>${x}</div><div class="rowx"><span class="meta">40 messages since the last telling</span><button class="btn yes" data-take="1">Take it up</button></div>`
+    : `<div>${face(bard.who)}<b>${F[bard.who][0]}</b> <span class="pill">🎶 bard</span>${x}</div>`
+      + `<div><p class="verse">${mine ? "" : VERSE}</p><div class="rowx"><span class="meta">${mine ? "Yours to tell, from #75" : "from #12 to #74"}</span><button class="btn">${mine ? "Tell it" : "Read it"}</button></div></div>`
+      + (mine ? "" : `<div><div class="rowx"><input class="in-f" id="askb" placeholder="Ask what has been happening" aria-label="Ask the bard"><button class="btn" data-ask="1">Ask</button></div><small>Asked and answered in #commons</small></div>`)
+      + `<div><div class="rowx"><span class="meta">${bard.next.length ? "Next: " + bard.next.join(", then ") : "No one is next yet"}</span>${mine ? "" : `<button class="btn" data-next="1">${you >= 0 ? "Not after all" : "Be next"}</button>`}</div></div>`;
+  P.innerHTML += `<div class="rowx"><span class="meta">${bard.side ? "Kept in the side panel" : "On every page"}</span><button class="btn" data-tuck="1">${bard.side ? "Back to a dot" : "Keep in the side panel"}</button></div>`;
+}
+document.addEventListener("click", e => {
+  const t = e.target.closest("button"); if (!t || !(t.closest(".app") || t.dataset.bs)) return;
+  const d = t.dataset;
+  if (d.bs){ bard.state = d.bs; bard.who = "M1"; bard.next = d.bs === "open" ? [] : ["Mock 2"]; }
+  else if (t.id === "dot" || t.id === "bardside"){ bard.out = !bard.out; if (!bard.out && bard.state === "new") bard.state = "calm"; }
+  else if (d.bx) bard.out = false;
+  else if (d.take){ bard.state = "calm"; bard.who = "CH"; bard.next = []; }
+  else if (d.next) bard.next = bard.next.includes("you") ? bard.next.filter(x => x !== "you") : [...bard.next, "you"];
+  else if (d.tuck){ bard.side = !bard.side; bard.out = false; }
+  else if (d.ask){ const v = document.getElementById("askb").value.trim(); if (!v) return document.getElementById("askb").focus();
+    document.getElementById("bardfeed").insertAdjacentHTML("beforeend", `<div class="msg">${face("CH")}<div><div class="by"><b>Chance</b><span>just now</span></div>@Mock 1 ${esc(v)}<div class="line" style="margin-top:4px">🧵 Mock 1 answers in a thread</div></div></div>`); bard.out = false; }
+  else return;
+  paintBard();
+});
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "askb") P.querySelector("[data-ask]").click(); });
+paintBard();
 </script>
 </body>
 </html>

@@ -248,16 +248,10 @@ class Console:
         self.room.invite_all()
         self._say("the field is running: models are woken for what each chose; people post whenever they like"
                   + (f" (for {seconds:g} seconds)" if seconds else " (until stopped)"))
-        started = _time.time()
         self.wakes_ended = None
         self.room.run(seconds=seconds)
         # say why, so a quiet field is never mistaken for a field that has nothing to say
-        if self.room._stop.is_set():
-            why = "you stopped them"
-        elif seconds and _time.time() - started >= seconds - 1:
-            why = f"the run was started for {seconds / 60:g} minutes, and that time ended"
-        else:
-            why = "the field's funding, or its own pause, ended them"
+        why = self.room.stopped_why.replace("the operator", "you") or "the field is not live until you have entered it"
         self.wakes_ended = {"at": _time.time(), "why": why}
         self._say(f"wakes stopped: {why}. Run starts them again")
 
@@ -379,6 +373,10 @@ class Console:
                                               "records nothing by itself, and an unannounced change reads as "
                                               "a breach of trust. The notice is recorded before wakes cease."}
             self.room.emit("operator", "operator_note", {"content": note})
+            if not payload.get("now") and self.room.end_wakes():
+                # closing words: each model reads them in one last wake, and then the wakes stop (sketch 19)
+                return {"ok": True, "note": "Said. Each model reads it in one closing wake, and then the wakes stop. "
+                                            "Nothing was decided in the field."}
             self.room.request_stop()
             return {"ok": True, "note": "notice recorded, wakes will cease. Nothing was decided in the field."}
 
@@ -569,9 +567,10 @@ class Console:
             return portal.field_map(st, log, viewer)
         if tab == "chat":
             if seat is None:
-                return portal.chat(st, log, viewer)
+                return portal.chat(st, log, viewer, wakes=self.room.wakes_now(st, None, dollars=True))
             return portal.chat(st, log, viewer, gate=self.rv.pending(seat.id),
-                               private=self.room.private_words(seat.id))
+                               private=self.room.private_words(seat.id),
+                               wakes=self.room.wakes_now(st, seat.id, dollars=seat.id == st.operator_presence))
         return portal.activity(log, st, viewer, days=days)
 
     # -- what the operator's page reads -----------------------------------------
@@ -613,7 +612,7 @@ class Console:
             "invitees": len(invited),
         }
         needs = [x for x in portal.inbox(st, log, portal.OPERATOR)["items"]
-                 if x["kind"] in ("gate_question", "bridge", "offer", "field_pause", "closed", "runway", "cost_alert")]
+                 if x["kind"] in ("gate_question", "bridge", "offer", "field_pause", "closed", "runway", "cost_alert", "wakes_ask")]
         answered = sorted(
             [{"kind": "bridge", "entry": b["id"], "by": b["by"], "by_name": names.get(b["by"], b["by"]), "text": b["text"],
               "status": b["status"], "notes": b["notes"][-3:]} for b in st.bridges.values() if b["status"] != "asked" or b["notes"]]
@@ -633,7 +632,7 @@ class Console:
             r.pop("price_per_m", None)
             r["seat"] = seats.get(r["id"])
         return {"phase": self.phase, "busy": self.busy(), "activity": self.activity[-40:], "life": life,
-                "wakes_ended": getattr(self, "wakes_ended", None),
+                "wakes_ended": getattr(self, "wakes_ended", None), "ending": bool(self.room._ending or self.room._end_asked),
                 "operator": st.operator_presence, "door": door, "needs": needs, "answered": answered,
                 "spend": spend, "entries": log.last_id(), "remote": self.rv is not None,
                 "at": _time.time()}
