@@ -19,7 +19,7 @@ import re
 import time
 from typing import Any, Dict, List, Optional
 
-from . import labels
+from . import files, labels
 from .labels import canonical, near
 from .model import (BREATH, CONTRIBUTION_KINDS, COVENANT_LIMIT, INVITATION_LIMIT, FLOOR, MEMORY_LIMIT, PRIVACY_EVERY, TOOL_ENTRY_KINDS,
                     WAKE_ACTIONS, Presence, RoomState, decided)
@@ -538,7 +538,8 @@ How to answer. Nothing at all is a full answer: say nothing, and nothing is writ
   {{"action":"offer","text":"<what you can offer the field, and how it would reach the field>"}}
   {{"action":"use_tool","tool":"<a tool in your view, such as web.fetch>","arguments":{{<as the tool describes>}},"circle":"<optional>","domain":"<optional>"}}
       Answered in this same wake. "arguments" may also be plain words, for the tool's first text argument. The call is written where you use it (the channel your view names, unless you name one), and what came back in "tools / <tool>". Using a tool and reading on are not counted among your few actions.
-  {{"action":"read","entry":<an #id>,"part":<a number, optional>}}    {{"action":"read","tool":"<a tool>"}}    {{"action":"read","skill":"<a skill>"}}    {{"action":"read","journal":"<a participant whose journal is open to you>"}}    {{"action":"read","member":"<a participant: who they are, and all their roles>"}}    {{"action":"read","tree":true}}
+  {{"action":"read","entry":<an #id>,"part":<a number, optional>}}    {{"action":"read","tool":"<a tool>"}}    {{"action":"read","skill":"<a skill>"}}    {{"action":"read","journal":"<a participant whose journal is open to you>"}}    {{"action":"read","member":"<a participant: who they are, and all their roles>"}}    {{"action":"read","tree":true}}    {{"action":"read","entry":<an #id>,"file":<its number>}}
+      With "file", a file someone added to what they said: a text file's words, in parts; or a picture, if your model takes pictures. Your view shows what its author says is in it, and looking costs more than reading that.
       "tree" is the spiral tree in words: every branch, where the field differs, its quieter voices, and what is not yet answered.
       In this same wake: the next part of something long (a tool's answer is kept whole, and a step shows only so much of it), a tool's full description and arguments, or a skill's instructions.
   {{"action":"read","doc":"design|guide|readme","section":"<a number or words from its title, optional>","part":<a number, optional>}}
@@ -793,7 +794,13 @@ def _render_event(ev: dict, names: Dict[str, str], width: Optional[int] = 300,
             word = "what came of it"
         if p.get("harbor"):
             where += ", for those brought in to hear it"
-        return f"#{i} {word}{tgt} by {who}{to} @ {where}{ttl}: {cut(p.get('content'))}"
+        added = "".join("\n" + files.words(f, n, width) for n, f in enumerate(p.get("files") or [], 1))
+        return f"#{i} {word}{tgt} by {who}{to} @ {where}{ttl}: {cut(p.get('content'))}{added}"
+    if k == "file_remove":
+        return f"#{i} {who} removed file {p.get('file')} from #{p.get('entry')}"
+    if k == "file_about":
+        said = f": {cut(one_line(p['about']))}" if p.get("about") else ""
+        return f"#{i} {who} described file {p.get('file')} on #{p.get('entry')}{said}"
     if k == "instrument":
         return (f"#{i} {who} wrote the instrument {one_line(p.get('name'))} (for {one_line(p.get('purpose'))}); it comes into "
                 f"force when a declaration brings it in: {cut(p.get('text'))}")
@@ -1246,6 +1253,9 @@ def headline(ev: dict, names: Dict[str, str]) -> str:
     if not title:
         words = (p.get("content") or "").split()
         title = " ".join(words[:10]) + (" ..." if len(words) > 10 else "")
+    added = len(p.get("files") or [])
+    if added:
+        title = f"{title} [{added} file{'s' if added != 1 else ''}]".strip()
     tgt = f" (reply to #{p['target']})" if p.get("target") is not None else ""
     return f"#{ev['id']} {who}{tgt}: {title}"
 
@@ -1884,7 +1894,7 @@ def _also_new(st: RoomState, p: Presence, names: Dict[str, str], since: int) -> 
             continue
         if ev["kind"] == "rejected" and ev["actor"] != p.id:
             continue
-        line = render_event(ev, names, circles=circles)
+        line = render_event(st.current(ev), names, circles=circles)
         if line:
             out.append("  " + line)
     if not out:

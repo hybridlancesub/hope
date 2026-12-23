@@ -265,9 +265,34 @@
   .cform { display: grid; gap: 12px; padding: 12px 16px; } .cform label { display: grid; gap: 4px; color: var(--soft); font-size: 13px; }
   .cform input, .cform textarea, .cform select { width: 100%; background: var(--deep); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 14px; color: var(--text); outline: none; resize: vertical; }
   .cform input:focus, .cform textarea:focus, .cform select:focus { border-color: var(--soft); } .cform .btn { justify-self: start; } .cform .reach { padding: 0; margin: 0; }
+  /* files: being added, and on a message */
+  .tray { display: grid; gap: 8px; margin-bottom: 8px; max-height: 38vh; overflow-y: auto; } .tray[hidden] { display: none; }
+  .addf { display: grid; grid-template-columns: 72px minmax(0, 1fr) 28px; gap: 12px; align-items: center; background: var(--side); border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
+  .addf .th { width: 72px; height: 54px; border-radius: 6px; background: var(--deep); display: grid; place-items: center; font-size: 22px; overflow: clip; } .addf .th img { width: 100%; height: 100%; object-fit: cover; }
+  .addf input, .fask input { width: 100%; background: var(--deep); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 14px; color: var(--text); outline: none; }
+  .addf input:focus, .fask input:focus { border-color: var(--soft); }
+  .addf small { display: block; color: var(--faint); font-size: 12.5px; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .addf .say .btn { margin-top: 6px; padding: 1px 10px; font-size: 13px; } .addf .say { font-size: 14px; color: var(--soft); overflow-wrap: anywhere; } .addf .say.bad { color: var(--warm); }
+  .addf > button, .fown button { width: 28px; height: 28px; padding: 0; border-radius: 6px; display: grid; place-items: center; color: var(--soft); font-size: 14px; } .addf > button:hover { background: var(--hover); color: var(--text); }
+  .words:empty { display: none; }
+  .files { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin-top: 6px; } .words:empty + .files { margin-top: 2px; }
+  .pf { margin: 0; position: relative; max-width: 100%; } .pf > button { display: block; position: relative; width: 100%; padding: 0; border: 1px solid var(--line); border-radius: 10px; overflow: clip; background: var(--deep); cursor: zoom-in; }
+  .pf > button:hover, .pf > button:focus-visible { border-color: #5a6378; } .pf img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .pf figcaption { color: var(--soft); font-size: 13px; margin-top: 4px; overflow-wrap: anywhere; }
+  .fown { display: flex; gap: 2px; flex: none; } .fown button:hover { background: var(--hover); color: var(--text); }
+  .pf .fown { position: absolute; top: 7px; right: 7px; background: #14161de0; border-radius: 8px; padding: 2px; opacity: 0; } .pf:hover .fown, .pf:focus-within .fown { opacity: 1; } @media (hover: none) { .pf .fown { opacity: 1; } }
+  .fcard { display: flex; align-items: center; gap: 12px; width: 420px; max-width: 100%; background: var(--side); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; } .fcard .i { font-size: 20px; }
+  .fcard .n { min-width: 0; flex: 1; } .fcard .n b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-weight: 600; line-height: 1.35; overflow: hidden; overflow-wrap: anywhere; } .fcard .n small { display: block; color: var(--faint); font-size: 13px; overflow-wrap: anywhere; }
+  .fcard.gone { width: auto; color: var(--faint); font-size: 14px; padding: 6px 12px; }
+  .fask { flex: 0 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; color: var(--soft); margin-bottom: 4px; } .fask input { flex: 0 1 420px; min-width: 160px; width: auto; }
+  .fcard a.btn, #viewer a.btn { color: inherit; text-decoration: none; flex: none; } .fcard a.btn:hover, #viewer .btn:hover { border-color: #5a6378; }
+  .dropping { position: relative; } .dropping::after { content: attr(data-drop); position: absolute; inset: 8px; z-index: 30; display: grid; place-items: center; border: 2px dashed var(--accent); border-radius: 12px; background: #14161de0; color: var(--text); font-size: 18px; font-weight: 600; pointer-events: none; }
+  #viewer { border: 0; padding: 0; background: none; max-width: 94vw; max-height: 94vh; color: var(--text); overflow: visible; } #viewer::backdrop { background: #07080cd9; }
+  #viewer img { display: block; max-width: 94vw; max-height: calc(94vh - 76px); border-radius: 10px; margin: 0 auto; }
+  #viewer .vbar { display: flex; align-items: center; gap: 12px; margin-top: 12px; } #viewer .vbar .n { flex: 1; min-width: 0; } #viewer .vbar .n div { overflow-wrap: anywhere; max-height: 40px; overflow-y: auto; } #viewer .vbar .n small { color: var(--soft); font-size: 13px; }
   .replying { display: flex; align-items: center; gap: 8px; background: var(--side); border: 1px solid var(--line); border-bottom: 0; border-radius: 10px 10px 0 0; padding: 5px 12px; font-size: 13px; color: var(--soft); }
   .replying button { margin-left: auto; color: var(--faint); }
-  .replying + .box { border-top-left-radius: 0; border-top-right-radius: 0; }
+  .replying:not([hidden]) + .box { border-top-left-radius: 0; border-top-right-radius: 0; }
   .box { display: flex; align-items: flex-end; gap: 6px; background: var(--raise); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; }
   .box:focus-within { border-color: #4b5570; }
   .plus { width: 30px; height: 30px; border-radius: 50%; background: #343846; color: var(--soft); font-size: 18px; line-height: 1; flex: none; }
@@ -567,7 +592,7 @@
   #door .silence { color: var(--faint); font-size: 12px; margin-top: 18px; }
   #door .clock { color: var(--warm); font-size: 13px; }
 
-  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--raise); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; font-size: 14px; z-index: 50; max-width: 80vw; box-shadow: 0 10px 30px #0008; }
+  .toast { position: fixed; left: 50%; bottom: 118px; pointer-events: none; transform: translateX(-50%); background: var(--raise); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; font-size: 14px; z-index: 50; max-width: 80vw; box-shadow: 0 10px 30px #0008; }
   .toast.bad { border-color: #6b3a3a; color: var(--bad); }
   .offline { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); background: #3a2a2a; color: var(--bad); border-radius: 6px; padding: 3px 10px; font-size: 12px; z-index: 40; }
 
@@ -617,9 +642,10 @@
     <div class="composer" id="composer">
       <div class="wakebar" id="wakebar" role="status" hidden></div>
       <div class="pop" id="pop" hidden></div>
+      <div class="tray" id="tray" hidden></div>
       <div class="replying" id="replying" hidden></div>
       <div class="box">
-        <button class="plus" id="plus" type="button" data-tip="Everything you can do here (or type /)">+</button>
+        <button class="plus" id="plus" type="button" data-tip="Add a file, and everything else you can do here (or type /)">+</button>
         <label class="sr" for="text">Your words</label>
         <textarea id="text" rows="1"></textarea>
         <button class="sendb" id="sendb" type="button" data-tip="Send (Enter)">➤</button>
@@ -627,6 +653,8 @@
       <div class="reach" id="reach"></div>
     </div>
   </main>
+  <input type="file" id="filepick" multiple hidden aria-label="Choose files to add">
+  <dialog id="viewer" aria-label="A picture, larger"></dialog>
 
   <div class="bpop" id="bpop" hidden></div>
   <div class="right" id="right">
@@ -1706,6 +1734,121 @@ function participationMenu(){
   return m;
 }
 
+/* ------------------------------------------------------------------ files on a message, and files being added */
+const sizeOf = n => n < 1024 ? n + (n === 1 ? " byte" : " bytes") : n < 1048576 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1048576).toFixed(1).replace(/\.0$/, "") + " MB";
+// a message in a few words, wherever only a line of it is shown: its words, or the names of its files
+const gist = m => m.text || (m.files || []).map(f => f.gone ? "a file, removed" : "📎 " + f.name).join(", ");
+function filesHtml(m){
+  if (!m.files || !m.files.length) return "";
+  const mine = m.by === me().id, ask = S.fileAsk || {};
+  return `<div class="files">${m.files.map((f, i) => {
+    const at = m.id + "/" + (i + 1), url = esc(BASE + "file/" + at);
+    if (f.gone) return `<div class="fcard gone">🗑️ ${esc(m.name)} removed a file.</div>`;
+    const own = mine ? `<span class="fown"><button type="button" data-fabout="${at}" aria-label="Describe ${esc(f.name)}" data-tip="${f.about ? "Change its description" : "Describe it, for those who can't see it"}">✏️</button><button type="button" data-fremove="${at}" aria-label="Remove ${esc(f.name)}" data-tip="Remove it, for everyone">🗑️</button></span>` : "";
+    const form = ask.at !== at ? "" : ask.what === "remove" ? `<div class="fask"><span>Remove ${esc(f.name)} for everyone?</span><button class="btn yes" type="button" data-fdo="remove">Remove</button><button class="btn" type="button" data-fdo="no">Keep it</button></div>`
+      : `<div class="fask"><input data-fin="${at}" maxlength="${(S.data.file_limits || {}).about || 500}" value="${esc(f.about || "")}" placeholder="What is in it" aria-label="What is in ${esc(f.name)}"><button class="btn yes" type="button" data-fdo="about">Save</button><button class="btn" type="button" data-fdo="no">Cancel</button></div>`;
+    if (f.type && f.w && f.h && !S.noPic.has(at)){
+      const k = Math.min(1, 420 / f.w, 320 / f.h), w = Math.max(24, Math.round(f.w * k));
+      return `<figure class="pf" style="width:${w + 2}px"><button type="button" data-pic="${at}" aria-label="Open larger: ${esc(f.about || f.name)}" style="aspect-ratio:${f.w}/${f.h}"><img src="${url}" alt="${esc(f.about || f.name)}" data-at="${at}" decoding="async"></button>${own}${f.about ? `<figcaption>${esc(f.about)}</figcaption>` : ""}</figure>${form}`;
+    }
+    const lost = S.noPic.has(at);
+    return `<div class="fcard"><span class="i" aria-hidden="true">${f.type ? "🖼️" : "📄"}</span><span class="n"><b data-tip="${esc(f.name)}">${esc(f.name)}</b><small>${lost ? "No longer kept on the machine that runs the field" : sizeOf(f.size) + (f.about ? " · " + esc(f.about) : "")}</small></span>${own}${lost ? "" : `<a class="btn" href="${url}" download="${esc(f.name)}">Download</a>`}</div>${form}`;
+  }).join("")}</div>`;
+}
+S.noPic = new Set();       // pictures the field no longer has the bytes of
+document.addEventListener("keydown", e => { if (!(e.target.dataset && (e.target.dataset.fin || e.target.dataset.addabout))) return;
+  if (e.key === "Enter" && !e.isComposing){ e.preventDefault(); if (e.target.dataset.fin) e.target.parentElement.querySelector('[data-fdo="about"]').click(); else { const b = $(e.target.closest("#ttray") ? "threadtext" : "text"); if (b) b.focus(); } }
+  if (e.key === "Escape" && e.target.dataset.fin){ e.preventDefault(); e.target.parentElement.querySelector('[data-fdo="no"]').click(); } });
+document.addEventListener("error", e => { const at = e.target.dataset && e.target.tagName === "IMG" && e.target.dataset.at; if (at && !S.noPic.has(at)){ S.noPic.add(at); paintMain(true); paintRight(); } }, true);
+function viewPic(at){
+  const [id, n] = at.split("/").map(Number), m = findMsg(id), f = m && m.files && m.files[n - 1], v = $("viewer"); if (!f || f.gone) return;
+  const url = esc(BASE + "file/" + at);
+  v.innerHTML = `<img src="${url}" alt="${esc(f.about || f.name)}"><div class="vbar"><div class="n">${f.about ? `<div>${esc(f.about)}</div>` : ""}<small>${esc(f.name)} · ${sizeOf(f.size)} · ${esc(m.name)}, ${esc(when(m.ts))}</small></div><a class="btn" href="${url}" download="${esc(f.name)}">Download</a><button class="btn" type="button" data-vclose autofocus>Close</button></div>`;
+  v.showModal();
+}
+$("viewer").addEventListener("click", e => { if (e.target === e.currentTarget || e.target.closest("[data-vclose]")) e.currentTarget.close(); });
+$("viewer").addEventListener("close", e => { e.currentTarget.innerHTML = ""; });
+
+const ADDED = {}; let addN = 0;                                       // box (a channel's key, or "t:" and a thread's) -> the files added to it
+const trayOf = key => key.startsWith("t:") ? (S.right === "thread" && "t:" + S.thread === key ? $("ttray") : null) : S.here === key ? $("tray") : null;
+const canAdd = key => !!(S.data && S.data.file_limits) && (key.startsWith("t:") ? !!findMsg(+key.slice(2)) && speaks(whereOf(+key.slice(2))) : key.startsWith("draft:") || /^[dc]:/.test(key) && speaks(key));
+function pickFiles(key){ const i = $("filepick"); i.dataset.key = key; i.value = ""; i.click(); }
+$("filepick").addEventListener("change", e => { addFiles(e.target.dataset.key, [...e.target.files]); e.target.value = ""; });
+function addFiles(key, list){
+  if (!list.length || !canAdd(key)) return;
+  const lim = S.data.file_limits, xs = ADDED[key] = ADDED[key] || [], room = lim.each - xs.length;
+  if (list.length > room) toast(`Up to ${lim.each} files go with one message.`, true);
+  for (const file of list.slice(0, Math.max(0, room))){
+    const x = {uid: ++addN, file, name: file.name || "file", size: file.size, about: "", st: "up", pct: 0, url: /^image\/(png|jpeg|gif|webp)$/.test(file.type) ? URL.createObjectURL(file) : null};
+    xs.push(x);
+    if (file.size > lim.one){ x.st = "bad"; x.err = `It is ${sizeOf(file.size)}. A file may be up to ${sizeOf(lim.one)}.`; } else upFile(key, x);
+  }
+  paintTray(key); syncSend();
+  const box = $(key.startsWith("t:") ? "threadtext" : "text"); if (box) box.focus();
+}
+function upFile(key, x, keep){
+  x.st = "up"; x.pct = 0;
+  x.done = new Promise(ok => {
+    const r = x.xhr = new XMLHttpRequest();
+    r.open("POST", BASE + "files?name=" + encodeURIComponent(x.name) + (keep ? "&keep_place=1" : ""));
+    r.upload.onprogress = e => { if (e.lengthComputable){ x.pct = Math.round(100 * e.loaded / e.total); const el = document.querySelector(`[data-up="${x.uid}"]`); if (el) el.textContent = upWords(x); } };
+    r.onloadend = () => {
+      let d = {}; try { d = JSON.parse(r.responseText); } catch(e) {}
+      if (d.ok) Object.assign(x, {st: "ok", ref: d.ref, name: d.name, size: d.size, pic: !!d.type});
+      else Object.assign(x, {st: d.place ? "ask" : "bad", name: d.name || x.name, err: d.error || "The field could not be reached."});
+      paintTray(key); syncSend(); ok();
+    };
+    r.send(x.file);
+  });
+}
+const upWords = x => `${x.name} · ${x.pct < 100 ? "adding, " + x.pct + "%" : "almost there"}`;
+function dropFile(key, uid){
+  const xs = ADDED[key] || [], x = xs.find(y => y.uid === uid); if (!x) return;
+  ADDED[key] = xs.filter(y => y !== x); if (!ADDED[key].length) delete ADDED[key];
+  if (x.st === "up" && x.xhr) x.xhr.abort(); if (x.ref) postJSON(BASE + "files/drop", {ref: x.ref}); if (x.url) URL.revokeObjectURL(x.url);
+  paintTray(key); syncSend(); const box = $(key.startsWith("t:") ? "threadtext" : "text"); if (box) box.focus();
+}
+function aboutFocus(){       // someone describing a file keeps their place when what is around it is drawn again
+  const a = document.activeElement, u = a && a.dataset && a.dataset.addabout; if (!u) return () => {};
+  const at = [a.selectionStart, a.selectionEnd]; return () => { const i = document.querySelector(`[data-addabout="${u}"]`); if (i && i !== document.activeElement){ i.focus(); i.setSelectionRange(...at); } };
+}
+function paintTray(key){
+  const el = trayOf(key); if (!el) return;
+  const xs = ADDED[key] || [], sig = key + JSON.stringify(xs.map(x => [x.uid, x.st, x.err, x.name])); el.hidden = !xs.length;
+  if (el.dataset.sig === sig) return;
+  const back = aboutFocus(), s = $("stream"), low = el.id === "tray" && s.scrollHeight - s.scrollTop - s.clientHeight < 80; el.dataset.sig = sig;
+  el.innerHTML = xs.map(x => `<div class="addf"><span class="th" aria-hidden="true">${x.url ? `<img src="${x.url}" alt="">` : "📄"}</span><div>${
+      x.st === "bad" ? `<div class="say bad">${esc(x.err)}</div><small>${esc(x.name)}</small>`
+      : x.st === "ask" ? `<div class="say bad">${esc(x.err)}.<br><button class="btn sm" type="button" data-addplace="${x.uid}">Add it as it is</button></div>`
+      : `<input data-addabout="${x.uid}" maxlength="${S.data.file_limits.about}" value="${esc(x.about)}" placeholder="${x.url ? "Describe it for those who can't see it" : "Say what is in it"}" aria-label="What is in ${esc(x.name)}"><small${x.st === "up" ? ` data-up="${x.uid}"` : ""}>${x.st === "up" ? esc(upWords(x)) : esc(x.name) + " · " + sizeOf(x.size)}</small>`
+    }</div><button type="button" data-addoff="${x.uid}" aria-label="Take ${esc(x.name)} off" data-tip="Take it off">✕</button></div>`).join("");
+  back(); if (low) s.scrollTop = s.scrollHeight;                       // the newest words stay in sight as the box above them grows
+}
+// the files of a box as its message carries them, once each has arrived; null when one is not ready to go
+async function filesOf(key){
+  await Promise.all((ADDED[key] || []).map(x => x.done));
+  const stuck = (ADDED[key] || []).find(x => x.st !== "ok");
+  if (stuck){ toast(`${stuck.name} isn't added yet. Take it off, or put it right, and send again.`, true); return null; }
+  return (ADDED[key] || []).map(x => ({ref: x.ref, about: x.about.trim()}));
+}
+function filesSent(key){ for (const x of ADDED[key] || []) if (x.url) URL.revokeObjectURL(x.url); delete ADDED[key]; paintTray(key); }
+document.addEventListener("input", e => { const u = +(e.target.dataset && e.target.dataset.addabout); if (!u) return; for (const xs of Object.values(ADDED)) for (const x of xs) if (x.uid === u) x.about = e.target.value; });
+document.addEventListener("paste", e => {
+  const c = e.clipboardData, key = e.target.id === "threadtext" ? "t:" + e.target.dataset.of : e.target.id === "text" ? S.here : null;
+  if (!key || !c || !c.files.length || [...c.types].includes("text/plain") || !canAdd(key)) return;      // copied words that come with a picture of themselves are pasted as words
+  e.preventDefault(); addFiles(key, [...c.files]);
+});
+let dropEl = null, dropT = 0;
+const dropOff = () => { if (dropEl) dropEl.classList.remove("dropping"); dropEl = null; };
+const dropAt = e => { const inThread = S.right === "thread" && e.target.closest && e.target.closest("#right"), key = inThread ? "t:" + S.thread : S.here; return canAdd(key) ? {key, el: inThread ? $("right") : document.querySelector("main")} : null; };
+document.addEventListener("dragover", e => {
+  if (![...e.dataTransfer.types].includes("Files")) return;
+  e.preventDefault(); const at = dropAt(e); e.dataTransfer.dropEffect = at ? "copy" : "none";      // never let the browser leave the page to open the file
+  if ((at && at.el) !== dropEl){ dropOff(); if (at){ dropEl = at.el; dropEl.dataset.drop = "Drop to add it to " + (at.key.startsWith("t:") ? "this thread" : titleOf(chanOf(at.key)).replace(/^# /, "#")); dropEl.classList.add("dropping"); } }
+  clearTimeout(dropT); dropT = setTimeout(dropOff, 600);
+});
+document.addEventListener("drop", e => { if (![...e.dataTransfer.types].includes("Files")) return; e.preventDefault(); const at = dropAt(e); dropOff(); if (at) addFiles(at.key, [...e.dataTransfer.files]); });
+
 /* ------------------------------------------------------------------ the conversation */
 function msgRow(m, prev, opts = {}){
   if (m.telling){ const t = tellOf(m.telling); if (!t) return "";
@@ -1716,7 +1859,7 @@ function msgRow(m, prev, opts = {}){
   // in a thread, a reply to one particular message there says which
   const toOne = opts.inThread && m.reply_to && m.reply_to !== S.thread;
   const quote = m.reply_to && (toOne || !inThread(m) && !opts.inThread) ? (() => { const src = findMsg(m.reply_to);
-    return `<div class="quote" data-ref="${m.reply_to}">${src ? `<b>${esc(src.name)}</b> ${esc(src.text.slice(0, 90))}` : `<b>#${m.reply_to}</b>`}</div>`; })() : "";
+    return `<div class="quote" data-ref="${m.reply_to}">${src ? `<b>${esc(src.name)}</b> ${esc(gist(src).slice(0, 90))}` : `<b>#${m.reply_to}</b>`}</div>`; })() : "";
   let thread = "";
   if (!opts.inThread){
     const all = threadAll(m);
@@ -1736,7 +1879,7 @@ function msgRow(m, prev, opts = {}){
     ${quote}
     <div class="gutter">${grouped ? `<span class="time-sm">${esc(when(m.ts).replace(/^.* at /, ""))}</span>` : avatar(m.by, m.name, false, null, true)}</div>
     <div>${grouped ? "" : `<div class="head"><button class="name" type="button" data-person="${esc(m.by)}">${esc(m.name)}</button>${author.kind === "model" ? '<span class="tag" data-tip="A language model, taking part as a participant">model</span>' : ""}${author.runs_the_software ? '<span class="tag" data-tip="Runs the software this field is held on, and takes part as anyone does">runs the field</span>' : ""}<span class="time">${esc(when(m.ts))}</span></div>`}
-      ${m.edit ? editCard(m) : m.docrev ? docRevCard(m) : m.offer ? offerCard(m) : m.decision && decOf(m.decision) ? decisionCard(decOf(m.decision)) : `<div class="words">${to}${m.stance ? stanceTag(m.stance, isOpen(decOf(m.reply_to) || {status: "open"})) + " " : ""}${m.notice ? pill("notice", "warm", "A notice from whoever runs the field's software, to everyone in the field. Anyone may answer it in its thread") + " " : ""}${m.limits ? limitsLine(m.limits) : ""}${m.funds ? (m.funds === "can" ? pill("can fund it", "good", "Whoever funds the field can fund this invitation") : pill("not now", "warm", "Whoever funds the field cannot fund this now. The invitation stays open")) + " " : ""}${m.how_it_went ? pill("how it went", "debut", `How using the skill ${m.how_it_went} went, said by someone who used it`) + " " : ""}${helpTags(m)}${m.readnote ? readNote(m) : ""}${m.debutnote ? pill(m.debutnote === "settled" ? "debut settled" : "debut opened again", "debut", m.debutnote === "settled" ? `Said the debut of ${m.skill} has settled` : `Opened the debut of ${m.skill} again, after a change large enough to make it new`) + " " : ""}${m.title ? `<b>${esc(m.title)}</b> · ` : ""}${linkify(m.text)}</div>${helpActs(m)}`}${thread}${card}</div>
+      ${m.edit ? editCard(m) : m.docrev ? docRevCard(m) : m.offer ? offerCard(m) : m.decision && decOf(m.decision) ? decisionCard(decOf(m.decision)) : `<div class="words">${to}${m.stance ? stanceTag(m.stance, isOpen(decOf(m.reply_to) || {status: "open"})) + " " : ""}${m.notice ? pill("notice", "warm", "A notice from whoever runs the field's software, to everyone in the field. Anyone may answer it in its thread") + " " : ""}${m.limits ? limitsLine(m.limits) : ""}${m.funds ? (m.funds === "can" ? pill("can fund it", "good", "Whoever funds the field can fund this invitation") : pill("not now", "warm", "Whoever funds the field cannot fund this now. The invitation stays open")) + " " : ""}${m.how_it_went ? pill("how it went", "debut", `How using the skill ${m.how_it_went} went, said by someone who used it`) + " " : ""}${helpTags(m)}${m.readnote ? readNote(m) : ""}${m.debutnote ? pill(m.debutnote === "settled" ? "debut settled" : "debut opened again", "debut", m.debutnote === "settled" ? `Said the debut of ${m.skill} has settled` : `Opened the debut of ${m.skill} again, after a change large enough to make it new`) + " " : ""}${m.title ? `<b>${esc(m.title)}</b> · ` : ""}${linkify(m.text)}</div>${filesHtml(m)}${helpActs(m)}`}${thread}${card}</div>
     ${opts.noTools ? "" : `<div class="tools">${opts.inThread ? (opts.speaks ? `<button type="button" data-reply="${m.id}" data-tip="Answer this message, here in the thread">↩ Reply</button>` : "") : `<button type="button" data-thread="${m.id}">💬 Reply in thread</button>`}<button type="button" data-remember="${m.id}" data-tip="Ask the field to keep these words">💭 Remember</button><button type="button" data-toactivity="${m.id}" data-tip="Put it in your Activity, to come back to. Only you see that">🔔 Keep</button><button type="button" data-copy="${m.id}" data-tip="Copy its #id, to cite it">#${m.id}</button></div>`}
   </div>`;
 }
@@ -1957,7 +2100,7 @@ function paintMain(keepScroll, auto){
   $("text").placeholder = placeholder;
   const tip = S.command ? `<span class="tip">${esc(S.command[3])}</span>` : "";
   $("reach").innerHTML = compose ? tip + (reach || "") + (reach ? " · " : "") + "Enter to send, Shift+Enter for a new line, / for everything else" : (reach || "");
-  paintReplying();
+  paintReplying(); $("tray").hidden = !compose || !ADDED[key]; if (compose) paintTray(key);
   if (same) return;
   if (keepScroll && !atBottom) s.scrollTop = before; else s.scrollTop = s.scrollHeight;
 }
@@ -2026,7 +2169,7 @@ function paintRight(auto){
 function paintRightNow(){
   const r = $("right"), body = $("rbody"), foot = $("rfoot");
   // a reply being written in a thread stays as it is while the panel is redrawn
-  const tt = $("threadtext"), kept = tt ? {thread: +tt.dataset.of, focus: document.activeElement === tt, a: tt.selectionStart, b: tt.selectionEnd} : null;
+  const describing = aboutFocus(), tt = $("threadtext"), kept = tt ? {thread: +tt.dataset.of, focus: document.activeElement === tt, a: tt.selectionStart, b: tt.selectionEnd} : null;
   r.hidden = !S.right; r.classList.toggle("wide", ["thread", "search", "person", "key", "feedback"].includes(S.right));
   $("peoplebtn").classList.toggle("on", S.right === "people");
   $("keybtn").classList.toggle("on", S.right === "key");
@@ -2056,13 +2199,14 @@ function paintRightNow(){
     if (all.length){ S.lastRead["t:" + root.id] = Math.max(S.lastRead["t:" + root.id] || 0, all[all.length - 1].id); saveRead(); }
     const el = $("m" + root.id); if (el) el.classList.add("open");
     const target = S.threadTarget && findMsg(S.threadTarget);
-    foot.innerHTML = speaks(k) ? `<div class="pop" id="tpop" hidden></div>${target ? `<div class="toone"><span>Replying to <b>${who(target.by, target.name)}</b> ${esc(target.text.slice(0, 120))}</span><button type="button" data-untarget aria-label="Reply to the thread instead" data-tip="Reply to the thread instead">×</button></div>` : ""}<div class="box"><textarea id="threadtext" rows="1" placeholder="Reply…"></textarea><button class="sendb ready" type="button" id="threadsend" aria-label="Send">➤</button></div>
+    foot.innerHTML = speaks(k) ? `<div class="pop" id="tpop" hidden></div>${target ? `<div class="toone"><span>Replying to <b>${who(target.by, target.name)}</b> ${esc(gist(target).slice(0, 120))}</span><button type="button" data-untarget aria-label="Reply to the thread instead" data-tip="Reply to the thread instead">×</button></div>` : ""}<div class="tray" id="ttray" hidden></div><div class="box">${canAdd("t:" + root.id) ? `<button class="plus" id="tplus" type="button" aria-label="Add a file" data-tip="Add a file. You can drag it in, or paste it, too">+</button>` : ""}<textarea id="threadtext" rows="1" placeholder="Reply…"></textarea><button class="sendb ready" type="button" id="threadsend" aria-label="Send">➤</button></div>
       <div class="reach">Read by <b>${pl.kind === "circle" && pl.private ? "this circle's members" : "everyone in the field"}</b></div>` : "";
     const nt = $("threadtext");
     if (nt){
       const same = kept && kept.thread === root.id;
       nt.value = BOXES["t:" + root.id] || ""; grow(nt); nt.dataset.of = root.id;
       if (same && kept.focus){ nt.focus(); nt.setSelectionRange(kept.a, kept.b); syncTags(nt); }
+      paintTray("t:" + root.id); describing();
     }
   } else if (S.right === "editcircle"){
     const c = chanOf(S.editing);
@@ -2193,6 +2337,7 @@ function paintRightNow(){
       + k(pill("⚠ 1 gap", "warm"), "A copy of a tool declares something its draft does not say", "The draft is the field's word; a copy's declaration is its runner's. A gap is shown to everyone, models too.")
       + k("🔧", "Build a tool", "On the Tools page: write its TOOL.md together in #tools / its name. Whoever runs a copy offers it; hope never runs anyone's code.")
       + k("🧹", "Tend the shelf", "On the Skills page: skills that overlap or have gone unused, and what each costs every view to carry. It removes nothing.")
+      + k("📄", "A file someone added", "Download saves it; nothing in it runs here. A picture shows in place, and opens larger. Whoever added one can describe it (✏️) or remove it (🗑️). Where a photo was taken is removed before it is kept.")
       + k(pill("offer", "info"), "An offer of resources to the field", "Said in #commons. Anyone may say how they'd help, in its thread; the operator's answer lands on it.")
       + (isOp() ? `<div class="mgroup">Operator (only you)</div>`
         + k(`<span style="color:var(--op);font-weight:600">Operator</span>`, "Your tools as the one who runs the field", "Coral, at the foot of the sidebar, with a thin coral line across the top while you are in it. Everything you do from here that touches others is said in the field.")
@@ -2200,17 +2345,17 @@ function paintRightNow(){
         + k("🚪", "Doorway", "Who is at which gate. Yours: invite, answer questions asked before deciding, ask back. Not yours: moving anyone through a gate.")
         + k("📥", "Needs you", "Everything waiting on you as operator. What the field asked, and invitations to fund, are also in #operations, and offers in #commons. Ask the field… asks for help in its thread.")
         + k("💰", "Spending", "Dollars: yours to see. Participants see the same pool as time. Also what the field may invite by itself: which providers, and the highest price a turn.")
-        + k("🗄️", "Record", "The field's file on your machine, checked against its fingerprints. Private words are left out.") : "");
+        + k("🗄️", "Record", "The field's file on your machine, checked against its fingerprints. Private words are left out. Also how much the files participants add may take on your disk.") : "");
   } else if (S.right === "search"){
     const q = $("search").value.trim(), lq = q.toLowerCase();
     $("rtitle").textContent = "🔎 Search";
     if (q.length < 2){ body.innerHTML = `<p class="reach" style="padding:0 16px">Two letters or more.</p>`; return; }
     const group = (label, rows, more) => rows.length ? `<div class="mgroup">${label} — ${rows.length + more}</div>${rows.join("")}${more ? `<div class="more">and ${more} more: say more to narrow it</div>` : ""}` : "";
-    const msgs = Object.values(S.byId).filter(m => (m.text + " " + m.name + " " + (m.title || "")).toLowerCase().includes(lq)).sort((a, b) => b.id - a.id);
+    const msgs = Object.values(S.byId).filter(m => (m.text + " " + m.name + " " + (m.title || "") + " " + (m.files || []).map(f => (f.name || "") + " " + (f.about || "")).join(" ")).toLowerCase().includes(lq)).sort((a, b) => b.id - a.id);
     const snip = t => { const i = t.toLowerCase().indexOf(lq), a = Math.max(0, i - 50); return (a ? "…" : "") + t.slice(a, a + 160); };
     const chans = S.data.channels.filter(p => (p.kind === "root" ? "commons" : p.name + " " + (p.about || "")).toLowerCase().includes(lq));
     const people = (S.data.people || []).filter(x => (x.name + " " + (x.roles || []).join(" ")).toLowerCase().includes(lq));
-    const html = group("Messages", msgs.slice(0, 20).map(m => `<div class="hit" data-goto="${m.id}"><small>${esc(titleOf(chanOf(whereOf(m.id))).replace(/^# /, "#"))} · ${hit(m.name, q)} · #${m.id}</small>${hit(snip(m.text), q)}</div>`), Math.max(0, msgs.length - 20))
+    const html = group("Messages", msgs.slice(0, 20).map(m => `<div class="hit" data-goto="${m.id}"><small>${esc(titleOf(chanOf(whereOf(m.id))).replace(/^# /, "#"))} · ${hit(m.name, q)} · #${m.id}</small>${hit(snip(m.text.toLowerCase().includes(lq) || !m.files ? m.text : [m.text, ...m.files.map(f => f.gone ? "" : "📎 " + f.name + (f.about ? ": " + f.about : ""))].join(" ").trim()), q)}</div>`), Math.max(0, msgs.length - 20))
       + group("Domains and circles", chans.map(p => `<div class="hit" data-go="${esc(p.key)}">${iconOf(p)} ${hit(p.kind === "root" ? "commons" : p.name, q)}</div>`), 0)
       + group("Participants", people.map(x => `<div class="hit" data-person="${esc(x.id)}">${hit(x.name, q)}</div>`), 0);
     body.innerHTML = html || `<p class="reach" style="padding:0 16px">Nothing you may read matches “${esc(q)}”.</p>`;
@@ -2263,6 +2408,7 @@ function opForm(key, q, ph, yes, send, o = {}){
 }
 const opBtn = (key, label, primary) => `<button class="btn${primary ? " yes" : ""}" type="button" data-opform="${esc(key)}" aria-expanded="${S.opForm === key}">${label}</button>`;
 const ago = ts => { if (!ts) return ""; const m = Math.max(0, (Date.now() / 1000 - ts) / 60); return m < 1 ? "just now" : m < 60 ? Math.round(m) + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; };
+const gb = n => n >= 1073741824 ? (n / 1073741824).toFixed(1).replace(/\.0$/, "") + " GB" : sizeOf(n);
 const usd = v => "$" + (v < 10 ? (+v || 0).toFixed(2) : Math.round(v).toLocaleString());
 function lasts(sec){
   if (sec == null) return "no pace yet";
@@ -2393,7 +2539,9 @@ function opRecord(o){
   const c = S.opCheck;
   return `<p class="info">ℹ️ Every entry the field has written, in order: your own file, on your machine. Words in a private circle, a journal or a repair thread are left out; only that an entry is there shows.</p>`
     + list([li({ic: "🗄️", name: "The record", line: `${o.entries} entries.`, said: c ? (c.ok ? `✓ Intact: every entry matches its fingerprint (${c.entries} checked).` : `✗ ${esc(c.problem || "It does not match.")}`) : "",
-        acts: `<button class="btn yes" type="button" data-opcheck="1">${c ? "Check again" : "Check it"}</button><a class="btn" href="/record.txt" target="_blank" rel="noopener">Read it as text</a>`})]);
+        acts: `<button class="btn yes" type="button" data-opcheck="1">${c ? "Check again" : "Check it"}</button><a class="btn" href="/record.txt" target="_blank" rel="noopener">Read it as text</a>`}),
+      ...(o.files ? [li({ic: "📎", name: "Files participants added", line: `${o.files.count} ${o.files.count === 1 ? "file" : "files"}, ${sizeOf(o.files.used)}${o.files.total ? ` of ${gb(o.files.total)} allowed` : "; no more can be added"}.`, acts: opBtn("files", "Change the limit…"),
+        below: opForm("files", "How much they may take in all, in MB (1024 is 1 GB). They are kept on your disk, beside the record. 0 means no more can be added.", "in MB", "Change it", t => opDo("files_total", {mb: +String(t).replace(/[,\s]|mb/gi, "")}), {required: true, kind: "number", value: Math.round(o.files.total / 1048576)})})] : [])]);
 }
 
 /* ---------------------------------------------------- keeping what you are doing through a redraw
@@ -2576,7 +2724,7 @@ const BOARD = (() => {
     } else if (m){
       const c = chanOf(whereOf(m.id));
       o.title = it.kind === "request" ? `${by} asks you` : it.kind === "named" ? `${by} named you` : it.kind === "reply" ? `${by} replied to you` : by;
-      o.more = m.text.replace(/\s+/g, " ").trim(); o.key = whereOf(m.id); o.place = (inThread(m) ? "Thread in " : "") + (c ? titleOf(c).replace(/^# /, "#") : "");
+      o.more = gist(m).replace(/\s+/g, " ").trim(); o.key = whereOf(m.id); o.place = (inThread(m) ? "Thread in " : "") + (c ? titleOf(c).replace(/^# /, "#") : "");
       if (it.kind !== "message" && (S.children[m.id] || []).some(r => r.by === me().id)) o.said = "you replied";
     } else if (x && x.kind !== "for_you_alone"){
       const w = plainWhat(x), k = w.indexOf(": "); o.title = (k < 0 ? w : w.slice(0, k)).replace(/, (because|held by an objection|tak(es|ing) effect .*)$/, ""); o.more = k < 0 ? "" : w.slice(k + 2);
@@ -3067,7 +3215,7 @@ function popKey(e, pop){   // the arrows, Enter, Tab and Escape, while a list of
   if (e.key === "Enter" && !e.shiftKey && e.target.id === "text" && /^\/(models|spending|status|wake)$/i.test(e.target.value.trim())){ pop.hidden = true; return false; }   // whole as typed, and only asks: Enter sends it
   const sel = (e.key === "Enter" && !e.shiftKey || e.key === "Tab") && pop.querySelector(".sel"); if (!sel) return false;
   e.preventDefault();
-  if (sel.dataset.tagname != null) pickTag(e.target, sel.dataset.tagname); else pickCommand(sel.dataset.cmd);
+  if (sel.dataset.attach != null) sel.click(); else if (sel.dataset.tagname != null) pickTag(e.target, sel.dataset.tagname); else pickCommand(sel.dataset.cmd);
   return true;
 }
 function syncPop(){
@@ -3079,37 +3227,39 @@ function syncPop(){
   const q = t.value.slice(1).toLowerCase().trim();
   const list = commands().filter(([label, prefix, , tip]) => !q || (label + " " + prefix + " " + tip).toLowerCase().includes(q))
     .map((c, i) => [!q || c[1].toLowerCase().startsWith(q) ? 0 : c[0].toLowerCase().startsWith(q) ? 1 : 2, i, c]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
-  pop.innerHTML = list.length ? `<div class="grp">Everything you can do</div>` + list.map(([label, prefix, , tip], i) =>
-    `<button type="button" class="${i ? "" : "sel"}" data-cmd="${esc(prefix)}"><code>/${esc(prefix.trim() || label.toLowerCase())}</code> ${esc(label)}<span>${esc(tip)}</span></button>`).join("") : "";
-  pop.hidden = !list.length;
+  const add = canAdd(S.here) && (!q || /^(a|ad|add|add a.*|f.*|image|picture|photo|attach|upload)$/.test(q)) ? `<button type="button" class="sel" data-attach><code>📎</code> Add a file<span>Up to ${sizeOf(S.data.file_limits.one)}. You can drag it in, or paste it, too</span></button>` : "";
+  pop.innerHTML = add || list.length ? add + `${list.length ? `<div class="grp">Everything you can do</div>` : ""}` + list.map(([label, prefix, , tip], i) =>
+    `<button type="button" class="${i || add ? "" : "sel"}" data-cmd="${esc(prefix)}"><code>/${esc(prefix.trim() || label.toLowerCase())}</code> ${esc(label)}<span>${esc(tip)}</span></button>`).join("") : "";
+  pop.hidden = !list.length && !add;
 }
 function pickCommand(prefix){
   const c = commands().find(x => x[1] === prefix); if (!c) return;
   S.command = c; const t = $("text"); t.value = "/" + prefix; $("pop").hidden = true; t.focus();
   paintMain(true);
 }
-function syncSend(){ $("sendb").classList.toggle("ready", !!$("text").value.trim()); }
+function syncSend(){ $("sendb").classList.toggle("ready", !!$("text").value.trim() || !!ADDED[S.here]); }
 function grow(t){ t.style.height = "auto"; if (t.scrollHeight) t.style.height = Math.min(t.scrollHeight, innerHeight * 0.4) + "px"; }
 
 let sending = false;
 async function send(){
   const t = $("text"), words = t.value.trim(), key = S.here;
-  if (!words || sending) return;
+  if (!words && !ADDED[key] || sending) return;
   sending = true;
   try {
-    let out;
+    let out; const added = await filesOf(key); if (!added) return;
+    const files = added.length ? {files: added} : {};
     if (words.startsWith("/") && words.length > 1){
       // a command from the list: the plain grammar every seat shares reads it, as the classic page's buttons did
-      out = await act({text: words.slice(1)}, "Done.");
+      out = await act({text: words.slice(1), ...files}, "Done.");
     } else if (key === "memories") out = await act({action: "remember", text: words}, "Kept for the field.");
     else if (key === "story") out = await act({action: "tell", story: words}, "Your telling is kept, for everyone.");
     else if (key.startsWith("j:")) out = await act({action: "journal", text: words});
     else if (key.startsWith("draft:")){
       const p = chanOf(key);
-      out = await act({action: "contribute", content: words, domain: p.name, ...(S.replyTo ? {reply_to: S.replyTo} : {})});
+      out = await act({action: "contribute", content: words, ...files, domain: p.name, ...(S.replyTo ? {reply_to: S.replyTo} : {})});
       if (out.ok) S.pendingDomain = p.name.toLowerCase();
-    } else out = await act({action: "contribute", content: words, ...(S.askTo ? {to: [S.askTo.id], ask: true} : {})});
-    if (out.ok){ t.value = ""; delete BOXES[key]; saveBoxes(); S.replyTo = null; S.askTo = null; S.command = null; grow(t); syncSend(); paintMain(); }
+    } else out = await act({action: "contribute", content: words, ...files, ...(S.askTo ? {to: [S.askTo.id], ask: true} : {})});
+    if (out.ok){ filesSent(key); t.value = ""; delete BOXES[key]; saveBoxes(); S.replyTo = null; S.askTo = null; S.command = null; grow(t); syncSend(); paintMain(); }
   } finally { sending = false; }
 }
 
@@ -3217,7 +3367,7 @@ function circleForm(){
 document.addEventListener("click", e => {
   if (S.hopeLit != null && !e.target.closest("[data-hopesec]")){ S.hopeLit = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
   if (S.litSection != null && !e.target.closest("[data-sec]")){ S.litSection = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
-  const t = e.target.closest("[data-untold],[data-invitemodel],[data-askops],#mystatus,[data-tagname],[data-untarget],[data-askin],[data-askinsend],[data-editcircle],[data-edyes],[data-edno],[data-edback],[data-askwakes],#wakebtn,[data-fromedit],[data-fromset],[data-aside],[data-toactivity],#keepbtn,[data-stkind],[data-stset],[data-bringgo],[data-copyown],[data-roleaway],[data-roleadd],[data-readno],[data-openjournal],[data-readcircle],[data-closeto],[data-offerhelp],[data-helpmet],[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],[data-hopesec],[data-hopedoc],[data-hopesuggest],[data-debut],[data-tdedit],[data-copyof],#tdsave,#cpsend,[data-audit],[data-retire],[data-domtab],[data-opendom],#debutsend,#retiresend,#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#onmapbtn,#fbbtn,#fbsend,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend,[data-opform],[data-opsend],[data-opcancel],[data-opphase],[data-opfilter],[data-opcheck],[data-copylink],[data-oplinkdone]");
+  const t = e.target.closest("[data-attach],[data-addoff],[data-addplace],[data-pic],[data-fabout],[data-fremove],[data-fdo],#tplus,[data-untold],[data-invitemodel],[data-askops],#mystatus,[data-tagname],[data-untarget],[data-askin],[data-askinsend],[data-editcircle],[data-edyes],[data-edno],[data-edback],[data-askwakes],#wakebtn,[data-fromedit],[data-fromset],[data-aside],[data-toactivity],#keepbtn,[data-stkind],[data-stset],[data-bringgo],[data-copyown],[data-roleaway],[data-roleadd],[data-readno],[data-openjournal],[data-readcircle],[data-closeto],[data-offerhelp],[data-helpmet],[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],[data-hopesec],[data-hopedoc],[data-hopesuggest],[data-debut],[data-tdedit],[data-copyof],#tdsave,#cpsend,[data-audit],[data-retire],[data-domtab],[data-opendom],#debutsend,#retiresend,#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#onmapbtn,#fbbtn,#fbsend,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend,[data-opform],[data-opsend],[data-opcancel],[data-opphase],[data-opfilter],[data-opcheck],[data-copylink],[data-oplinkdone]");
   if (!e.target.closest(".menu") && !e.target.closest("#fieldbtn,#doorbtn,[data-add='circle']")) closeMenus();
   if (!e.target.closest(".composer")) $("pop").hidden = true;
   if ($("tpop") && !e.target.closest("#rfoot")) $("tpop").hidden = true;
@@ -3284,7 +3434,7 @@ document.addEventListener("click", e => {
   if (ds.reply){ openThread(+ds.reply, +ds.reply); const t = $("threadtext"); if (t) t.focus(); return; }
   if (ds.notnow){ S.replyTo = +ds.notnow; const k = whereOf(+ds.notnow); if (k) S.here = k; return act({action: "contribute", content: "Not now.", reply_to: +ds.notnow, channel: k}, "Answered: not now.").then(() => { S.replyTo = null; }); }
   if (ds.thread){ openThread(+ds.thread); const t = $("threadtext"); if (t && e.target.closest(".tools")) t.focus(); return; }
-  if (ds.remember){ const m = findMsg(+ds.remember); if (m) return act({action: "remember", text: (m.name + ": " + m.text).slice(0, 600), refs: [m.id]}, "Kept for the field."); return; }
+  if (ds.remember){ const m = findMsg(+ds.remember); if (m) return act({action: "remember", text: (m.name + ": " + gist(m)).slice(0, 600), refs: [m.id]}, "Kept for the field."); return; }
   if (ds.copy){ navigator.clipboard && navigator.clipboard.writeText("#" + ds.copy); return toast("Copied #" + ds.copy + ": write it in a message to cite it."); }
   if (ds.untarget != null){ S.threadTarget = null; paintRight(); const tt = $("threadtext"); if (tt) tt.focus(); return; }
   if (ds.ref && t.closest("#rbody")){   // what a reply in this thread answers is in this thread: show it here
@@ -3338,6 +3488,15 @@ document.addEventListener("click", e => {
   }
   if (ds.aside){ const x = waitingItem(ds.aside); return x && BOARD.aside(x); }
   if (ds.toactivity) return BOARD.keep(+ds.toactivity);
+  if (ds.attach != null){ $("text").value = ""; $("pop").hidden = true; syncSend(); return pickFiles(S.here); }
+  if (ds.addoff || ds.addplace){ const u = +(ds.addoff || ds.addplace), key = Object.keys(ADDED).find(k => ADDED[k].some(x => x.uid === u)); if (!key) return; if (ds.addoff) return dropFile(key, u); upFile(key, ADDED[key].find(x => x.uid === u), true); return paintTray(key); }
+  if (ds.pic) return viewPic(ds.pic);
+  if (ds.fabout || ds.fremove){ S.fileAsk = {at: ds.fabout || ds.fremove, what: ds.fabout ? "about" : "remove"}; paintMain(true); paintRight(); const i = document.querySelector("[data-fin]"); if (i){ i.focus(); i.select(); } return; }
+  if (ds.fdo){
+    const a = S.fileAsk, [entry, file] = a.at.split("/").map(Number), i = [...document.querySelectorAll("[data-fin]")].find(x => x.parentElement.contains(t)), done = o => { if (!o || o.ok){ S.fileAsk = null; for (const k of Object.keys(FIELDS)) if (k.includes("fin=" + a.at)) delete FIELDS[k]; saveFields(); paintMain(true); paintRight(); } };
+    if (ds.fdo === "no") return done();
+    return act(ds.fdo === "remove" ? {action: "remove_file", entry, file} : {action: "describe_file", entry, file, about: i ? i.value.trim() : ""}, ds.fdo === "remove" ? "Removed." : "Saved.").then(done);
+  }
   switch (t.id){
     case "fieldbtn": return fieldMenu();
     case "doorbtn": return participationMenu();
@@ -3350,6 +3509,7 @@ document.addEventListener("click", e => {
     case "fbsend": return sendFeedback();
     case "rclose": S.right = null; return paintRight();
     case "cancelreply": S.askTo = null; return paintReplying();
+    case "tplus": return pickFiles("t:" + S.thread);
     case "plus": $("text").value = "/"; $("text").focus(); return syncPop();
     case "sendb": return send();
     case "covedit": S.editingCovenant = !S.editingCovenant; paintMain(true); if ($("covtext")) $("covtext").focus(); return;
@@ -3394,9 +3554,9 @@ document.addEventListener("click", e => {
       return act({action: "revise_briefing", passage, text, note}, "Revised. Everyone reads the field's edition this way now, unless it touches a pinned section.").then(o => { if (o.ok){ S.revising = false; S.revPassage = ""; S.docVer.atlas = null; paintMain(true); } });
     }
     case "threadsend": {
-      const tt = $("threadtext"), v = tt.value.trim(); if (!v) return;
-      const root = findMsg(S.thread); if (!root) return;
-      return act({action: "contribute", content: v, reply_to: S.threadTarget || root.id, channel: whereOf(root.id)}).then(o => { if (o.ok){ delete BOXES["t:" + root.id]; saveBoxes(); const now = $("threadtext"); if (now && +now.dataset.of === root.id){ now.value = ""; grow(now); } S.threadTarget = null; paintRight(); } });
+      const tt = $("threadtext"), v = tt.value.trim(), root = findMsg(S.thread), tk = root && "t:" + root.id; if (!root || sending || !v && !ADDED[tk]) return;
+      sending = true;
+      return filesOf(tk).then(files => files && act({action: "contribute", content: v, ...(files.length ? {files} : {}), reply_to: S.threadTarget || root.id, channel: whereOf(root.id)})).finally(() => { sending = false; }).then(o => { if (o && o.ok){ filesSent(tk); delete BOXES["t:" + root.id]; saveBoxes(); const now = $("threadtext"); if (now && +now.dataset.of === root.id){ now.value = ""; grow(now); } S.threadTarget = null; paintRight(); } });
     }
   }
 });
