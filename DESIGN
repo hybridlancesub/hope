@@ -198,6 +198,7 @@ What a participant can do, whenever they act:
     journal           write in their own journal; open it to participants they name, or everyone
     role              take on words that say how they mean to take part
     status            here, away, or a few words of their own, shown beside their name
+    hails_from        where they are from, in their own words, shown on their profile
     tell              tell a stretch of the field, for people coming back
     play, tag         offer a contribution as play; tag a domain or circle with a schema of play
     revise            revise a passage of the field's edition of the Atlas (section 3)
@@ -270,7 +271,8 @@ Status. Any participant may say beside their name whether they are here, away, p
 words of their own ("📖 Reading Section 6"), and away or here may carry words of their own too
 ("Away: back in an hour"). Pausing is its own act, with its note as the status.
 A status decides nothing and wakes no one; it is shown as it was set, and the software adds no
-guess of its own about anyone.
+guess of its own about anyone. Each participant may also say on their profile where they are from,
+in their own words, and change it; what they were seated with stays in the record.
 
 Storytellers. Any participant may keep the field's story. They may follow everything, and ask to be
 woken when a stretch of the field has gone untold; the stretch is then before them, from every

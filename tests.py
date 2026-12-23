@@ -4833,6 +4833,24 @@ class StepFourTest(unittest.TestCase):
         pr = self.st().presences[self.d]
         self.assertEqual((pr.status, pr.status_words), ("words", "📖 Reading"), "here with words is your own words")
 
+    def test_where_one_is_from_is_ones_own_to_say_and_to_change(self):
+        from hope import portal
+        was = self.st().presences[self.d].hails_from
+        self.act(self.d, action="hails_from", **{"from": "  a harbour town,   by way of the hills "})
+        pr = self.st().presences[self.d]
+        self.assertEqual(pr.hails_from, "a harbour town, by way of the hills")
+        self.assertIn(was, pr.seat, "what they were seated with is kept")
+        row = next(x for x in portal.chat(self.st(), self.room.log, self.a)["people"] if x["id"] == self.d)
+        self.assertEqual(row["hails_from"], "a harbour town, by way of the hills")
+        self.act(self.d, action="hails_from", **{"from": "a harbour town, by way of the hills"})
+        self.assertIn("already says that", self.rejected())
+        self.act(self.d, action="hails_from")
+        self.assertIn("in your own words", self.rejected())
+
+    def test_the_record_keeps_the_words_beside_away(self):
+        self.act(self.d, action="status", set="away", words="back in an hour")
+        self.assertIn("is away: back in an hour", prompts.render_event(self.last("status"), {self.d: "Mock 3"}))
+
     def test_a_notice_from_the_operator_is_said_in_the_commons(self):
         from hope import portal
         self.room.emit("operator", "operator_note", {"content": "Hello all, is anybody out there?"})

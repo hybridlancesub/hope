@@ -81,7 +81,7 @@ PARTICIPANT_ACTIONS = {"contribute", "remember", "let_go", "covenant", "revise_i
                        "use_tool", "read", "offer_tool", "flag_tool", "unflag_tool", "remove_tool", "skill",
                        "settled", "debut", "how_it_went", "tool_draft",   # building skills and tools (notes/sketch-18-building-together.md)
                        # step 4 (notes/sketch-5-small-pieces.md)
-                       "journal", "role", "status", "tell", "tag", "untag", "revise_briefing", "withdraw_declaration",
+                       "journal", "role", "status", "hails_from", "tell", "tag", "untag", "revise_briefing", "withdraw_declaration",
                        "withdraw_revision", "steward", "host", "travel",
                        # step 5 (notes/sketch-6-repair-and-invitations.md)
                        "repair", "announce", "invite", "answer_question",
@@ -2234,6 +2234,14 @@ class Room:
             if new == cur:
                 return "that changes none of your roles; role takes \"add\", \"remove\", or \"set\" (a list)"
             self.emit(pid, "roles", {"roles": new, "note": _clean(act.get("note"), 300)})
+        elif a == "hails_from":
+            # where one is from, in one's own words, on one's profile; what they were seated with stays in the record
+            words = " ".join(str(act.get("from", act.get("words")) or "").split())[:200]
+            if not words:
+                return "say where you are from, as \"from\", in your own words"
+            if words == st.presences[pid].hails_from:
+                return "your profile already says that"
+            self.emit(pid, "hails_from", {"from": words})
         elif a == "status":
             # here, away, or a few words of one's own ("📖 Reading"), shown beside one's name; it decides nothing,
             # and wakes no one. Pausing is its own action (pause), with its note as its status.
@@ -3358,7 +3366,7 @@ CHANNEL_ACTIONS = {"chat", "follow", "unfollow", "join_domain", "step_away", "pa
                    "ask_help", "offer_help", "help_met", "came_of_it"}
 TOOL_ACTIONS = {"use_tool", "read", "offer_tool", "flag_tool", "unflag_tool", "remove_tool", "skill", "settled", "debut", "how_it_went",
                 "tool_draft"}
-STEP4_ACTIONS = {"journal", "role", "status", "tell", "tag", "untag", "revise_briefing", "withdraw_declaration",
+STEP4_ACTIONS = {"journal", "role", "status", "hails_from", "tell", "tag", "untag", "revise_briefing", "withdraw_declaration",
                  "withdraw_revision", "repair", "announce", "invite", "answer_question",
                  "instrument", "raise", "respond", "withdraw_question", "steward", "host", "travel"}
 STATUS_LENGTH = 60              # characters of a status in one's own words

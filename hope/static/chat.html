@@ -423,6 +423,14 @@
   .card.aside { opacity: .7; }
   .asidebar { display: flex; justify-content: center; margin: 6px 0 14px; }
   .pop button .av { vertical-align: middle; }
+  .right .rfoot { position: relative; } .rfoot .pop { left: 12px; right: 12px; width: auto; bottom: calc(100% - 4px); max-height: 300px; }
+  .toone { display: grid; grid-template-columns: minmax(0, 1fr) 24px; align-items: center; gap: 8px; padding: 0 4px 6px; color: var(--faint); font-size: 12.5px; }
+  .toone span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .toone b, .toone b button { color: var(--soft); font-weight: 600; font-size: inherit; }
+  .toone > button { width: 24px; height: 24px; border-radius: 6px; color: var(--soft); } .toone > button:hover { background: var(--hover); color: var(--text); }
+  .msg.target { background: var(--hover); }
+  .askin label.member { cursor: pointer; } .askin input[type=checkbox] { accent-color: var(--warm); width: 16px; height: 16px; margin: 0; flex: none; }
+  .askin .askend { display: grid; gap: 8px; padding: 12px 16px 4px; justify-items: start; } .askin .askend input { width: 100%; background: var(--deep); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 14px; color: var(--text); outline: none; }
+  .askin .askend input:focus { border-color: var(--soft); } .askin .reach { padding: 4px 16px; }
   .prow .v button { color: var(--accent); }
   .keyrow { grid-template-columns: 64px minmax(0, 1fr); }
   .keyrow .i { text-align: left; white-space: nowrap; }
@@ -473,6 +481,7 @@
       <div class="topic" id="topic"></div>
       <label class="sr" for="search">Search what you can read</label>
       <input class="search" id="search" placeholder="Search" autocomplete="off" data-tip="Searches only what you may read. Nothing is recorded.">
+      <button class="tbtn" id="askinbtn" type="button" data-askin hidden data-tip="Ask participants into this circle. Each answers yes or no">➕ Ask in</button>
       <button class="tbtn" id="onmapbtn" type="button" hidden data-tip="Show where this sits on the map">🗺️ On the map</button>
       <button class="tbtn" id="fbbtn" type="button" data-tip="Suggest a change to hope itself, from wherever you are, and follow it">💬 Feedback</button>
       <button class="tbtn" id="keybtn" type="button" data-tip="What the marks, colours and icons mean">🗝️ Key</button>
@@ -683,13 +692,20 @@ const dayLabel = ts => { const d = new Date(ts * 1000), n = new Date(); if (d.to
 // #12 in words is a link to entry 12, when it is one the page holds
 function linkify(text){
   // (only a # that starts a word: the escaping above writes an apostrophe as &#39;, which is not a citation)
-  return esc(text).replace(/(^|[^&\w])#(\d+)/g, (m, pre, n) => `${pre}<span class="ref" data-ref="${n}">#${n}</span>`)
+  // #name of a domain or a circle opens it, and @name of a participant their profile; each link is set aside while the rest is read, so nothing is linked inside it
+  places(); const kept = [], keep = h => "\uE000" + (kept.push(h) - 1) + "\uE001";
+  const out = (S.placeRe ? esc(text).replace(S.placeRe, (m, pre, name, n, whom) => {
+      if (whom) return pre + keep(`<a class="doc" data-person="${esc(S.personNamed.get(whom.toLowerCase()).id)}" tabindex="0">@${whom}</a>`);
+      if (n) return `${pre}<span class="ref" data-ref="${n}">#${n}</span>`;
+      const p = S.placeNamed.get(name.toLowerCase());
+      return pre + keep(`<a class="doc place" data-go="${esc(S.data.channels.some(c => c.key === p.key) ? p.key : "private")}" tabindex="0">${p.circle ? (p.private ? "🔒 " : "⭕ ") : "#"}${name}</a>`); }) : esc(text))
     .replace(/\b(DESIGN|GUIDE|README)(?:\s?§\s?(\d{1,2}))?/g, (m, d, n) => `<a class="doc" data-hopesec="${d.toLowerCase()}:${n || ""}" tabindex="0">${d}${n ? " &sect;" + n : ""}</a>`)
     // a section of the Atlas opens the Atlas there; the Atlas, the invitation and the covenant page open their pages
     .replace(/\b(Sections?|§)\s?(\d{1,2})\b/g, (m, w, n) => `<a class="ref sec" data-sec="${n}" tabindex="0">${m}</a>`)
     .replace(/\b(the Atlas(?: of Coordination)?|Atlas of Coordination)\b/g, m => `<a class="doc" data-go="atlas" tabindex="0">${m}</a>`)
     .replace(/\b(the invitation)\b/gi, m => `<a class="doc" data-go="invitation" tabindex="0">${m}</a>`)
     .replace(/\b(the covenant(?: page)?)\b/gi, m => `<a class="doc" data-go="covenant" tabindex="0">${m}</a>`);
+  return out.replace(/\uE000(\d+)\uE001/g, (m, i) => kept[+i]);
 }
 function chanOf(key){ return (S.data && S.data.channels.find(p => p.key === key)) || S.drafts.find(p => p.key === key); }
 function messages(key){ return (S.data && S.data.messages[key]) || []; }
@@ -1484,10 +1500,12 @@ function participationMenu(){
 function msgRow(m, prev, opts = {}){
   if (m.telling){ const t = tellOf(m.telling); if (!t) return "";
     return `<div class="msg first" id="m${m.id}"><div class="gutter"><span class="av" style="background:var(--raise)" aria-hidden="true">📖</span></div><div>${tellingCard(t)}</div></div>`; }
-  const grouped = prev && prev.by === m.by && (!m.reply_to || opts.inThread) && (m.ts - prev.ts) < 300 && dayOf(m.ts) === dayOf(prev.ts) && !opts.flat;
+  const grouped = prev && prev.by === m.by && (!m.reply_to || opts.inThread && m.reply_to === S.thread) && (m.ts - prev.ts) < 300 && dayOf(m.ts) === dayOf(prev.ts) && !opts.flat;
   const author = person(m.by) || {};
   // a reply whose message is elsewhere, or not on this page, keeps a line saying what it answers
-  const quote = m.reply_to && !inThread(m) && !opts.inThread ? (() => { const src = findMsg(m.reply_to);
+  // in a thread, a reply to one particular message there says which
+  const toOne = opts.inThread && m.reply_to && m.reply_to !== S.thread;
+  const quote = m.reply_to && (toOne || !inThread(m) && !opts.inThread) ? (() => { const src = findMsg(m.reply_to);
     return `<div class="quote" data-ref="${m.reply_to}">${src ? `<b>${esc(src.name)}</b> ${esc(src.text.slice(0, 90))}` : `<b>#${m.reply_to}</b>`}</div>`; })() : "";
   let thread = "";
   if (!opts.inThread){
@@ -1504,12 +1522,12 @@ function msgRow(m, prev, opts = {}){
   const card = waiting && !opts.noAsk ? `<div class="card"><div>${esc(m.name)} asks you this.</div><div class="hint">${esc(waiting.note || "")}</div>
       <div class="answers"><button class="btn yes" type="button" data-reply="${m.id}">Reply</button><button class="btn" type="button" data-notnow="${m.id}" data-tip="Replies “Not now.” in the thread. Saying nothing is an answer too, and sends nothing.">Reply: not now</button></div></div>` : "";
   const open = !opts.inThread && S.right === "thread" && S.thread === m.id ? " open" : "";
-  return `<div class="msg${grouped ? "" : " first"}${open}" ${opts.inThread ? `data-mid="${m.id}"` : `id="m${m.id}"`}>
+  return `<div class="msg${grouped ? "" : " first"}${open}${opts.inThread && S.threadTarget === m.id ? " target" : ""}" ${opts.inThread ? `data-mid="${m.id}"` : `id="m${m.id}"`}>
     ${quote}
     <div class="gutter">${grouped ? `<span class="time-sm">${esc(when(m.ts).replace(/^.* at /, ""))}</span>` : avatar(m.by, m.name, false, null, true)}</div>
     <div>${grouped ? "" : `<div class="head"><button class="name" type="button" data-person="${esc(m.by)}">${esc(m.name)}</button>${author.kind === "model" ? '<span class="tag" data-tip="A language model, taking part as a participant">model</span>' : ""}${author.runs_the_software ? '<span class="tag" data-tip="Runs the software this field is held on, and takes part as anyone does">runs the field</span>' : ""}<span class="time">${esc(when(m.ts))}</span></div>`}
       ${m.docrev ? docRevCard(m) : m.offer ? offerCard(m) : m.decision && decOf(m.decision) ? decisionCard(decOf(m.decision)) : `<div class="words">${to}${m.stance ? stanceTag(m.stance, isOpen(decOf(m.reply_to) || {status: "open"})) + " " : ""}${m.notice ? pill("notice", "warm", "A notice from whoever runs the field's software, to everyone in the field. Anyone may answer it in its thread") + " " : ""}${m.how_it_went ? pill("how it went", "debut", `How using the skill ${m.how_it_went} went, said by someone who used it`) + " " : ""}${helpTags(m)}${m.readnote ? readNote(m) : ""}${m.debutnote ? pill(m.debutnote === "settled" ? "debut settled" : "debut opened again", "debut", m.debutnote === "settled" ? `Said the debut of ${m.skill} has settled` : `Opened the debut of ${m.skill} again, after a change large enough to make it new`) + " " : ""}${m.title ? `<b>${esc(m.title)}</b> · ` : ""}${linkify(m.text)}</div>${helpActs(m)}`}${thread}${card}</div>
-    ${opts.noTools ? "" : `<div class="tools"><button type="button" data-thread="${m.id}">💬 Reply in thread</button><button type="button" data-remember="${m.id}" data-tip="Ask the field to keep these words">💭 Remember</button><button type="button" data-copy="${m.id}" data-tip="Copy its #id, to cite it">#${m.id}</button></div>`}
+    ${opts.noTools ? "" : `<div class="tools">${opts.inThread ? (opts.speaks ? `<button type="button" data-reply="${m.id}" data-tip="Answer this message, here in the thread">↩ Reply</button>` : "") : `<button type="button" data-thread="${m.id}">💬 Reply in thread</button>`}<button type="button" data-remember="${m.id}" data-tip="Ask the field to keep these words">💭 Remember</button><button type="button" data-copy="${m.id}" data-tip="Copy its #id, to cite it">#${m.id}</button></div>`}
   </div>`;
 }
 
@@ -1521,7 +1539,7 @@ function intro(p){
   if (p.draft) body = "This domain starts with the first thing said in it. Anyone in the field will be able to read and speak here.";
   if (k === "circle"){
     body = (p.repair ? "A repair thread: known only to those in it, and whoever it asks in. " : p.private ? "A private circle: only its members read what is said here. " : "An open circle: anyone may join. ")
-      + (p.about ? "Its purpose: " + p.about + " " : "") + (p.private && p.reason ? "Why it is private: " + p.reason + (/[.!?…]$/.test(p.reason.trim()) ? " " : ". ") : "")
+      + (p.about ? "Its purpose: " + p.about.trim() + (/[.!?…]$/.test(p.about.trim()) ? " " : ". ") : "") + (p.private && p.reason ? "Why it is private: " + p.reason + (/[.!?…]$/.test(p.reason.trim()) ? " " : ". ") : "")
       ;
   }
   let inIt = k === "circle" && p.members ? " In it: " + whoList(p.members) + "." : "";
@@ -1707,6 +1725,8 @@ function paintMain(keepScroll, auto){
   }
   S.paintedKey = key; S.paintedHtml = html; S.mainStale = false;
   $("composer").hidden = key === "map";
+  const herec = chanOf(key); $("askinbtn").hidden = !(herec && herec.kind === "circle" && herec.member && !herec.repair);
+  if (S.right === "askin" && S.askin !== key){ S.right = "people"; setTimeout(paintRight, 0); }
   $("onmapbtn").hidden = !(/^[dc]:/.test(key) || key.startsWith("dec:"));
   document.querySelector(".box").hidden = !compose;
   $("text").placeholder = placeholder;
@@ -1728,15 +1748,15 @@ const speaks = key => { const p = chanOf(key); return !!p && (p.kind === "root" 
 function paintRight(auto){
   const rb = $("rbody");
   if (auto && busyIn(rb)){ S.rightStale = true; return; }
-  const was = S.paintedRight === S.right + ":" + (S.person || S.thread || "") ? snapshot(rb) : null, before = rb.innerHTML;
+  const was = S.paintedRight === rightKey() ? snapshot(rb) : null, before = rb.innerHTML;
   paintRightNow();
-  S.paintedRight = S.right + ":" + (S.person || S.thread || ""); S.rightStale = false;
+  S.paintedRight = rightKey(); S.rightStale = false;
   if (rb.innerHTML !== before || was) restore(rb, was);
 }
 function paintRightNow(){
   const r = $("right"), body = $("rbody"), foot = $("rfoot");
   // a reply being written in a thread stays as it is while the panel is redrawn
-  const tt = $("threadtext"), kept = tt ? {v: tt.value, focus: document.activeElement === tt, a: tt.selectionStart, b: tt.selectionEnd} : null;
+  const tt = $("threadtext"), kept = tt ? {thread: +tt.dataset.of, focus: document.activeElement === tt, a: tt.selectionStart, b: tt.selectionEnd} : null;
   r.hidden = !S.right; r.classList.toggle("wide", ["thread", "search", "person", "key", "feedback"].includes(S.right));
   $("peoplebtn").classList.toggle("on", S.right === "people");
   $("keybtn").classList.toggle("on", S.right === "key");
@@ -1762,14 +1782,28 @@ function paintRightNow(){
     const all = threadAll(root);
     body.innerHTML = msgRow(root, null, {inThread: true, noTools: true, flat: true})
       + (all.length ? `<div class="divider">${all.length} ${all.length === 1 ? "reply" : "replies"}</div>` : "")
-      + all.map((m, i) => msgRow(m, all[i - 1] || null, {inThread: true, noTools: true})).join("");
+      + all.map((m, i) => msgRow(m, all[i - 1] || null, {inThread: true, speaks: speaks(k)})).join("");
     if (all.length){ S.lastRead["t:" + root.id] = Math.max(S.lastRead["t:" + root.id] || 0, all[all.length - 1].id); saveRead(); }
     const el = $("m" + root.id); if (el) el.classList.add("open");
     const target = S.threadTarget && findMsg(S.threadTarget);
-    foot.innerHTML = speaks(k) ? `<div class="box"><textarea id="threadtext" rows="1" placeholder="Reply…"></textarea><button class="sendb ready" type="button" id="threadsend" aria-label="Send">➤</button></div>
-      <div class="reach">${target ? `Replying to <b>${who(target.by, target.name)}</b> · ` : ""}Read by <b>${pl.kind === "circle" && pl.private ? "this circle's members" : "everyone in the field"}</b></div>` : "";
+    foot.innerHTML = speaks(k) ? `<div class="pop" id="tpop" hidden></div>${target ? `<div class="toone"><span>Replying to <b>${who(target.by, target.name)}</b> ${esc(target.text.slice(0, 120))}</span><button type="button" data-untarget aria-label="Reply to the thread instead" data-tip="Reply to the thread instead">×</button></div>` : ""}<div class="box"><textarea id="threadtext" rows="1" placeholder="Reply…"></textarea><button class="sendb ready" type="button" id="threadsend" aria-label="Send">➤</button></div>
+      <div class="reach">Read by <b>${pl.kind === "circle" && pl.private ? "this circle's members" : "everyone in the field"}</b></div>` : "";
     const nt = $("threadtext");
-    if (nt && kept){ nt.value = kept.v; if (kept.focus){ nt.focus(); nt.setSelectionRange(kept.a, kept.b); } }
+    if (nt){
+      const same = kept && kept.thread === root.id;
+      nt.value = BOXES["t:" + root.id] || ""; grow(nt); nt.dataset.of = root.id;
+      if (same && kept.focus){ nt.focus(); nt.setSelectionRange(kept.a, kept.b); syncTags(nt); }
+    }
+  } else if (S.right === "askin"){
+    const c = chanOf(S.askin);
+    $("rtitle").innerHTML = `Ask in<span class="rsub">${esc(c ? titleOf(c) : "")}</span>`;
+    if (!c){ body.innerHTML = ""; return; }
+    const inside = new Set(c.members || []), out = (S.data.people || []).filter(x => !inside.has(x.name));
+    body.innerHTML = `<div class="askin">`
+      + (out.length ? out.map(x => `<label class="member"><input type="checkbox" name="askwho" value="${esc(x.id)}" data-askwho="${esc(x.id)}">${avatar(x.id, x.name, true, x.presence)}<div class="n">${esc(x.name)}<small>${esc(statusOf(x))}</small></div></label>`).join("")
+          + `<div class="askend"><input id="asknote" maxlength="600" placeholder="A note to them, if you like"><button class="btn yes" type="button" data-askinsend>Ask them in</button></div>
+             <p class="reach">${c.private ? "It is private: someone comes in once they, and everyone in it, have said yes." : "Each comes in by their own yes."}</p>`
+        : `<p class="reach">Everyone in the field is in it.</p>`) + `</div>`;
   } else if (S.right === "person"){
     const x = person(S.person);
     $("rtitle").textContent = "Profile";
@@ -1790,7 +1824,8 @@ function paintRightNow(){
       + ((x.roles || []).length ? prow("🏷️", "Roles", esc(x.roles.join(", "))) : "")
       + (inDomains.length ? prow("#", "In domains", links(inDomains)) : "")
       + (inCircles.length ? prow("⭕", "In circles", links(inCircles)) : "")
-      + (x.hails_from ? prow("📍", "From", esc(x.hails_from)) : "");
+      + (x.hails_from || mine ? prow("📍", "From", (x.hails_from ? esc(x.hails_from) : "") + (mine ? ` <button type="button" data-fromedit aria-expanded="${!!S.fromEdit}">${x.hails_from ? "Edit" : "Say where you're from"}</button>` : "")) : "")
+      + (mine && S.fromEdit ? `<div class="stedit fromedit"><div class="row"><input id="fromwords" maxlength="200" placeholder="Where you're from, in your own words" value="${esc(x.hails_from || "")}"></div><div class="row"><button class="btn yes" type="button" data-fromset>Save</button></div></div>` : "");
   } else if (S.right === "feedback"){
     feedbackPanel(body, foot);
   } else if (S.right === "key"){
@@ -2060,7 +2095,8 @@ function keyOf(el, root){
 function keyed(root, sel){ const seen = {}; return [...root.querySelectorAll(sel)].map(el => { const k = keyOf(el, root); seen[k] = (seen[k] || 0) + 1; return [k + "~" + seen[k], el]; }); }
 let FIELDS = {}; try { FIELDS = JSON.parse(sessionStorage.getItem("hope.fields") || "{}"); } catch(e) {}
 const saveFields = () => { try { sessionStorage.setItem("hope.fields", JSON.stringify(FIELDS)); } catch(e) {} };
-const fieldSlot = (root, k) => (root.id === "stream" ? S.here : root.id === "rbody" ? S.right + ":" + (S.person || S.thread || "") : root.id) + "§" + k;
+const fieldSlot = (root, k) => (root.id === "stream" ? S.here : root.id === "rbody" ? rightKey() : root.id) + "§" + k;
+const rightKey = () => S.right + ":" + (S.right === "person" ? S.person : S.right === "thread" ? S.thread : S.right === "askin" ? S.askin : "");
 const valueOf = el => el.type === "checkbox" || el.type === "radio" ? (el.checked ? "\u0001on" : "\u0001off") : el.value;
 function remember(el){
   const root = el.closest && el.closest("#stream,#rbody,#door"); if (!root || !el.matches(FIELD_SEL)) return;
@@ -2073,7 +2109,7 @@ document.addEventListener("change", e => remember(e.target), true);
 let SENDING_FROM = [];
 function noteSending(t){
   const root = t.closest && t.closest("#stream,#rbody,#door"); if (!root) return;
-  const box = t.closest(".revform,.opform,.fbform,.stedit,form,.card,.li,.prow,.tform,.answers,.row") || root;
+  const box = t.closest(".askin,.revform,.opform,.fbform,.stedit,form,.card,.li,.prow,.tform,.answers,.row") || root;
   const mine = new Set(box.querySelectorAll(FIELD_SEL));
   SENDING_FROM = keyed(root, FIELD_SEL).filter(([, e]) => mine.has(e)).map(([k]) => fieldSlot(root, k));
 }
@@ -2120,10 +2156,11 @@ function flushStale(){
 }
 // the message box keeps an unsent message for each place, so words meant for one place are never sent in another
 let BOXES = {}; try { BOXES = JSON.parse(sessionStorage.getItem("hope.boxes") || "{}"); } catch(e) {}
+const saveBoxes = () => { try { sessionStorage.setItem("hope.boxes", JSON.stringify(BOXES)); } catch(e) {} };
 function swapBox(from, to){
   const t = $("text"); if (!t || from === to) return;
   if (from != null){ if (t.value.trim() && !t.value.startsWith("/")) BOXES[from] = t.value; else delete BOXES[from]; }
-  t.value = BOXES[to] || ""; try { sessionStorage.setItem("hope.boxes", JSON.stringify(BOXES)); } catch(e) {}
+  t.value = BOXES[to] || ""; saveBoxes();
   if (typeof grow === "function") grow(t); if (typeof syncSend === "function") syncSend();
 }
 
@@ -2184,29 +2221,76 @@ function commands(){
   const b = (S.W && S.W.field && S.W.field.buttons) || [];
   return b.filter(([label, prefix]) => !["copycov", "#"].includes(prefix)).map(([label, prefix, cls, tip]) => [label, prefix, cls, tip]);
 }
-function mentionAt(t){   // the @word being typed just before the cursor, if any
-  const upto = t.value.slice(0, t.selectionStart), m = upto.match(/(^|\s)@([^@\n]{0,40})$/);
-  return m ? {start: upto.length - m[2].length - 1, q: m[2].toLowerCase()} : null;
+// @ names a participant and # a domain or a circle, in the main box and in a thread's
+const popOf = t => $(t.id === "threadtext" ? "tpop" : "pop");
+function tagAt(t){   // the @name or #name being typed just before the cursor, if any
+  const upto = t.value.slice(0, t.selectionStart), m = upto.match(/(^|[\s(])([@#])([^\s@#][^@#\n]{0,60})?$/);
+  if (!m || m[2] === "#" && /^\d+$/.test(m[3] || "")) return null;          // #271 cites an entry
+  return {start: upto.length - (m[3] || "").length - 1, mark: m[2], q: (m[3] || "").toLowerCase()};
 }
-function syncMention(){
-  const t = $("text"), pop = $("pop"), at = mentionAt(t);
+// every place that can be named: domains and circles, a private one too, since everyone knows it exists. Never a repair
+// thread, which only those in it know of, nor a journal
+function places(){
+  const d = S.data; if (!d) return [];
+  if (S.placesOf !== d){
+    const seen = new Set(), out = [];
+    for (const p of d.channels) if (["root", "domain", "circle"].includes(p.kind) && !p.repair && !p.draft){ seen.add(p.key); out.push({key: p.key, name: p.name, circle: p.kind === "circle", private: !!p.private}); }
+    for (const p of d.private_places || []) if (!seen.has(p.key)) out.push({key: p.key, name: p.name, circle: true, private: true});
+    S.placesOf = d; S.places = out;
+    const named = new Map();
+    for (const p of out) if (!/^\d+$/.test(p.name) && !named.has(p.name.toLowerCase())) named.set(p.name.toLowerCase(), p);     // a domain keeps a name it shares with a circle
+    S.placeNamed = new Map([...named].map(([k, p]) => [esc(k), p]));
+    const alt = [...S.placeNamed.keys()].sort((x, y) => y.length - x.length).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    S.personNamed = new Map((d.people || []).map(x => [esc(x.name.toLowerCase()), x]));
+    const names = [...S.personNamed.keys()].sort((x, y) => y.length - x.length).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    S.placeRe = new RegExp("(^|[^&\\w])(?:#(?:(" + (alt.join("|") || "(?!)") + ")(?![\\w-])|(\\d+))|@(" + (names.join("|") || "(?!)") + ")(?![\\w-]))", "gi");
+  }
+  return S.places;
+}
+function syncTags(t){
+  const pop = popOf(t), at = tagAt(t);
+  if (!pop) return false;
   if (!at) return false;
-  const people = (S.data.people || []).filter(x => x.id !== me().id && x.name.toLowerCase().includes(at.q.trim()))
-    .sort((a, b) => (a.presence === "here" ? 0 : 1) - (b.presence === "here" ? 0 : 1) || a.name.localeCompare(b.name)).slice(0, 8);
-  if (!people.length){ pop.hidden = true; return true; }
-  pop.innerHTML = `<div class="grp">Name someone</div>` + people.map((x, i) =>
-    `<button type="button" class="${i ? "" : "sel"}" data-mention="${esc(x.name)}">${avatar(x.id, x.name, true, x.presence)} ${esc(x.name)}<span>${esc(statusOf(x))}</span></button>`).join("");
-  pop.hidden = false; return true;
+  const q = at.q.trim(), first = n => n.toLowerCase().startsWith(q) ? 0 : 1;
+  const row = (i, name, face, small) => `<button type="button" class="${i ? "" : "sel"}" data-tagname="${esc(name)}">${face} ${esc(name)}<span>${esc(small)}</span></button>`;
+  let head, rows;
+  if (at.mark === "@"){
+    head = "Name someone";
+    rows = (S.data.people || []).filter(x => x.id !== me().id && x.name.toLowerCase().includes(q))
+      .sort((x, y) => first(x.name) - first(y.name) || (x.presence === "here" ? 0 : 1) - (y.presence === "here" ? 0 : 1) || x.name.localeCompare(y.name)).slice(0, 8)
+      .map((x, i) => row(i, x.name, avatar(x.id, x.name, true, x.presence), statusOf(x)));
+  } else {
+    head = "Name a domain or a circle";
+    rows = places().filter(p => p.name.toLowerCase().includes(q))
+      .sort((x, y) => first(x.name) - first(y.name) || (x.key === S.here ? 1 : 0) - (y.key === S.here ? 1 : 0) || x.name.localeCompare(y.name)).slice(0, 8)
+      .map((p, i) => row(i, p.name, p.circle ? (p.private ? "🔒" : "⭕") : "#", p.circle ? (p.private ? "a private circle" : "an open circle") : p.key === "d:" ? "the field's commons" : "a domain"));
+  }
+  pop.innerHTML = rows.length ? `<div class="grp">${head}</div>` + rows.join("") : "";
+  pop.hidden = !rows.length; return true;
 }
-function pickMention(name){
-  const t = $("text"), at = mentionAt(t); if (!at) return;
-  const after = t.value.slice(t.selectionStart);
-  t.value = t.value.slice(0, at.start) + "@" + name + " " + after.replace(/^\S*/, "");
-  const pos = at.start + name.length + 2; t.focus(); t.setSelectionRange(pos, pos); $("pop").hidden = true; syncSend(); grow(t);
+function pickTag(t, name){
+  const at = tagAt(t); if (!at) return;
+  const pos = at.start + name.length + 2;
+  t.value = t.value.slice(0, at.start) + at.mark + name + " " + t.value.slice(t.selectionStart).replace(/^\S*\s?/, "");
+  t.focus(); t.setSelectionRange(pos, pos); popOf(t).hidden = true; grow(t); if (t.id === "text") syncSend(); keepBox(t);
+}
+function keepBox(t){ const k = t.id === "threadtext" ? "t:" + t.dataset.of : S.here; if (t.value.trim()) BOXES[k] = t.value; else delete BOXES[k]; saveBoxes(); }
+function popKey(e, pop){   // the arrows, Enter, Tab and Escape, while a list of suggestions is open
+  if (!pop || pop.hidden) return false;
+  if (["ArrowDown", "ArrowUp"].includes(e.key)){
+    e.preventDefault(); const b = [...pop.querySelectorAll("button")], i = b.findIndex(x => x.classList.contains("sel"));
+    b.forEach(x => x.classList.remove("sel")); const n = b[(i + (e.key === "ArrowDown" ? 1 : -1) + b.length) % b.length]; n.classList.add("sel"); n.scrollIntoView({block: "nearest"});
+    return true;
+  }
+  if (e.key === "Escape"){ e.preventDefault(); pop.hidden = true; return true; }
+  const sel = (e.key === "Enter" && !e.shiftKey || e.key === "Tab") && pop.querySelector(".sel"); if (!sel) return false;
+  e.preventDefault();
+  if (sel.dataset.tagname != null) pickTag(e.target, sel.dataset.tagname); else pickCommand(sel.dataset.cmd);
+  return true;
 }
 function syncPop(){
   const t = $("text"), pop = $("pop");
-  if (!t.value.startsWith("/") && syncMention()) return;
+  if (!t.value.startsWith("/") && syncTags(t)) return;
   if (!t.value.startsWith("/") || /\s/.test(t.value.slice(1).trimEnd()) && S.command){ pop.hidden = true; return; }
   const q = t.value.slice(1).toLowerCase().trim();
   const list = commands().filter(([label, prefix, , tip]) => !q || (label + " " + prefix + " " + tip).toLowerCase().includes(q));
@@ -2240,7 +2324,7 @@ async function send(){
       out = await act({action: "contribute", content: words, domain: p.name, ...(S.replyTo ? {reply_to: S.replyTo} : {})});
       if (out.ok) S.pendingDomain = p.name.toLowerCase();
     } else out = await act({action: "contribute", content: words, ...(S.askTo ? {to: [S.askTo.id], ask: true} : {})});
-    if (out.ok){ t.value = ""; S.replyTo = null; S.askTo = null; S.command = null; grow(t); syncSend(); paintMain(); }
+    if (out.ok){ t.value = ""; delete BOXES[key]; saveBoxes(); S.replyTo = null; S.askTo = null; S.command = null; grow(t); syncSend(); paintMain(); }
   } finally { sending = false; }
 }
 
@@ -2255,7 +2339,7 @@ async function decSend(id){
   if (out.ok){ S.decAsk = null; S.decAgain = null; paintMain(true); }
 }
 document.addEventListener("change", e => { const sel = e.target.closest && e.target.closest("[data-docsel]"); if (!sel) return; const k = sel.dataset.docsel, i = +sel.value; S.docVer[k] = i === docVersion(k).labels.length - 1 ? null : i; S.docHit = null; paintMain(true); });
-document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches && e.target.matches("[data-hopesec],[data-sec],a[data-go],a[data-ref],.shelfcard,.li[data-shelfopen]")){ e.preventDefault(); e.target.click(); } });
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches && e.target.matches("[data-hopesec],[data-sec],a[data-go],a[data-person],a[data-ref],.shelfcard,.li[data-shelfopen]")){ e.preventDefault(); e.target.click(); } });
 document.addEventListener("keydown", e => { if (e.target.id === "decreason" && e.key === "Enter"){ e.preventDefault(); const b = document.querySelector("[data-decsend]"); if (b) b.click(); } if (e.target.id === "decreason" && e.key === "Escape"){ S.decAsk = null; paintMain(true); } });
 
 /* ------------------------------------------------------------------ answering what waits */
@@ -2333,9 +2417,10 @@ function circleForm(){
 document.addEventListener("click", e => {
   if (S.hopeLit != null && !e.target.closest("[data-hopesec]")){ S.hopeLit = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
   if (S.litSection != null && !e.target.closest("[data-sec]")){ S.litSection = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
-  const t = e.target.closest("#mystatus,[data-mention],[data-aside],[data-showaside],[data-stkind],[data-stset],[data-bringgo],[data-copyown],[data-roleaway],[data-roleadd],[data-readno],[data-openjournal],[data-readcircle],[data-closeto],[data-offerhelp],[data-helpmet],[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],[data-hopesec],[data-hopedoc],[data-hopesuggest],[data-debut],[data-tdedit],[data-copyof],#tdsave,#cpsend,[data-audit],[data-retire],[data-domtab],[data-opendom],#debutsend,#retiresend,#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#onmapbtn,#fbbtn,#fbsend,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend,[data-opform],[data-opsend],[data-opcancel],[data-opphase],[data-opfilter],[data-opcheck],[data-copylink],[data-oplinkdone]");
+  const t = e.target.closest("#mystatus,[data-tagname],[data-untarget],[data-askin],[data-askinsend],[data-fromedit],[data-fromset],[data-aside],[data-showaside],[data-stkind],[data-stset],[data-bringgo],[data-copyown],[data-roleaway],[data-roleadd],[data-readno],[data-openjournal],[data-readcircle],[data-closeto],[data-offerhelp],[data-helpmet],[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],[data-hopesec],[data-hopedoc],[data-hopesuggest],[data-debut],[data-tdedit],[data-copyof],#tdsave,#cpsend,[data-audit],[data-retire],[data-domtab],[data-opendom],#debutsend,#retiresend,#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#onmapbtn,#fbbtn,#fbsend,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend,[data-opform],[data-opsend],[data-opcancel],[data-opphase],[data-opfilter],[data-opcheck],[data-copylink],[data-oplinkdone]");
   if (!e.target.closest(".menu") && !e.target.closest("#fieldbtn,#doorbtn,[data-add='circle']")) closeMenus();
   if (!e.target.closest(".composer")) $("pop").hidden = true;
+  if ($("tpop") && !e.target.closest("#rfoot")) $("tpop").hidden = true;
   if (!t) return;
   const ds = t.dataset;
   if (ds.go){ SIDEQ = ""; $("sidefind").value = ""; S.decAsk = null; S.decAgain = null; return go(ds.go); }
@@ -2398,6 +2483,11 @@ document.addEventListener("click", e => {
   if (ds.thread){ openThread(+ds.thread); const t = $("threadtext"); if (t && e.target.closest(".tools")) t.focus(); return; }
   if (ds.remember){ const m = findMsg(+ds.remember); if (m) return act({action: "remember", text: (m.name + ": " + m.text).slice(0, 600), refs: [m.id]}, "Kept for the field."); return; }
   if (ds.copy){ navigator.clipboard && navigator.clipboard.writeText("#" + ds.copy); return toast("Copied #" + ds.copy + ": write it in a message to cite it."); }
+  if (ds.untarget != null){ S.threadTarget = null; paintRight(); const tt = $("threadtext"); if (tt) tt.focus(); return; }
+  if (ds.ref && t.closest("#rbody")){   // what a reply in this thread answers is in this thread: show it here
+    const el = document.querySelector(`#rbody [data-mid="${+ds.ref}"]`);
+    if (el){ el.scrollIntoView({block: "center"}); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1600); return; }
+  }
   if (ds.ref || ds.goto) return gotoEntry(ds.ref || ds.goto);
   if (ds.yes) return answerYes(ds.yes);
   if (ds.no) return answerNo(ds.no);
@@ -2424,7 +2514,19 @@ document.addEventListener("click", e => {
     return act({action: "offer_help", ask: +ds.offerhelp}, "You offered help. Your offer is in the ask's thread.").then(() => { if (m && m.help && m.help.place.startsWith("d:") && m.help.place !== "d:") act({action: "join_domain", domain: chanOf(m.help.place) ? chanOf(m.help.place).name : m.help.place_name}, ""); }); }
   if (ds.helpmet) return act({action: "help_met", ask: +ds.helpmet}, "Said: it's met.");
   if (ds.cmd != null && t.closest("#pop")) return pickCommand(ds.cmd);
-  if (ds.mention != null && t.closest("#pop")) return pickMention(ds.mention);
+  if (ds.tagname != null) return pickTag($(t.closest("#tpop") ? "threadtext" : "text"), ds.tagname);
+  if (ds.askin != null){ S.askin = S.here; S.right = S.right === "askin" ? "people" : "askin"; return paintRight(); }
+  if (ds.askinsend != null){
+    const who = [...document.querySelectorAll("#rbody [data-askwho]:checked")].map(x => x.value), note = $("asknote").value.trim(), c = chanOf(S.askin);
+    if (!who.length) return toast("Choose who to ask.", true);
+    return act({action: "ask", circle: c.key.slice(2), who, ...(note ? {note} : {}), channel: c.key}, who.length === 1 ? "Asked. It waits in their Activity." : `Asked ${who.length} participants. It waits in each one's Activity.`)
+      .then(o => { if (o.ok){ S.right = "people"; paintRight(); } });
+  }
+  if (ds.fromedit != null){ S.fromEdit = !S.fromEdit; paintRight(); const i = $("fromwords"); if (i){ i.focus(); i.select(); } return; }
+  if (ds.fromset != null){
+    const v = $("fromwords").value.trim(); if (!v) return toast("Write where you're from first.", true);
+    return act({action: "hails_from", from: v}, "Your profile says where you're from.").then(o => { if (o.ok || /already/.test(o.error || "")){ S.fromEdit = false; paintRight(); } });
+  }
   if (ds.aside) return setAside(ds.aside, !ASIDE.has(ds.aside));
   if (ds.showaside != null){ S.showAside = !S.showAside; return paintMain(true); }
   switch (t.id){
@@ -2484,7 +2586,7 @@ document.addEventListener("click", e => {
     case "threadsend": {
       const tt = $("threadtext"), v = tt.value.trim(); if (!v) return;
       const root = findMsg(S.thread); if (!root) return;
-      return act({action: "contribute", content: v, reply_to: S.threadTarget || root.id, channel: whereOf(root.id)}).then(o => { if (o.ok){ tt.value = ""; S.threadTarget = null; } });
+      return act({action: "contribute", content: v, reply_to: S.threadTarget || root.id, channel: whereOf(root.id)}).then(o => { if (o.ok){ delete BOXES["t:" + root.id]; saveBoxes(); const now = $("threadtext"); if (now && +now.dataset.of === root.id){ now.value = ""; grow(now); } S.threadTarget = null; paintRight(); } });
     }
   }
 });
@@ -2522,27 +2624,20 @@ document.addEventListener("mouseover", e => {
 document.addEventListener("mouseout", e => { const t = e.target.closest && e.target.closest("[data-tip]"); if (t && !t.contains(e.relatedTarget)){ clearTimeout(tipTimer); tipEl.hidden = true; } });
 for (const ev of ["scroll", "mousedown", "keydown"]) document.addEventListener(ev, () => { clearTimeout(tipTimer); tipEl.hidden = true; }, true);
 const text = $("text");
-text.addEventListener("input", () => { if (!text.value.startsWith("/")) S.command = null; syncPop(); syncSend(); grow(text); BOXES[S.here] = text.value; try { sessionStorage.setItem("hope.boxes", JSON.stringify(BOXES)); } catch(e) {} });
+text.addEventListener("input", () => { if (!text.value.startsWith("/")) S.command = null; syncPop(); syncSend(); grow(text); if (!text.value.startsWith("/")) keepBox(text); });
 text.addEventListener("keydown", e => {
-  const pop = $("pop");
-  if (!pop.hidden && ["ArrowDown", "ArrowUp"].includes(e.key)){
-    e.preventDefault(); const b = [...pop.querySelectorAll("button")], i = b.findIndex(x => x.classList.contains("sel"));
-    b.forEach(x => x.classList.remove("sel")); const n = b[(i + (e.key === "ArrowDown" ? 1 : -1) + b.length) % b.length]; n.classList.add("sel"); n.scrollIntoView({block: "nearest"});
-    return;
-  }
-  if (e.key === "Enter" && !e.shiftKey){
-    e.preventDefault();
-    const sel = !pop.hidden && pop.querySelector(".sel");
-    if (sel && sel.dataset.mention) return pickMention(sel.dataset.mention);
-    if (sel) return pickCommand(sel.dataset.cmd);
-    send();
-  }
+  if (popKey(e, $("pop"))) return;
+  if (e.key === "Enter" && !e.shiftKey){ e.preventDefault(); send(); }
 });
 let searchTimer = null;
 $("search").addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { S.right = $("search").value.trim() ? "search" : (S.right === "search" ? "people" : S.right); paintRight(); }, 150); });
 $("search").addEventListener("keydown", e => { if (e.key === "Escape"){ e.target.value = ""; S.right = S.right === "search" ? "people" : S.right; paintRight(); e.target.blur(); } });
 document.addEventListener("keydown", e => { if (e.target.id === "opin" && e.key === "Enter"){ e.preventDefault(); const b = e.target.closest(".opform").querySelector("[data-opsend]"); if (b) b.click(); } });
-document.addEventListener("keydown", e => { if (e.target.id === "threadtext" && e.key === "Enter" && !e.shiftKey){ e.preventDefault(); $("threadsend").click(); } });
+document.addEventListener("keydown", e => {
+  if (e.target.id !== "threadtext" || popKey(e, $("tpop"))) return;
+  if (e.key === "Enter" && !e.shiftKey){ e.preventDefault(); $("threadsend").click(); }
+});
+document.addEventListener("input", e => { if (e.target.id === "threadtext"){ if (!syncTags(e.target)) $("tpop").hidden = true; grow(e.target); keepBox(e.target); } });
 
 /* ------------------------------------------------------------------ the doorway: the gates, before entering */
 let deadline = null;
