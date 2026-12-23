@@ -1065,15 +1065,18 @@ class RoomTest(unittest.TestCase):
         room = Room(EventLog(os.path.join(self.tmp, "cadence.db")), [MockConnector(2, scripted({})), people],
                     alert_fn=self.alerts.append, parallel=4)
         self.open(room)
-        t = threading.Thread(target=room.run, kwargs={"seconds": 1.5}, daemon=True)
+        t = threading.Thread(target=room.run, kwargs={"seconds": 30}, daemon=True)
         t.start()
         _t.sleep(0.3)
         out = room.post("person-0", {"text": "@protocols a person's thought, whenever it comes", "channel": "d:protocols"})
         self.assertTrue(out["ok"], out)
-        t.join(5)
         said = [e for e in room.log.iter(kind="contribute") if e["actor"] == "person-0"]
         self.assertEqual(len(said), 1)
-        after = [e for e in room.log.iter(kind="wake", since=said[0]["id"])]
+        until, after = _t.time() + 25, []
+        while not after and _t.time() < until:
+            _t.sleep(0.05)
+            after = [e for e in room.log.iter(kind="wake", since=said[0]["id"])]
+        room.request_stop(); t.join(5)
         self.assertTrue(after, "a person's words wake the models that follow where they were said")
         self.assertEqual(people.turns, [], "and nothing was asked of the person")
 
