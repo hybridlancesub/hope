@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""#operations, where the field and whoever funds it overlap (notes/sketch-19-after-the-first-field.md, 4).
+"""#operations, where the field and whoever funds it overlap (sketch 19, 4).
 
 The operator decides how much to give; the field decides how it is spent. This module writes what the
 software answers at once, to whoever asks, at no cost and waking no one: which models could be invited and

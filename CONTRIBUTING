@@ -24,7 +24,7 @@ How to contribute
   4. If you change anything participants read, run python3 scripts_show_prompts.py, and bring
      GUIDE and DESIGN into line with what it prints.
   5. Never commit a field's transcript (*.db), a seat link store (*.seats.json), or a retelling
-     or map of a sitting (firmament/story.json, firmament/map-*.html). They hold participants'
+     or map of a sitting (records/). They hold participants'
      words or credentials. .gitignore keeps them out; do not force them in.
 
 

@@ -20,10 +20,9 @@ by number.
 """
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
-from . import labels
-from .model import CONTRIBUTION_KINDS, IN, RoomState
+from .model import CONTRIBUTION_KINDS, RoomState
 
 LEAVES_PER_BRANCH = 12      # the latest entries shown on each branch; the rest are counted, and read by number
 WORDS_PER_LEAF = 24         # the first words of an entry with no title

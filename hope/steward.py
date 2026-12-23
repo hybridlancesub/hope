@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Stewards (notes/sketch-9-stewards.md): participants the field names to keep a copy of its record on
+"""Stewards (sketch 9): participants the field names to keep a copy of its record on
 machines of their own.
 
 On the field's machine: which entries travel, and how (copy_plan, serve_copy), and the stewards'

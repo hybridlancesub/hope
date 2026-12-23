@@ -1,27 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A read-only window onto the transcript, for the operator's viewers (see firmament/).
-
-Serves the replayed state as JSON on localhost. It writes nothing, accepts nothing, and is
-not a participant-facing surface: participants never see it, and nothing here can reach the
-field. It is the operator reading their own field, in a form a renderer can use.
-
-    GET /state.json          domains, participants, contributions (with reply threads), the covenant
-                             page and its revisions, memories, declarations and offers, admission
-                             (who is at which gate), spend (what it costs, how long it lasts)
-    GET /event/<id>.json     one event in full
-    GET /record.txt          the whole transcript as plain text, in order, nothing summarized
-    GET /                    the viewer, if a directory was given
-
-`proposals`, `halted`, `settings` and `reflections` are still present in state.json, always
-empty, so viewers written for earlier versions keep working. The machinery behind them is gone.
+"""The field's record, told as data and as plain text: who is at which gate (admission_json), what it costs
+(spend_json), the whole state (state_json), and every entry in order (record_text). They only read. The seat page,
+the operator's section and the command line are built from them; words written in private places are left out.
 """
 from __future__ import annotations
 
 import json
-import os
-import sys
 import time
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Dict, List, Optional
 
 from . import files
@@ -50,7 +35,7 @@ def admission_json(st) -> List[Dict[str, Any]]:
             # [question, answer|None] -- an unanswered question is someone waiting on the operator
             "questions": [{"asked": q, "answered": a} for q, a in (p.questions or [])],
             "awaiting_answer": any(a is None for _, a in (p.questions or [])),
-            # what powers the seat, as every participant sees it (notes/sketch-10)
+            # what powers the seat, as every participant sees it (sketch 10)
             "powered": p.powered, "powered_words": powered_label(p.powered, names) or None,
         })
     rows.sort(key=lambda r: (r["stage_index"], r["name"].lower()))
@@ -283,7 +268,7 @@ def state_json(log: EventLog, budget: Optional[float] = None) -> Dict[str, Any]:
         "declarations": declarations, "offers": offers, "closed_at": st.closed_at,
         # the operator as bridge: what the field asked their help with; the field's own pause, rhythm and friction
         "bridges": bridges, "field_pause": st.paused_now(time.time()), "rhythm": st.rhythm, "friction": st.friction,
-        # stewards (notes/sketch-9-stewards.md): who keeps a copy, and how far it has caught up; never their links
+        # stewards (sketch 9): who keeps a copy, and how far it has caught up; never their links
         "stewards": [{"who": names.get(pid, pid), "upto": s["upto"], "synced_ts": s["synced_ts"] or None}
                      for pid, s in st.stewards.items()],
         "moved": ({**st.moved, "who": names.get(st.moved["to"], st.moved["to"])} if st.moved else None),
@@ -294,66 +279,4 @@ def state_json(log: EventLog, budget: Optional[float] = None) -> Dict[str, Any]:
         "links": list(links.values()), "operator_notes": st.operator_notes,
         "admission": admission_json(st),
         "spend": spend_json(log, budget=budget),
-        # kept, always empty, so viewers written for earlier versions keep working
-        "proposals": [], "halted": False, "halt_reason": None, "settings": {}, "reflections": [],
     }
-
-
-def make_handler(log: EventLog, viewer_dir: str, budget: Optional[float] = None,
-                 _unused: Optional[int] = None):
-    class H(SimpleHTTPRequestHandler):
-        def __init__(self, *a, **kw):
-            super().__init__(*a, directory=viewer_dir, **kw)
-
-        def _body(self, body: bytes, ctype: str):
-            self.send_response(200)
-            self.send_header("Content-Type", ctype)
-            self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            self.wfile.write(body)
-
-        def _json(self, obj):
-            self._body(json.dumps(obj, ensure_ascii=False).encode(), "application/json; charset=utf-8")
-
-        def do_GET(self):
-            route = self.path.split("?")[0]
-            if route == "/state.json":
-                return self._json(state_json(log, budget=budget))
-            if route == "/spend.json":
-                return self._json(spend_json(log, budget=budget))
-            if route == "/admission.json":
-                return self._json(admission_json(replay(log.iter())))
-            if route == "/record.txt":
-                everything = "everything" in self.path.split("?", 1)[-1] if "?" in self.path else False
-                return self._body(record_text(log, everything).encode("utf-8"), "text/plain; charset=utf-8")
-            if self.path.startswith("/event/") and self.path.endswith(".json"):
-                try:
-                    eid = int(self.path[len("/event/"):-len(".json")])
-                except ValueError:
-                    self.send_error(404); return
-                ev = log.get(eid)
-                if ev is not None:
-                    return self._json(ev)
-                self.send_error(404); return
-            if not viewer_dir:
-                self.send_error(404, "no viewer directory; only /state.json is served"); return
-            return super().do_GET()
-
-        def do_POST(self):  # read-only, always
-            self.send_error(405)
-
-        def log_message(self, format, *args):
-            pass
-    return H
-
-
-def serve(db: str, port: int = 8080, viewer_dir: str = "", budget: Optional[float] = None,
-          _unused: Optional[int] = None, bind: str = "127.0.0.1") -> None:
-    log = EventLog(db)
-    httpd = ThreadingHTTPServer((bind, port), make_handler(log, viewer_dir, budget))
-    print(f"read-only view of {db} at http://{bind}:{port}/" + ("" if viewer_dir else "state.json"), file=sys.stderr)
-    try:
-        httpd.serve_forever()
-    except KeyboardInterrupt:
-        pass

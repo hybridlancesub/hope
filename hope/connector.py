@@ -42,7 +42,7 @@ class Seat:
     model: str
     pricing: Dict[str, float]  # per-token: prompt, completion
     turn_allowance: int = 0    # 0 = unlimited; else how many turns the operator can afford for this seat (disclosed at invitation)
-    # What powers this seat, said to everyone (notes/sketch-10): {"route": "operator" | "local" | "own-key" |
+    # What powers this seat, said to everyone (sketch 10): {"route": "operator" | "local" | "own-key" |
     # "own-plan" | "free-tier", "provider": "<label>", "trains": True/False/None (whether that provider may use what
     # it is sent to improve its products), "acts": "woken" (the field wakes it) | "turned" (its person turns it),
     # "by": "<presence id of the participant who powers it>", if anyone}. None = not said.

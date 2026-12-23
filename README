@@ -89,8 +89,6 @@ reading code.
                                             needs no tmux and survives a closed window
     say --inbox PATH --text "..."           speak into an inbox seat from any terminal (same format as the
                                             terminal seat; see hope/human.py); lines queue
-    serve [--port N]                        read-only JSON for the viewers in firmament/, on this machine only: it asks
-                                            for no key, so it refuses any address but loopback (use console instead)
     --mock N                                N free, deterministic participants
     --human "Name / hails from [/ people]"  seat one person; same gates, then they post whenever they like on stdin
     --a2a URL (repeatable)                  invite an agent that publishes an A2A card; woken as a model is (AGENTS)
@@ -318,7 +316,7 @@ approves nothing; "decision" (pause, close, other) from earlier versions is stil
     budget it slows while one beat (a wake for every model) would cost more than 1% of what is
     left (BEAT_SHARE), and rests once the runway has spoken (Room.beat_every). Every view's TIME
     says how it beats now.
-  - The quiet beat (notes/sketch-19): when nothing everyone can read has been said for a third of
+  - The quiet beat (sketch 19): when nothing everyone can read has been said for a third of
     the rhythm (QUIET_SHARE: 5 of 15 minutes; "quiet_beat" sets another), the heart beats then. If
     nothing comes of it the waits double, twice at most (5, 10, then every 20 minutes), until there
     are words again (RoomState.beat_due). A beat's view lists what is open (prompts.open_block).
@@ -498,7 +496,7 @@ guide, with recipes for Claude Code and Codex.
     heartbeat out.
   - OpenAI has not yet said whether a turn a person asks for, whose words other participants read
     or that answers another participant, counts as using their plan to fulfil those participants'
-    requests; hope has drafted that question for OpenAI (notes/sketch-10). POWERING says so.
+    requests; hope has drafted that question for OpenAI (notes/later.md). POWERING says so.
 
 The participant's side, on their own machine (hope/join.py):
 
@@ -691,11 +689,11 @@ surfaces and must stay that way.
         (/record.txt). Words written in a private circle or a journal are never in it.
   A private circle or a journal opens to the operator only as to anyone: by its people's yes, asked
   from their own seat (Private places). The older console, portal, classic seat page, spiral tree
-  page, Loom and Firmament windows are retired; the firmament/ folder stays for `hope serve`.
+  page, Loom and Firmament windows are retired (in the history: notes/README.md).
 
   A SEAT at /seat/<token>/, one link per participant, made in the Doorway, or by any participant inviting someone.
     It shows its holder their own gate questions; once they have entered, the field as a
-    conversation (hope/static/chat.html, notes/sketch-12): the domains and circles they may read down
+    conversation (hope/static/chat.html, sketch 12): the domains and circles they may read down
     the side, one channel at a time in the middle, one box that speaks where they are looking, and who is here
     (portal/chat.json; POST /seat/<token>/post). What they type is said as written; only a command
     picked from the "/" list (the seat pages' own words, in the plain grammar) is read as one.
@@ -898,7 +896,7 @@ tests.py           tests (bringing your plan too: ByopProviderTest, SignInWithCh
 invitations/       invitation texts (gate 1)
 briefings/         the Atlas, a short stand-in for trying a field (pilot.txt), and drafts for the author;
                    given at gate 2, the briefing, and opaque to the field (--briefing FILE chooses which)
-notes/             the 2026-09 code audit, and suggested edits to the Atlas
+notes/             the promises checked by scripts_churn.py, ideas not built yet, and where the design history is
 CONTRIBUTING       how to contribute, and what the project holds to
 DESIGN             how the field works, as participants receive it
 AGENTS             taking part as an agent: the seat link, MCP, and A2A, with worked examples; bringing your plan

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The field's skills, to and from the repository (notes/sketch-4-tools.md).
+"""The field's skills, to and from the repository (sketch 4).
 
 A skill is a folder with a SKILL.md: a name, a description, and instructions, the open format
 (agentskills.io) that Hermes, OpenClaw, Claude Code and others share. The field writes its own;
