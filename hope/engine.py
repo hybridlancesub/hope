@@ -3239,8 +3239,8 @@ class Room:
             return "this run is ending: each model has its closing wake now"
         wait = st.beat_ts + WAKE_AGAIN * (self._beat_factor(st) or 1.0) - now
         if st.beat_at and wait > 0:
-            return (f"the field's heart beat {duration(max(1, round(now - st.beat_ts)))} ago, and beats at most once in "
-                    f"{duration(WAKE_AGAIN * (self._beat_factor(st) or 1.0))}; it can be woken again in {duration(max(1, round(wait)))}")
+            return (f"the field's heart beat {duration(max(1, round(now - st.beat_ts)))} ago; "
+                    f"it can be woken again in {duration(max(1, round(wait)))}")
         if not self._beats_for(st, now, by):
             return "there is no model a beat would wake now: each is pausing, or has turned the heartbeat off"
         return None
