@@ -12,9 +12,7 @@ transcript, never from the story. The story is a reading; the map is the record.
 from __future__ import annotations
 
 import html
-import json
 import re
-import time
 from typing import Dict, List, Optional
 
 from .log import EventLog
@@ -80,32 +78,6 @@ def digest(log: EventLog, since: int, upto: Optional[int] = None, reader=EVERYTH
             "cost_usd": round(cost, 4), "names": {k: v for k, v in names.items()}}
 
 
-def digest_text(d: Dict, per_thread: int = 120) -> str:
-    # No money here: a narrator's telling reaches people, and members are never shown dollars.
-    lines = [f"SITTING DIGEST — events #{d['since']}..#{d['upto']}, {d['entries']} entries"]
-    lines.append("PRESENT: " + ", ".join(sorted(set(d["names"].values()))))
-    lines.append("DOMAINS: " + "; ".join(f"{k} ({v})" for k, v in d["domains"].items()))
-    for t in d["threads"][:60]:
-        answering = f" (answering {t['answers_who']} [#{t['answers']}], from before this stretch)" if t.get("answers") else ""
-        lines.append(f"[#{t['id']}] {t['kind']} by {t['who']} @ {t['domain']}{answering}: {t['text'][:per_thread]}")
-        for rp in t["replies"][:8]:
-            lines.append(f"    [#​{rp['id']}] {rp['kind']} by {rp['who']}: {rp['text'][:100]}".replace("\u200b", ""))
-    for m in d["memories"]:
-        lines.append(f"[#{m['id']}] MEMORY by {m['who']}: {m['text'][:200]}")
-    for c in d["covenant"]:
-        lines.append(f"[#{c['id']}] COVENANT PAGE revised by {c['who']} ({c['chars']} characters){': ' + c['note'] if c['note'] else ''}")
-    for st_ in d["statements"]:
-        what = (("DECLARED" + (f" (the software will {effects_words(st_['effects'])})" if effects_words(st_["effects"]) else ""))
-                if st_.get("effects") is not None else f"DECLARED the field has decided {decided(st_['decision'])}") \
-            if st_["kind"] == "declare" else "OFFERED resources"
-        lines.append(f"[#{st_['id']}] {st_['who']} {what}: {st_['text'][:200]}")
-    for a in d["arrivals"]:
-        lines.append(f"[#{a['id']}] {a['who']} entered")
-    for dep in d["departures"]:
-        lines.append(f"[#{dep['id']}] {dep['who']} withdrew: {dep['reason']}")
-    return "\n".join(lines)
-
-
 TAG_RE = re.compile(r"\[#(\d+)\]")
 
 
@@ -114,22 +86,6 @@ def check_story(story: str, log: EventLog, upto: int) -> List[int]:
     cited = {int(m) for m in TAG_RE.findall(story)}
     real = {e["id"] for e in log.iter() if e["id"] <= upto}
     return sorted(cited - real)
-
-
-def publish_story(told: Dict, d: Dict, title: str, paths: List[str]) -> None:
-    """Write the telling as story.json wherever a viewer can poll it (the Loom).
-    The story is data here, not truth: it carries its own grounding report."""
-    if not told.get("story"):
-        return   # nothing verified was told; the previous story (if any) stays
-    payload = {"title": title, "since": d["since"], "upto": d["upto"], "told_at": time.time(), **told}
-    body = json.dumps(payload, ensure_ascii=False)
-    for path in paths:
-        try:
-            import os
-            os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-            open(path, "w").write(body)
-        except OSError:
-            pass
 
 
 def render_html(d: Dict, told: Optional[Dict], title: str) -> str:

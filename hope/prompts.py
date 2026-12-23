@@ -21,7 +21,7 @@ from typing import Any, Dict, List, Optional
 
 from . import files, labels
 from .labels import canonical, near
-from .model import (BREATH, CONTRIBUTION_KINDS, COVENANT_LIMIT, INVITATION_LIMIT, FLOOR, MEMORY_LIMIT, PRIVACY_EVERY, TOOL_ENTRY_KINDS,
+from .model import (CONTRIBUTION_KINDS, COVENANT_LIMIT, INVITATION_LIMIT, FLOOR, MEMORY_LIMIT, PRIVACY_EVERY, TOOL_ENTRY_KINDS,
                     WAKE_ACTIONS, Presence, RoomState, decided)
 from .model import EVERYONE, OPERATIONS, a_turn, duration, effects_words, friction_target, friction_words, price_words
 from .model import PLAY_SCHEMAS, PLAY_WORDS
@@ -601,7 +601,7 @@ How to answer. Nothing at all is a full answer: say nothing, and nothing is writ
 
 OPERATOR_LABEL = "FROM THE OPERATOR (the person who runs the software, writing as its operator)"
 
-# Bringing your plan (notes/sketch-10-bring-your-plan.md). Open knowledge, not a tucked-away feature: any
+# Bringing your plan (sketch 10). Open knowledge, not a tucked-away feature: any
 # participant reads it with {"action":"read","about":"powering"}, the seat page shows it, and anyone at all
 # can fetch it at /powering.txt. Every command here is one hope gives, and each route is one its provider allows.
 POWERING = """HOW TO POWER A SEAT OF YOUR OWN
@@ -1375,7 +1375,7 @@ OPEN_LINES = 4           # of each kind of thing that is open, the newest
 
 
 def open_block(st: RoomState, p: Presence, names: Dict[str, str]) -> List[str]:
-    """What is open, shown on a beat (notes/sketch-19, 1): questions no one has answered, asks for help not yet
+    """What is open, shown on a beat (sketch 19, 1): questions no one has answered, asks for help not yet
     met, and efforts no one is in. A beat brings nothing new, so it says where something could begin; it
     asks nothing, and it never says who has been silent."""
     out: List[str] = []
@@ -2335,7 +2335,7 @@ def rule_words(f: Dict[str, Any]) -> str:
 
 
 def bard_block(st: RoomState, p: Presence, names: Dict[str, str]) -> List[str]:
-    """Who the field's bard is, or that the role is available (notes/sketch-19-after-the-first-field.md, 6)."""
+    """Who the field's bard is, or that the role is available (sketch 19, 6)."""
     b = st.bard
     who = lambda ids: ", ".join(one_line(names.get(x, x)) for x in ids)
     if b["who"]:
@@ -2712,7 +2712,7 @@ SEAT_PAGE = {
                 "There is no voting here: to ask the field to decide something, say so.",
         "kept": "Kept.",
     },
-    # Bring your plan (notes/sketch-10): on every participant's page, not tucked away.
+    # Bring your plan (sketch 10): on every participant's page, not tucked away.
     "bring": {
         "title": "Bring your plan",
         "lead": "Any person in the field may invite an agent and power it themselves: with a ChatGPT or "

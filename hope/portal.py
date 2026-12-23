@@ -563,7 +563,7 @@ def runtime(st: RoomState, log: EventLog, viewer: Optional[str], *, now: Optiona
     each participant and model), and the phase and the budget. Every list is in order of name, never of
     spend. `operator` is the console's phase state; `runway` is what every view says about funding now
     (Room.runway_now)."""
-    from .serve import spend_json
+    from .report import spend_json
     if outside(st, viewer, "runtime"):
         return outside(st, viewer, "runtime")
     now = time.time() if now is None else now
@@ -1013,7 +1013,7 @@ LINES_KEEP = 60      # the newest of the software's own lines a page is given
 
 
 def software_lines(st: RoomState, log: EventLog, names: Dict[str, str]) -> List[Dict[str, Any]]:
-    """What the software says of itself in #commons, one quiet line each, never a message (notes/sketch-19): the
+    """What the software says of itself in #commons, one quiet line each, never a message (sketch 19): the
     heart beating for quiet, someone waking the field, and wakes starting, about to end, and stopping. A quiet
     stretch keeps only its latest beat, so a resting field does not fill the page. The page says the times."""
     out: List[Dict[str, Any]] = []
@@ -1055,7 +1055,7 @@ def software_lines(st: RoomState, log: EventLog, names: Dict[str, str]) -> List[
 def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[dict] = None,
          private: Iterable[dict] = (), now: Optional[float] = None, keep: int = CHAT_KEEP,
          wakes: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    """The field as a conversation (notes/sketch-12): the channels a participant may speak in, what has been
+    """The field as a conversation (sketch 12): the channels a participant may speak in, what has been
     said in each that they may read, who is here, and what waits on them. Channels are the commons, its
     domains, the circles they are in or asked into or may join, their journal and the journals opened to
     them. Every entry passes RoomState.readable and every circle RoomState.knows, as everywhere else, so a
@@ -1273,7 +1273,7 @@ MAP_LIT = 60 * 60      # a skill or tool used this recently is "in use now"
 
 
 def field_map(st: RoomState, log: EventLog, viewer: Optional[str], *, now: Optional[float] = None) -> Dict[str, Any]:
-    """The map (notes/sketch-14-pulse.md), as one reader may see it: every domain and circle they know of,
+    """The map (sketch 14), as one reader may see it: every domain and circle they know of,
     where the field's energy went (each wake's cost, split evenly over the places it acted in; a wake that
     only read or passed, and every cost outside a wake, is other work at the pool), who is in each, what
     each asks for, what came of it, the decisions that touch it, and the skills and tools used there. A
