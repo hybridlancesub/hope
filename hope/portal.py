@@ -44,7 +44,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from . import labels, prompts
 from .log import EventLog
-from .model import ACTED_KINDS, IN, OUT, RoomState, acts_as_model, effects_words
+from .model import ACTED_KINDS, IN, OPERATIONS, OUT, RoomState, a_turn, acts_as_model, effects_words, price_words
 
 OPERATOR = "operator"
 TABS = ("inbox", "agents", "runtime", "activity", "chat", "docs", "hope", "map")
@@ -402,6 +402,12 @@ def _operator_items(st: RoomState, log: EventLog, names: Dict[str, str], add, no
         else:
             add("offer", f"{names.get(w['by'], w['by'])} offers the field: {_line(w['text'], 300)}", w["id"], entry=w["id"],
                 by=w["by"], answer=_op("offer", id=w["id"], outcome="accept", note=""), note="accept or decline, with a note.")
+    for i in st.invites_waiting():
+        add("invite", f"{names.get(i['by'], i['by'])} would invite {i['model']} from {i['label']}, {a_turn(i['per_turn'])}. "
+                      + prompts.sentence(i["needs"]["why"]), i["id"], entry=i["id"], by=i["by"], ts=i["ts"], needs=i["needs"]["kind"],
+            text="" if i["text"].strip().rstrip(".") == f"Invite {i['model']}" else _line(i["text"], 300), said=i["notes"][-1:],
+            answer=_op("budget", usd=st.budget, note="") if i["needs"]["kind"] == "budget" else _op("invite_answer", id=i["id"], outcome="can", note=""),
+            note="can, or not_now with why. You say whether you can fund it; whether it is wanted is the field's to say.")
     fp = st.field_pause
     if fp and not fp.get("until_ts") and not fp.get("moving"):
         add("field_pause", f"The field is pausing its wakes until it resumes, by its own declaration (#{fp.get('from')}). "
@@ -583,10 +589,7 @@ def runtime(st: RoomState, log: EventLog, viewer: Optional[str], *, now: Optiona
     rw = st.runway or {}
     funding = {"budget_set": bool(st.budget),
                "state": "ended" if rw.get("ended") else "closing" if rw.get("closing") else "low" if rw else None,
-               "words": (prompts.funding_fact(st.budget) if not rw else
-                         "The field's funding is spent: models are no longer woken." if rw.get("ended") else
-                         "The field's funding allows one more wake for each model, its closing wake." if rw.get("closing") else
-                         _runway_words(runway or {})),
+               "words": funding_words(st, runway),
                "notice_at": rw.get("id")}
     if rw and runway:
         # the same countdown every view shows, in time or in wakes, never in money
@@ -703,6 +706,15 @@ def _whole(rows: List[Dict[str, Any]], total: float) -> None:
             whole[i] += 1
     for r, w in zip(rows, whole):
         r["share_percent"] = w
+
+
+def funding_words(st: RoomState, runway: Optional[Dict[str, Any]]) -> str:
+    """What every participant is told of the field's funding: that it is budgeted, and, once low, how long it lasts."""
+    rw = st.runway or {}
+    return (prompts.funding_fact(st.budget) if not rw else
+            "The field's funding is spent: models are no longer woken." if rw.get("ended") else
+            "The field's funding allows one more wake for each model, its closing wake." if rw.get("closing") else
+            _runway_words(runway or {}))
 
 
 def _runway_words(runway: Dict[str, Any]) -> str:
@@ -906,7 +918,9 @@ def _decisions(st: RoomState, log: EventLog, pid: Optional[str], names: Dict[str
         rv = kind == "revision"
         open_ = d["status"] in (("open",) if q else ("waiting",) if rv else ("announced",))
         asked = not q or pid in d["asked"] or pid == d.get("subject")
-        where = f"c:{d['circle']}" if q and d.get("circle") is not None else "d:"
+        fx = d.get("effects") or {}
+        # what concerns the field's funds, or asks something of whoever runs it, is talked over in #operations
+        where = f"c:{d['circle']}" if q and d.get("circle") is not None else OPS if fx.get("invite") or fx.get("ask") else "d:"
         text = (d.get("question") if q else d.get("note") if rv else d.get("text")) or ""
         row = {"id": d["id"], "kind": kind, "by": d["by"], "name": names.get(d["by"], d["by"]), "text": text,
                "ts": d.get("ts"), "status": d["status"].replace("_", " "), "where": where,
@@ -919,6 +933,13 @@ def _decisions(st: RoomState, log: EventLog, pid: Optional[str], names: Dict[str
                "note": d.get("note") or "", "settled_at": d.get("answered_at"),
                "can_answer": bool(member and open_ and answerable and asked and d["by"] != pid),
                "can_withdraw": d["by"] == pid and d["status"] in (("open", "before the operator") if q else ("waiting",) if rv else ("announced", "waiting"))}
+        inv = st.model_invites.get(d["id"])
+        if inv:
+            need = st.invite_needs(inv) if inv["status"] in ("announced", "ready") else None
+            row["invite"] = {"model": inv["model"], "label": inv["label"], "price": a_turn(inv["per_turn"]), "status": inv["status"],
+                             "needs": need, "why": inv["why"], "invited": inv["invited"], "funded": bool(inv["funded"] or inv["by"] == st.operator_presence),
+                             "said": [{"id": x["id"], "outcome": x["outcome"], "note": x["note"], "ts": x["ts"]} for x in inv["notes"]]}
+            row["can_withdraw"] = d["by"] == pid and inv["status"] in ("announced", "ready")
         if rv:
             row.update({"passage": d.get("passage") or "", "new": d.get("text") or ""})
         if q:
@@ -976,6 +997,7 @@ def _help_row(st: RoomState, pl: Dict[str, Any], eid: int, pid: Optional[str], n
     return out
 
 
+OPS = f"d:{OPERATIONS}"
 LINES_KEEP = 60      # the newest of the software's own lines a page is given
 
 
@@ -1026,10 +1048,12 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
     channels: List[Dict[str, Any]] = [{"key": "d:", "kind": "root", "name": "commons", "depth": 0,
                                      "about": "The field's commons: here since it began, open to everyone in it. What concerns the whole field is said here."}]
     tree = st.tree(time.time() if now is None else now)
-    for pth in sorted((q for q in tree if q), key=lambda q: st.domain_display(q).lower()):
+    funder = prompts.operator_name(st)
+    for pth in sorted((q for q in tree if q), key=lambda q: (q.split("/")[0] != OPERATIONS, st.domain_display(q).lower())):
         n = tree[pth]
         row = {"key": f"d:{pth}", "kind": "domain", "name": st.domain_display(pth), "depth": pth.count("/") + 1,
-               "about": "An open domain: anyone in the field can read and speak here."}
+               "about": f"The field decides how its budget is spent. How large it is, is {funder}'s to say: it is {funder}'s money."
+                        if pth == OPERATIONS else "An open domain: anyone in the field can read and speak here."}
         if pth in st.domain_in:   # an effort: someone has said they are in it. Its state, and who is in it now:
             # active, quiet (people in it, nothing written for a day), resting (no one in it, and anyone may join)
             row.update({"state": n.get("state"), "in": [names.get(x, x) for x in n.get("in") or []],
@@ -1144,7 +1168,18 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
         for n in st.operator_notes:
             by_place.setdefault("d:", []).append({"id": n["id"], "by": op_id or "operator", "name": names.get(op_id, "The operator") if op_id else "The operator",
                                                   "ts": (log.get(n["id"]) or {}).get("ts"), "text": n.get("content") or "", "reply_to": None,
-                                                  "to": [], "ask": False, "for_me": False, "notice": True})
+                                                  "to": [], "ask": False, "for_me": False, "notice": True})      # the page shows it in #operations too
+        # what they said the field may invite by its own declaration, and their answers to invitations outside it
+        said_by = {"by": op_id or "operator", "name": names.get(op_id, "The operator") if op_id else "The operator", "to": [], "ask": False, "for_me": False}
+        for lim in st.invite_limits_said:
+            by_place.setdefault(OPS, []).append({**said_by, "id": lim["id"], "ts": lim["ts"], "text": "", "reply_to": None,
+                                                 "limits": {"labels": lim["labels"], "most": price_words(lim["per_turn"])}})
+        for inv in st.model_invites.values():
+            if (st.declarations.get(inv["id"]) or {}).get("id") is None:
+                continue                      # a question under an instrument: its answers are in its own place
+            for x in inv["notes"]:
+                by_place.setdefault(OPS, []).append({**said_by, "id": x["id"], "ts": x["ts"], "reply_to": inv["id"],
+                                                     "text": x["note"], "funds": x["outcome"]})
     for key, rows in by_place.items():
         rows.sort(key=lambda r: r["id"])
         by_place[key] = rows[-keep:]

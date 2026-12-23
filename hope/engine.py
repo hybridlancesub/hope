@@ -37,6 +37,7 @@ attaches their own (hope/tools.py).
 from __future__ import annotations
 
 import json
+import math
 import pickle
 import re
 import secrets
@@ -47,7 +48,7 @@ from concurrent.futures import TimeoutError as FuturesTimeout
 from typing import Any, Callable, Dict, List, Optional
 from urllib.parse import urlparse
 
-from . import labels, prompts
+from . import labels, operations, prompts
 from .connector import Connector, ConnectorError, Reply, Seat, is_no_reply
 from .tools import ToolError, ToolHub
 from .human import visible_text
@@ -165,6 +166,8 @@ class Room:
         self.stopped_why = ""                    # why the last run stopped, for whoever runs the software
         self._nudge = threading.Event()          # set by every new entry, so the scheduler looks again at once
         self._edits_lock = threading.Lock()       # one at a time carries out edits to circles
+        self._invites_lock = threading.Lock()     # and seats the models the field invites
+        self._invite_tries: Dict[int, List[float]] = {}   # a declared invitation -> when its provider did not answer
         self.recalled: Dict[str, str] = {}       # presence id -> passage to show on its next wake (the recall event is the record)
         self.narrator = narrator                 # writes tellings (narrator.ModelNarrator / MechanicalNarrator), or None
         self.tell_every = max(1, int(tell_every or 20))   # a telling every this many contributions
@@ -404,6 +407,55 @@ class Room:
         self.emit(OPERATOR, "operator_note", {"content":
             (f"The operator has done what the field asked at #{req_id}{said}" if done else
              f"The operator cannot yet do what the field asked at #{req_id}{said} It stays open.")})
+        return {"ok": True}
+
+    # -- inviting models on what the operator gives (notes/sketch-19-after-the-first-field.md, 4) ----
+    # The operator says how much there is, and what the field may invite by its own declaration: from which
+    # providers, and the highest price a turn. Inside that a declaration is enough. Outside it, they say whether
+    # they can fund it. They choose no one: any model they fund, someone in the field asked for.
+    def invite_providers(self) -> List[Dict[str, Any]]:
+        """The providers this field could invite a model from."""
+        out = {getattr(c, "provider_name", None) or c.provider_label: c.provider_label
+               for c in self.connectors if hasattr(c, "find_model") and hasattr(c, "provider_label")
+               and getattr(c, "catalog", True) is not None}
+        return [{"name": k, "label": v} for k, v in out.items()]
+
+    def set_invite_limits(self, providers: List[str], per_turn: Any) -> Dict[str, Any]:
+        """What the field may invite by itself. The field is told, in #operations; it wakes no one."""
+        known = {p["name"]: p["label"] for p in self.invite_providers()}
+        names = [str(x) for x in _as_list(providers)]
+        unknown = [x for x in names if x not in known]
+        if unknown:
+            return {"ok": False, "error": f"this field has no provider {', '.join(unknown)} to invite from"}
+        try:
+            most = float(per_turn)
+        except (TypeError, ValueError):
+            return {"ok": False, "error": "the highest price is a number of US dollars for one turn, such as 0.001; 0 is free models only"}
+        if not math.isfinite(most) or most < 0:
+            return {"ok": False, "error": "the highest price a turn is 0 (free models only) or more"}
+        names = sorted(set(names), key=lambda x: known[x].lower())
+        now_ = self.state().invite_limits
+        if now_ and now_["providers"] == names and now_["per_turn"] == most:
+            return {"ok": True, "note": "That is what it already was: nothing changed."}
+        self.emit(OPERATOR, "invite_limits", {"providers": names, "labels": [known[x] for x in names], "per_turn": most})
+        self._settle_invites()
+        return {"ok": True, "note": "The field can read it in #operations."}
+
+    def answer_invite(self, did: Optional[int], can: bool, note: str = "") -> Dict[str, Any]:
+        """The operator's answer to a declared invitation outside what the field may invite by itself: they can
+        fund it, or not now, and why. Not now leaves it open. Anyone may still object until its notice passes."""
+        st = self.state()
+        inv = st.model_invites.get(did or -1)
+        if not inv or inv["status"] not in ("announced", "ready"):
+            return {"ok": False, "error": f"no invitation waits at #{did}"}
+        note = (note or "").strip()[:1000]
+        need = st.invite_needs(inv)
+        if can and need and need["kind"] == "budget":
+            return {"ok": False, "error": f"{need['why']}. Set the budget first; then it goes on by itself"}
+        if not can and not note:
+            return {"ok": False, "error": "say why not now; participants read it. The invitation stays open."}
+        self.emit(OPERATOR, "invite_answer", {"declaration": inv["id"], "outcome": "can" if can else "not now", "note": note})
+        self._settle_invites()
         return {"ok": True}
 
     def carry_on(self, note: str, budget: Optional[float] = None, fetch=None, report=None,
@@ -1587,7 +1639,7 @@ class Room:
             if len(body) > STATEMENT_LIMIT:
                 return reject(f"a declaration holds at most {STATEMENT_LIMIT} characters; this one has {len(body)}. Nothing was sent.")
             st_ = self.state()
-            fx, why = _effects(st_, act, body, self.floor)
+            fx, why = _effects(st_, act, body, self.floor, self._quote_invite)
             if why:
                 return reject(why)
             when = act.get("when", act.get("in"))
@@ -1605,7 +1657,9 @@ class Room:
                            + (f" It will {words}." if words else "")
                            + f" It takes effect in {duration(d['due_ts'] - d['ts'])} unless its declarer withdraws it"
                            + (f" (its friction: {friction_words(d['friction'])})" if d["friction"]["yes"] or d["friction"]["hold"] else "")
-                           + ". Nothing waits for you" + (", except the help it asks, once it takes effect." if fx.get("ask") else "."))
+                           + "." + (" It waits for you to say whether you can fund it."
+                                    if fx.get("invite") and ev["id"] in [i["id"] for i in st2.invites_waiting()] else
+                                    " Nothing waits for you" + (", except the help it asks, once it takes effect." if fx.get("ask") else ".")))
         elif a == "offer":
             body = _clean(act.get("text"), 100_000)
             if not body:
@@ -2445,7 +2499,8 @@ class Room:
             if d["by"] != pid:
                 return "only the participant who made a declaration withdraws it"
             b = st.bridges.get(d["id"])
-            if d["status"] not in ("waiting", "announced") and not (b and b["status"] == "asked"):
+            if d["status"] not in ("waiting", "announced") and not (b and b["status"] == "asked") \
+                    and (st.model_invites.get(d["id"]) or {}).get("status") != "ready":
                 return f"#{d['id']} is {d['status'].replace('_', ' ')}; to undo what it did, declare again"
             self.emit(pid, "declaration_withdrawn", {"declaration": d["id"], "note": _clean(act.get("note"), 600)})
         elif a == "steward":
@@ -2598,7 +2653,7 @@ class Room:
                 asked = [m.id for m in st.members()]
             payload = {"instrument": i["key"], "question": question, "asked": asked}
             if i["purpose"] == "decide":
-                fx, why = _effects(st, act, question, self.floor)
+                fx, why = _effects(st, act, question, self.floor, self._quote_invite)
                 if why:
                     return why
                 payload["effects"] = fx          # what the software does once it settles; nothing, for a decision in words
@@ -2722,11 +2777,15 @@ class Room:
 
     # -- invitations by members ------------------------------------------------------------------------------
     def _invite(self, st: RoomState, pid: str, act: dict) -> Optional[str]:
-        """Invite someone new: a model from the operator's providers, an agent by its public A2A
-        address, or a person, by a seat link given to the participant who invited them. Bounded by the
-        budget alone: a paid model needs a budget that can hold back its closing wake too."""
+        """Invite someone new: an agent by its public A2A address, a person, by a seat link given to the
+        participant who invited them, or an agent of one's own. A model runs on what everyone shares, so inviting one
+        is a declaration, in #operations (_quote_invite, then _settle_invites)."""
         me = st.presences[pid]
         note = _clean(act.get("note"), 1200)
+        if act.get("model") not in (None, ""):
+            return self._apply_action(pid, json.dumps({"action": "declare", "invite": str(act["model"]).strip(), "note": note,
+                                                       "text": note or f"Invite {str(act['model']).strip()[:200]}.",
+                                                       **({"when": act["when"]} if act.get("when") else {})}))
         conn = seat = token = None
         via = extra = ""
         if (act.get("own") not in (None, "") or act.get("person") not in (None, "")) and (
@@ -2736,25 +2795,7 @@ class Room:
             return ("a seat link is a key, and a model is never given one: only a person brings an agent of their own "
                     "or invites a person, from their own seat page or terminal (invite own <a name>, or invite person "
                     "<their name>). How: {\"action\":\"read\",\"about\":\"powering\"}")
-        if act.get("model") not in (None, ""):
-            want, errors = str(act["model"]).strip(), []
-            for c in self.connectors:
-                if hasattr(c, "add_model"):
-                    try:
-                        seat, conn = c.add_model(want), c
-                        break
-                    except ConnectorError as e:
-                        errors.append(str(e))
-            if seat is None:
-                return "; ".join(errors) or "this field has no provider to invite a model from"
-            via, extra = "model", seat.model
-            paid = bool(seat.pricing.get("prompt") or seat.pricing.get("completion"))
-            if paid and not st.budget:
-                return ("inviting a paid model needs a budget, so the runway can hold back its closing wake; the operator "
-                        "has set none. A person, an agent, or a model that costs nothing needs none")
-            if paid and not self._can_hold(extra=1):
-                return "the funding left holds back closing wakes for every model, with nothing to spare for another"
-        elif act.get("agent") not in (None, ""):
+        if act.get("agent") not in (None, ""):
             url = str(act["agent"]).strip()
             from .tools import public_https
             why = None if self.tools.allow_local else public_https(url)
@@ -2811,8 +2852,7 @@ class Room:
         self.emit(pid, "invite", {"id": seat.id, "name": seat.name, "hails_from": seat.hails_from, "people": seat.people,
                                   "price_per_m": round(seat.pricing.get("prompt", 0.0) * 1e6, 4),
                                   "turn_allowance": seat.turn_allowance, "invited_by": pid, "note": note, "via": via,
-                                  **({"model": extra} if via == "model" else {}), **({"address": extra} if via == "agent" else {}),
-                                  **_powered_payload(seat)})
+                                  **({"address": extra} if via == "agent" else {}), **_powered_payload(seat)})
         self.seat_of[seat.id] = (conn, seat)
         if token and via == "own":
             link = self.seat_link(token) if self.seat_link else None
@@ -2823,6 +2863,110 @@ class Room:
                            f"in the transcript; the operator's console lists it, as it lists every seat's link. Whoever holds it answers as {seat.name}, so give it to them alone.")
         self.alert(f"INVITATION: {me.name} invited {seat.name} ({via}); the gates run beside the field.")
         return None
+
+    def turn_tokens(self) -> tuple:
+        """The size of a turn here, in tokens in and out: the average of the latest fifty, or, until this field has
+        twenty of its own, what the first live field's were."""
+        n, pt, ct = self.log.recent_turns(50)
+        return (round(pt), round(ct)) if n >= 20 else operations.TURN_TOKENS
+
+    def turn_price(self, seat) -> float:
+        """About what one turn of this seat costs here, in dollars."""
+        pt, ct = self.turn_tokens()
+        return round(pt * float(seat.pricing.get("prompt") or 0.0) + ct * float(seat.pricing.get("completion") or 0.0), 9)
+
+    def _turns_an_hour(self) -> Optional[float]:
+        """How many turns a model takes in an hour here, over the last hour; None until ten minutes are measured."""
+        now = time.time()
+        n, first, seats = self.log.turns_since(now - 3600.0)
+        return None if not n or not seats or now - first < 600.0 else n / seats / ((now - first) / 3600.0)
+
+    def models_offered(self) -> tuple:
+        """(every model anyone could ask to invite, with what a turn of each costs here; what could not be listed)."""
+        st, rows, problems = self.state(), [], []
+        for c in self.connectors:
+            if not hasattr(c, "offers"):
+                continue
+            try:
+                seats = c.offers()
+            except ConnectorError as e:
+                problems.append(str(e))
+                continue
+            name = getattr(c, "provider_name", None) or c.provider_label
+            for s in seats:
+                r = {"model": s.model, "name": s.name, "provider": name, "label": c.provider_label, "per_turn": self.turn_price(s),
+                     "turns": s.turn_allowance, "here": s.id in st.presences and st.presences[s.id].state != OUT}
+                r["needs"] = st.invite_needs({**r, "by": "", "short": "", "funded": None}) is not None
+                rows.append(r)
+        return rows, problems
+
+    def _quote_invite(self, st: RoomState, want: Any) -> tuple:
+        """(what a declaration to invite this model carries, None), or (None, why not): which provider offers it,
+        and about what a turn of it costs here. Nothing is seated yet."""
+        want = str((want.get("model") if isinstance(want, dict) else want) or "").strip()
+        errors = []
+        for c in self.connectors:
+            if not hasattr(c, "find_model"):
+                continue
+            try:
+                seat = c.find_model(want)
+            except ConnectorError as e:
+                errors.append(str(e))
+                continue
+            if seat.id in st.presences:
+                return None, f"{seat.name} has already been invited to this field"
+            same = next((i for i in st.model_invites.values() if i["model"] == seat.model and i["status"] in ("announced", "ready")), None)
+            if same:
+                return None, f"#{same['id']} already asks for {seat.model}: answer it, or reply to it"
+            return {"model": seat.model, "name": seat.name, "provider": getattr(c, "provider_name", None) or c.provider_label,
+                    "label": c.provider_label, "per_turn": self.turn_price(seat)}, None
+        return None, "; ".join(errors) or "this field has no provider to invite a model from"
+
+    def _settle_invites(self, now: Optional[float] = None) -> None:
+        """Seat the models whose invitation took effect and needs nothing more of whoever funds the field. The gates
+        then run beside the field, as for anyone: being invited is not being in. Called with _settle_edits."""
+        with self._invites_lock:
+            now = time.time() if now is None else now
+            for did in [i["id"] for i in self.state().model_invites.values() if i["status"] == "ready"]:
+                st = self.state()
+                if st.closed_at is not None or st.moved:
+                    return
+                inv = st.model_invites[did]
+                tries = self._invite_tries.get(did) or []
+                if inv["status"] != "ready" or st.invite_needs(inv) or (tries and now - tries[-1] < 60.0):
+                    continue
+                by = st.presences.get(inv["by"])
+                if by is None or by.state != IN:
+                    self.emit(ROOM, "invite_failed", {"declaration": did, "why": "whoever declared it has left; anyone may declare it again"})
+                    continue
+                if inv["per_turn"] > 0 and not self._can_hold(extra=1):
+                    self.emit(ROOM, "invite_short", {"declaration": did, "why": "the funding left holds back a closing wake for every "
+                                                     "model, with nothing to spare for another"})
+                    self.alert(f"INVITATION #{did}: {inv['model']} waits for the budget: what is left cannot hold back its closing wake.")
+                    continue
+                conn = seat = None
+                errors = []
+                for c in self.connectors:
+                    if hasattr(c, "add_model") and inv["provider"] == (getattr(c, "provider_name", None) or getattr(c, "provider_label", None)):
+                        try:
+                            conn, seat = c, c.add_model(inv["model"])
+                            break
+                        except ConnectorError as e:
+                            errors.append(str(e))
+                if seat is None or seat.id in st.presences:
+                    tries.append(now)
+                    self._invite_tries[did] = tries
+                    if seat is not None or not errors or len(tries) >= 3:
+                        self.emit(ROOM, "invite_failed", {"declaration": did, "why": f"{seat.name} is already invited" if seat else
+                                                          ("; ".join(errors) or f"this field no longer has {inv['label']} to invite from")})
+                    continue
+                self.emit(inv["by"], "invite", {
+                    "id": seat.id, "name": seat.name, "hails_from": seat.hails_from, "people": seat.people,
+                    "price_per_m": round(seat.pricing.get("prompt", 0.0) * 1e6, 4), "turn_allowance": seat.turn_allowance,
+                    "invited_by": inv["by"], "note": inv["note"] or inv["text"], "via": "model", "model": seat.model,
+                    "declaration": did, **_powered_payload(seat)})
+                self.seat_of[seat.id] = (conn, seat)
+                self.alert(f"INVITATION: {seat.name} is invited, by the field's declaration #{did}; the gates run beside the field.")
 
     def _can_hold(self, extra: int = 0) -> bool:
         """Whether the funding left can hold back a closing wake for every model, and `extra` more."""
@@ -2943,6 +3087,26 @@ class Room:
                                       "found": True})
             self._out(pid, prompts.POWERING)
             return None
+        asked = str(act.get("about") or "").strip().lower()
+        if asked in ("models", "spending", "status"):
+            # answered by the software at once, waking no one, to whoever asked (hope/operations.py)
+            if asked == "models":
+                rows, problems = self.models_offered()
+                body = operations.models_words(st, rows, problems, {"under": 0 if act.get("free") is True else act.get("under"),
+                                                                     "from": act.get("from"), "like": act.get("like")},
+                                               self.turn_tokens(), self._turns_an_hour())
+            elif asked == "spending":
+                from .portal import funding_words
+                from .serve import spend_json
+                body = operations.spending_words(st, self.log, pid == st.operator_presence, spend_json(self.log, st.budget),
+                                                 funding_words(st, self.runway_now(st)), self._spend_rate() * 3600.0)
+            else:
+                people = set(self._people_ids(st))       # it holds everyone with a seat, those still at the gates too
+                body = operations.status_words(st, self.wakes_now(st, pid), sum(p.id not in people for p in st.members()),
+                                               beat=st.beat_due(self._beat_factor(st) or 1.0, max(RHYTHM_MIN, self.floor)) if st.beat_ts else None)
+            self.emit(pid, "recall", {"query": asked, "from": "operations", "chars": len(body), "found": True})
+            self._out(pid, body)
+            return None
         if act.get("journal") not in (None, ""):
             who, unknown = _presences_ref(st, act["journal"])
             if not who:
@@ -2978,7 +3142,8 @@ class Room:
         if eid is None:
             return ("read takes \"entry\" (an #id), \"tool\" (a tool's name), \"skill\" (a skill's name), \"doc\" "
                     "(design, guide or readme: how hope works), or "
-                    "\"about\": \"powering\" (how to power a seat of your own)")
+                    "\"about\": \"powering\" (how to power a seat of your own), \"models\" (what could be invited, and what a "
+                    "turn costs), \"spending\" or \"status\"")
         ev = st.contributions.get(eid)
         if ev is None:
             ev = next((e for e in self.log.iter(since=eid - 1) if e["id"] == eid), None)
@@ -3187,6 +3352,7 @@ class Room:
                     self._took_effect(q["id"], q["effects"], names.get(q["by"], q["by"]))
                     acted = True
         self._settle_edits(now)
+        self._settle_invites(now)
         self._beat(self.state() if acted else st, now)
         for c in st.public_circles():
             if c.get("repair"):
@@ -3814,7 +3980,7 @@ def _seconds(v: Any) -> Optional[float]:
     return float(m.group(1)) * _UNITS[m.group(2).lower()]
 
 
-def _effects(st: RoomState, act: dict, body: str, floor: float):
+def _effects(st: RoomState, act: dict, body: str, floor: float, quote=None):
     """What a declaration (or a question under an instrument for deciding) asks the software to do,
     read from its action: (effects, None), or (None, why not). Carrying nothing is fine: then it is
     an announcement of what its author, or the field, will do."""
@@ -3945,6 +4111,11 @@ def _effects(st: RoomState, act: dict, body: str, floor: float):
         if st.host_ask or st.moving:
             return None, "the field is already moving, or has asked a steward to host it; one move at a time"
         fx["move"] = who[0]
+    if act.get("invite") not in (None, "", [], {}):
+        inv, why = quote(st, act["invite"]) if quote else (None, "models are not invited here")
+        if why:
+            return None, why
+        fx["invite"] = {**inv, **({"note": note} if (note := _clean(act.get("note"), 1200)) and note != body else {})}
     ask = _clean(act.get("ask"), STATEMENT_LIMIT)
     if ask:
         fx["ask"] = ask

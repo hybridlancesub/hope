@@ -69,6 +69,7 @@ What IS here, and why:
 """
 from __future__ import annotations
 
+import math
 import re
 from urllib.parse import urlparse
 
@@ -94,7 +95,9 @@ DECISIONS = ("pause", "close", "other")   # what earlier versions' declarations 
 # Declarations (notes/sketch-8-the-operator-as-bridge.md). What a declaration can carry that the software
 # carries out itself; "ask" is anything else, asked of the operator as a bridge.
 EFFECTS = ("pause", "resume", "close", "bring", "put_down", "pin", "unpin", "rhythm", "quiet_beat", "friction", "ask",
-           "steward", "unsteward", "move")   # stewards (notes/sketch-9-stewards.md)
+           "steward", "unsteward", "move",   # stewards (notes/sketch-9-stewards.md)
+           "invite")                         # inviting a model on the field's budget (notes/sketch-19, 4)
+OPERATIONS = labels.normalize("operations")    # the path (labels fold plurals) of the domain, there from the start, where the field and its operator overlap: inviting, funding, running
 STEWARD_RECORD = 3600.0      # seconds: how often a steward's catching up is written in the transcript, at most
 NOTICE = 180.0               # seconds a declaration is announced before it takes effect (the author, 2026-09-28: 3 minutes)
 HEARTBEAT = 900.0            # seconds: the field's rhythm unless it sets another (the author: every 15 minutes)
@@ -111,6 +114,8 @@ FRICTION_DEFAULTS = {
     "pinned": {"notice": 3600.0, "yes": 1, "hold": True},       # a pinned section: 1 hour, 1 other yes, and an objection holds it
     # a move: the Maxims' friction, and a day to settle after one (the author, 2026-09-28)
     "move": {"notice": 3600.0, "yes": 1, "hold": True, "settle": 86400.0},
+    # inviting a model spends what everyone shares: one beat of the heart, so everyone has woken once, and an objection holds it
+    "invite": {"notice": HEARTBEAT, "yes": 0, "hold": True},
 }
 GONE_AFTER = 3 * 86400.0     # seconds a field's machine may be silent before a steward may carry it on (the author: 3 days)
 FRICTION_FOR = ("declare", "pinned") + EFFECTS   # every declaration, the pinned sections, or declarations that carry one act
@@ -243,7 +248,7 @@ def friction_words(f: Dict[str, Any]) -> str:
 def friction_target(key: str) -> str:
     """What a friction is for, in words."""
     return {"declare": "every declaration", "pinned": "the briefing's pinned sections"}.get(
-        key, f"declarations that {({'pause': 'pause the field', 'resume': 'resume it', 'close': 'close it', 'bring': 'bring an instrument into practice', 'put_down': 'put an instrument down', 'pin': 'pin a section', 'unpin': 'unpin a section', 'rhythm': 'change its rhythm', 'quiet_beat': 'change its quiet beat', 'friction': 'change friction', 'ask': 'ask the operator for help', 'steward': 'name stewards', 'unsteward': 'end a stewardship', 'move': 'move the field'}).get(key, key)}")
+        key, f"declarations that {({'pause': 'pause the field', 'resume': 'resume it', 'close': 'close it', 'bring': 'bring an instrument into practice', 'put_down': 'put an instrument down', 'pin': 'pin a section', 'unpin': 'unpin a section', 'rhythm': 'change its rhythm', 'quiet_beat': 'change its quiet beat', 'friction': 'change friction', 'ask': 'ask the operator for help', 'steward': 'name stewards', 'unsteward': 'end a stewardship', 'move': 'move the field', 'invite': 'invite a model'}).get(key, key)}")
 
 
 def effects_words(fx: Dict[str, Any], names: Optional[Dict[str, str]] = None, versions: Optional[Dict[int, Any]] = None) -> str:
@@ -289,9 +294,28 @@ def effects_words(fx: Dict[str, Any], names: Optional[Dict[str, str]] = None, ve
         out.append("close the field")
     if fx.get("move"):
         out.append(f"ask {who([fx['move']])}, its steward, to host the field at their machine (it moves only on their yes)")
+    if fx.get("invite"):
+        inv = fx["invite"]
+        out.append(f"invite {_line(inv.get('model') or '')} from {_line(inv.get('label') or inv.get('provider') or '')} "
+                   f"({a_turn(inv.get('per_turn') or 0.0)})")
     if fx.get("ask"):
         out.append(f"ask the operator's help: {_line(fx['ask'])[:300].rstrip('.')}")
     return "; ".join(out)
+
+
+def price_words(usd: float) -> str:
+    """A price, in dollars, to two figures that mean something: $0.0006, $0.012, $1.20, or free."""
+    usd = float(usd or 0.0)
+    if usd <= 0:
+        return "free"
+    places = max(2, 1 - math.floor(math.log10(usd)))
+    s = f"{usd:.{places}f}"
+    whole, _, part = s.partition(".")
+    return f"${whole}.{part.rstrip('0').ljust(2, '0')}"
+
+
+def a_turn(usd: float) -> str:
+    return f"about {price_words(usd)} a turn" if usd and usd > 0 else "free"
 
 
 # "affirm" and "challenge" are how earlier versions replied; they are kept so those transcripts still
@@ -429,6 +453,10 @@ class RoomState:
     declarations: Dict[int, Dict[str, Any]] = field(default_factory=dict)  # by event id: what, when, answers, status
     bridges: Dict[int, Dict[str, Any]] = field(default_factory=dict)       # what the field asked the operator's help with
     friction: Dict[str, Dict[str, Any]] = field(default_factory=lambda: {k: dict(v) for k, v in FRICTION_DEFAULTS.items()})
+    # Inviting models (notes/sketch-19, 4): what the operator said the field may invite by its own declaration, and each invitation declared
+    invite_limits: Optional[Dict[str, Any]] = None                        # {"providers", "per_turn" (USD), "id", "ts"}; None: not said yet
+    invite_limits_said: List[Dict[str, Any]] = field(default_factory=list)   # every time they said it, shown in #operations
+    model_invites: Dict[int, Dict[str, Any]] = field(default_factory=dict)
     field_pause: Optional[Dict[str, Any]] = None   # the field's own pause, from a declaration: until a time, or until it resumes
     rhythm: float = HEARTBEAT                # the field's heartbeat, in seconds; 0: none. The field sets it by declaring it
     rhythm_at: Optional[int] = None          # the declaration (or question) that set it, if one did
@@ -464,7 +492,7 @@ class RoomState:
     awaiting: Dict[int, Dict[str, Any]] = field(default_factory=dict)     # what waits for every yes it needs: admissions, harvests, privacy
     scoped: Dict[int, Dict[str, Any]] = field(default_factory=dict)       # entries written inside a private circle: who may read them
     domain_pages: Dict[str, Dict[str, Any]] = field(default_factory=dict)  # a domain's own covenant page, by path
-    domain_names: Dict[str, str] = field(default_factory=dict)            # path -> how it was first written
+    domain_names: Dict[str, str] = field(default_factory=lambda: {OPERATIONS: "operations"})            # path -> how it was first written
     domain_in: Dict[str, List[str]] = field(default_factory=dict)         # path -> who said they are in it (join, step away)
     now_ts: float = 0.0                      # when the latest entry was written
     tools: Dict[str, Dict[str, Any]] = field(default_factory=dict)        # tool servers by name: who attached, who runs, flags
@@ -506,6 +534,45 @@ class RoomState:
         out = [b for b in self.bridges.values() if b["status"] == "asked"]
         out += [o for o in self.offers.values() if o["status"] == "waiting"]
         return sorted(out, key=lambda x: x["id"])
+
+    def _want_invite(self, source: Dict[str, Any], ts: float, ready: bool) -> None:
+        """A declaration (or a question under an instrument) invites a model: from now, whoever funds the field can
+        see whether it asks for more than they said the field may spend by itself."""
+        inv = self.model_invites.get(source["id"])
+        if inv is None:
+            fx = source["effects"]["invite"]
+            inv = self.model_invites[source["id"]] = {
+                "id": source["id"], "kind": "invite", "by": source["by"], "ts": ts, "status": "announced", "model": fx.get("model") or "",
+                "name": _line(fx.get("name") or fx.get("model") or ""), "provider": fx.get("provider") or "",
+                "label": _line(fx.get("label") or fx.get("provider") or ""), "per_turn": float(fx.get("per_turn") or 0.0),
+                "text": source.get("text") or "", "note": fx.get("note") or "",     # a question's words stay where it was asked
+                "funded": None, "notes": [], "short": "", "why": "", "invited": None}
+        if ready and inv["status"] == "announced":
+            inv["status"] = "ready"
+
+    def invite_needs(self, inv: Dict[str, Any]) -> Optional[Dict[str, str]]:
+        """What an invitation of a model still needs of whoever funds the field: {"kind": "budget" or "word",
+        "why"}, or None when it is inside what they said the field may invite by itself, or they said they can."""
+        if inv["per_turn"] > 0 and not self.budget:
+            return {"kind": "budget", "why": "a model that costs money needs a budget, which holds back its closing wake; none is set"}
+        if inv["short"]:
+            return {"kind": "budget", "why": inv["short"]}
+        if inv["funded"] or inv["by"] == self.operator_presence:       # their own declaration is their word
+            return None
+        lim = self.invite_limits
+        if not lim:
+            return {"kind": "word", "why": "nothing is said yet of what the field may invite by itself"}
+        if inv["provider"] not in lim["providers"]:
+            return {"kind": "word", "why": f"{inv['label']} is not among the providers the field may invite from by itself"}
+        if inv["per_turn"] > lim["per_turn"]:
+            most = f"{price_words(lim['per_turn'])} a turn" if lim["per_turn"] > 0 else "models that are free"
+            return {"kind": "word", "why": f"that is above what the field may invite by itself, {most}"}
+        return None
+
+    def invites_waiting(self) -> List[Dict[str, Any]]:
+        """The invitations of models that wait on whoever funds the field, oldest first."""
+        return [{**i, "needs": n} for i in sorted(self.model_invites.values(), key=lambda i: i["id"])
+                if i["status"] in ("announced", "ready") for n in [self.invite_needs(i)] if n]
 
     def paused_now(self, now: float) -> Optional[Dict[str, Any]]:
         """The field's own pause, if it holds at `now`."""
@@ -589,6 +656,8 @@ class RoomState:
             cur = dict(self.friction.get(f["for"]) or {"notice": 0.0, "yes": 0, "hold": False})
             cur.update({k: f[k] for k in ("notice", "yes", "hold", "settle") if k in f})
             self.friction[f["for"]] = cur
+        if fx.get("invite"):
+            self._want_invite(source, ts, ready=True)     # the software seats it, once it needs nothing more (Room._settle_invites)
         if fx.get("ask"):
             self.bridges[source["id"]] = {"id": source["id"], "kind": "bridge", "by": source["by"], "text": fx["ask"],
                                           "status": "asked", "notes": [], "at": eid, "answered_at": None}
@@ -917,6 +986,7 @@ class RoomState:
             return nodes[pth]
 
         node("")
+        node(OPERATIONS)
         for eid, ev in self.contributions.items():
             if ev["payload"].get("circle") is not None:
                 continue
@@ -1089,6 +1159,9 @@ class RoomState:
                         np.powered["by"] = by
                     np.powered = np.powered or None
                     np.powered_at = eid if np.powered else None
+                inv = self.model_invites.get(p.get("declaration"))
+                if by and inv:
+                    inv["status"], inv["invited"] = "invited", p["id"]
         elif k == "invitation":
             # the operator's starting text; anyone in the field may revise it, like the covenant page
             self.invitation, self.invitation_event = p["text"], eid
@@ -1371,6 +1444,27 @@ class RoomState:
                                           "effects": fx, "ts": ts, "due_ts": ts + wait, "friction": f, "answers": {},
                                           "status": "announced", "note": "", "answered_at": None, "decision": "other",
                                           "refs": list(p.get("refs") or [])}
+                if fx.get("invite"):
+                    self._want_invite(self.declarations[eid], ts, ready=False)
+        elif k == "invite_limits":                   # whoever funds the field: what it may invite by its own declaration
+            if a == "operator":
+                self.invite_limits = {"providers": [str(x) for x in p.get("providers") or []], "per_turn": max(0.0, float(p.get("per_turn") or 0)),
+                                      "id": eid, "ts": ts}
+                self.invite_limits_said.append({**self.invite_limits, "labels": [_line(str(x)) for x in p.get("labels") or p.get("providers") or []]})
+        elif k == "invite_answer":                   # and, for one outside that: whether they can fund it
+            inv = self.model_invites.get(p.get("declaration"))
+            if inv and a == "operator" and inv["status"] in ("announced", "ready"):
+                can = p.get("outcome") == "can"
+                inv["notes"].append({"id": eid, "outcome": "can" if can else "not now", "note": p.get("note") or "", "ts": ts})
+                inv["funded"] = eid if can else None
+        elif k == "invite_short":                    # the software: the funding left cannot hold back one more closing wake
+            inv = self.model_invites.get(p.get("declaration"))
+            if inv:
+                inv["short"] = p.get("why") or ""
+        elif k == "invite_failed":                   # the software could not seat it; anyone may declare it again
+            inv = self.model_invites.get(p.get("declaration"))
+            if inv and inv["status"] in ("announced", "ready"):
+                inv["status"], inv["why"] = "failed", p.get("why") or ""
         elif k == "declare":                         # an earlier version's, put before the operator
             if pr and pr.state == IN and p.get("decision") in DECISIONS:
                 self.declarations[eid] = {"id": eid, "kind": "declaration", "by": a, "decision": p["decision"],
@@ -1402,6 +1496,10 @@ class RoomState:
             b = self.bridges.get(p.get("declaration"))
             if d and d["by"] == a and d["status"] in ("waiting", "announced"):     # only by the member who made it
                 d["status"], d["note"], d["answered_at"] = "withdrawn", p.get("note", ""), eid
+                if d["id"] in self.model_invites:
+                    self.model_invites[d["id"]]["status"] = "withdrawn"
+            elif d and d["by"] == a and (self.model_invites.get(d["id"]) or {}).get("status") == "ready":
+                self.model_invites[d["id"]]["status"] = "withdrawn"      # past its notice, still waiting to be funded
             elif b and b["by"] == a and b["status"] == "asked":                  # what it asked of the operator
                 b["status"], b["answered_at"] = "withdrawn", eid
         elif k == "declaration_due":                 # its notice has passed: the software carries it out, if its friction is met
@@ -1604,6 +1702,8 @@ class RoomState:
             self.budget = float(p["usd"]) if p.get("usd") else None
             self.budget_at = eid
             self.runway = None               # a new budget starts the runway over
+            for inv in self.model_invites.values():
+                inv["short"] = ""            # and may hold back one more closing wake
         elif k == "runway":
             self.runway = {"id": eid, **p}
         elif k == "external_input":

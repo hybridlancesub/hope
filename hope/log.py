@@ -394,6 +394,20 @@ class EventLog:
             return [float(x[0]) for x in self.conn.execute(
                 "select cost_usd from ledger where cost_usd > 0 order by id desc limit ?", (n,)).fetchall()]
 
+    def recent_turns(self, n: int = 50):
+        """(how many, average tokens in, average tokens out) of the latest n calls of a model: a turn's size here."""
+        with self.lock:
+            row = self.conn.execute("select count(*), avg(prompt_tokens), avg(completion_tokens) from (select prompt_tokens, "
+                                    "completion_tokens from ledger where prompt_tokens > 0 order by id desc limit ?)", (n,)).fetchone()
+        return int(row[0] or 0), float(row[1] or 0.0), float(row[2] or 0.0)
+
+    def turns_since(self, ts: float):
+        """(calls of a model since `ts`, when the first of them was, how many seats made them)."""
+        with self.lock:
+            row = self.conn.execute("select count(*), min(ts), count(distinct presence) from ledger where ts >= ? and prompt_tokens > 0",
+                                    (ts,)).fetchone()
+        return int(row[0] or 0), row[1], int(row[2] or 0)
+
     def median_recent_cost(self, n: int = 50) -> float:
         """Median cost of the last n calls: what a typical turn currently costs this field."""
         with self.lock:

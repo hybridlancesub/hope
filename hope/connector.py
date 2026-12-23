@@ -17,6 +17,7 @@ from typing import Any, Dict, List, Optional, Protocol
 # How hope names itself to every service it calls. Not another app's name: a provider should know
 # who is asking.
 USER_AGENT = "hope"
+CATALOG_KEPT = 600.0         # seconds a provider's list of models is used before it is asked for again
 
 
 @dataclass
@@ -88,25 +89,46 @@ class OpenAICompatibleConnector:
         self._seats = seats
         self.timeout = timeout
         self.max_tokens = max_tokens
-        self.catalog = None      # set by providers.build: every model a member may invite, within the operator's rules
+        self.catalog = None      # set by providers.build: every model anyone may ask to invite (all but those it never seats)
+        self._listed = (0.0, [])             # when the provider was last asked for that list, and what it said
         self._refused: Dict[str, set] = {}   # model -> request fields its provider said it does not take
 
     def seats(self) -> List[Seat]:
         return list(self._seats)
 
-    def add_model(self, model: str) -> Seat:
-        """Seat a model a participant invites: one this provider offers, within the operator's price
-        ceiling (and any allowance), as providers.build chose. Returns its seat."""
+    def offers(self) -> List[Seat]:
+        """Every model anyone may ask to invite, as the provider lists them. It is asked again once its list is
+        CATALOG_KEPT old; if it does not answer then, the list it gave last is used."""
+        if self.catalog is None:
+            return []
+        at, listed = self._listed
+        if not listed or time.time() - at >= CATALOG_KEPT:
+            try:
+                listed = list(self.catalog())
+                self._listed = (time.time(), listed)
+            except Exception as e:               # a network or a provider having a moment is not the asker's doing
+                if not listed:
+                    raise ConnectorError(f"{self.provider_label} did not say which models it offers ({type(e).__name__}); try again later")
+        return list(listed)
+
+    def find_model(self, model: str) -> Seat:
+        """The seat a model would have if it were invited, by its name at this provider. It is not seated yet."""
         for s in self._seats:
             if model in (s.model, s.id):
                 return s
         if self.catalog is None:
             raise ConnectorError(f"{self.provider_label} takes no invitations of other models")
-        for s in self.catalog():
+        for s in self.offers():
             if model in (s.model, s.id):
-                self._seats.append(s)
                 return s
-        raise ConnectorError(f"{self.provider_label} offers no model {model!r} within the operator's price ceiling")
+        raise ConnectorError(f"{self.provider_label} offers no model {model!r}")
+
+    def add_model(self, model: str) -> Seat:
+        """Seat a model the field invites (Room._settle_invites): one this provider offers. Returns its seat."""
+        s = self.find_model(model)
+        if s not in self._seats:
+            self._seats.append(s)
+        return s
 
     def ask(self, seat: Seat, system: str, messages: List[dict]) -> Reply:
         body = {
@@ -206,16 +228,26 @@ class MockConnector:
     def seats(self):
         return list(self._seats)
 
-    def add_model(self, model: str) -> Seat:
-        """A mock model a participant invites (for tests): "mock/<name>", free, answering like the others."""
+    provider_name, provider_label = "mock", "Mock"
+
+    def offers(self) -> List[Seat]:
+        """A few pretend models, so a practice field has some to invite."""
+        return [self.find_model(f"mock/{x}") for x in ("listener", "drafter", "reader")]
+
+    def find_model(self, model: str) -> Seat:
+        """A mock model anyone may invite (for practice and tests): "mock/<name>", free, answering like the others."""
         for s in self._seats:
             if model in (s.model, s.id):
                 return s
         if not str(model).startswith("mock/"):
             raise ConnectorError(f"the mock connector offers no model {model!r}")
         name = str(model)[5:]
-        s = Seat(f"mock-{name}", f"Mock {name}", "mock", str(model), str(model), {"prompt": 0.0, "completion": 0.0})
-        self._seats.append(s)
+        return Seat(f"mock-{name}", f"Mock {name}", "mock", str(model), str(model), {"prompt": 0.0, "completion": 0.0})
+
+    def add_model(self, model: str) -> Seat:
+        s = self.find_model(model)
+        if s not in self._seats:
+            self._seats.append(s)
         return s
 
     def ask(self, seat, system, messages):

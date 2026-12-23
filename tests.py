@@ -5386,8 +5386,8 @@ class StepFourTest(unittest.TestCase):
 class PaidMock(MockConnector):
     """A mock whose invited models cost something, so the runway has a reason to refuse one."""
 
-    def add_model(self, model):
-        s = super().add_model(model)
+    def find_model(self, model):
+        s = super().find_model(model)
         s.pricing = {"prompt": 1e-6, "completion": 1e-6}
         return s
 
@@ -5453,6 +5453,14 @@ class StepFiveTest(unittest.TestCase):
             if not getattr(self.room, "_gating", False):
                 return
             _t.sleep(0.02)
+
+    def invites(self, pid, model, note=""):
+        """A model invited on the field's budget: declared, past its notice, and inside what it may invite by itself."""
+        if not self.st().invite_limits:
+            self.assertTrue(self.room.set_invite_limits(["mock"], 0)["ok"])
+        self.act(pid, action="invite", model=model, note=note)
+        self.assertFalse([e for e in self.room.log.iter(kind="invite") if e["payload"].get("model") == model], "announced first")
+        self.room._timers(self.st(), time.time() + 901)
 
     # private places: read only by their people's yes (notes/proposal-operator-asks.md) --------------------------
     def private_circle(self):
@@ -5687,7 +5695,7 @@ class StepFiveTest(unittest.TestCase):
 
     # invitations ----------------------------------------------------------------------------------------------
     def test_a_members_invitation_carries_their_note_and_their_name_as_lineage(self):
-        self.act(self.a, action="invite", model="mock/newbie", note="NOTE-FOR-YOU: come and see")
+        self.invites(self.a, "mock/newbie", "NOTE-FOR-YOU: come and see")
         inv = self.last("invite")
         self.assertEqual((inv["actor"], inv["payload"]["invited_by"]), (self.a, self.a))
         self.replies["mock-newbie"] = {"delivery": {"action": "received", "pause": "0s"}}
@@ -5702,8 +5710,8 @@ class StepFiveTest(unittest.TestCase):
         self.assertIn("entered the field", self.view(self.a), "the inviter sees how it went")
 
     def test_the_gates_of_a_members_invitee_run_beside_the_field_with_the_pause_the_invitee_chose(self):
-        self.act(self.a, action="invite", model="mock/quick")
-        self.act(self.a, action="invite", model="mock/slow")
+        self.invites(self.a, "mock/quick")
+        self.invites(self.a, "mock/slow")
         self.replies["mock-quick"] = {"delivery": {"action": "received", "pause": "0s"}}
         for _ in range(3):
             self.beside()
@@ -5718,14 +5726,22 @@ class StepFiveTest(unittest.TestCase):
                     alert_fn=lambda m: None, parallel=3)
         room.invite_all(); room.invite_text(INVITE); room.run_invitation()
         room.brief(BRIEF); room.run_delivery(); room.run_opt_in()
+        self.assertTrue(room.set_invite_limits(["mock"], 0.1)["ok"])
         room._apply_action("mock-0", json.dumps({"action": "invite", "model": "mock/costly"}))
-        self.assertIn("needs a budget", [e for e in room.log.iter(kind="rejected")][-1]["payload"]["why"])
+        room._timers(room.state(), time.time() + 901)
+        need = lambda: room.state().invites_waiting()[0]["needs"]
+        self.assertEqual(need()["kind"], "budget")
+        self.assertIn("needs a budget", need()["why"])
+        did = room.state().invites_waiting()[0]["id"]
+        self.assertIn("Set the budget first", room.answer_invite(did, True)["error"], "a word alone cannot fund it")
         room.set_budget(room.log.total_cost() + 3.0)
-        room._apply_action("mock-0", json.dumps({"action": "invite", "model": "mock/costly"}))
-        self.assertIn("nothing to spare", [e for e in room.log.iter(kind="rejected")][-1]["payload"]["why"])
+        room._settle_invites()
+        self.assertIn("nothing to spare", need()["why"])
+        room._settle_invites()
+        self.assertEqual(len(list(room.log.iter(kind="invite_short"))), 1, "said once")
         room.set_budget(room.log.total_cost() + 50.0)
-        room._apply_action("mock-0", json.dumps({"action": "invite", "model": "mock/costly"}))
-        self.assertEqual([e for e in room.log.iter(kind="invite")][-1]["payload"]["id"], "mock-costly")
+        room._settle_invites()
+        self.assertEqual([e for e in room.log.iter(kind="invite")][-1]["payload"]["id"], "mock-costly", "and then it goes on by itself")
 
     def test_a_persons_seat_link_goes_only_to_the_member_who_invited_them_never_into_the_transcript(self):
         from hope.rendezvous import Rendezvous, RendezvousConnector
@@ -5749,8 +5765,8 @@ class StepFiveTest(unittest.TestCase):
         self.assertIn("the operator's console lists it", out[-1], "and who else holds it is said")
 
     def test_the_member_who_invited_someone_may_answer_their_question_and_the_operator_may_answer_many_at_once(self):
-        self.act(self.a, action="invite", model="mock/curious")
-        self.act(self.b, action="invite", model="mock/other")
+        self.invites(self.a, "mock/curious")
+        self.invites(self.b, "mock/other")
         for who in ("mock-curious", "mock-other"):
             self.replies[who] = {"invitation": {"action": "question", "content": "May I leave whenever I like?"}}
         self.beside()
@@ -8831,6 +8847,204 @@ class PagesParseTest(unittest.TestCase):
             for js in re.findall(r"<script(?![^>]*src)[^>]*>(.*?)</script>", page, re.S):
                 r = subprocess.run(["node", "--check", "-"], input=js, capture_output=True, text=True, encoding="utf-8")
                 self.assertEqual(r.returncode, 0, f"{os.path.basename(f)}: {r.stderr[:400]}")
+
+
+class OperationsTest(unittest.TestCase):
+    """#operations (notes/sketch-19-after-the-first-field.md, 4): the operator says how much there is and what the field
+    may invite by itself; the field decides how it is spent; and what anyone asks of it is answered at once, to them."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+
+        class Shelf(PeopleMock):
+            """People, and a shelf of models with prices."""
+            shelf = {"mock/free-one": 0.0, "mock/cheap": 5e-8, "mock/dear": 1e-6}
+
+            def find_model(self, model):
+                s = super().find_model(model)
+                if s.id.startswith("mock-") and model in self.shelf:
+                    s.pricing = {"prompt": self.shelf[model], "completion": 0.0}
+                return s
+
+            def offers(self):
+                return [self.find_model(m) for m in self.shelf]
+        self.alerts = []
+        self.room = r = Room(EventLog(os.path.join(self.tmp, "ops.db")), [Shelf(4)], alert_fn=self.alerts.append, parallel=4)
+        r.invite_all(); r.invite_text(INVITE); r.run_invitation(); r.brief(BRIEF); r.run_delivery(); r.run_opt_in()
+        r.name_operator("mock-0")
+        self.op, self.a, self.b, self.c = "mock-0", "mock-1", "mock-2", "mock-3"
+
+    def st(self):
+        return self.room.state()
+
+    def post(self, pid, words):
+        return self.room.post(pid, {"text": words} if isinstance(words, str) else words)
+
+    def later(self, secs=901):
+        self.room._timers(self.st(), time.time() + secs)
+
+    def invited(self):
+        return [e["payload"]["model"] for e in self.room.log.iter(kind="invite") if e["payload"].get("via") == "model"]
+
+    def chat(self, pid):
+        return portal.chat(self.st(), self.room.log, pid)
+
+    def test_it_is_there_from_the_start_and_says_whose_the_money_is(self):
+        rows = self.chat(self.a)["channels"]
+        self.assertEqual([x["key"] for x in rows[:2]], ["d:", portal.OPS], "right after the commons")
+        self.assertIn("The field decides how its budget is spent. How large it is, is Mock 0's to say", rows[1]["about"])
+        self.assertEqual(rows[1]["name"], "operations")
+        self.post(self.b, {"action": "contribute", "domain": "Operations", "content": "WORDS-THERE"})
+        d = self.chat(self.a)
+        self.assertEqual([x["name"] for x in d["channels"] if "operation" in x["key"]], ["operations"], "however it is spelled, one place")
+        self.assertIn("WORDS-THERE", [m["text"] for m in d["messages"][portal.OPS]])
+        self.assertIn("operations: here from the start", prompts.wake_view(self.st(), self.st().presences[self.a], "news"))
+
+    def test_until_the_operator_says_what_every_invitation_waits_for_their_word(self):
+        self.room.set_budget(50.0)
+        did = self.post(self.a, "invite model mock/free-one: we have no one who listens")["recorded"][0]["id"]
+        self.later()
+        self.assertEqual(self.invited(), [], "even one that costs nothing")
+        self.assertEqual([x["kind"] for x in portal.inbox(self.st(), self.room.log, portal.OPERATOR)["items"] if x["kind"] == "invite"], ["invite"])
+        self.assertIn("say why not now", self.room.answer_invite(did, False)["error"])
+        self.assertTrue(self.room.answer_invite(did, False, "after the weekend")["ok"])
+        self.assertEqual((self.invited(), len(self.st().invites_waiting())), ([], 1), "not now leaves it open")
+        self.assertIn("after the weekend", prompts.wake_view(self.st(), self.st().presences[self.b], "news"))
+        self.assertTrue(self.room.answer_invite(did, True)["ok"])
+        self.assertEqual(self.invited(), ["mock/free-one"])
+        self.assertFalse(self.st().invites_waiting())
+        self.assertFalse(self.room.answer_invite(did, True)["ok"], "and is answered once")
+
+    def test_inside_the_limits_a_declaration_is_enough_and_outside_it_the_operator_is_asked(self):
+        self.room.set_budget(50.0)
+        self.assertIn("no provider", self.room.set_invite_limits(["elsewhere"], 1)["error"])
+        for bad in ("lots", -1, float("nan")):
+            self.assertFalse(self.room.set_invite_limits(["mock"], bad)["ok"])
+        self.assertTrue(self.room.set_invite_limits(["mock"], 0.001)["ok"])
+        self.post(self.a, "invite model mock/cheap: a second reader")          # 13,000 tokens at 5e-8: $0.00065 a turn
+        dear = self.post(self.b, "invite mock/dear: a deep thinker")["recorded"][0]["id"]
+        self.assertEqual([i["model"] for i in self.st().invites_waiting()], ["mock/dear"], "asked at once, not after the notice")
+        self.later()
+        self.assertEqual(self.invited(), ["mock/cheap"])
+        self.assertIn("above what the field may invite by itself, $0.001 a turn", self.st().invites_waiting()[0]["needs"]["why"])
+        self.assertTrue(self.room.set_invite_limits(["mock"], 0.05)["ok"])
+        self.assertEqual(self.invited(), ["mock/cheap", "mock/dear"], "a wider limit covers what waits")
+        ev = [e for e in self.room.log.iter(kind="invite")][-1]
+        self.assertEqual((ev["actor"], ev["payload"]["declaration"], ev["payload"]["note"]), (self.b, dear, "a deep thinker"))
+        self.assertEqual(replay(self.room.log.iter()).model_invites[dear]["status"], "invited", "the record alone says so too")
+
+    def test_an_objection_holds_an_invitation_and_its_author_may_take_it_back(self):
+        self.room.set_invite_limits(["mock"], 0)
+        did = self.post(self.a, "invite model mock/free-one")["recorded"][0]["id"]
+        self.assertAlmostEqual(self.st().declarations[did]["due_ts"] - self.st().declarations[did]["ts"], 900.0)
+        self.post(self.b, {"action": "respond", "to": did, "answer": "object", "reason": "we are many already"})
+        self.later()
+        self.assertEqual(self.invited(), [])
+        self.assertIn("already asks for mock/free-one", self.post(self.c, "invite model mock/free-one")["error"])
+        self.assertTrue(self.post(self.a, {"action": "withdraw_declaration", "declaration": did})["ok"])
+        self.assertEqual(self.st().model_invites[did]["status"], "withdrawn")
+        self.post(self.b, {"action": "respond", "to": did, "answer": "withdraw"})
+        self.later()
+        self.assertEqual(self.invited(), [])
+
+    def test_one_past_its_notice_and_unfunded_is_still_its_authors_to_take_back(self):
+        did = self.post(self.a, "invite model mock/free-one")["recorded"][0]["id"]
+        self.later()
+        self.assertEqual(self.st().declarations[did]["status"], "in effect")
+        self.assertTrue(self.post(self.a, {"action": "withdraw_declaration", "declaration": did})["ok"])
+        self.assertFalse(self.room.answer_invite(did, True)["ok"])
+        self.assertEqual(self.invited(), [])
+
+    def test_the_operator_is_a_participant_and_their_own_declaration_is_their_word(self):
+        self.room.set_budget(50.0)
+        self.post(self.op, "invite model mock/dear: I can fund this one")
+        self.assertFalse(self.st().invites_waiting(), "nothing is asked of them twice")
+        self.assertEqual(self.invited(), [], "but the field hears of it first")
+        self.later()
+        self.assertEqual(self.invited(), ["mock/dear"])
+
+    def test_a_provider_that_does_not_answer_is_tried_again_and_then_it_is_said(self):
+        self.room.set_invite_limits(["mock"], 0)
+        did = self.post(self.a, "invite model mock/free-one")["recorded"][0]["id"]
+        conn = self.room.connectors[0]
+
+        def down(model):
+            raise ConnectorError("Mock did not say which models it offers")
+        conn.add_model = down
+        self.later()
+        for m in (100, 200):
+            self.assertEqual(self.st().model_invites[did]["status"], "ready")
+            self.room._settle_invites(time.time() + 901 + m)
+        self.assertEqual(self.st().model_invites[did]["status"], "failed")
+        self.assertIn("did not say", self.st().model_invites[did]["why"])
+        del conn.add_model
+        self.assertTrue(self.post(self.b, "invite model mock/free-one")["ok"], "anyone may declare it again")
+
+    def test_what_is_asked_is_answered_at_once_to_whoever_asked_and_wakes_no_one(self):
+        self.room.set_budget(50.0)
+        self.room.set_invite_limits(["mock"], 0.001)
+        before = self.room.log.last_id()
+        out = self.post(self.a, "models")["results"][0]
+        for word in ("mock/free-one", "free", "mock/cheap", "$0.00065", "mock/dear", "$0.013", "✓", "3 models."):
+            self.assertIn(word, out)
+        self.assertLess(out.index("mock/free-one"), out.index("mock/dear"), "cheapest first")
+        self.assertNotIn("mock/dear", self.post(self.a, "models under $0.001")["results"][0])
+        self.assertNotIn("mock/cheap", self.post(self.a, "models free")["results"][0])
+        self.assertIn("mock/dear", self.post(self.a, {"action": "read", "about": "models", "like": "DEAR"})["results"][0])
+        self.assertIn("None of the 3 models here", self.post(self.a, "models from nowhere")["results"][0])
+        said = self.post(self.a, "status")["results"][0]
+        self.assertIn("In the field: 4, 0 of them models.", said)
+        self.assertIn("Waiting on Mock 0 as operator: 0.", said)
+        self.assertEqual({e["kind"] for e in self.room.log.iter(since=before)}, {"recall"}, "a reading, which wakes no one")
+
+    def test_only_whoever_funds_the_field_is_told_what_it_spent_in_dollars(self):
+        self.room.set_budget(50.0)
+        mine, theirs = (self.post(p, "spending")["results"][0] for p in (self.op, self.a))
+        self.assertIn("$50.00", mine)
+        self.assertNotIn("$", theirs)
+        self.assertIn("the operator has set a budget", theirs)
+
+    def test_the_plain_words(self):
+        from hope.human import translate
+        self.assertEqual(translate("models under $0.001 from groq like qwen"),
+                         {"action": "read", "about": "models", "under": 0.001, "from": "groq", "like": "qwen"})
+        self.assertEqual(translate("models free"), {"action": "read", "about": "models", "free": True})
+        self.assertEqual(translate("Status?"), {"action": "read", "about": "status"})
+        self.assertEqual(translate("wake"), {"action": "wake_field"})
+        for said in ("models are tools, not oracles", "status of the garden: green", "spending time here is good", "invite and/or welcome people"):
+            self.assertEqual(translate(said)["action"], "contribute", said)
+        self.assertEqual(translate("invite qwen/qwen3:free: a listener"), {"action": "invite", "model": "qwen/qwen3:free", "note": "a listener"})
+        self.assertEqual(translate("invite agent https://a.example/x: hi")["agent"], "https://a.example/x")
+
+    def test_what_asks_the_operator_or_spends_is_talked_over_there_and_a_notice_is_one_notice(self):
+        self.room.set_invite_limits(["mock"], 0)
+        inv = self.post(self.a, "invite model mock/dear: a deep thinker")["recorded"][0]["id"]
+        ask = self.post(self.a, "declare We would like a larger budget / ask raise the budget")["recorded"][0]["id"]
+        plain = self.post(self.a, "declare Quiet hours / rhythm 30m")["recorded"][0]["id"]
+        self.room.answer_invite(inv, False, "not this month")
+        self.room.emit("operator", "operator_note", {"content": "NOTICE-WORDS"})
+        d = self.chat(self.b)
+        where = {x["id"]: x["where"] for x in d["decisions"]}
+        self.assertEqual((where[inv], where[ask], where[plain]), (portal.OPS, portal.OPS, "d:"))
+        ops = d["messages"][portal.OPS]
+        self.assertTrue(ops[0]["limits"]["labels"], "what they may invite is said there")
+        self.assertEqual([(m["reply_to"], m["funds"], m["text"]) for m in ops if m.get("funds")], [(inv, "not now", "not this month")])
+        homes = [k for k, rows in d["messages"].items() for m in rows if m["text"] == "NOTICE-WORDS"]
+        self.assertEqual(homes, ["d:"], "it lives in one place; the page shows it in both")
+
+    def test_a_question_under_an_instrument_invites_too_and_its_words_are_not_sent_to_whoever_is_invited(self):
+        r = self.room
+        self.post(self.a, {"action": "form_circle", "name": "den", "private": True, "reason": "friends"})
+        self.post(self.a, {"action": "instrument", "name": "den way", "for": "decide", "text": "we agree", "circle": "den", "pause": "0s"})
+        self.post(self.a, "declare We use it / bring den way")
+        self.later()
+        self.assertTrue(self.st().in_practice())
+        r.set_invite_limits(["mock"], 0)
+        out = self.post(self.a, {"action": "raise", "instrument": "den way", "question": "PRIVATE-WORDS shall we?", "invite": "mock/free-one"})
+        self.assertTrue(out["ok"], out)
+        self.later()
+        self.assertEqual(self.invited(), ["mock/free-one"])
+        self.assertNotIn("PRIVATE-WORDS", json.dumps([e for e in r.log.iter(kind="invite")]) + json.dumps(self.st().model_invites))
 
 
 class BoardTest(unittest.TestCase):

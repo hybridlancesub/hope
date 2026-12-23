@@ -324,6 +324,23 @@ class Console:
                 self._say(f"#{rid}: " + ("done; the field is told" if outcome == "done" else "not yet; the field is told why"))
             return out
 
+        if action == "invite_limits":
+            # What the field may invite by its own declaration: from which providers, and up to what price a turn.
+            out = self.room.set_invite_limits(payload.get("providers") or [], payload.get("per_turn"))
+            if out.get("ok"):
+                self._say("said what the field may invite by itself; it is in #operations")
+            return out
+
+        if action == "invite_answer":
+            # An invitation outside that: whether you can fund it. Whether it is wanted is the field's to say.
+            did, outcome = _int(payload.get("id")), (payload.get("outcome") or "").strip()
+            if outcome not in ("can", "not_now"):
+                return {"ok": False, "error": "outcome must be can or not_now (with a note saying why)"}
+            out = self.room.answer_invite(did, outcome == "can", payload.get("note") or "")
+            if out.get("ok"):
+                self._say(f"invitation #{did}: " + ("you can fund it" if outcome == "can" else "not now; the field is told why"))
+            return out
+
         if action == "resume":
             out = self.room.resume(payload.get("note") or "")
             if out.get("ok"):
@@ -612,13 +629,16 @@ class Console:
             "invitees": len(invited),
         }
         needs = [x for x in portal.inbox(st, log, portal.OPERATOR)["items"]
-                 if x["kind"] in ("gate_question", "bridge", "offer", "field_pause", "closed", "runway", "cost_alert", "wakes_ask")]
+                 if x["kind"] in ("gate_question", "bridge", "invite", "offer", "field_pause", "closed", "runway", "cost_alert", "wakes_ask")]
         answered = sorted(
             [{"kind": "bridge", "entry": b["id"], "by": b["by"], "by_name": names.get(b["by"], b["by"]), "text": b["text"],
               "status": b["status"], "notes": b["notes"][-3:]} for b in st.bridges.values() if b["status"] != "asked" or b["notes"]]
             + [{"kind": "offer", "entry": o["id"], "by": o["by"], "by_name": names.get(o["by"], o["by"]), "text": o["text"],
                 "status": o["status"], "notes": [{"note": o.get("note") or "", "outcome": o["status"]}]}
-               for o in st.offers.values() if o["status"] != "waiting"],
+               for o in st.offers.values() if o["status"] != "waiting"]
+            + [{"kind": "invite", "entry": i["id"], "by": i["by"], "by_name": names.get(i["by"], i["by"]), "text": f"invite {i['model']}",
+                "status": "you can fund it" if i["funded"] else "not now", "notes": i["notes"][-1:]}
+               for i in st.model_invites.values() if i["notes"]],
             key=lambda x: -x["entry"])[:30]
         spend = spend_json(log, budget=self.budget if self.budget is not None else st.budget)
         for r in spend["by_presence"]:
@@ -635,6 +655,8 @@ class Console:
                 "wakes_ended": getattr(self, "wakes_ended", None), "ending": bool(self.room._ending or self.room._end_asked),
                 "operator": st.operator_presence, "door": door, "needs": needs, "answered": answered,
                 "spend": spend, "entries": log.last_id(), "remote": self.rv is not None,
+                "inviting": {"providers": self.room.invite_providers(), "limits": st.invite_limits,
+                             "tokens": list(self.room.turn_tokens())},
                 "at": _time.time()}
 
     def operator_seat_path(self) -> Optional[str]:
@@ -950,6 +972,7 @@ def serve_console(console: Console, port: int = 8080, bind: str = "127.0.0.1") -
             last[0] = _time.time()
             try:
                 console.room._settle_edits()
+                console.room._settle_invites()
             except Exception:                           # the page must stay up whatever happens here
                 traceback.print_exc()
     httpd.service_actions = keep_time
