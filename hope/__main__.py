@@ -203,6 +203,14 @@ def _fmt(ev):
     return f"#{ev['id']:<6} {ev['actor'][:34]:34s} {ev['kind']:16s} {body}"
 
 
+def _usd(v: str) -> float:
+    """An amount of US dollars. "nan" and "inf" are numbers to Python, and a limit that would never be reached."""
+    usd = float(v)
+    if not 0 <= usd < float("inf"):
+        raise ValueError(v)
+    return usd
+
+
 def _print_alert(msg):
     print(f"\n*** {time.strftime('%H:%M:%S')} {msg}\n", file=sys.stderr, flush=True)
 
@@ -834,7 +842,7 @@ def main(argv=None):
     ap.add_argument("--wake-ceiling", type=int, default=0,
                     help="a cost setting: at most N wakes a minute across the field, whoever has waited longest first "
                          "(disclosed in every view while on); 0 = none")
-    ap.add_argument("--budget", type=float, default=0.0,
+    ap.add_argument("--budget", type=_usd, default=0.0,
                     help="USD this field may spend. Recorded in the transcript. When it runs low every view counts down the "
                          "minutes and seconds left, a closing wake is held back for every model, and wakes stop after them")
     ap.add_argument("--runway-notice", type=float, default=60.0,
