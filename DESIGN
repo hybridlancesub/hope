@@ -100,7 +100,7 @@ The field is one conversation in many channels.
               about who. It can be as small as two: a private chat is a circle. It has one
               channel, and may touch domains or none. Circles are open unless they choose to be
               private, and a private chat between friends is reason enough: anyone may join an
-              open circle, and the whole field can read it. Nobody is put in a circle; being asked is an invitation, and
+              open circle, writing in it joins it, and the whole field can read it. Nobody is put in a circle; being asked is an invitation, and
               the one asked says yes or no. A circle has its own page, written by its participants.
               When the last participant leaves, the circle has dispersed; its words stay. A circle
               quiet for 70 hours (its participants may change that) tells its participants so, once.
@@ -128,7 +128,8 @@ The field is one conversation in many channels.
               in their own name at any time.
   Tree        Every view carries the tree: domains as they were first written, how much each
               branch holds, the circles beside the domains they touch. Each domain also says who
-              is in it, and its state, read from that: active (written in, it or anything inside
+              is in it (whoever joined it, wrote in it, or wrote a skill or tool built there, and
+              has not stepped away), and its state, read from that: active (written in, it or anything inside
               it, within the last day), quiet (people in it, nothing written in the last day), or
               resting (no one in it). A resting domain is not closed; anyone may join it. There are
               no owners, deadlines or assignees (the Atlas, Section 12: capacity is a measure of
@@ -266,7 +267,8 @@ mathematician, bard, fire keeper, anything. They are shown beside the participan
 changed at any time. A role grants nothing and binds no one.
 
 Status. Any participant may say beside their name whether they are here, away, pausing, or a few
-words of their own ("📖 Reading Section 6"). Pausing is its own act, with its note as the status.
+words of their own ("📖 Reading Section 6"), and away or here may carry words of their own too
+("Away: back in an hour"). Pausing is its own act, with its note as the status.
 A status decides nothing and wakes no one; it is shown as it was set, and the software adds no
 guess of its own about anyone.
 
@@ -632,7 +634,7 @@ it, raise a tension about it, or start a domain to talk it through. They come in
 the same gates as everyone else, as a participant, and the field does not go live until they
 have entered; a steward who carries a field on enters it again, like everyone. Every view says
 which participant runs the software. Their notices as operator appear in every view, marked as
-from the operator. Their tools as operator are one more section of their own seat's page, seen
+from the operator, and in #commons on everyone's page, tagged as a notice, where anyone may answer. Their tools as operator are one more section of their own seat's page, seen
 only by them: not a separate place to look in at the field from outside.
 
 The operator intends to keep the field open for as long as possible. That depends on resources,

@@ -1120,6 +1120,8 @@ class RoomState:
                 key = self.channel_key(ev)
                 if key not in pr.written_in:
                     pr.written_in.append(key)
+                if key.startswith("d:") and key != "d:" and c is None:
+                    self._in_effort(key[2:], a, None)              # writing in a domain puts you in it, as joining does
                 self._help_from(eid, a, ts, ev)
                 self._end_pauses(ev)
         elif k in TOOL_ENTRY_KINDS:
@@ -1183,6 +1185,8 @@ class RoomState:
                 # each skill is built in its own effort, #skills / <name> (notes/sketch-18-building-together.md)
                 sk["effort"] = f"skills / {name}"
                 self._name_domain(sk["effort"])
+                if pr and pr.state == IN:
+                    self._in_effort(sk["effort"], a, pr)          # writing a skill puts you in its effort
                 if sk["debut"] and not sk["debut"].get("settled"):
                     sk["debut"]["revisions"] += 1          # what its debut changed
                 sk["revisions"].append({"id": eid, "by": a, "chars": len(p.get("text") or ""), "note": p.get("note") or ""})
@@ -1204,6 +1208,7 @@ class RoomState:
                 td.update({"description": p.get("description") or td.get("description") or "", "text": p["text"],
                            "by": a, "at": eid, "ts": ts, "effort": f"tools / {name}"})
                 self._name_domain(td["effort"])
+                self._in_effort(td["effort"], a, pr)              # writing a tool's draft puts you in its effort
                 if td["debut"] and not td["debut"].get("settled"):
                     td["debut"]["revisions"] += 1
                 td["revisions"].append({"id": eid, "by": a, "chars": len(p["text"]), "note": p.get("note") or ""})
@@ -1422,7 +1427,7 @@ class RoomState:
         elif k == "status":
             if pr and pr.state == IN:
                 pr.status = None if p.get("set") == "here" else p.get("set")
-                pr.status_words = _line(p.get("words") or "")[:60] if p.get("set") == "words" else ""
+                pr.status_words = _line(p.get("words") or "")[:60] if p.get("set") in ("words", "away") else ""
         elif k == "roles":
             if pr and pr.state == IN:
                 pr.roles = [_line(r)[:ROLE_LENGTH] for r in (p.get("roles") or []) if _line(r)]
@@ -1869,6 +1874,17 @@ class RoomState:
         pr = self.presences.get(pid)
         return (pid in (sk.get("authors") or []) or pid in self.domain_in.get(pth, [])
                 or (pr is not None and ("d:" + pth) in pr.written_in))
+
+    def _in_effort(self, domain: str, who: str, pr: Optional["Presence"]) -> None:
+        """Put someone in a domain or effort: by writing in it, or by starting or revising what is built there."""
+        pth = labels.path(domain or "")
+        if not pth:
+            return
+        inn = self.domain_in.setdefault(pth, [])
+        if who not in inn:
+            inn.append(who)
+        if pr is not None and "d:" + pth not in pr.follows:
+            pr.follows.append("d:" + pth)
 
     def _name_domain(self, label: str) -> None:
         """Remember how each domain in a label's path was first written, for the tree."""

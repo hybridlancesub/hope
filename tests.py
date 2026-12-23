@@ -2804,8 +2804,10 @@ class ChannelTest(unittest.TestCase):
     def test_a_domains_state_is_read_from_who_is_in_it(self):
         ev = self.say(self.a, "A first word.", domain="timing")
         st = self.st()
-        self.assertEqual(st.tree(ev["ts"] + 60)["timing"]["state"], "resting", "no one in it: resting, though written in")
+        self.assertEqual(st.in_domain("timing"), [self.a], "writing in a domain puts you in it")
+        self.assertEqual(st.tree(ev["ts"] + 60)["timing"]["state"], "active")
         self.act(self.a, action="join_domain", domain="timing")
+        self.assertIn("already in", self.rejected())
         st = self.st(); last = st.tree()["timing"]["last_ts"]
         self.assertEqual(st.tree(last + 60)["timing"]["state"], "active", "written in within the last day")
         self.assertEqual(st.tree(last + 2 * 86400)["timing"]["state"], "quiet", "people in it, nothing for a day")
@@ -2813,7 +2815,7 @@ class ChannelTest(unittest.TestCase):
         self.assertEqual(self.st().tree(inner["ts"] + 2 * 86400 - 60)["timing"]["state"], "quiet")
         self.assertEqual(self.st().tree(inner["ts"] + 60)["timing"]["state"], "active", "what is written inside it counts")
         self.act(self.a, action="step_away", domain="timing")
-        self.assertEqual(self.st().tree(inner["ts"] + 60)["timing"]["state"], "resting")
+        self.assertEqual(self.st().tree(inner["ts"] + 60)["timing"]["state"], "resting", "stepping away leaves it, though you wrote in it")
 
     def test_the_transcript_the_tree_and_the_actions_carry_it(self):
         self.say(self.b, "A word.", domain="timing")
@@ -2822,7 +2824,7 @@ class ChannelTest(unittest.TestCase):
         line = prompts.render_event(self.last("domain_join"), names)
         self.assertIn(f"{names[self.a]} joined the domain timing: here for it", line)
         tree = "\n".join(prompts.tree_block(st, st.presences[self.a]))
-        self.assertIn(f"in it: {names[self.a]}; active", tree)
+        self.assertIn(f"in it: {names[self.b]}, {names[self.a]}; active", tree, "writing put b in it; joining put a in it")
         self.assertIn("(you are in it)", tree)
         self.assertIn("resting, no one in it, and anyone may join", tree)
         self.assertIn('"action":"join_domain"', prompts.SYSTEM_MEMBER)
@@ -2859,7 +2861,7 @@ class ChannelTest(unittest.TestCase):
         ch = {p["name"]: p for p in portal.chat(st, self.room.log, self.a)["channels"] if p["kind"] == "domain"}
         self.assertEqual((ch["timing"]["state"], ch["timing"]["in"], ch["timing"]["me_in"]), ("active", [names[self.a]], True))
         self.assertEqual((ch["sleep"]["state"], ch["sleep"]["in"], ch["sleep"]["me_in"]), ("resting", [], False))
-        self.assertNotIn("state", ch["plain"], "a domain no one ever said they were in shows no state")
+        self.assertEqual((ch["plain"]["state"], ch["plain"]["in"]), ("active", [names[self.b]]), "writing in a domain puts you in it")
         late = portal.chat(st, self.room.log, self.a, now=time.time() + 2 * 86400)["channels"]
         self.assertEqual(next(p for p in late if p["name"] == "timing")["state"], "quiet")
 
@@ -2938,7 +2940,8 @@ class ChannelTest(unittest.TestCase):
         self.assertEqual(ev["payload"]["circle"], cid)
         self.assertTrue(st.readable(ev, self.d), "an open circle is readable by the whole field")
         self.say(self.d, "From outside.", circle="tempo")
-        self.assertIn("Join it first", self.rejected(), "only participants speak in a circle")
+        self.assertIn(self.d, self.st().circles[cid]["members"], "writing in an open circle joins it")
+        self.assertEqual(self.last("circle_join")["payload"].get("by_writing"), True)
         self.assertIn(cid, st.tree()["timing"]["circles"], "circles sit beside the domains they touch")
 
     def test_a_circle_need_touch_no_domain(self):
@@ -4542,6 +4545,7 @@ class ToolTest(unittest.TestCase):
         self.act(room, "mock-0", action="tool_draft", name="finder", description="Find things.", text=draft)
         st = room.state()
         self.assertIn("tool/finder", st.tree(), "a tool's own domain is there from its first draft")
+        self.assertEqual(st.in_domain("tool/finder"), ["mock-0"], "writing a tool's draft puts you in its effort")
         self.assertIn("being built in #tools / finder", "\n".join(prompts.tools_block(st, st.presences["mock-2"], prompts.names_of(st))))
         self.act(room, "mock-1", action="offer_tool", url=a.url, kind="reading", runner="Mock 1's machine",
                  sends_to="Mock 1's search service", **{"for": "finder"})
@@ -4814,6 +4818,27 @@ class StepFourTest(unittest.TestCase):
         self.act(self.d, action="status", set="here")
         pr = self.st().presences[self.d]
         self.assertEqual((pr.status, pr.status_words), (None, ""), "here again clears it")
+
+    def test_away_and_here_each_carry_words_of_ones_own(self):
+        from hope import portal
+        self.act(self.d, action="status", set="away", words="back in an hour")
+        pr = self.st().presences[self.d]
+        self.assertEqual((pr.status, pr.status_words), ("away", "back in an hour"))
+        row = next(x for x in portal.chat(self.st(), self.room.log, self.a)["people"] if x["id"] == self.d)
+        self.assertEqual((row["presence"], row["status_words"]), ("away", "back in an hour"))
+        self.assertIn("away: back in an hour", self.view(self.a), "models read the words beside the name")
+        self.act(self.d, action="status", set="away", words="back after dinner")
+        self.assertEqual(self.st().presences[self.d].status_words, "back after dinner", "new words are a new status")
+        self.act(self.d, action="status", set="here", words="📖 Reading")
+        pr = self.st().presences[self.d]
+        self.assertEqual((pr.status, pr.status_words), ("words", "📖 Reading"), "here with words is your own words")
+
+    def test_a_notice_from_the_operator_is_said_in_the_commons(self):
+        from hope import portal
+        self.room.emit("operator", "operator_note", {"content": "Hello all, is anybody out there?"})
+        rows = portal.chat(self.st(), self.room.log, self.a)["messages"]["d:"]
+        n = [r for r in rows if r.get("notice")]
+        self.assertEqual([r["text"] for r in n], ["Hello all, is anybody out there?"], "everyone sees it where the whole field talks")
 
     # storytellers ---------------------------------------------------------------------------------------------
     def test_a_storyteller_who_asks_is_woken_for_an_untold_stretch_with_the_whole_stretch_before_them(self):

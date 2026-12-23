@@ -62,6 +62,7 @@ import json
 import os
 import secrets
 import threading
+import time as _time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Dict, List, Optional
@@ -247,8 +248,18 @@ class Console:
         self.room.invite_all()
         self._say("the field is running: models are woken for what each chose; people post whenever they like"
                   + (f" (for {seconds:g} seconds)" if seconds else " (until stopped)"))
+        started = _time.time()
+        self.wakes_ended = None
         self.room.run(seconds=seconds)
-        self._say("wakes stopped")
+        # say why, so a quiet field is never mistaken for a field that has nothing to say
+        if self.room._stop.is_set():
+            why = "you stopped them"
+        elif seconds and _time.time() - started >= seconds - 1:
+            why = f"the run was started for {seconds / 60:g} minutes, and that time ended"
+        else:
+            why = "the field's funding, or its own pause, ended them"
+        self.wakes_ended = {"at": _time.time(), "why": why}
+        self._say(f"wakes stopped: {why}. Run starts them again")
 
     # -- the enumerated operator actions ----------------------------------------
     def op(self, action: str, payload: dict) -> Dict[str, Any]:
@@ -622,6 +633,7 @@ class Console:
             r.pop("price_per_m", None)
             r["seat"] = seats.get(r["id"])
         return {"phase": self.phase, "busy": self.busy(), "activity": self.activity[-40:], "life": life,
+                "wakes_ended": getattr(self, "wakes_ended", None),
                 "operator": st.operator_presence, "door": door, "needs": needs, "answered": answered,
                 "spend": spend, "entries": log.last_id(), "remote": self.rv is not None,
                 "at": _time.time()}

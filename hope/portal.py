@@ -454,7 +454,7 @@ def agents(st: RoomState, log: EventLog, viewer: Optional[str], *, polled: Optio
             "invited_by": p.invited_by, "invited_by_name": names.get(p.invited_by) if p.invited_by else None,
             "runs_the_software": p.id == st.operator_presence, "steward": p.id in st.stewards,
             "presence": "away" if p.state != IN or (p.status == "away" and not shown_pausing) else "pausing" if shown_pausing else "here",
-            "status_words": p.status_words if p.state == IN and p.status == "words" and not shown_pausing else None,
+            "status_words": p.status_words if p.state == IN and p.status in ("words", "away") and not shown_pausing else None,
             "pausing": shown_pausing,
             "pause_note": p.pause["note"] if noted else None,
             "brought": [],
@@ -1067,6 +1067,12 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
                                                   "ts": (log.get(o["id"]) or {}).get("ts"), "text": o["text"], "reply_to": None,
                                                   "to": [], "ask": False, "for_me": False,
                                                   "offer": {"status": o["status"], "note": o.get("note") or ""}})
+        # a notice from whoever runs the software is said in #commons, where everyone sees it and anyone may answer
+        op_id = st.operator_presence
+        for n in st.operator_notes:
+            by_place.setdefault("d:", []).append({"id": n["id"], "by": op_id or "operator", "name": names.get(op_id, "The operator") if op_id else "The operator",
+                                                  "ts": (log.get(n["id"]) or {}).get("ts"), "text": n.get("content") or "", "reply_to": None,
+                                                  "to": [], "ask": False, "for_me": False, "notice": True})
     for key, rows in by_place.items():
         rows.sort(key=lambda r: r["id"])
         by_place[key] = rows[-keep:]
