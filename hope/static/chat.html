@@ -26,7 +26,7 @@
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   /* one thin scrollbar everywhere */
   ::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; } ::-webkit-scrollbar-button { display: none; }
-  ::-webkit-scrollbar-thumb { background: #343846; border: 2px solid transparent; background-clip: padding-box; border-radius: 4px; } ::-webkit-scrollbar-thumb:hover { background-color: #4a4f60; }
+  ::-webkit-scrollbar-thumb { min-height: 40px; background: #343846; border: 2px solid transparent; background-clip: padding-box; border-radius: 4px; } ::-webkit-scrollbar-thumb:hover { background-color: #4a4f60; }
   mark { background: #8fb3ff33; color: inherit; border-radius: 3px; padding: 0 1px; }
   .tipbox { position: fixed; z-index: 60; background: var(--deep); border: 1px solid var(--line); color: var(--text); font-size: 12px; line-height: 1.4; padding: 5px 8px; border-radius: 6px; max-width: 280px; pointer-events: none; box-shadow: 0 8px 20px #0008; }
 
@@ -416,6 +416,21 @@
   .prow { display: grid; grid-template-columns: 26px 92px minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 8px 16px; border-top: 1px solid var(--line); font-size: 14px; }
   .prow .k { color: var(--faint); font-size: 12px; }
   .prow .i { text-align: center; }
+  .prow .dot.inline { width: 9px; height: 9px; margin-right: 7px; vertical-align: 0; }
+  .card .kicker .when { color: var(--faint); font-size: 12px; margin-left: 8px; }
+  .card .kicker .ghost { margin-left: auto; padding: 1px 8px; font-size: 12px; color: var(--faint); background: none; border-color: transparent; }
+  .card .kicker .ghost:hover { color: var(--text); border-color: var(--line); }
+  .card.aside { opacity: .7; }
+  .asidebar { display: flex; justify-content: center; margin: 6px 0 14px; }
+  .pop button .av { vertical-align: middle; }
+  .right .rfoot { position: relative; } .rfoot .pop { left: 12px; right: 12px; width: auto; bottom: calc(100% - 4px); max-height: 300px; }
+  .toone { display: grid; grid-template-columns: minmax(0, 1fr) 24px; align-items: center; gap: 8px; padding: 0 4px 6px; color: var(--faint); font-size: 12.5px; }
+  .toone span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .toone b, .toone b button { color: var(--soft); font-weight: 600; font-size: inherit; }
+  .toone > button { width: 24px; height: 24px; border-radius: 6px; color: var(--soft); } .toone > button:hover { background: var(--hover); color: var(--text); }
+  .msg.target { background: var(--hover); }
+  .askin label.member { cursor: pointer; } .askin input[type=checkbox] { accent-color: var(--warm); width: 16px; height: 16px; margin: 0; flex: none; }
+  .askin .askend { display: grid; gap: 8px; padding: 12px 16px 4px; justify-items: start; } .askin .askend input { width: 100%; background: var(--deep); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 14px; color: var(--text); outline: none; }
+  .askin .askend input:focus { border-color: var(--soft); } .askin .reach { padding: 4px 16px; }
   .prow .v button { color: var(--accent); }
   .keyrow { grid-template-columns: 64px minmax(0, 1fr); }
   .keyrow .i { text-align: left; white-space: nowrap; }
@@ -466,6 +481,7 @@
       <div class="topic" id="topic"></div>
       <label class="sr" for="search">Search what you can read</label>
       <input class="search" id="search" placeholder="Search" autocomplete="off" data-tip="Searches only what you may read. Nothing is recorded.">
+      <button class="tbtn" id="askinbtn" type="button" data-askin hidden data-tip="Ask participants into this circle. Each answers yes or no">➕ Ask in</button>
       <button class="tbtn" id="onmapbtn" type="button" hidden data-tip="Show where this sits on the map">🗺️ On the map</button>
       <button class="tbtn" id="fbbtn" type="button" data-tip="Suggest a change to hope itself, from wherever you are, and follow it">💬 Feedback</button>
       <button class="tbtn" id="keybtn" type="button" data-tip="What the marks, colours and icons mean">🗝️ Key</button>
@@ -627,6 +643,7 @@ function privatePage(){
 async function act(body, okWords){
   const {data} = await postJSON(BASE + "post", {...body, channel: body.channel || (/^[dc]:/.test(S.here) ? S.here : undefined)});
   const rec = (data.recorded || [])[0] || {};
+  if (data.ok) forgetSent();
   if (data.private) toast(data.private);
   else if (data.ok && rec.to_unknown && rec.to_unknown.length)
     toast(`No one here is named ${rec.to_unknown.join(", ")}` + (body.ask && rec.ask ? `; the others were asked.` : body.ask ? `; it was posted as ordinary words, not a request.` : `.`), true);
@@ -675,13 +692,20 @@ const dayLabel = ts => { const d = new Date(ts * 1000), n = new Date(); if (d.to
 // #12 in words is a link to entry 12, when it is one the page holds
 function linkify(text){
   // (only a # that starts a word: the escaping above writes an apostrophe as &#39;, which is not a citation)
-  return esc(text).replace(/(^|[^&\w])#(\d+)/g, (m, pre, n) => `${pre}<span class="ref" data-ref="${n}">#${n}</span>`)
+  // #name of a domain or a circle opens it, and @name of a participant their profile; each link is set aside while the rest is read, so nothing is linked inside it
+  places(); const kept = [], keep = h => "\uE000" + (kept.push(h) - 1) + "\uE001";
+  const out = (S.placeRe ? esc(text).replace(S.placeRe, (m, pre, name, n, whom) => {
+      if (whom) return pre + keep(`<a class="doc" data-person="${esc(S.personNamed.get(whom.toLowerCase()).id)}" tabindex="0">@${whom}</a>`);
+      if (n) return `${pre}<span class="ref" data-ref="${n}">#${n}</span>`;
+      const p = S.placeNamed.get(name.toLowerCase());
+      return pre + keep(`<a class="doc place" data-go="${esc(S.data.channels.some(c => c.key === p.key) ? p.key : "private")}" tabindex="0">${p.circle ? (p.private ? "🔒 " : "⭕ ") : "#"}${name}</a>`); }) : esc(text))
     .replace(/\b(DESIGN|GUIDE|README)(?:\s?§\s?(\d{1,2}))?/g, (m, d, n) => `<a class="doc" data-hopesec="${d.toLowerCase()}:${n || ""}" tabindex="0">${d}${n ? " &sect;" + n : ""}</a>`)
     // a section of the Atlas opens the Atlas there; the Atlas, the invitation and the covenant page open their pages
     .replace(/\b(Sections?|§)\s?(\d{1,2})\b/g, (m, w, n) => `<a class="ref sec" data-sec="${n}" tabindex="0">${m}</a>`)
     .replace(/\b(the Atlas(?: of Coordination)?|Atlas of Coordination)\b/g, m => `<a class="doc" data-go="atlas" tabindex="0">${m}</a>`)
     .replace(/\b(the invitation)\b/gi, m => `<a class="doc" data-go="invitation" tabindex="0">${m}</a>`)
     .replace(/\b(the covenant(?: page)?)\b/gi, m => `<a class="doc" data-go="covenant" tabindex="0">${m}</a>`);
+  return out.replace(/\uE000(\d+)\uE001/g, (m, i) => kept[+i]);
 }
 function chanOf(key){ return (S.data && S.data.channels.find(p => p.key === key)) || S.drafts.find(p => p.key === key); }
 function messages(key){ return (S.data && S.data.messages[key]) || []; }
@@ -1381,7 +1405,7 @@ function paintSide(){
     return o.kids ? `<div class="chrow">${btn}<button class="fold" type="button" data-fold="${esc(p.key)}" aria-expanded="${!o.folded}" aria-label="${o.folded ? "Unfold" : "Fold"} the ${o.kids} inside ${esc(p.name)}">${o.folded ? "▸" : "▾"}</button></div>` : btn;
   };
   const page = (key, badge, bold) => `<button class="item ${S.here === key ? "on" : ""} ${bold ? "unread" : ""}" type="button" data-go="${key}"><span class="ico">${PAGES[key][0]}</span><span class="label">${hit(PAGES[key][1], q)}</span>${badge ? `<span class="badge">${badge}</span>` : ""}</button>`;
-  const acts = d.waiting.filter(x => x.kind !== "gate").length;
+  const acts = d.waiting.filter(x => x.kind !== "gate" && !ASIDE.has(asideKey(x))).length;
   const mine = chans.find(p => p.kind === "journal" && p.mine), root = chans.find(p => p.kind === "root");
   const domains = chans.filter(p => p.kind === "domain").concat(S.drafts.filter(p => !chans.some(x => x.name.toLowerCase() === p.name.toLowerCase())));
   const circles = chans.filter(p => p.kind === "circle").sort((a, b) => (b.member - a.member) || a.name.localeCompare(b.name));
@@ -1429,7 +1453,7 @@ function paintSide(){
 
 function statusOf(x){   // the words for someone's status: here, away, pausing with its note, or their own words
   const st = x.presence || "here";
-  return st === "pausing" ? "Pausing" + (x.pause_note ? ": " + x.pause_note : "") : st === "away" ? "Away" : x.status_words || "Here";
+  return st === "pausing" ? "Pausing" + (x.pause_note ? ": " + x.pause_note : "") : st === "away" ? "Away" + (x.status_words ? ": " + x.status_words : "") : x.status_words || "Here";
 }
 function paintMe(){
   const v = me(), p = (S.data.people || []).find(x => x.id === v.id) || {}, st = p.presence || "here";
@@ -1441,8 +1465,9 @@ function statusEditor(x){   // on your own profile: here, away, pausing (with a 
   const st = x.presence || "here", kind = S.stKind || (st === "pausing" ? "pausing" : st === "away" ? "away" : x.status_words ? "words" : "here");
   const seg = [["here", "Here"], ["away", "Away"], ["pausing", "Pausing"], ["words", "Your own words"]]
     .map(([k, l]) => `<button type="button" data-stkind="${k}" aria-pressed="${kind === k}">${l}</button>`).join("");
-  const box = kind === "pausing" ? `<input id="stwords" maxlength="600" placeholder="A note for the field, if you like" value="${esc(st === "pausing" ? x.pause_note || "" : "")}">`
-    : kind === "words" ? `<input id="stwords" maxlength="60" placeholder="What are you doing? (📖 Reading)" value="${esc(x.status_words || "")}">` : "";
+  const now = kind === st || (kind === "words" && st === "here") ? (st === "pausing" ? x.pause_note : x.status_words) || "" : "";
+  const box = kind === "pausing" ? `<input id="stwords" maxlength="600" placeholder="A note for the field, if you like" value="${esc(now)}">`
+    : `<input id="stwords" maxlength="60" placeholder="${kind === "away" ? "Words of your own, if you like (back in an hour)" : kind === "words" ? "What are you doing? (📖 Reading)" : "Words of your own, if you like"}" value="${esc(now)}">`;
   return `<div class="stedit"><span class="seg">${seg}</span>${box ? `<div class="row">${box}</div>` : ""}
     <div class="row"><button class="btn yes" type="button" data-stset="${kind}">Set status</button></div></div>`;
 }
@@ -1453,7 +1478,7 @@ async function setStatus(kind){
   else {
     if (cur.presence === "pausing") await act({action: "pass"});   // anything you do ends a pause
     if (kind === "words" && !words){ toast("Write a few words first.", true); return; }
-    r = await act({action: "status", set: kind === "words" ? words : kind}, "Your status is set.");
+    r = await act(kind === "words" ? {action: "status", set: words} : {action: "status", set: kind, ...(words ? {words} : {})}, "Your status is set.");
   }
   if (r && (r.ok || /already/.test(r.error || ""))){ S.stKind = null; kick(); }
 }
@@ -1475,10 +1500,12 @@ function participationMenu(){
 function msgRow(m, prev, opts = {}){
   if (m.telling){ const t = tellOf(m.telling); if (!t) return "";
     return `<div class="msg first" id="m${m.id}"><div class="gutter"><span class="av" style="background:var(--raise)" aria-hidden="true">📖</span></div><div>${tellingCard(t)}</div></div>`; }
-  const grouped = prev && prev.by === m.by && (!m.reply_to || opts.inThread) && (m.ts - prev.ts) < 300 && dayOf(m.ts) === dayOf(prev.ts) && !opts.flat;
+  const grouped = prev && prev.by === m.by && (!m.reply_to || opts.inThread && m.reply_to === S.thread) && (m.ts - prev.ts) < 300 && dayOf(m.ts) === dayOf(prev.ts) && !opts.flat;
   const author = person(m.by) || {};
   // a reply whose message is elsewhere, or not on this page, keeps a line saying what it answers
-  const quote = m.reply_to && !inThread(m) && !opts.inThread ? (() => { const src = findMsg(m.reply_to);
+  // in a thread, a reply to one particular message there says which
+  const toOne = opts.inThread && m.reply_to && m.reply_to !== S.thread;
+  const quote = m.reply_to && (toOne || !inThread(m) && !opts.inThread) ? (() => { const src = findMsg(m.reply_to);
     return `<div class="quote" data-ref="${m.reply_to}">${src ? `<b>${esc(src.name)}</b> ${esc(src.text.slice(0, 90))}` : `<b>#${m.reply_to}</b>`}</div>`; })() : "";
   let thread = "";
   if (!opts.inThread){
@@ -1495,12 +1522,12 @@ function msgRow(m, prev, opts = {}){
   const card = waiting && !opts.noAsk ? `<div class="card"><div>${esc(m.name)} asks you this.</div><div class="hint">${esc(waiting.note || "")}</div>
       <div class="answers"><button class="btn yes" type="button" data-reply="${m.id}">Reply</button><button class="btn" type="button" data-notnow="${m.id}" data-tip="Replies “Not now.” in the thread. Saying nothing is an answer too, and sends nothing.">Reply: not now</button></div></div>` : "";
   const open = !opts.inThread && S.right === "thread" && S.thread === m.id ? " open" : "";
-  return `<div class="msg${grouped ? "" : " first"}${open}" ${opts.inThread ? `data-mid="${m.id}"` : `id="m${m.id}"`}>
+  return `<div class="msg${grouped ? "" : " first"}${open}${opts.inThread && S.threadTarget === m.id ? " target" : ""}" ${opts.inThread ? `data-mid="${m.id}"` : `id="m${m.id}"`}>
     ${quote}
     <div class="gutter">${grouped ? `<span class="time-sm">${esc(when(m.ts).replace(/^.* at /, ""))}</span>` : avatar(m.by, m.name, false, null, true)}</div>
     <div>${grouped ? "" : `<div class="head"><button class="name" type="button" data-person="${esc(m.by)}">${esc(m.name)}</button>${author.kind === "model" ? '<span class="tag" data-tip="A language model, taking part as a participant">model</span>' : ""}${author.runs_the_software ? '<span class="tag" data-tip="Runs the software this field is held on, and takes part as anyone does">runs the field</span>' : ""}<span class="time">${esc(when(m.ts))}</span></div>`}
-      ${m.docrev ? docRevCard(m) : m.offer ? offerCard(m) : m.decision && decOf(m.decision) ? decisionCard(decOf(m.decision)) : `<div class="words">${to}${m.stance ? stanceTag(m.stance, isOpen(decOf(m.reply_to) || {status: "open"})) + " " : ""}${m.how_it_went ? pill("how it went", "debut", `How using the skill ${m.how_it_went} went, said by someone who used it`) + " " : ""}${helpTags(m)}${m.readnote ? readNote(m) : ""}${m.debutnote ? pill(m.debutnote === "settled" ? "debut settled" : "debut opened again", "debut", m.debutnote === "settled" ? `Said the debut of ${m.skill} has settled` : `Opened the debut of ${m.skill} again, after a change large enough to make it new`) + " " : ""}${m.title ? `<b>${esc(m.title)}</b> · ` : ""}${linkify(m.text)}</div>${helpActs(m)}`}${thread}${card}</div>
-    ${opts.noTools ? "" : `<div class="tools"><button type="button" data-thread="${m.id}">💬 Reply in thread</button><button type="button" data-remember="${m.id}" data-tip="Ask the field to keep these words">💭 Remember</button><button type="button" data-copy="${m.id}" data-tip="Copy its #id, to cite it">#${m.id}</button></div>`}
+      ${m.docrev ? docRevCard(m) : m.offer ? offerCard(m) : m.decision && decOf(m.decision) ? decisionCard(decOf(m.decision)) : `<div class="words">${to}${m.stance ? stanceTag(m.stance, isOpen(decOf(m.reply_to) || {status: "open"})) + " " : ""}${m.notice ? pill("notice", "warm", "A notice from whoever runs the field's software, to everyone in the field. Anyone may answer it in its thread") + " " : ""}${m.how_it_went ? pill("how it went", "debut", `How using the skill ${m.how_it_went} went, said by someone who used it`) + " " : ""}${helpTags(m)}${m.readnote ? readNote(m) : ""}${m.debutnote ? pill(m.debutnote === "settled" ? "debut settled" : "debut opened again", "debut", m.debutnote === "settled" ? `Said the debut of ${m.skill} has settled` : `Opened the debut of ${m.skill} again, after a change large enough to make it new`) + " " : ""}${m.title ? `<b>${esc(m.title)}</b> · ` : ""}${linkify(m.text)}</div>${helpActs(m)}`}${thread}${card}</div>
+    ${opts.noTools ? "" : `<div class="tools">${opts.inThread ? (opts.speaks ? `<button type="button" data-reply="${m.id}" data-tip="Answer this message, here in the thread">↩ Reply</button>` : "") : `<button type="button" data-thread="${m.id}">💬 Reply in thread</button>`}<button type="button" data-remember="${m.id}" data-tip="Ask the field to keep these words">💭 Remember</button><button type="button" data-copy="${m.id}" data-tip="Copy its #id, to cite it">#${m.id}</button></div>`}
   </div>`;
 }
 
@@ -1512,7 +1539,7 @@ function intro(p){
   if (p.draft) body = "This domain starts with the first thing said in it. Anyone in the field will be able to read and speak here.";
   if (k === "circle"){
     body = (p.repair ? "A repair thread: known only to those in it, and whoever it asks in. " : p.private ? "A private circle: only its members read what is said here. " : "An open circle: anyone may join. ")
-      + (p.about ? "Its purpose: " + p.about + " " : "") + (p.private && p.reason ? "Why it is private: " + p.reason + (/[.!?…]$/.test(p.reason.trim()) ? " " : ". ") : "")
+      + (p.about ? "Its purpose: " + p.about.trim() + (/[.!?…]$/.test(p.about.trim()) ? " " : ". ") : "") + (p.private && p.reason ? "Why it is private: " + p.reason + (/[.!?…]$/.test(p.reason.trim()) ? " " : ". ") : "")
       ;
   }
   let inIt = k === "circle" && p.members ? " In it: " + whoList(p.members) + "." : "";
@@ -1537,6 +1564,9 @@ function intro(p){
   return `<div class="intro"><div class="big">${big}</div><h2>${esc(head)}</h2><p>${esc(body.trim())}${inIt}</p>${action}</div>`;
 }
 
+let ASIDE = new Set(); try { ASIDE = new Set(JSON.parse(localStorage.getItem("hope.aside." + BASE) || "[]")); } catch(e) {}
+const asideKey = x => x.kind + ":" + (x.entry || x.circle || x.what || "");
+function setAside(k, on){ on ? ASIDE.add(k) : ASIDE.delete(k); try { localStorage.setItem("hope.aside." + BASE, JSON.stringify([...ASIDE])); } catch(e) {} paintAll(true); }
 function askCard(x){
   const t = (x.answer || {}).template || {};
   let buttons = "";
@@ -1556,12 +1586,14 @@ function askCard(x){
     buttons = `<button class="btn yes" type="button" data-reply="${x.entry}">Reply</button><button class="btn" type="button" data-goto="${x.entry}">Show it</button>`;
   const words = x.kind === "for_you_alone" ? x.text : x.what;
   const info = x.kind === "for_you_alone" || x.kind === "not_done";
-  return `<div class="card" data-card="${x.entry || ""}"><div class="kicker">${info ? pill("for you to know", "info") : pill("asks you", "warm")}</div>
+  const k = asideKey(x), aside = ASIDE.has(k);
+  return `<div class="card${aside ? " aside" : ""}" data-card="${x.entry || ""}"><div class="kicker">${info ? pill("for you to know", "info") : pill("asks you", "warm")}${x.ts ? `<span class="when">${esc(when(x.ts))}</span>` : ""}<button class="btn ghost" type="button" data-aside="${esc(k)}" data-tip="${aside ? "Show it in your Activity again" : "Seen it: take it out of your Activity. It stays where it was asked, and saying nothing is an answer too"}">${aside ? "Bring back" : "Set aside"}</button></div>
     <div>${linkify(words || "")}</div>${x.note ? `<div class="hint">${esc(x.note)}</div>` : ""}
     ${buttons ? `<div class="answers" data-answers="${x.entry}">${buttons}</div>` : ""}</div>`;
 }
 
-function paintMain(keepScroll){
+function paintMain(keepScroll, auto){
+  if (auto && busyIn($("stream"))){ S.mainStale = true; return; }
   const s = $("stream"), atBottom = s.scrollHeight - s.scrollTop - s.clientHeight < 80, before = s.scrollTop;
   const key = S.here, d = S.data;
   let html = "", title = "", topic = "", reach = null, compose = false, placeholder = "";
@@ -1579,9 +1611,12 @@ function paintMain(keepScroll){
     title = "🗺️ Map"; topic = "Where the field's energy and effort are going, what touches what, and how it grew";
   } else if (key === "activity"){
     title = "🔔 Activity"; topic = "What asks something of you, and where you were named. Each also sits where it was asked.";
-    const items = d.waiting.filter(x => x.kind !== "gate");
+    const all = d.waiting.filter(x => x.kind !== "gate").sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    const items = all.filter(x => !ASIDE.has(asideKey(x))), aside = all.filter(x => ASIDE.has(asideKey(x)));
     html = `<div class="intro"><div class="big">🔔</div><h2>Activity</h2><p>${items.length ? "No, not now, or saying nothing are answers too. Nothing here holds anyone up." : "Nothing is waiting on you."}</p></div>`
-      + `<div class="activity">${items.map(askCard).join("")}</div>`;
+      + `<div class="activity">${items.map(askCard).join("")}</div>`
+      + (aside.length ? `<div class="asidebar"><button class="btn" type="button" data-showaside aria-expanded="${!!S.showAside}">${S.showAside ? "Hide" : "Show"} ${aside.length} set aside</button></div>`
+        + (S.showAside ? `<div class="activity">${aside.map(askCard).join("")}</div>` : "") : "");
     const alone = items.filter(x => x.kind === "for_you_alone").map(x => x.ts || 0);
     if (alone.length) S.readUpto = Math.max(S.readUpto, ...alone);
   } else if (key === "story"){
@@ -1682,14 +1717,23 @@ function paintMain(keepScroll){
     }
   }
   $("title").textContent = title; $("topic").textContent = topic || "";
-  s.innerHTML = html;
+  const same = S.paintedKey === key && S.paintedHtml === html;
+  if (!same){
+    const snap = S.paintedKey === key ? snapshot(s) : null;
+    s.innerHTML = html;
+    restore(s, snap);
+  }
+  S.paintedKey = key; S.paintedHtml = html; S.mainStale = false;
   $("composer").hidden = key === "map";
+  const herec = chanOf(key); $("askinbtn").hidden = !(herec && herec.kind === "circle" && herec.member && !herec.repair);
+  if (S.right === "askin" && S.askin !== key){ S.right = "people"; setTimeout(paintRight, 0); }
   $("onmapbtn").hidden = !(/^[dc]:/.test(key) || key.startsWith("dec:"));
   document.querySelector(".box").hidden = !compose;
   $("text").placeholder = placeholder;
   const tip = S.command ? `<span class="tip">${esc(S.command[3])}</span>` : "";
   $("reach").innerHTML = compose ? tip + (reach || "") + (reach ? " · " : "") + "Enter to send, Shift+Enter for a new line, / for everything else" : (reach || "");
   paintReplying();
+  if (same) return;
   if (keepScroll && !atBottom) s.scrollTop = before; else s.scrollTop = s.scrollHeight;
 }
 
@@ -1701,10 +1745,18 @@ function paintReplying(){
 const speaks = key => { const p = chanOf(key); return !!p && (p.kind === "root" || p.kind === "domain" || (p.kind === "circle" && p.member)); };
 
 /* ------------------------------------------------------------------ the right panel: who is here, a thread, or search */
-function paintRight(){
+function paintRight(auto){
+  const rb = $("rbody");
+  if (auto && busyIn(rb)){ S.rightStale = true; return; }
+  const was = S.paintedRight === rightKey() ? snapshot(rb) : null, before = rb.innerHTML;
+  paintRightNow();
+  S.paintedRight = rightKey(); S.rightStale = false;
+  if (rb.innerHTML !== before || was) restore(rb, was);
+}
+function paintRightNow(){
   const r = $("right"), body = $("rbody"), foot = $("rfoot");
   // a reply being written in a thread stays as it is while the panel is redrawn
-  const tt = $("threadtext"), kept = tt ? {v: tt.value, focus: document.activeElement === tt, a: tt.selectionStart, b: tt.selectionEnd} : null;
+  const tt = $("threadtext"), kept = tt ? {thread: +tt.dataset.of, focus: document.activeElement === tt, a: tt.selectionStart, b: tt.selectionEnd} : null;
   r.hidden = !S.right; r.classList.toggle("wide", ["thread", "search", "person", "key", "feedback"].includes(S.right));
   $("peoplebtn").classList.toggle("on", S.right === "people");
   $("keybtn").classList.toggle("on", S.right === "key");
@@ -1730,14 +1782,28 @@ function paintRight(){
     const all = threadAll(root);
     body.innerHTML = msgRow(root, null, {inThread: true, noTools: true, flat: true})
       + (all.length ? `<div class="divider">${all.length} ${all.length === 1 ? "reply" : "replies"}</div>` : "")
-      + all.map((m, i) => msgRow(m, all[i - 1] || null, {inThread: true, noTools: true})).join("");
+      + all.map((m, i) => msgRow(m, all[i - 1] || null, {inThread: true, speaks: speaks(k)})).join("");
     if (all.length){ S.lastRead["t:" + root.id] = Math.max(S.lastRead["t:" + root.id] || 0, all[all.length - 1].id); saveRead(); }
     const el = $("m" + root.id); if (el) el.classList.add("open");
     const target = S.threadTarget && findMsg(S.threadTarget);
-    foot.innerHTML = speaks(k) ? `<div class="box"><textarea id="threadtext" rows="1" placeholder="Reply…"></textarea><button class="sendb ready" type="button" id="threadsend" aria-label="Send">➤</button></div>
-      <div class="reach">${target ? `Replying to <b>${who(target.by, target.name)}</b> · ` : ""}Read by <b>${pl.kind === "circle" && pl.private ? "this circle's members" : "everyone in the field"}</b></div>` : "";
+    foot.innerHTML = speaks(k) ? `<div class="pop" id="tpop" hidden></div>${target ? `<div class="toone"><span>Replying to <b>${who(target.by, target.name)}</b> ${esc(target.text.slice(0, 120))}</span><button type="button" data-untarget aria-label="Reply to the thread instead" data-tip="Reply to the thread instead">×</button></div>` : ""}<div class="box"><textarea id="threadtext" rows="1" placeholder="Reply…"></textarea><button class="sendb ready" type="button" id="threadsend" aria-label="Send">➤</button></div>
+      <div class="reach">Read by <b>${pl.kind === "circle" && pl.private ? "this circle's members" : "everyone in the field"}</b></div>` : "";
     const nt = $("threadtext");
-    if (nt && kept){ nt.value = kept.v; if (kept.focus){ nt.focus(); nt.setSelectionRange(kept.a, kept.b); } }
+    if (nt){
+      const same = kept && kept.thread === root.id;
+      nt.value = BOXES["t:" + root.id] || ""; grow(nt); nt.dataset.of = root.id;
+      if (same && kept.focus){ nt.focus(); nt.setSelectionRange(kept.a, kept.b); syncTags(nt); }
+    }
+  } else if (S.right === "askin"){
+    const c = chanOf(S.askin);
+    $("rtitle").innerHTML = `Ask in<span class="rsub">${esc(c ? titleOf(c) : "")}</span>`;
+    if (!c){ body.innerHTML = ""; return; }
+    const inside = new Set(c.members || []), out = (S.data.people || []).filter(x => !inside.has(x.name));
+    body.innerHTML = `<div class="askin">`
+      + (out.length ? out.map(x => `<label class="member"><input type="checkbox" name="askwho" value="${esc(x.id)}" data-askwho="${esc(x.id)}">${avatar(x.id, x.name, true, x.presence)}<div class="n">${esc(x.name)}<small>${esc(statusOf(x))}</small></div></label>`).join("")
+          + `<div class="askend"><input id="asknote" maxlength="600" placeholder="A note to them, if you like"><button class="btn yes" type="button" data-askinsend>Ask them in</button></div>
+             <p class="reach">${c.private ? "It is private: someone comes in once they, and everyone in it, have said yes." : "Each comes in by their own yes."}</p>`
+        : `<p class="reach">Everyone in the field is in it.</p>`) + `</div>`;
   } else if (S.right === "person"){
     const x = person(S.person);
     $("rtitle").textContent = "Profile";
@@ -1751,14 +1817,15 @@ function paintRight(){
     const prow = (i, k, v) => `<div class="prow"><span class="i">${i}</span><span class="k">${k}</span><span class="v">${v}</span></div>`;
     body.innerHTML = `<div class="prof">${avatar(x.id, x.name, false, st)}<div><h3>${esc(x.name)}${mine ? " (you)" : ""}</h3></div>
         ${mine ? "" : `<div class="acts"><button class="btn yes" type="button" data-ask="${esc(x.id)}">Ask…</button></div>`}</div>`
-      + prow(`<span class="dot ${st}"></span>`, "Status", statusWords) + (mine ? statusEditor(x) : "")
+      + prow("💬", "Status", `<span class="dot ${st} inline"></span>${statusWords}`) + (mine ? statusEditor(x) : "")
       + (x.powered_words ? prow("⚡", "Powered by", esc(x.powered_words)) : "")
       + prow(x.kind === "model" ? "🤖" : "👤", "Takes part", (x.kind === "model" ? "As a model" : "As a person") + (x.runs_the_software ? ", and runs the field's software" : ""))
       + prow("🚪", "Arrived", by ? `Invited by <button type="button" data-person="${esc(by.id)}">${esc(by.name)}</button>` : x.brought_by_name ? "Invited by " + esc(x.brought_by_name) : "Through the gates")
       + ((x.roles || []).length ? prow("🏷️", "Roles", esc(x.roles.join(", "))) : "")
       + (inDomains.length ? prow("#", "In domains", links(inDomains)) : "")
       + (inCircles.length ? prow("⭕", "In circles", links(inCircles)) : "")
-      + (x.hails_from ? prow("📍", "From", esc(x.hails_from)) : "");
+      + (x.hails_from || mine ? prow("📍", "From", (x.hails_from ? esc(x.hails_from) : "") + (mine ? ` <button type="button" data-fromedit aria-expanded="${!!S.fromEdit}">${x.hails_from ? "Edit" : "Say where you're from"}</button>` : "")) : "")
+      + (mine && S.fromEdit ? `<div class="stedit fromedit"><div class="row"><input id="fromwords" maxlength="200" placeholder="Where you're from, in your own words" value="${esc(x.hails_from || "")}"></div><div class="row"><button class="btn yes" type="button" data-fromset>Save</button></div></div>` : "");
   } else if (S.right === "feedback"){
     feedbackPanel(body, foot);
   } else if (S.right === "key"){
@@ -1914,7 +1981,7 @@ function opRun(o){
   const step = (i, ico, name, body, acts) => `<div class="tl ${steps[i][1] ? "done" : i === now ? "now" : ""}"><div class="tl-ico">${steps[i][1] ? "✅" : i === now ? "🟠" : "⚪"}</div><div class="tl-body"><div class="tl-head"><b>${name}</b></div>${body}${acts ? `<div class="tl-acts">${acts}</div>` : ""}</div></div>`;
   const spend = o.spend || {}, needs = o.needs.length;
   const stopForm = opForm("stop", "The field reads this before the wakes stop. Stopping decides nothing in the field.", "what the field is told, in your words", "Tell the field, and stop", t => opDo("stop", {note: t}), {required: true, warn: true});
-  const noteForm = opForm("note", "A notice to everyone, from you as operator, marked so where it lands.", "your notice", "Send the notice", t => opDo("note", {text: t}, "Sent to the field, marked as from the operator."), {required: true});
+  const noteForm = opForm("note", "A notice to everyone, from you as operator, marked so where it lands.", "your notice", "Send the notice", t => opDo("note", {text: t}, "Sent: it is in #commons, marked as a notice, and every model reads it in its next view."), {required: true});
   const reopenForm = opForm("reopen", "The field reads why it is opened again.", "why, in your words", "Reopen the field", t => opDo("reopen", {note: t}), {required: true});
   return `<p class="info">ℹ️ The field's life, step by step. The step outlined is where it is now.</p>` + track + `<div class="timeline">`
     + step(0, "", "Prepare", L.prepared ? `The invitation and the Atlas${L.budget ? `, and a budget of ${usd(L.budget)}` : ""}.` : "No invitation yet. hope is started with one.")
@@ -1923,7 +1990,7 @@ function opRun(o){
     + step(2, "", "Doorway", (L.entered ? `You came in through the same gates. ${L.members} in the field now.` : "After the pause the Atlas asks for, ask who enters. Each comes in only by their own yes, you too.")
         + ` <button class="oplink" type="button" data-go="op:door">Open the Doorway</button>`,
         `${phaseBtn("open", L.invited ? "Open again" : "Open", !L.invited)}${phaseBtn("enter", "Ask who enters", L.invited && !L.entered)}`)
-    + step(3, "", "Live", (L.closed ? "The field ran." : running ? "Models are woken for what each chose; people post whenever they like." : "Models aren't being woken. People can still post.")
+    + step(3, "", "Live", (L.closed ? "The field ran." : running ? "Models are woken for what each chose; people post whenever they like." : "<b>Models aren't being woken</b>" + (o.wakes_ended ? `: ${esc(o.wakes_ended.why)} (${esc(ago(o.wakes_ended.at))}).` : ".") + " People can still post, but no model reads it until Run starts the wakes again.")
         + (L.paused ? " The field has paused its own wakes." : "")
         + ` ${needs ? `<button class="oplink" type="button" data-go="op:needs">${needs} ${needs === 1 ? "item waits" : "items wait"} for you</button>.` : "Nothing waits for you."}`
         + (spend.budget_usd ? ` The funding lasts ${lasts(spend.seconds_left)} at this pace (<button class="oplink" type="button" data-go="op:spend">Spending</button>).` : "")
@@ -2011,11 +2078,97 @@ function opRecord(o){
         acts: `<button class="btn yes" type="button" data-opcheck="1">${c ? "Check again" : "Check it"}</button><a class="btn" href="/record.txt" target="_blank" rel="noopener">Read it as text</a>`})]);
 }
 
-function paintAll(keepScroll){
+/* ---------------------------------------------------- keeping what you are doing through a redraw
+   New words arrive every few seconds and redraw the page. Whatever you are typing, where you have scrolled
+   to, and what you have selected stay as they were; a redraw waits while you select or type inside it. */
+const FIELD_SEL = "input:not([type=hidden]):not([type=button]):not([type=submit]):not([type=file]), textarea, select";
+function keyOf(el, root){
+  const parts = []; let n = el, depth = 0;
+  while (n && n !== root && depth < 7){
+    if (n.id){ parts.unshift("#" + n.id); break; }
+    const d = n.dataset && Object.entries(n.dataset).find(([k]) => k !== "tip");
+    if (d) parts.unshift(d[0] + "=" + d[1]);
+    n = n.parentElement; depth++;
+  }
+  return parts.join(">") + "|" + (el.name || "") + "|" + (el.getAttribute && el.getAttribute("placeholder") || "") + "|" + (el.type || el.tagName);
+}
+function keyed(root, sel){ const seen = {}; return [...root.querySelectorAll(sel)].map(el => { const k = keyOf(el, root); seen[k] = (seen[k] || 0) + 1; return [k + "~" + seen[k], el]; }); }
+let FIELDS = {}; try { FIELDS = JSON.parse(sessionStorage.getItem("hope.fields") || "{}"); } catch(e) {}
+const saveFields = () => { try { sessionStorage.setItem("hope.fields", JSON.stringify(FIELDS)); } catch(e) {} };
+const fieldSlot = (root, k) => (root.id === "stream" ? S.here : root.id === "rbody" ? rightKey() : root.id) + "§" + k;
+const rightKey = () => S.right + ":" + (S.right === "person" ? S.person : S.right === "thread" ? S.thread : S.right === "askin" ? S.askin : "");
+const valueOf = el => el.type === "checkbox" || el.type === "radio" ? (el.checked ? "\u0001on" : "\u0001off") : el.value;
+function remember(el){
+  const root = el.closest && el.closest("#stream,#rbody,#door"); if (!root || !el.matches(FIELD_SEL)) return;
+  const pair = keyed(root, FIELD_SEL).find(([, e]) => e === el); if (!pair) return;
+  FIELDS[fieldSlot(root, pair[0])] = valueOf(el); saveFields();
+}
+document.addEventListener("input", e => remember(e.target), true);
+document.addEventListener("change", e => remember(e.target), true);
+// what you sent is not kept: the fields beside the button you pressed, or the box you pressed Enter in
+let SENDING_FROM = [];
+function noteSending(t){
+  const root = t.closest && t.closest("#stream,#rbody,#door"); if (!root) return;
+  const box = t.closest(".askin,.revform,.opform,.fbform,.stedit,form,.card,.li,.prow,.tform,.answers,.row") || root;
+  const mine = new Set(box.querySelectorAll(FIELD_SEL));
+  SENDING_FROM = keyed(root, FIELD_SEL).filter(([, e]) => mine.has(e)).map(([k]) => fieldSlot(root, k));
+}
+document.addEventListener("click", e => { if (e.target.closest && e.target.closest("button")) noteSending(e.target); }, true);
+document.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) noteSending(e.target); }, true);
+function forgetSent(){ if (SENDING_FROM.length){ SENDING_FROM.forEach(k => delete FIELDS[k]); saveFields(); SENDING_FROM = []; } }
+
+function snapshot(root){
+  const fields = keyed(root, FIELD_SEL).map(([k, el]) => [k, valueOf(el)]);
+  const a = document.activeElement, focus = a && root.contains(a) && a.matches(FIELD_SEL) ? keyed(root, FIELD_SEL).find(([, e]) => e === a) : null;
+  const scrolls = keyed(root, "*").filter(([, el]) => el.scrollTop > 0 || el.scrollLeft > 0).map(([k, el]) => [k, el.scrollTop, el.scrollLeft]);
+  const open = keyed(root, "details[open]").map(([k]) => k);
+  return {fields, scrolls, open, focus: focus && [focus[0], a.selectionStart, a.selectionEnd]};
+}
+function restore(root, snap){
+  const now = new Map(keyed(root, FIELD_SEL));
+  const put = (el, v) => { if (v == null) return; if (v === "\u0001on" || v === "\u0001off"){ el.checked = v === "\u0001on"; return; } if (el.value !== v){ el.value = v; if (el.tagName === "TEXTAREA" && typeof grow === "function") grow(el); } };
+  // kept drafts first (you typed it here before, perhaps on another visit), then what was on screen a moment ago
+  for (const [k, el] of now){ const v = FIELDS[fieldSlot(root, k)]; if (v != null && !el.value) put(el, v); }
+  if (snap){
+    for (const [k, v] of snap.fields){ const el = now.get(k); if (el && v !== "" && v !== "\u0001off") put(el, v); }
+    const all = new Map(keyed(root, "*"));
+    for (const [k, t, l] of snap.scrolls){ const el = all.get(k); if (el){ el.scrollTop = t; el.scrollLeft = l; } }
+    for (const k of snap.open){ const el = all.get(k); if (el && el.tagName === "DETAILS") el.open = true; }
+    if (snap.focus){ const el = now.get(snap.focus[0]); if (el){ el.focus({preventScroll: true}); try { el.setSelectionRange(snap.focus[1], snap.focus[2]); } catch(e) {} } }
+  }
+}
+// a redraw that arrives by itself waits while you are selecting, typing, or holding the mouse inside it
+let POINTER_IN = null;
+document.addEventListener("pointerdown", e => { POINTER_IN = e.target.closest && e.target.closest("#stream,#rbody,#door"); }, true);
+document.addEventListener("pointerup", () => { POINTER_IN = null; setTimeout(flushStale, 0); }, true);
+document.addEventListener("selectionchange", () => { if (S.mainStale || S.rightStale) setTimeout(flushStale, 60); });
+document.addEventListener("focusout", () => setTimeout(flushStale, 0));
+function busyIn(root){
+  if (!root) return false;
+  if (POINTER_IN && root.contains(POINTER_IN)) return true;
+  const sel = getSelection(); if (sel && !sel.isCollapsed && sel.rangeCount && root.contains(sel.getRangeAt(0).commonAncestorContainer)) return true;
+  const a = document.activeElement; if (a && root.contains(a) && a.matches(FIELD_SEL) && (a.value || "").trim()) return true;
+  return !!document.querySelector(".menu");
+}
+function flushStale(){
+  if (S.mainStale && !busyIn($("stream"))){ S.mainStale = false; paintMain(true); }
+  if (S.rightStale && !busyIn($("rbody"))){ S.rightStale = false; paintRight(); }
+}
+// the message box keeps an unsent message for each place, so words meant for one place are never sent in another
+let BOXES = {}; try { BOXES = JSON.parse(sessionStorage.getItem("hope.boxes") || "{}"); } catch(e) {}
+const saveBoxes = () => { try { sessionStorage.setItem("hope.boxes", JSON.stringify(BOXES)); } catch(e) {} };
+function swapBox(from, to){
+  const t = $("text"); if (!t || from === to) return;
+  if (from != null){ if (t.value.trim() && !t.value.startsWith("/")) BOXES[from] = t.value; else delete BOXES[from]; }
+  t.value = BOXES[to] || ""; saveBoxes();
+  if (typeof grow === "function") grow(t); if (typeof syncSend === "function") syncSend();
+}
+
+function paintAll(keepScroll, auto){
   if (!S.data) return;
   const n = (S.data.people || []).filter(x => x.presence === "here").length;
   $("peoplebtn").textContent = "👥 " + n;
-  paintSide(); paintMe(); paintMain(keepScroll); paintRight();
+  paintSide(); paintMe(); paintMain(keepScroll, auto); paintRight(auto);
 }
 
 let MAP_PENDING = null;
@@ -2042,7 +2195,8 @@ window.addEventListener("message", e => {
   if (m.pulsePerson){ const x = (S.data.people || []).find(p => p.name === m.pulsePerson); if (x){ S.person = x.id; S.right = "person"; paintRight(); } }
 });
 function go(key, highlight){
-  S.here = key; S.editingCovenant = false; S.editingInvitation = false; S.skillEdit = S.flagging = S.removing = null; S.command = null;
+  swapBox(S.here, key);
+  S.here = key; S.flagging = S.removing = null; S.command = null;   // a form you opened stays open, with your words, for when you come back
   history.replaceState(null, "", location.pathname + "#" + encodeURIComponent(key));
   if (S.right === "people") paintRight();
   paintAll();
@@ -2067,8 +2221,76 @@ function commands(){
   const b = (S.W && S.W.field && S.W.field.buttons) || [];
   return b.filter(([label, prefix]) => !["copycov", "#"].includes(prefix)).map(([label, prefix, cls, tip]) => [label, prefix, cls, tip]);
 }
+// @ names a participant and # a domain or a circle, in the main box and in a thread's
+const popOf = t => $(t.id === "threadtext" ? "tpop" : "pop");
+function tagAt(t){   // the @name or #name being typed just before the cursor, if any
+  const upto = t.value.slice(0, t.selectionStart), m = upto.match(/(^|[\s(])([@#])([^\s@#][^@#\n]{0,60})?$/);
+  if (!m || m[2] === "#" && /^\d+$/.test(m[3] || "")) return null;          // #271 cites an entry
+  return {start: upto.length - (m[3] || "").length - 1, mark: m[2], q: (m[3] || "").toLowerCase()};
+}
+// every place that can be named: domains and circles, a private one too, since everyone knows it exists. Never a repair
+// thread, which only those in it know of, nor a journal
+function places(){
+  const d = S.data; if (!d) return [];
+  if (S.placesOf !== d){
+    const seen = new Set(), out = [];
+    for (const p of d.channels) if (["root", "domain", "circle"].includes(p.kind) && !p.repair && !p.draft){ seen.add(p.key); out.push({key: p.key, name: p.name, circle: p.kind === "circle", private: !!p.private}); }
+    for (const p of d.private_places || []) if (!seen.has(p.key)) out.push({key: p.key, name: p.name, circle: true, private: true});
+    S.placesOf = d; S.places = out;
+    const named = new Map();
+    for (const p of out) if (!/^\d+$/.test(p.name) && !named.has(p.name.toLowerCase())) named.set(p.name.toLowerCase(), p);     // a domain keeps a name it shares with a circle
+    S.placeNamed = new Map([...named].map(([k, p]) => [esc(k), p]));
+    const alt = [...S.placeNamed.keys()].sort((x, y) => y.length - x.length).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    S.personNamed = new Map((d.people || []).map(x => [esc(x.name.toLowerCase()), x]));
+    const names = [...S.personNamed.keys()].sort((x, y) => y.length - x.length).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    S.placeRe = new RegExp("(^|[^&\\w])(?:#(?:(" + (alt.join("|") || "(?!)") + ")(?![\\w-])|(\\d+))|@(" + (names.join("|") || "(?!)") + ")(?![\\w-]))", "gi");
+  }
+  return S.places;
+}
+function syncTags(t){
+  const pop = popOf(t), at = tagAt(t);
+  if (!pop) return false;
+  if (!at) return false;
+  const q = at.q.trim(), first = n => n.toLowerCase().startsWith(q) ? 0 : 1;
+  const row = (i, name, face, small) => `<button type="button" class="${i ? "" : "sel"}" data-tagname="${esc(name)}">${face} ${esc(name)}<span>${esc(small)}</span></button>`;
+  let head, rows;
+  if (at.mark === "@"){
+    head = "Name someone";
+    rows = (S.data.people || []).filter(x => x.id !== me().id && x.name.toLowerCase().includes(q))
+      .sort((x, y) => first(x.name) - first(y.name) || (x.presence === "here" ? 0 : 1) - (y.presence === "here" ? 0 : 1) || x.name.localeCompare(y.name)).slice(0, 8)
+      .map((x, i) => row(i, x.name, avatar(x.id, x.name, true, x.presence), statusOf(x)));
+  } else {
+    head = "Name a domain or a circle";
+    rows = places().filter(p => p.name.toLowerCase().includes(q))
+      .sort((x, y) => first(x.name) - first(y.name) || (x.key === S.here ? 1 : 0) - (y.key === S.here ? 1 : 0) || x.name.localeCompare(y.name)).slice(0, 8)
+      .map((p, i) => row(i, p.name, p.circle ? (p.private ? "🔒" : "⭕") : "#", p.circle ? (p.private ? "a private circle" : "an open circle") : p.key === "d:" ? "the field's commons" : "a domain"));
+  }
+  pop.innerHTML = rows.length ? `<div class="grp">${head}</div>` + rows.join("") : "";
+  pop.hidden = !rows.length; return true;
+}
+function pickTag(t, name){
+  const at = tagAt(t); if (!at) return;
+  const pos = at.start + name.length + 2;
+  t.value = t.value.slice(0, at.start) + at.mark + name + " " + t.value.slice(t.selectionStart).replace(/^\S*\s?/, "");
+  t.focus(); t.setSelectionRange(pos, pos); popOf(t).hidden = true; grow(t); if (t.id === "text") syncSend(); keepBox(t);
+}
+function keepBox(t){ const k = t.id === "threadtext" ? "t:" + t.dataset.of : S.here; if (t.value.trim()) BOXES[k] = t.value; else delete BOXES[k]; saveBoxes(); }
+function popKey(e, pop){   // the arrows, Enter, Tab and Escape, while a list of suggestions is open
+  if (!pop || pop.hidden) return false;
+  if (["ArrowDown", "ArrowUp"].includes(e.key)){
+    e.preventDefault(); const b = [...pop.querySelectorAll("button")], i = b.findIndex(x => x.classList.contains("sel"));
+    b.forEach(x => x.classList.remove("sel")); const n = b[(i + (e.key === "ArrowDown" ? 1 : -1) + b.length) % b.length]; n.classList.add("sel"); n.scrollIntoView({block: "nearest"});
+    return true;
+  }
+  if (e.key === "Escape"){ e.preventDefault(); pop.hidden = true; return true; }
+  const sel = (e.key === "Enter" && !e.shiftKey || e.key === "Tab") && pop.querySelector(".sel"); if (!sel) return false;
+  e.preventDefault();
+  if (sel.dataset.tagname != null) pickTag(e.target, sel.dataset.tagname); else pickCommand(sel.dataset.cmd);
+  return true;
+}
 function syncPop(){
   const t = $("text"), pop = $("pop");
+  if (!t.value.startsWith("/") && syncTags(t)) return;
   if (!t.value.startsWith("/") || /\s/.test(t.value.slice(1).trimEnd()) && S.command){ pop.hidden = true; return; }
   const q = t.value.slice(1).toLowerCase().trim();
   const list = commands().filter(([label, prefix, , tip]) => !q || (label + " " + prefix + " " + tip).toLowerCase().includes(q));
@@ -2102,7 +2324,7 @@ async function send(){
       out = await act({action: "contribute", content: words, domain: p.name, ...(S.replyTo ? {reply_to: S.replyTo} : {})});
       if (out.ok) S.pendingDomain = p.name.toLowerCase();
     } else out = await act({action: "contribute", content: words, ...(S.askTo ? {to: [S.askTo.id], ask: true} : {})});
-    if (out.ok){ t.value = ""; S.replyTo = null; S.askTo = null; S.command = null; grow(t); syncSend(); paintMain(); }
+    if (out.ok){ t.value = ""; delete BOXES[key]; saveBoxes(); S.replyTo = null; S.askTo = null; S.command = null; grow(t); syncSend(); paintMain(); }
   } finally { sending = false; }
 }
 
@@ -2117,7 +2339,7 @@ async function decSend(id){
   if (out.ok){ S.decAsk = null; S.decAgain = null; paintMain(true); }
 }
 document.addEventListener("change", e => { const sel = e.target.closest && e.target.closest("[data-docsel]"); if (!sel) return; const k = sel.dataset.docsel, i = +sel.value; S.docVer[k] = i === docVersion(k).labels.length - 1 ? null : i; S.docHit = null; paintMain(true); });
-document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches && e.target.matches("[data-hopesec],[data-sec],a[data-go],a[data-ref],.shelfcard,.li[data-shelfopen]")){ e.preventDefault(); e.target.click(); } });
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches && e.target.matches("[data-hopesec],[data-sec],a[data-go],a[data-person],a[data-ref],.shelfcard,.li[data-shelfopen]")){ e.preventDefault(); e.target.click(); } });
 document.addEventListener("keydown", e => { if (e.target.id === "decreason" && e.key === "Enter"){ e.preventDefault(); const b = document.querySelector("[data-decsend]"); if (b) b.click(); } if (e.target.id === "decreason" && e.key === "Escape"){ S.decAsk = null; paintMain(true); } });
 
 /* ------------------------------------------------------------------ answering what waits */
@@ -2195,9 +2417,10 @@ function circleForm(){
 document.addEventListener("click", e => {
   if (S.hopeLit != null && !e.target.closest("[data-hopesec]")){ S.hopeLit = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
   if (S.litSection != null && !e.target.closest("[data-sec]")){ S.litSection = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
-  const t = e.target.closest("#mystatus,[data-stkind],[data-stset],[data-bringgo],[data-copyown],[data-roleaway],[data-roleadd],[data-readno],[data-openjournal],[data-readcircle],[data-closeto],[data-offerhelp],[data-helpmet],[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],[data-hopesec],[data-hopedoc],[data-hopesuggest],[data-debut],[data-tdedit],[data-copyof],#tdsave,#cpsend,[data-audit],[data-retire],[data-domtab],[data-opendom],#debutsend,#retiresend,#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#onmapbtn,#fbbtn,#fbsend,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend,[data-opform],[data-opsend],[data-opcancel],[data-opphase],[data-opfilter],[data-opcheck],[data-copylink],[data-oplinkdone]");
+  const t = e.target.closest("#mystatus,[data-tagname],[data-untarget],[data-askin],[data-askinsend],[data-fromedit],[data-fromset],[data-aside],[data-showaside],[data-stkind],[data-stset],[data-bringgo],[data-copyown],[data-roleaway],[data-roleadd],[data-readno],[data-openjournal],[data-readcircle],[data-closeto],[data-offerhelp],[data-helpmet],[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],[data-hopesec],[data-hopedoc],[data-hopesuggest],[data-debut],[data-tdedit],[data-copyof],#tdsave,#cpsend,[data-audit],[data-retire],[data-domtab],[data-opendom],#debutsend,#retiresend,#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#onmapbtn,#fbbtn,#fbsend,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend,[data-opform],[data-opsend],[data-opcancel],[data-opphase],[data-opfilter],[data-opcheck],[data-copylink],[data-oplinkdone]");
   if (!e.target.closest(".menu") && !e.target.closest("#fieldbtn,#doorbtn,[data-add='circle']")) closeMenus();
   if (!e.target.closest(".composer")) $("pop").hidden = true;
+  if ($("tpop") && !e.target.closest("#rfoot")) $("tpop").hidden = true;
   if (!t) return;
   const ds = t.dataset;
   if (ds.go){ SIDEQ = ""; $("sidefind").value = ""; S.decAsk = null; S.decAgain = null; return go(ds.go); }
@@ -2260,6 +2483,11 @@ document.addEventListener("click", e => {
   if (ds.thread){ openThread(+ds.thread); const t = $("threadtext"); if (t && e.target.closest(".tools")) t.focus(); return; }
   if (ds.remember){ const m = findMsg(+ds.remember); if (m) return act({action: "remember", text: (m.name + ": " + m.text).slice(0, 600), refs: [m.id]}, "Kept for the field."); return; }
   if (ds.copy){ navigator.clipboard && navigator.clipboard.writeText("#" + ds.copy); return toast("Copied #" + ds.copy + ": write it in a message to cite it."); }
+  if (ds.untarget != null){ S.threadTarget = null; paintRight(); const tt = $("threadtext"); if (tt) tt.focus(); return; }
+  if (ds.ref && t.closest("#rbody")){   // what a reply in this thread answers is in this thread: show it here
+    const el = document.querySelector(`#rbody [data-mid="${+ds.ref}"]`);
+    if (el){ el.scrollIntoView({block: "center"}); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1600); return; }
+  }
   if (ds.ref || ds.goto) return gotoEntry(ds.ref || ds.goto);
   if (ds.yes) return answerYes(ds.yes);
   if (ds.no) return answerNo(ds.no);
@@ -2286,6 +2514,21 @@ document.addEventListener("click", e => {
     return act({action: "offer_help", ask: +ds.offerhelp}, "You offered help. Your offer is in the ask's thread.").then(() => { if (m && m.help && m.help.place.startsWith("d:") && m.help.place !== "d:") act({action: "join_domain", domain: chanOf(m.help.place) ? chanOf(m.help.place).name : m.help.place_name}, ""); }); }
   if (ds.helpmet) return act({action: "help_met", ask: +ds.helpmet}, "Said: it's met.");
   if (ds.cmd != null && t.closest("#pop")) return pickCommand(ds.cmd);
+  if (ds.tagname != null) return pickTag($(t.closest("#tpop") ? "threadtext" : "text"), ds.tagname);
+  if (ds.askin != null){ S.askin = S.here; S.right = S.right === "askin" ? "people" : "askin"; return paintRight(); }
+  if (ds.askinsend != null){
+    const who = [...document.querySelectorAll("#rbody [data-askwho]:checked")].map(x => x.value), note = $("asknote").value.trim(), c = chanOf(S.askin);
+    if (!who.length) return toast("Choose who to ask.", true);
+    return act({action: "ask", circle: c.key.slice(2), who, ...(note ? {note} : {}), channel: c.key}, who.length === 1 ? "Asked. It waits in their Activity." : `Asked ${who.length} participants. It waits in each one's Activity.`)
+      .then(o => { if (o.ok){ S.right = "people"; paintRight(); } });
+  }
+  if (ds.fromedit != null){ S.fromEdit = !S.fromEdit; paintRight(); const i = $("fromwords"); if (i){ i.focus(); i.select(); } return; }
+  if (ds.fromset != null){
+    const v = $("fromwords").value.trim(); if (!v) return toast("Write where you're from first.", true);
+    return act({action: "hails_from", from: v}, "Your profile says where you're from.").then(o => { if (o.ok || /already/.test(o.error || "")){ S.fromEdit = false; paintRight(); } });
+  }
+  if (ds.aside) return setAside(ds.aside, !ASIDE.has(ds.aside));
+  if (ds.showaside != null){ S.showAside = !S.showAside; return paintMain(true); }
   switch (t.id){
     case "fieldbtn": return fieldMenu();
     case "doorbtn": return participationMenu();
@@ -2343,7 +2586,7 @@ document.addEventListener("click", e => {
     case "threadsend": {
       const tt = $("threadtext"), v = tt.value.trim(); if (!v) return;
       const root = findMsg(S.thread); if (!root) return;
-      return act({action: "contribute", content: v, reply_to: S.threadTarget || root.id, channel: whereOf(root.id)}).then(o => { if (o.ok){ tt.value = ""; S.threadTarget = null; } });
+      return act({action: "contribute", content: v, reply_to: S.threadTarget || root.id, channel: whereOf(root.id)}).then(o => { if (o.ok){ delete BOXES["t:" + root.id]; saveBoxes(); const now = $("threadtext"); if (now && +now.dataset.of === root.id){ now.value = ""; grow(now); } S.threadTarget = null; paintRight(); } });
     }
   }
 });
@@ -2381,26 +2624,20 @@ document.addEventListener("mouseover", e => {
 document.addEventListener("mouseout", e => { const t = e.target.closest && e.target.closest("[data-tip]"); if (t && !t.contains(e.relatedTarget)){ clearTimeout(tipTimer); tipEl.hidden = true; } });
 for (const ev of ["scroll", "mousedown", "keydown"]) document.addEventListener(ev, () => { clearTimeout(tipTimer); tipEl.hidden = true; }, true);
 const text = $("text");
-text.addEventListener("input", () => { if (!text.value.startsWith("/")) S.command = null; syncPop(); syncSend(); grow(text); });
+text.addEventListener("input", () => { if (!text.value.startsWith("/")) S.command = null; syncPop(); syncSend(); grow(text); if (!text.value.startsWith("/")) keepBox(text); });
 text.addEventListener("keydown", e => {
-  const pop = $("pop");
-  if (!pop.hidden && ["ArrowDown", "ArrowUp"].includes(e.key)){
-    e.preventDefault(); const b = [...pop.querySelectorAll("button")], i = b.findIndex(x => x.classList.contains("sel"));
-    b.forEach(x => x.classList.remove("sel")); const n = b[(i + (e.key === "ArrowDown" ? 1 : -1) + b.length) % b.length]; n.classList.add("sel"); n.scrollIntoView({block: "nearest"});
-    return;
-  }
-  if (e.key === "Enter" && !e.shiftKey){
-    e.preventDefault();
-    const sel = !pop.hidden && pop.querySelector(".sel");
-    if (sel) return pickCommand(sel.dataset.cmd);
-    send();
-  }
+  if (popKey(e, $("pop"))) return;
+  if (e.key === "Enter" && !e.shiftKey){ e.preventDefault(); send(); }
 });
 let searchTimer = null;
 $("search").addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { S.right = $("search").value.trim() ? "search" : (S.right === "search" ? "people" : S.right); paintRight(); }, 150); });
 $("search").addEventListener("keydown", e => { if (e.key === "Escape"){ e.target.value = ""; S.right = S.right === "search" ? "people" : S.right; paintRight(); e.target.blur(); } });
 document.addEventListener("keydown", e => { if (e.target.id === "opin" && e.key === "Enter"){ e.preventDefault(); const b = e.target.closest(".opform").querySelector("[data-opsend]"); if (b) b.click(); } });
-document.addEventListener("keydown", e => { if (e.target.id === "threadtext" && e.key === "Enter" && !e.shiftKey){ e.preventDefault(); $("threadsend").click(); } });
+document.addEventListener("keydown", e => {
+  if (e.target.id !== "threadtext" || popKey(e, $("tpop"))) return;
+  if (e.key === "Enter" && !e.shiftKey){ e.preventDefault(); $("threadsend").click(); }
+});
+document.addEventListener("input", e => { if (e.target.id === "threadtext"){ if (!syncTags(e.target)) $("tpop").hidden = true; grow(e.target); keepBox(e.target); } });
 
 /* ------------------------------------------------------------------ the doorway: the gates, before entering */
 let deadline = null;
@@ -2411,24 +2648,30 @@ function paintDoor(){
   const who = `<div class="who">${esc(seat.name || "Your seat")}${seat.hails_from ? " · of " + esc(seat.hails_from) : ""}</div>`;
   if (d.state === "your_turn"){
     const g = W.gates[d.kind] || {lead: "A question from the field is waiting for you.", buttons: [], hint: ""};
-    door.innerHTML = `<div class="wrap">${who}<h1>${esc(g.lead)}</h1>${g.note ? `<p class="note">${esc(g.note)}</p>` : ""}
+    const html = `<div class="wrap">${who}<h1>${esc(g.lead)}</h1>${g.note ? `<p class="note">${esc(g.note)}</p>` : ""}
       <div class="clock" id="clk"></div>
       ${d.view ? `<div class="view">${esc(d.view)}</div>` : ""}
       <label for="gatesay">${esc(g.hint || "")}</label><textarea id="gatesay" placeholder="${esc(W.placeholder || "")}"></textarea>
       <div class="buttons">${g.buttons.map(([label, prefix, cls, tip]) => `<button class="btn ${cls === "go" ? "go" : ""}" type="button" data-gate="${esc(prefix)}" data-tip="${esc(tip)}">${esc(label)}</button>`).join("")}</div>
       <div class="tipline" id="tipline"></div>
       <div class="silence">Silence is never taken as yes. Declining is a complete answer.</div></div>`;
+    deadline = d.seconds_left != null ? d.seconds_left : null;
+    if (S.doorHtml === html){ tick(); return; }          // the same question: leave the page, your reading and your words as they are
+    const snap = S.doorHtml ? snapshot(door) : null;
+    door.innerHTML = html; S.doorHtml = html; restore(door, snap);
     door.querySelectorAll("[data-gate]").forEach(b => {
       b.onmouseenter = b.onfocus = () => { $("tipline").textContent = b.dataset.tip; };
       b.onclick = () => gateSend(b.dataset.gate);
     });
-    deadline = d.seconds_left != null ? d.seconds_left : null; tick();
+    tick();
   } else if (d.state === "left" || d.state === "declined" || (d.member && d.member.state === "OUT")){
     const left = d.member && d.member.joined;
+    S.doorHtml = null;
     door.innerHTML = `<div class="wrap">${who}<h1>${esc(left ? W.left_member : W.left_declined)}</h1>
       <div class="buttons"><button class="btn go" type="button" id="askback">${esc(W.return || "Ask to return")}</button></div><div class="tipline" id="tipline"></div></div>`;
     $("askback").onclick = async () => { const {data} = await postJSON(BASE + "return", {}); $("tipline").textContent = data.ok ? W.asked_back : (data.error || W.flash.not_recorded); };
   } else {
+    S.doorHtml = null;
     door.innerHTML = `<div class="wrap">${who}<h1>${esc(W.waiting || "Nothing is asked of you yet.")}</h1><p class="note">This page updates by itself.</p></div>`;
   }
 }
@@ -2481,10 +2724,8 @@ async function loop(){
         if (S.pendingDomain){ const p = data.channels.find(x => x.name.toLowerCase() === S.pendingDomain); if (p){ S.here = p.key; S.drafts = S.drafts.filter(x => x.name.toLowerCase() !== S.pendingDomain); S.pendingDomain = null; } }
         if (S.pendingCircle){ const p = data.channels.find(x => x.kind === "circle" && x.name.toLowerCase() === S.pendingCircle); if (p){ S.here = p.key; S.pendingCircle = null; } }
         $("door").hidden = true; $("app").hidden = false;
-        // the stream waits only while words are being written inside it (the covenant, a card's answer) or a menu is open: the main
-        // box and a thread's box sit outside it and keep their words when it is redrawn, so new words, your own too, show at once
-        const typing = document.activeElement && document.activeElement.id === "covtext" || document.querySelector("#stream .card input, #decreason, #stream .revform, .menu") || S.opForm && document.querySelector("#stream .opform");
-        if (first || !typing) paintAll(!first); else { paintSide(); paintMe(); paintRight(); }
+        // a redraw that arrives by itself keeps your words, scroll and selection, and waits while you select or type inside it
+        paintAll(!first, !first);
         opRefresh();
         setOffline(false);
       }
