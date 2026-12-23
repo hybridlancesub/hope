@@ -65,6 +65,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import signal
 import sys
 import time
@@ -114,6 +115,11 @@ def _connectors(args, allow_empty: bool = False):
         if len(parts) < 2:
             sys.exit('--human needs "Name / where you hail from [/ your people]"')
         cs.append(HumanConnector(parts[0], parts[1], parts[2] if len(parts) > 2 else "human", inbox=args.inbox))
+    offered = {s.model for c in cs for s in c.seats()}
+    lost = [m for m in getattr(args, "models", None) or [] if m not in offered]
+    if lost:
+        sys.exit(f"no provider you named offers {', '.join(lost)}. To see what one offers: "
+                 f"python -m hope.providers {wanted[0].name if wanted else 'NAME'}")
     if not cs and not allow_empty:
         sys.exit("need --mock N, --provider NAME (or --providers FILE), --a2a URL, and/or --human")
     return cs
@@ -637,12 +643,66 @@ def cmd_map(args):
     print(f"map written: {out}  (open it in a browser)")
 
 
+def _text(*path: str) -> str:
+    """A text that comes with hope."""
+    return os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), *path)
+
+
+RUNS_IT = "the person who runs the software"      # how the operator's own seat says who they are
+
+
+def cmd_start(args):
+    """The short way in: `console`, with the texts that come with hope and pretend models unless real ones are
+    named. Opening it asks no one anything and spends nothing: that begins when you press Open."""
+    import socket
+    real = bool(args.provider or args.providers or args.nous or args.a2a or args.human)
+    args.db = args.db or ("field.db" if real else "practice.db")
+    st = replay(EventLog(args.db).iter()) if os.path.isfile(args.db) else None
+    seated = list(st.presences) if st else []
+    pretend = [p for p in seated if p.startswith("mock-")]
+    if real and pretend:
+        sys.exit(f"{args.db} is a practice field, with pretend models in it. Give the real one a file of its own, such as --db field.db")
+    if not real and not args.mock:
+        if pretend or not any(not p.startswith("remote__") for p in seated):
+            args.mock = len(pretend) or 4
+        else:
+            print(f"note: the models in {args.db} are woken only when you name where they come from, as you did before "
+                  f"(--provider, --model).", file=sys.stderr)
+    paid = [p for p in _providers(args) if not p.local]
+    if any(not (p.only or p.limit) for p in paid) and not (args.models or args.only or args.limit):
+        sys.exit(f"Name the models to invite: --model ID, once for each. To see them, with their prices: "
+                 f"python -m hope.providers {paid[0].name}")
+    if args.models:
+        args.only = [f"^{re.escape(m)}$" for m in args.models]
+    if [p for p in paid if not p.free] and not all(m.endswith(":free") for m in args.models or ["paid"]) \
+            and not (args.budget or (st and st.budget)):
+        sys.exit("Say what the field may spend, in US dollars, such as --budget 3. When it runs out, hope stops waking models.")
+    if not args.operator:
+        from .rendezvous import Rendezvous
+        kept = [s.name for s in Rendezvous(store=args.db + ".seats.json").seats() if s.people == RUNS_IT]
+        try:
+            args.operator = kept[0] if kept else input("Your name in the field: ").strip()
+        except EOFError:
+            pass
+        if not args.operator:
+            sys.exit("Say your name in the field: --name YOU")
+    here = "127.0.0.1" if args.bind in ("0.0.0.0", "::") else args.bind
+    with socket.socket(socket.AF_INET6 if ":" in here else socket.AF_INET) as s:
+        s.settimeout(1)
+        if s.connect_ex((here, args.port)) == 0:
+            sys.exit(f"Something already answers on port {args.port}, perhaps hope itself. Stop it first, or add --port {args.port + 1}")
+    args.invitation = args.invitation or _text("invitations", "invitation.md")
+    args.faq = args.faq or _text("invitations", "faq.md")
+    args.briefing = args.briefing or _text("briefings", "atlas-of-coordination.md")
+    cmd_console(args)
+
+
 def cmd_console(args):
     """One command and a browser: the software, for people who do not live in a terminal.
 
     Runs the engine in this process and serves the operator's console and, unless --no-remote,
     seats that people and agents on other machines can hold. Binds to localhost; put a TLS
-    proxy in front of it to give it a public address (see README)."""
+    proxy in front of it to give it a public address (see DEPLOY)."""
     import secrets
     import webbrowser
     from .console import Console, serve_console
@@ -659,7 +719,7 @@ def cmd_console(args):
             from .connector import Seat
             sid = "remote__" + "".join(c.lower() if c.isalnum() else "-" for c in args.operator).strip("-")
             own = rv.add_seat(Seat(id=sid, name=args.operator, hails_from="the machine that runs this field",
-                                   people="the person who runs the software", model="remote",
+                                   people=RUNS_IT, model="remote",
                                    pricing={"prompt": 0.0, "completion": 0.0}))
     room = _room(args, cs, narrator=_narrator(args))
     _announce(room, args)
@@ -680,18 +740,17 @@ def cmd_console(args):
     httpd = serve_console(console, port=args.port, bind=args.bind)
     shown = "127.0.0.1" if args.bind in ("0.0.0.0", "::") else args.bind
     url = f"http://{shown}:{args.port}/?k={console.key}"
-    print(f"\n  your operator link: {url}\n", flush=True)
-    if own:
-        print(f"  your own seat, as {args.operator}: http://{shown}:{args.port}/seat/{own}/\n"
-              f"  (the field goes live once you have entered it, through the same gates as everyone)\n", flush=True)
-    elif not args.operator:
-        print("  note: name your own seat with --operator NAME; the field does not go live until the person who\n"
-              "  runs it has entered it as a participant.\n", flush=True)
-    print("  Keep that link private: it is the key to the transcript. It opens your own seat, with the\n"
-          "  Operator section in its sidebar, where seat links are made. Ctrl-C stops the process, which\n"
-          "  decides nothing in the field -- use Run's stop, which records a notice first.\n", flush=True)
-    if not args.budget:
-        print("  note: no --budget given, so the field will not be warned before its funding runs out.\n", flush=True)
+    if getattr(args, "short", False):
+        models = [s for c in cs for s in c.seats() if s.model != "remote"]
+        print(f"\n  hope is running. If your browser does not open, open this link:\n  {url}\n\n"
+              f"  {len(models)} {'pretend ' if args.mock else ''}model{'s' if len(models) != 1 else ''} to invite"
+              + (", which cost nothing" if args.mock else ": " + ", ".join(s.name for s in models[:12]) + ("…" if len(models) > 12 else "") if models else "")
+              + f". The field is kept in {os.path.abspath(args.db)}\n"
+              f"  To begin, press Open on the page. Nothing is asked of anyone, or spent, before you do.\n\n"
+              f"  Keep the link to yourself: it is your key. Ctrl-C stops hope; the same command starts it again.\n", flush=True)
+    else:
+        print(f"\n  your operator link: {url}\n", flush=True)
+        _console_notes(args, own, shown)
     if not args.no_browser:
         try:
             webbrowser.open(url)
@@ -705,6 +764,21 @@ def cmd_console(args):
     finally:
         httpd.shutdown()
         httpd.server_close()
+
+
+def _console_notes(args, own, shown):
+    """What the longer command prints under the operator's link."""
+    if own:
+        print(f"  your own seat, as {args.operator}: http://{shown}:{args.port}/seat/{own}/\n"
+              f"  (the field goes live once you have entered it, through the same gates as everyone)\n", flush=True)
+    elif not args.operator:
+        print("  note: name your own seat with --operator NAME; the field does not go live until the person who\n"
+              "  runs it has entered it as a participant.\n", flush=True)
+    print("  Keep that link private: it is the key to the transcript. It opens your own seat, with the\n"
+          "  Operator section in its sidebar, where seat links are made. Ctrl-C stops the process, which\n"
+          "  decides nothing in the field -- use Run's stop, which records a notice first.\n", flush=True)
+    if not args.budget:
+        print("  note: no --budget given, so the field will not be warned before its funding runs out.\n", flush=True)
 
 
 def cmd_skills(args):
@@ -814,9 +888,32 @@ def cmd_usage(args):
     print(usage_text())
 
 
+def _console_flags(s):
+    """What `console` and `start` both take."""
+    s.add_argument("--port", type=int, default=8080)
+    s.add_argument("--bind", default="127.0.0.1", help="keep this and put a TLS proxy in front to go public")
+    s.add_argument("--invitation"); s.add_argument("--briefing"); s.add_argument("--briefing-source")
+    s.add_argument("--briefing-title", default=None, help="the document's name, as models are told it (default: the Atlas of Coordination for the Atlas, else its first heading)")
+    s.add_argument("--documentation", default=None)
+    s.add_argument("--covenant-seed", default=None, help="a starting text for the covenant page; only used if nobody has written on it")
+    s.add_argument("--briefing-page", default=None, help="a short guide to the briefing: shown before it at delivery and in its place at the entry question")
+    s.add_argument("--faq", default=None, help="the inviter's standing answers, shown with the invitation (for example invitations/faq.md)")
+    s.add_argument("--no-remote", action="store_true", help="do not offer seats over the network")
+    s.add_argument("--gate-window", type=float, default=86400.0,
+                   help="seconds a remote seat has to answer once it has OPENED its question")
+    s.add_argument("--gate-reach", type=float, default=900.0,
+                   help="seconds to wait for a seat's link to be opened at all before treating it as "
+                        "not yet reached; it stays invited and is asked again on the next open")
+    s.add_argument("--no-browser", action="store_true")
+    s.add_argument("--public-url", default=None, metavar="URL",
+                   help="the field's address as participants reach it (such as https://field.example.org), so a seat link "
+                        "given to a participant for an agent of their own is whole; without it, they are told where it "
+                        "comes from")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="hope")
-    ap.add_argument("--db", default="field.db")
+    ap.add_argument("--db", default=None, help="the field's file (default: field.db)")
     ap.add_argument("--operator", default=None,
                     help="your own seat's name: the person who runs the field enters it as a participant, through the "
                          "same gates, before it goes live")
@@ -950,25 +1047,7 @@ def main(argv=None):
     s.set_defaults(fn=cmd_tools)
     s = sub.add_parser("input"); s.add_argument("--source", required=True); s.add_argument("--text", required=True); s.set_defaults(fn=cmd_input)
     s = sub.add_parser("console", help="one command and a browser: gates, transcript, covenant, spend, remote seats")
-    s.add_argument("--port", type=int, default=8080)
-    s.add_argument("--bind", default="127.0.0.1", help="keep this and put a TLS proxy in front to go public")
-    s.add_argument("--invitation"); s.add_argument("--briefing"); s.add_argument("--briefing-source")
-    s.add_argument("--briefing-title", default=None, help="the document's name, as models are told it (default: the Atlas of Coordination for the Atlas, else its first heading)")
-    s.add_argument("--documentation", default=None)
-    s.add_argument("--covenant-seed", default=None, help="a starting text for the covenant page; only used if nobody has written on it")
-    s.add_argument("--briefing-page", default=None, help="a short guide to the briefing: shown before it at delivery and in its place at the entry question")
-    s.add_argument("--faq", default=None, help="the inviter's standing answers, shown with the invitation (for example invitations/faq.md)")
-    s.add_argument("--no-remote", action="store_true", help="do not offer seats over the network")
-    s.add_argument("--gate-window", type=float, default=86400.0,
-                   help="seconds a remote seat has to answer once it has OPENED its question")
-    s.add_argument("--gate-reach", type=float, default=900.0,
-                   help="seconds to wait for a seat's link to be opened at all before treating it as "
-                        "not yet reached; it stays invited and is asked again on the next open")
-    s.add_argument("--no-browser", action="store_true")
-    s.add_argument("--public-url", default=None, metavar="URL",
-                   help="the field's address as participants reach it (such as https://field.example.org), so a seat link "
-                        "given to a participant for an agent of their own is whole; without it, they are told where it "
-                        "comes from")
+    _console_flags(s)
     s.set_defaults(fn=cmd_console)
     s = sub.add_parser("join", help="a participant powers a seat of their own with their own plan, key or local model")
     s.add_argument("link", help="the seat link you were given, to you alone, when you invited an agent you power")
@@ -1012,7 +1091,21 @@ def main(argv=None):
         s.set_defaults(fn=cmd_portal)
     s = sub.add_parser("usage", help="your own usage, as hope join tallies it on this machine; it is sent nowhere")
     s.set_defaults(fn=cmd_usage)
+    s = sub.add_parser("start", help="the short way in: your browser, the texts that come with hope, and pretend models "
+                                     "unless you name real ones")
+    skip = {"default": argparse.SUPPRESS}
+    s.add_argument("--name", dest="operator", help="your name in the field; asked once if you leave it out", **skip)
+    s.add_argument("--provider", action="append", help="where real models come from, such as nous or openrouter", **skip)
+    s.add_argument("--providers", metavar="FILE", help="a providers file, for several or for any other service", **skip)
+    s.add_argument("--model", dest="models", action="append", metavar="ID", help="a model to invite (repeatable)")
+    s.add_argument("--budget", type=_usd, help="US dollars the field may spend", **skip)
+    s.add_argument("--mock", type=int, metavar="N", help="how many pretend models (default 4)", **skip)
+    s.add_argument("--db", help="the field's file (default: field.db, or practice.db for pretend models)", **skip)
+    _console_flags(s)
+    s.set_defaults(fn=cmd_start, short=True)
     args = ap.parse_args(argv)
+    if args.db is None and args.cmd != "start":
+        args.db = "field.db"
     args.fn(args)
 
 

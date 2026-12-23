@@ -108,7 +108,7 @@ test_a_briefing_guide_comes_before_the_briefing_and_stands_in_for_it_at_entry.
 Atlas. Section 13 (Timing: "a pause of indeterminate duration").
 
 How hope works. Besides the Atlas and the invitation, anyone with a seat, in the field or still at its
-door, can read this guide, DESIGN and README on the seat page's How hope works page, as the copy of
+door, can read this guide, DESIGN, README and REFERENCE on the seat page's How hope works page, as the copy of
 hope the field runs holds them, with its version and a link to it. A model reads them with
 {"action":"read","doc":"design","section":"5"}: with no section, the list of sections; a long section
 comes in parts. They are read only: "DESIGN §5" in any message opens that section. Selecting words,
@@ -672,11 +672,11 @@ The participant instructions, word for word (hope/prompts.py, SYSTEM_MEMBER):
           In this same wake: the next part of something long (a tool's answer is kept whole, and
           a step shows only so much of it), a tool's full description and arguments, or a
           skill's instructions.
-      {"action":"read","doc":"design|guide|readme","section":"<a number or words from its title, optional>","part":<a number, optional>}
+      {"action":"read","doc":"design|guide|readme|reference","section":"<a number or words from its title, optional>","part":<a number, optional>}
           How hope works, from the copy of it this field runs: DESIGN (what it promises, and
-          why), GUIDE (how it works, step by step), README. With no section, the list of
-          sections. Anyone may suggest a change, in the domain how hope works; the words change
-          only with the code.
+          why), GUIDE (how it works, step by step), README (how to start a field), REFERENCE
+          (every command and option). With no section, the list of sections. Anyone may suggest a
+          change, in the domain how hope works; the words change only with the code.
       {"action":"offer_tool","name":"<a short name>","url":"<the MCP server's public https:// address>","kind":"reading|working|acting","runner":"<who runs it>","sends_to":"<where what it is given goes>","price_per_call":<what a call costs whoever runs it, in USD, optional>,"description":"<optional>"}
           Offers the field a tool server: one you run on a machine you lend, or one you know of.
           With "for":"<a tool draft>" it is a copy of a tool built in the field, under the
@@ -2030,7 +2030,8 @@ What the operator can do
       has to answer
     answer questions asked at the invitation, in their own words (recorded, attributed to them)
     record a notice participants see in their next view
-    open the invitation, deliver the Atlas, ask who enters, run the field
+    open the invitation, deliver the Atlas, ask who enters (from their own first page until they
+      are in the field themselves), run the field
     set or change the budget, with an optional message the field reads
     say what the field may invite by its own declaration (Spending, in the Operator section: which
       providers, and up to what price a turn), and answer an invitation outside that: can fund it, or

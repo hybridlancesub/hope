@@ -3303,7 +3303,7 @@ class Room:
             from . import howitworks
             key = howitworks.doc_key(act["doc"])
             if key is None:
-                return "doc is one of design, guide or readme: how hope works, from the copy this field runs"
+                return "doc is one of design, guide, readme or reference: how hope works, from the copy this field runs"
             body = howitworks.read(key, act.get("section"), max(1, _int(act.get("part")) or 1))
             sec = str(act.get("section") or "").strip()[:60]
             self.emit(pid, "recall", {"query": howitworks.DOCS[key][0] + (f" {sec}" if sec else ""), "from": "hope",
@@ -3320,7 +3320,7 @@ class Room:
         eid = _int(str(act.get("entry", act.get("id", "")) or "").strip().lstrip("#"))
         if eid is None:
             return ("read takes \"entry\" (an #id), \"tool\" (a tool's name), \"skill\" (a skill's name), \"doc\" "
-                    "(design, guide or readme: how hope works), or "
+                    "(design, guide, readme or reference: how hope works), or "
                     "\"about\": \"powering\" (how to power a seat of your own), \"models\" (what could be invited, and what a "
                     "turn costs), \"spending\" or \"status\"")
         ev = st.contributions.get(eid)
