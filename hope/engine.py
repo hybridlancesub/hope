@@ -1278,7 +1278,14 @@ class Room:
             act = {k: v for k, v in payload.items() if k not in ("token", "channel", "turn_id")}
         elif isinstance(payload.get("text"), str) or payload.get("files"):
             said = payload.get("text") or ""
+            bare = re.sub(r"\s+/\s*to everyone\s*$", "", said, flags=re.I)
             act = translate(said) if said.strip() or not payload.get("files") else {"action": "contribute", "content": ""}
+            if isinstance(act, dict) and act.get("action") in ("declare", "raise"):
+                # "/ to everyone": they mean it for everyone, though they write it in a private circle
+                if bare != said:
+                    act = translate(bare)
+                if bare != said or payload.get("to_everyone") is True:
+                    act["to_everyone"] = True
             if payload.get("files") and isinstance(act, dict):
                 act["files"] = payload["files"]
         else:
@@ -1316,6 +1323,9 @@ class Room:
                 for e in mine if e["kind"] != "rejected"]
         res = {"ok": bool(done) and not why, "recorded": done,
                "error": why[0] if why else (None if done else "nothing to record")}
+        needs = next((e["payload"]["needs"] for e in mine if e["kind"] == "rejected" and e["payload"].get("needs")), None)
+        if needs:
+            res["needs"] = needs                 # what their word is asked for before it is recorded
         if ctx["out"]:
             res["results"] = ctx["out"]          # what a tool sent back, or what was read: at once
             # and what a woken model would be asked next, with it, in the same words
@@ -1519,6 +1529,17 @@ class Room:
             return {"domain": st.domain_display(key[2:])}
         return {"domain": (pr.domain if pr else "") or ""}
 
+    def _leaves_a_private_circle(self, pid: str, act: dict, where: Optional[str]) -> bool:
+        """Whether a decision everyone in the field reads was written in a private circle, by someone who
+        has not said they mean it for everyone. They are asked before anything is recorded. The answer
+        names no circle, since a refusal is kept in the transcript."""
+        if act.get("to_everyone") is True:
+            return False
+        st = self.state()
+        named = _circle_ref(st, act["circle"], pid)[0] if act.get("circle") not in (None, "") else None
+        c = named or st.circles.get(self._where(st, pid, where).get("circle"))
+        return bool(c and (c["private"] or st.secret(c)) and pid in c["members"])
+
     def _apply_action(self, pid: str, text: str, where: Optional[str] = None) -> None:
         act = _parse(text)
         if not act:
@@ -1690,6 +1711,8 @@ class Room:
             body = _clean(act.get("text"), 100_000)
             if not body:
                 return reject("a declaration needs words, as \"text\": what will happen, why, and how")
+            if self._leaves_a_private_circle(pid, act, where):
+                return self.emit(pid, "rejected", {"why": TO_EVERYONE, "needs": "to_everyone"})
             if len(body) > STATEMENT_LIMIT:
                 return reject(f"a declaration holds at most {STATEMENT_LIMIT} characters; this one has {len(body)}. Nothing was sent.")
             st_ = self.state()
@@ -2537,7 +2560,7 @@ class Room:
             self.emit(pid, "briefing_revision", {"passage": passage, "text": text, "note": note,
                                                  **({"firm": True} if firm else {})})
         elif a in ("instrument", "raise", "respond", "withdraw_question"):
-            return self._instrument_action(st, pid, a, act)
+            return self._instrument_action(st, pid, a, act, where)
         elif a == "repair":
             return self._repair(st, pid, act)
         elif a == "announce":
@@ -2644,7 +2667,7 @@ class Room:
         return None
 
     # -- the field's instruments (sketch 7) ------------------------------------------
-    def _instrument_action(self, st: RoomState, pid: str, a: str, act: dict) -> Optional[str]:
+    def _instrument_action(self, st: RoomState, pid: str, a: str, act: dict, where: Optional[str] = None) -> Optional[str]:
         """Write an instrument, raise a question under one in practice, answer one (or a declaration, or
         a revision to a pinned section), or withdraw one you raised. A question settles by its
         instrument's own rule once its pause is over, and the software carries it out (_timers)."""
@@ -2753,6 +2776,10 @@ class Room:
                         return "they are not in that circle"
                     payload["circle"] = sc["circle"]
                 payload["subject"] = subject[0]
+            # one about separating stays in its circle; any other is read by everyone, whoever it asks
+            if payload.get("circle") is None and self._leaves_a_private_circle(pid, act, where):
+                self.emit(pid, "rejected", {"why": TO_EVERYONE, "needs": "to_everyone"})
+                return None
             self.emit(pid, "iquestion", payload)
             return None
         qid = _int(str(act.get("question", act.get("to", act.get("id"))) or "").lstrip("#"))
@@ -3958,6 +3985,10 @@ CHANNEL_ACTIONS = {"chat", "follow", "unfollow", "join_domain", "step_away", "pa
                    "ask_to_read", "open_to", "close_to", "read_circle", "edit_circle", "withdraw_edit",
                    "ask_help", "offer_help", "help_met", "came_of_it"}
 FILE_ACTIONS = {"remove_file", "describe_file"}
+# asked of whoever writes a decision in a private circle, before anything is recorded
+TO_EVERYONE = ("nothing was recorded: you wrote this in a private circle, and everyone in the field reads a decision. If you "
+               "mean it for everyone, send it again with \"to_everyone\": true (in plain words, end it with \" / to "
+               "everyone\"). To settle it among yourselves, say it in the circle")
 UNFUNDED = "the budget is spent"           # why a gate did not ask a model: said to the operator, written as no one's
 TOOL_ACTIONS = {"use_tool", "read", "offer_tool", "flag_tool", "unflag_tool", "remove_tool", "skill", "settled", "debut", "how_it_went",
                 "tool_draft"}

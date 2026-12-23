@@ -3221,6 +3221,42 @@ class ChannelTest(unittest.TestCase):
         self.act(self.b, action="follow", circle=cid)
         self.assertIn("only its participants read it", self.rejected())
 
+    def test_a_decision_written_in_a_private_circle_asks_first_whether_it_is_for_everyone(self):
+        """Everyone in the field reads a decision, so words written in a private circle do not become one
+        until their author has said they mean it for everyone."""
+        cid = self.form(self.a, "harbour", private=True, reason="to think quietly")
+        here = f"c:{cid}"
+        out = self.room.post(self.a, {"text": "declare We close HARBOUR-WORDS", "channel": here})
+        self.assertFalse(out["ok"])
+        self.assertEqual(out["needs"], "to_everyone")
+        self.assertEqual(self.st().declarations, {}, "nothing was declared")
+        self.assertNotIn("HARBOUR-WORDS", json.dumps(list(self.room.log.iter())), "nor kept anywhere")
+        self.assertNotIn("harbour", self.rejected(), "the refusal names no circle")
+        # the same for a model woken there, or whoever names the circle in the action itself
+        self.room._apply_reply(self.a, json.dumps({"action": "declare", "text": "We close HARBOUR-WORDS"}), here)
+        self.act(self.a, action="declare", text="We close HARBOUR-WORDS", circle="harbour")
+        self.assertEqual(self.st().declarations, {})
+        # their word for it, from the page, in plain words and in JSON
+        for i, say in enumerate(({"text": "declare One", "to_everyone": True}, {"text": "declare One / to everyone"},
+                                 {"action": "declare", "text": "One", "to_everyone": True}), 1):
+            self.assertTrue(self.room.post(self.a, {**say, "channel": here})["ok"], say)
+            self.assertEqual(len(self.st().declarations), i)
+            self.assertEqual(self.last("declare")["payload"]["text"], "One")
+        # a question under an instrument is read by everyone too
+        self.act(self.a, action="instrument", name="gather", **{"for": "decide"}, text="We ask, and wait.", pause="0")
+        self.act(self.a, action="declare", text="Bring it in", bring=["gather"])
+        self.room._timers(self.st(), time.time() + 181)
+        self.assertEqual(self.st().instruments["gather"]["status"], "in practice")
+        ask = {"action": "raise", "instrument": "gather", "question": "Shall we rest?", "channel": here}
+        self.assertEqual(self.room.post(self.a, ask)["needs"], "to_everyone")
+        self.assertEqual(self.st().iquestions, {})
+        self.assertTrue(self.room.post(self.a, {**ask, "to_everyone": True})["ok"])
+        self.assertEqual(len(self.st().iquestions), 1)
+        # nowhere else is anyone asked: the commons, a domain, an open circle, or a circle one is not in
+        opened = self.form(self.b, "tempo")
+        for pid, where in ((self.a, "d:"), (self.a, "d:timing"), (self.b, f"c:{opened}"), (self.b, here)):
+            self.assertTrue(self.room.post(pid, {"text": "declare Two", "channel": where})["ok"], where)
+
     def test_asking_into_a_private_circle_needs_every_members_yes_and_a_no_needs_a_reason(self):
         cid = self.form(self.a, "harbour", private=True, reason="small, to use our resources well", ask=[self.b])
         prop = [x for x in self.st().awaiting.values() if x["subject"] == self.b][0]["id"]
