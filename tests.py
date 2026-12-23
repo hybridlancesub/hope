@@ -8833,6 +8833,61 @@ class PagesParseTest(unittest.TestCase):
                 self.assertEqual(r.returncode, 0, f"{os.path.basename(f)}: {r.stderr[:400]}")
 
 
+class BoardTest(unittest.TestCase):
+    """The Activity board (sketch 19, item 5) is one participant's own: kept in their browser, never in the
+    record, and with none of anyone's words in it. Runs the page's own board code. Needs node to run it."""
+
+    RUN = r"""
+const kept = {"hope.aside./s/ab": JSON.stringify(["request:41"])}, sent = [];
+const localStorage = {getItem: k => k in kept ? kept[k] : null, setItem: (k, v) => { kept[k] = v; }};
+const el = {addEventListener(){}, querySelector: () => null, querySelectorAll: () => [], contains: () => false, dataset: {}, hidden: true};
+const BASE = "/s/ab", $ = () => el, esc = s => String(s), addEventListener = () => {}, document = {...el, body: el};
+const act = async x => { sent.push(x); return {ok: true}; };
+const S = {here: "d:", readUpto: 0, data: {me: {id: "p1"}, upto: 90, waiting: [
+  {kind: "request", entry: 40, by: "p2", ts: 10, what: "Would you read the lantern page?"},
+  {kind: "request", entry: 41, by: "p2", ts: 11, what: "An older question about lanterns"},
+  {kind: "for_you_alone", entry: null, ts: 12, text: "a lantern, for you alone"}], decisions: [], participants: [], circles: [], domains: []}};
+S.children = {};
+const said = {40: "Would you read the lantern page?", 41: "An older question about lanterns"}, findMsg = i => said[i] ? {id: i, by: "p2", name: "Ana", text: said[i]} : null;
+const plainWhat = x => x.text || x.what || "", person = () => null, decOf = () => null, chanOf = () => null, whereOf = () => "d:", inThread = () => false, me = () => S.data.me;
+__BOARD__
+const out = {}, order = () => BOARD.board().order;
+BOARD.sync(); out.start = JSON.parse(JSON.stringify(order())); out.names = BOARD.board().groups.map(g => g.name); out.saved = Object.keys(kept); out.words = kept["hope.board./s/ab"]; out.read = S.readUpto;
+S.data.waiting = S.data.waiting.filter(x => x.entry !== 40); BOARD.sync(); out.answered = JSON.parse(JSON.stringify(order())); out.sent = sent.length;
+console.log(JSON.stringify(out));
+"""
+
+    def board(self):
+        here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hope", "static", "chat.html")
+        with open(here, encoding="utf-8") as fh:
+            m = re.search(r"^const BOARD = \(\(\) => \{$.*?^\}\)\(\);$", fh.read(), re.S | re.M)
+        self.assertTrue(m, "the page has a board")
+        return m.group(0)
+
+    def test_the_only_thing_the_board_sends_is_a_reply(self):
+        js = self.board()
+        self.assertEqual(re.findall(r"\bact\(\{action: \"(\w+)\"", js), ["contribute"])
+        self.assertEqual(len(re.findall(r"\bact\(", js)), 1)
+        for other in ("fetch(", "XMLHttpRequest", "sendBeacon", "WebSocket"):
+            self.assertNotIn(other, js)
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_it_keeps_no_ones_words_and_clears_what_was_answered(self):
+        import subprocess
+        r = subprocess.run(["node", "-"], input=self.RUN.replace("__BOARD__", self.board()), capture_output=True,
+                           text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr[:800])
+        out = json.loads(r.stdout)
+        self.assertEqual(out["names"], ["New", "To reply", "Watching", "Set aside"])
+        self.assertIn("e40", out["start"]["new"])
+        self.assertEqual(out["start"]["aside"], ["e41"], "what was set aside before the board stays set aside")
+        self.assertIn("hope.board./s/ab", out["saved"])
+        self.assertNotIn("antern", out["words"])
+        self.assertEqual(out["read"], 0, "words for you alone are not marked read before they are opened")
+        self.assertIn("e40", out["answered"]["aside"], "what no longer waits on you goes to Set aside by itself")
+        self.assertEqual(out["sent"], 0)
+
+
 class PortalTest(unittest.TestCase):
     """The portal's data (hope/portal.py): one view for everyone, each reading only what they may."""
 
