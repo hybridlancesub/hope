@@ -133,6 +133,8 @@ CLOCK_LIMITS = {
 # circle is never secret, and its reasons are always open to inspection.
 QUIET_HOURS = 70             # a circle with no new words this long tells its members, once, that it may be time to disperse
 PRIVACY_EVERY = 3 * 86400    # seconds: how often a private circle is asked to say again why it stays private
+EDIT_WAIT = 3600.0           # seconds an edit to a circle's name or purpose waits before it takes effect (sketch 19)
+EDIT_WAITS = (600.0, 7 * 86400.0)   # what a circle may set that wait to
 BREATH = 86400               # seconds: a model with nothing new is still woken this often, unless it chooses otherwise
 FLOOR = 10                   # seconds: no model is woken more often than this, so models cannot loop at machine speed
 WAKE_ACTIONS = 3             # the actions one wake may carry, each in the channel it names
@@ -312,7 +314,8 @@ def draft_fields(text: str) -> Dict[str, str]:
 CHANNEL_KINDS = ("follow", "unfollow", "wake_pref", "pause", "domain_covenant", "domain_join", "domain_away", "circle_form", "circle_join",
                  "circle_leave", "circle_ask", "circle_knock", "circle_answer", "circle_question", "circle_reply",
                  "circle_privacy", "circle_covenant", "circle_quiet", "harvest",
-                 "circle_read_ask", "circle_read_open", "circle_read_close", "circle_read", "journal_ask")
+                 "circle_read_ask", "circle_read_open", "circle_read_close", "circle_read", "journal_ask",
+                 "circle_edit", "circle_edit_answer", "circle_edit_withdrawn")
 VISIBLE_KINDS = VISIBLE_KINDS + tuple(k for k in CHANNEL_KINDS if k not in ("follow", "unfollow", "wake_pref"))
 # Tools (notes/sketch-4-tools.md). A use is two entries in the channels, like contributions: the call,
 # where it was made, and what came back, in "tools / <tool>". What came back is words from outside the field.
@@ -457,6 +460,7 @@ class RoomState:
     recent: List[Dict[str, Any]] = field(default_factory=list)   # last N participant-visible events
     last_event: int = 0
     circles: Dict[int, Dict[str, Any]] = field(default_factory=dict)      # by the event that formed it
+    circle_edits: Dict[int, Dict[str, Any]] = field(default_factory=dict)  # changes to a circle's name, purpose or wait, by event
     awaiting: Dict[int, Dict[str, Any]] = field(default_factory=dict)     # what waits for every yes it needs: admissions, harvests, privacy
     scoped: Dict[int, Dict[str, Any]] = field(default_factory=dict)       # entries written inside a private circle: who may read them
     domain_pages: Dict[str, Dict[str, Any]] = field(default_factory=dict)  # a domain's own covenant page, by path
@@ -841,6 +845,37 @@ class RoomState:
     def public_circles(self) -> List[Dict[str, Any]]:
         return [c for c in self.live_circles() if not self.secret(c)]
 
+    # -- changing a circle (notes/sketch-19) ------------------------------------------
+    # A name or a purpose can always be changed back, so an edit does not ask for every yes, as privacy
+    # does. The circle is told, and it takes effect after a wait unless someone in it objects.
+    def edit_held(self, e: Dict[str, Any]) -> Dict[str, str]:
+        """Who holds an edit, and why: the objections of those still in the circle."""
+        c = self.circles.get(e["circle"]) or {"members": []}
+        return {m: why for m, why in e["no"].items() if m in c["members"]}
+
+    def edit_due(self, e: Dict[str, Any]) -> float:
+        """When an edit takes effect if no one objects: a wait after it was made, or after the last
+        comment on it, or after an objection to it was taken back."""
+        return e["since"] + float((self.circles.get(e["circle"]) or {}).get("edit_wait") or EDIT_WAIT)
+
+    def edit_ready(self, e: Dict[str, Any], now: float) -> str:
+        """Why an edit takes effect now: "all" (everyone in the circle said yes), "time", or "" (not yet)."""
+        c = self.circles.get(e["circle"])
+        if e["status"] != "waiting" or c is None or not c["members"] or self.edit_held(e):
+            return ""
+        return "all" if all(m in e["yes"] for m in c["members"]) else "time" if now >= self.edit_due(e) else ""
+
+    def edit_answered_by(self, target: Any) -> Optional[Dict[str, Any]]:
+        """The edit a reply is about: it answers the edit itself, or something said in the thread on it."""
+        seen: set = set()
+        while target is not None and target not in seen:
+            if target in self.circle_edits:
+                return self.circle_edits[target]
+            seen.add(target)
+            ev = self.contributions.get(target)
+            target = ev["payload"].get("target") if ev else None
+        return None
+
     def circle_needs(self, prop: Dict[str, Any]) -> List[str]:
         """Whose yes something awaiting needs: every current participant in its circle, and, for an admission,
         the one being admitted. For an open circle's admission, only theirs."""
@@ -1173,6 +1208,9 @@ class RoomState:
                         self.scoped[eid] = {"circle": c["id"]}
                         if p.get("harbor") and c.get("repair"):
                             self.scoped[eid]["harbor"] = True
+                    e = self.edit_answered_by(p.get("target")) if self.circle_edits else None
+                    if e and e["circle"] == c["id"] and e["status"] == "waiting":
+                        e["since"], e["comments"] = ts, e["comments"] + 1      # a comment starts the wait again
                 else:
                     self._name_domain(p.get("domain") or "")
                     if p.get("domain"):
@@ -1655,7 +1693,9 @@ class RoomState:
                      "by": a, "at": eid, "ts": ts, "private": False, "reason": "", "reason_by": None,
                      "reason_at": 0.0, "privacy_asked_at": None, "privacy_spans": [], "members": [], "spans": {},
                      "covenant": None, "last_words": eid, "last_words_ts": ts, "quiet_hours": float(QUIET_HOURS),
-                     "cold_told": False, "dispersed_at": None, "questions": {}}
+                     "cold_told": False, "dispersed_at": None, "questions": {}, "edit_wait": EDIT_WAIT, "was": [],
+                     "versions": []}
+                c["versions"].append({"name": c["name"], "purpose": c["purpose"], "by": a, "at": eid, "ts": ts})
                 self.circles[eid] = c
                 self._join(c, a, eid)
                 if repair and f"c:{eid}" not in pr.follows:
@@ -1683,6 +1723,9 @@ class RoomState:
                     for prop in self.awaiting.values():
                         if prop["circle"] == c["id"] and prop["status"] == "waiting":
                             prop["status"] = "dispersed"
+                    for e in self.circle_edits.values():
+                        if e["circle"] == c["id"] and e["status"] == "waiting":
+                            e["status"], e["ended"] = "dispersed", eid
                 else:
                     self._settle(c["id"], eid)
         elif k in ("circle_ask", "circle_knock"):
@@ -1700,6 +1743,45 @@ class RoomState:
                                        "yes": {a: ""}, "no": {},
                                        "status": "waiting", "ts": ts, "agreed_at": None}
                 self._settle(c["id"], eid)
+        elif k == "circle_edit":
+            c = self.circles.get(p.get("circle"))
+            change = {x: p[x] for x in ("name", "purpose", "wait") if x in p}
+            if pr and pr.state == IN and change and c and a in c["members"] and c["dispersed_at"] is None and not c.get("repair"):
+                old = self.circle_edits.get(p.get("replaces"))
+                if old and old["status"] == "waiting" and old["by"] == a and old["circle"] == c["id"]:
+                    old["status"], old["ended"] = "changed", eid
+                self.circle_edits[eid] = {"id": eid, "circle": c["id"], "by": a, "change": change, "note": p.get("note") or "",
+                                          "was": {"name": c["name"], "purpose": c["purpose"], "wait": c["edit_wait"]},
+                                          "ts": ts, "since": ts, "comments": 0, "yes": {a: ""}, "no": {},
+                                          "status": "waiting", "ended": None, "why": ""}
+                if c["private"]:
+                    self.scoped[eid] = {"circle": c["id"]}
+        elif k in ("circle_edit_answer", "circle_edit_withdrawn", "circle_edited"):
+            e = self.circle_edits.get(p.get("edit"))
+            c = self.circles.get(e["circle"]) if e else None
+            if e and c and c["private"] and k != "circle_edited":
+                self.scoped[eid] = {"circle": c["id"]}    # its new name is everyone's to see; who said what of it is not
+            if e and c and e["status"] == "waiting":
+                if k == "circle_edited":
+                    e["status"], e["ended"], e["why"] = "in effect", eid, p.get("why") or ""
+                    if "name" in e["change"] and e["change"]["name"] != c["name"]:
+                        c["was"] = [x for x in c["was"] if x != e["change"]["name"]] + [c["name"]]
+                        c["name"] = e["change"]["name"]
+                    c["purpose"] = e["change"].get("purpose", c["purpose"])
+                    c["edit_wait"] = float(e["change"].get("wait") or c["edit_wait"])
+                    if "name" in e["change"] or "purpose" in e["change"]:
+                        c["versions"].append({"name": c["name"], "purpose": c["purpose"], "by": e["by"], "at": eid, "ts": ts})
+                elif k == "circle_edit_withdrawn":
+                    if a == e["by"] or p.get("why"):
+                        e["status"], e["ended"], e["why"] = "withdrawn", eid, p.get("why") or p.get("note") or ""
+                elif a in c["members"]:
+                    if p.get("yes"):
+                        e["yes"][a] = p.get("note") or ""
+                        if e["no"].pop(a, None) is not None:
+                            e["since"] = ts                # an objection taken back starts the wait again
+                    elif p.get("reason"):
+                        e["no"][a] = p["reason"]
+                        e["yes"].pop(a, None)
         elif k == "circle_answer":
             prop = self.awaiting.get(p.get("to"))
             if prop and prop["status"] == "waiting" and a in self.circle_needs(prop):
