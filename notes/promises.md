@@ -89,6 +89,16 @@ reads like anyone: there is no other way in through hope (the file itself holds 
   Why: notes/proposal-operator-asks.md, approved 2026-12-18; Maxim 1, "Consent precedes coordination".
   Checked by: tests.py (StepFiveTest); scripts_churn P9.
 
+P10. A file goes where its words go, and leaves when its author takes it away
+-----------------------------------------------------------------------------
+Whoever may read an entry may open the files on it, and no one else is shown a file, its name, or
+what is said to be in it. Only whoever added a file takes it away. From then on the file itself is
+deleted (unless another entry carries the same one), and hope shows no one its name, its words or its
+description. The entry that added it still holds its name, size, description and fingerprint in the
+transcript file, as DESIGN says.
+  Why: DESIGN section 5; notes/sketch-19-after-the-first-field.md, 7.
+  Checked by: tests.py (FilesTest); scripts_churn P10.
+
 
 Not yet stated here
 -------------------

@@ -258,9 +258,12 @@ Add:
 
 It uses SQLite's own online backup, so a copy taken while the field runs is whole rather than torn, and it
 checks the COPY (SQLite's integrity check, and that every event reads back) before reporting
-success. Run it once by hand first:
+success. The files people added are copied too, into field.db.files beside the copies. Run it once by
+hand first:
 
     python3 scripts_backup.py field.db /var/backups/field
+
+To put a field back, copy the newest one to field.db and that folder to field.db.files, side by side.
 
 Then get the copies OFF this machine — rsync to another host, restic, an object store, a
 second cloud, anything. The failure this guards against is the machine. A backup that only
