@@ -317,6 +317,8 @@
   #viewer .vbar { display: flex; align-items: center; gap: 12px; margin-top: 12px; } #viewer .vbar .n { flex: 1; min-width: 0; } #viewer .vbar .n div { overflow-wrap: anywhere; max-height: 40px; overflow-y: auto; } #viewer .vbar .n small { color: var(--soft); font-size: 13px; }
   .replying { display: flex; align-items: center; gap: 8px; background: var(--side); border: 1px solid var(--line); border-bottom: 0; border-radius: 10px 10px 0 0; padding: 5px 12px; font-size: 13px; color: var(--soft); }
   .replying button { margin-left: auto; color: var(--faint); }
+  .replying .btn + button { margin-left: 0; }
+  .replying .btn { flex: none; }
   .replying:not([hidden]) + .box { border-top-left-radius: 0; border-top-right-radius: 0; }
   .box { display: flex; align-items: flex-end; gap: 6px; background: var(--raise); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; }
   .box:focus-within { border-color: #4b5570; }
@@ -836,7 +838,7 @@ async function act(body, okWords){
   else if (data.ok && rec.to_unknown && rec.to_unknown.length)
     toast(`No one here is named ${rec.to_unknown.join(", ")}` + (body.ask && rec.ask ? `; the others were asked.` : body.ask ? `; it was posted as ordinary words, not a request.` : `.`), true);
   else if (data.ok && okWords && !stays) toast(okWords);
-  else if (!data.ok) toast(data.error || "Nothing was recorded.", true);
+  else if (!data.ok && !data.needs) toast(data.error || "Nothing was recorded.", true);
   if (told && !stays) toast(told.slice(0, 600));
   return data;
 }
@@ -2265,9 +2267,11 @@ function paintWakes(){
 setInterval(paintWakes, 15000);
 
 function paintReplying(){
-  const r = $("replying");
-  r.hidden = !S.askTo;
-  if (S.askTo) r.innerHTML = `<span>Asking <b>${esc(S.askTo.name)}</b></span><button type="button" id="cancelreply" aria-label="Don't ask">×</button>`;
+  const r = $("replying"), all = S.toAll && S.toAll.key === S.here;
+  r.hidden = !S.askTo && !all;
+  // a decision written in a private circle: everyone would read it, so its author is asked first
+  if (all) r.innerHTML = `<span role="alert">Everyone in the field reads a decision, not only this circle.</span><button class="btn yes" type="button" data-toall>Send to everyone</button><button type="button" data-notall aria-label="Don't send it" data-tip="Don't send it. Your words stay in the box">×</button>`;
+  else if (S.askTo) r.innerHTML = `<span>Asking <b>${esc(S.askTo.name)}</b></span><button type="button" id="cancelreply" aria-label="Don't ask">×</button>`;
 }
 const speaks = key => { const p = chanOf(key); return !!p && (p.kind === "root" || p.kind === "domain" || (p.kind === "circle" && p.member)); };
 
@@ -3375,7 +3379,9 @@ async function send(){
     const files = added.length ? {files: added} : {};
     if (words.startsWith("/") && words.length > 1){
       // a command from the list: the plain grammar every seat shares reads it, as the classic page's buttons did
-      out = await act({text: words.slice(1), ...files}, "Done.");
+      const yes = !!(S.toAll && S.toAll.yes && S.toAll.key === key && S.toAll.words === words);
+      out = await act({text: words.slice(1), ...files, ...(yes ? {to_everyone: true} : {})}, "Done.");
+      S.toAll = out.needs === "to_everyone" ? {key, words} : null; paintReplying();
     } else if (key === "memories") out = await act({action: "remember", text: words}, "Kept for the field.");
     else if (key === "story") out = await act({action: "tell", story: words}, "Your telling is kept, for everyone.");
     else if (key.startsWith("j:")) out = await act({action: "journal", text: words});
@@ -3492,7 +3498,7 @@ function circleForm(){
 document.addEventListener("click", e => {
   if (S.hopeLit != null && !e.target.closest("[data-hopesec]")){ S.hopeLit = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
   if (S.litSection != null && !e.target.closest("[data-sec]")){ S.litSection = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
-  const t = e.target.closest("#bardot,[data-bardside],[data-bardshut],[data-bardmore],[data-bardask],[data-bardread],[data-barddown],[data-bardtuck],[data-bard],[data-bardnext],[data-bardname],[data-attach],[data-addoff],[data-addplace],[data-pic],[data-fabout],[data-fremove],[data-fdo],#tplus,[data-untold],[data-invitemodel],[data-askops],#mystatus,[data-tagname],[data-untarget],[data-askin],[data-askinsend],[data-editcircle],[data-edyes],[data-edno],[data-edback],[data-askwakes],#wakebtn,[data-fromedit],[data-fromset],[data-aside],[data-toactivity],#keepbtn,[data-stkind],[data-stset],[data-bringgo],[data-copyown],[data-roleaway],[data-roleadd],[data-readno],[data-openjournal],[data-readcircle],[data-closeto],[data-offerhelp],[data-helpmet],[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],[data-hopesec],[data-hopedoc],[data-hopesuggest],[data-debut],[data-tdedit],[data-copyof],#tdsave,#cpsend,[data-audit],[data-retire],[data-domtab],[data-opendom],#debutsend,#retiresend,#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#onmapbtn,#fbbtn,#fbsend,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend,[data-opform],[data-opsend],[data-opcancel],[data-opphase],[data-opfilter],[data-opcheck],[data-copylink],[data-oplinkdone]");
+  const t = e.target.closest("#bardot,[data-toall],[data-notall],[data-bardside],[data-bardshut],[data-bardmore],[data-bardask],[data-bardread],[data-barddown],[data-bardtuck],[data-bard],[data-bardnext],[data-bardname],[data-attach],[data-addoff],[data-addplace],[data-pic],[data-fabout],[data-fremove],[data-fdo],#tplus,[data-untold],[data-invitemodel],[data-askops],#mystatus,[data-tagname],[data-untarget],[data-askin],[data-askinsend],[data-editcircle],[data-edyes],[data-edno],[data-edback],[data-askwakes],#wakebtn,[data-fromedit],[data-fromset],[data-aside],[data-toactivity],#keepbtn,[data-stkind],[data-stset],[data-bringgo],[data-copyown],[data-roleaway],[data-roleadd],[data-readno],[data-openjournal],[data-readcircle],[data-closeto],[data-offerhelp],[data-helpmet],[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],[data-hopesec],[data-hopedoc],[data-hopesuggest],[data-debut],[data-tdedit],[data-copyof],#tdsave,#cpsend,[data-audit],[data-retire],[data-domtab],[data-opendom],#debutsend,#retiresend,#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#onmapbtn,#fbbtn,#fbsend,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend,[data-opform],[data-opsend],[data-opcancel],[data-opphase],[data-opfilter],[data-opcheck],[data-copylink],[data-oplinkdone]");
   if (!e.target.closest(".menu") && !e.target.closest("#fieldbtn,#doorbtn,#bardmore,[data-add='circle']")) closeMenus();
   if (!e.target.closest(".composer")) $("pop").hidden = true;
   if ($("tpop") && !e.target.closest("#rfoot")) $("tpop").hidden = true;
@@ -3557,6 +3563,8 @@ document.addEventListener("click", e => {
   if (ds.propose){ if (!speaks(S.here)) go("d:"); return pickCommand("declare "); }
   if (ds.fold){ S.fold[ds.fold] = !S.fold[ds.fold]; localStorage.setItem("hope-fold:" + BASE, JSON.stringify(S.fold)); return paintSide(); }
   if (ds.person){ S.person = ds.person; S.right = "person"; return paintRight(); }
+  if (ds.toall != null){ if (S.toAll) S.toAll.yes = true; return send(); }
+  if (ds.notall != null){ S.toAll = null; paintReplying(); return $("text").focus(); }
   if (ds.ask){ const x = person(ds.ask); if (!x) return; S.askTo = {id: x.id, name: x.name}; if (!speaks(S.here)) go("d:"); paintReplying(); $("text").focus(); return; }
   if (ds.opform){ S.opForm = S.opForm === ds.opform ? null : ds.opform; paintMain(true); const i = $("opin"); if (i) i.focus(); return; }
   if (ds.opcancel){ S.opForm = null; return paintMain(true); }
@@ -3735,7 +3743,7 @@ document.addEventListener("mouseover", e => {
 document.addEventListener("mouseout", e => { const t = e.target.closest && e.target.closest("[data-tip]"); if (t && !t.contains(e.relatedTarget)){ clearTimeout(tipTimer); tipEl.hidden = true; } });
 for (const ev of ["scroll", "mousedown", "keydown"]) document.addEventListener(ev, () => { clearTimeout(tipTimer); tipEl.hidden = true; }, true);
 const text = $("text");
-text.addEventListener("input", () => { if (!text.value.startsWith("/")) S.command = null; syncPop(); syncSend(); grow(text); if (!text.value.startsWith("/")) keepBox(text); });
+text.addEventListener("input", () => { if (S.toAll && S.toAll.words !== text.value.trim()){ S.toAll = null; paintReplying(); } if (!text.value.startsWith("/")) S.command = null; syncPop(); syncSend(); grow(text); if (!text.value.startsWith("/")) keepBox(text); });
 text.addEventListener("keydown", e => {
   if (popKey(e, $("pop"))) return;
   if (e.key === "Enter" && !e.shiftKey){ e.preventDefault(); send(); }
