@@ -55,31 +55,14 @@
   .boxrow { margin: 10px 16px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--raise); padding: 11px 14px; color: var(--faint); }
   .own { padding: 8px 16px; border-bottom: 1px solid var(--line); color: var(--soft); font-size: 13.5px; }
   .out { font-family: "Cascadia Code", Consolas, monospace; font-size: 13px; background: #15171c; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-top: 6px; overflow-x: auto; white-space: pre; }
-  /* the board */
+  /* the board, a page of its own */
+  .boardpage { display: block; width: 100%; height: 880px; border: 0; } .alone { margin-left: auto; color: var(--accent); font-size: 13.5px; text-decoration: none; } .alone:hover { text-decoration: underline; }
   .seg { display: inline-flex; border: 1px solid #3a3f4d; border-radius: 6px; overflow: clip; } .seg button { padding: 4px 12px; font-size: 14px; color: var(--soft); } .seg button[aria-pressed="true"] { background: #333846; color: var(--text); }
-  .filters { display: flex; gap: 6px; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid var(--line); }
-  .tag { border: 1px solid var(--line); border-radius: 9px; padding: 0 8px; font-size: 12px; line-height: 20px; color: var(--soft); background: none; } .filters .tag { font-size: 13px; line-height: 24px; } .tag[aria-pressed="true"] { border-color: var(--warm); color: var(--warm); }
-  .board { display: flex; gap: 10px; padding: 14px 16px; overflow-x: auto; align-items: flex-start; scrollbar-width: thin; scrollbar-color: #3a3f4d transparent; }
-  .col { flex: 1 0 168px; min-width: 0; background: var(--side); border: 1px solid var(--line); border-radius: 10px; min-height: 250px; } .col.over { border-color: var(--warm); }
-  .col header { display: flex; align-items: center; gap: 6px; padding: 8px 10px; } .col header input { flex: 1; min-width: 0; background: none; border: 1px solid transparent; border-radius: 5px; padding: 2px 5px; font-weight: 700; font-size: 14px; } .col header input:hover { border-color: var(--line); } .col header input:focus { outline: none; border-color: #4a5164; }
-  .col header span { color: var(--faint); font-size: 12.5px; }
-  .kc { margin: 0 8px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--raise); padding: 9px 10px; cursor: grab; font-size: 14px; } .kc.lift { opacity: .45; } .kc .tag { border-color: #434958; }
-  .kc small { display: block; color: var(--faint); font-size: 12.5px; } .kc .tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; } .kc .wait { color: var(--warm); }
-  .kc .mv { display: flex; justify-content: flex-end; gap: 4px; margin-top: 6px; } .kc .mv button { width: 26px; height: 24px; border: 1px solid #3a3f4d; border-radius: 5px; color: var(--soft); font-size: 13px; line-height: 1; } .kc .mv button:disabled { opacity: .35; cursor: default; }
-  .addcol { flex: 0 0 40px; height: 40px; border: 1px dashed #3a3f4d; border-radius: 10px; color: var(--soft); font-size: 14px; }
   /* media */
   .pic { width: 340px; max-width: 100%; height: 190px; border-radius: 10px; border: 1px solid var(--line); margin-top: 6px; display: block; }
   .file { display: flex; align-items: center; gap: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--side); padding: 10px 12px; margin-top: 6px; max-width: 420px; } .file small { display: block; color: var(--faint); font-size: 13px; } .file .btn { margin-left: auto; }
   .attach { display: grid; grid-template-columns: 84px minmax(0, 1fr) 28px; gap: 12px; align-items: center; } .attach .th { width: 84px; height: 56px; border-radius: 8px; border: 1px solid var(--line); }
   .verse { white-space: pre-line; font-family: Georgia, "Times New Roman", serif; font-size: 16px; line-height: 1.65; margin: 8px 0 0 !important; color: var(--text) !important; }
-  /* one's own tags: made and put on from one small box */
-  .tag.plus { border-style: dashed; color: var(--faint); } .tag.plus:hover, .kc .tags button:hover { color: var(--text); border-color: #5a6275; }
-  .kc .tags { min-height: 22px; } .filters .sp { margin-left: auto; }
-  .tagedit { display: inline-flex; align-items: center; border: 1px solid #434958; border-radius: 9px; padding: 0 2px 0 8px; } .tagedit input { width: 84px; background: none; border: 0; font-size: 13px; line-height: 24px; } .tagedit input:focus { outline: none; } .tagedit:focus-within { border-color: var(--accent); } .tagedit button { width: 24px; height: 24px; display: grid; place-items: center; color: var(--soft); font-size: 12px; }
-  .pop { position: absolute; z-index: 5; width: 232px; background: var(--side); border: 1px solid #3a3f4d; border-radius: 10px; padding: 8px; box-shadow: 0 10px 28px #0009; } .pop[hidden] { display: none; }
-  .pop input { width: 100%; font-size: 14px; } .pop .opts { display: grid; gap: 2px; margin-top: 6px; max-height: 230px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #3a3f4d transparent; }
-  .pop .opts button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 5px 8px; border-radius: 6px; font-size: 14px; } .pop .opts button:hover, .pop .opts button.first { background: var(--hover); } .pop .opts .ck { width: 16px; text-align: center; color: var(--here); flex: none; } .pop .opts small { margin-left: auto; color: var(--faint); }
-  .undo { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--soft); } .undo .btn { padding: 1px 10px; font-size: 13px; }
   .app .side .nest { padding-left: 26px; } .btn[aria-pressed="true"] { background: #333846; } .bard .rowx .two { margin-left: auto; display: flex; gap: 8px; } .bard .rowx .two .btn { margin-left: 0; }
   /* the bard's dot */
   .caprow { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; } .caprow .cap { margin: 0; } .caprow .seg { margin-left: auto; } .caprow .seg button { font-size: 13px; padding: 3px 10px; }
@@ -92,8 +75,7 @@
   .bard { position: absolute; right: 16px; bottom: 136px; width: 344px; max-width: calc(100% - 32px); background: var(--side); border: 1px solid #3a3f4d; border-radius: 12px; box-shadow: 0 12px 34px #000a; } .bard[hidden] { display: none; }
   .bard > * { padding: 12px 14px; border-top: 1px solid var(--line); } .bard > :first-child { border-top: 0; display: flex; align-items: center; gap: 10px; } .bard .x { margin-left: auto; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; color: var(--soft); } .bard .x:hover { background: var(--hover); }
   .bard .verse { font-size: 15px; margin: 0 0 10px !important; } .bard .rowx { display: flex; align-items: center; gap: 8px; } .bard .rowx .btn { margin-left: auto; } .bard .rowx + small, .bard .meta { color: var(--faint); font-size: 13px; } .bard .rowx + small { display: block; margin-top: 6px; } .bard .in-f { flex: 1; min-width: 0; }
-  button:focus-visible, .kc:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  @media (prefers-reduced-motion: no-preference) { .kc { transition: opacity .12s; } }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 </style>
 </head>
 <body>
@@ -137,9 +119,8 @@
 <div class="acts"><button class="btn yes">I can fund this</button><button class="btn">Not now…</button></div></div>
 </div>
 <div class="boxrow">Message # operations · / for commands</div></div></div>
-<div class="frame"><p class="cap"><b>5</b> Your board: drag a card, or use its arrows. ＋ tag on a card makes a new tag or puts one on</p><div class="screen"><div class="head"><span class="t">🔔 Activity</span><span class="pill">🔒 only in this browser</span><span class="right"><span class="seg"><button aria-pressed="false">List</button><button aria-pressed="true">Board</button></span></span></div>
-<div class="filters" id="filters"></div>
-<div class="board" id="board"></div></div></div>
+<div class="frame"><div class="caprow"><p class="cap"><b>5</b> Your board</p><a class="alone" href="sketch-19-board.html" target="_blank" rel="noopener">Open it alone</a></div>
+<iframe class="boardpage" src="sketch-19-board.html" title="Your board"></iframe></div>
 <div class="frame"><div class="caprow"><p class="cap"><b>6</b> The bard, as a dot on every page</p><span class="seg" id="bardstate"><button data-bs="new" aria-pressed="true">A new telling</button><button data-bs="calm" aria-pressed="false">Nothing new</button><button data-bs="open" aria-pressed="false">This role is available</button></span></div>
 <div class="screen app"><div class="side"><button>🗺️ Map</button><button>🔔 Activity</button><button>📖 The story so far</button><button id="bardside" hidden>🎶 The bard</button><button data-at="commons" class="on"># commons</button><button data-at="bard" class="nest"># bard</button><button data-at="hello"># hello</button></div>
 <div class="mainp"><div class="head"><span class="t" id="bardhead"># commons</span></div>
@@ -155,101 +136,8 @@
 </div>
 <div class="boxrow" style="margin-top:0">＋ &nbsp;Message # hello</div></div></div>
 </div>
-<div class="pop" id="pop" hidden></div>
 <script>
 const esc = t => t.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const cols = ["New", "Watching", "To reply", "Waiting", "Done"];
-const cards = [
-  { t: "Mock 2 answered your question", s: "#reading the atlas · 8:21 PM", tags: ["atlas"], c: 0 },
-  { t: "Riley asked at the door", s: "Doorway · 8:19 PM", tags: ["running it", "soon"], c: 0 },
-  { t: "Rest on Sundays", s: "Decision · held", tags: ["rest"], c: 1 },
-  { t: "finder has a gap", s: "#tools / finder · 7:58 PM", tags: ["tools"], c: 1 },
-  { t: "Mock 1 asks to read your journal", s: "Private places · 8:10 PM", tags: ["soon"], c: 2 },
-  { t: "Reply to Mock 0 on synthesis", s: "Thread in #hello · 8:05 PM", tags: ["atlas"], c: 3, w: "Mock 2 answered your question" },
-  { t: "Welcome Mock 2", s: "#hello · 7:55 PM", tags: [], c: 4 } ];
-let only = null, held = null, editing = false, undo = null, pop = null;
-let tags = ["atlas", "rest", "running it", "soon", "tools"];        // one's own, kept even when no card wears them
-const uses = t => cards.filter(c => c.tags.includes(t)).length;
-function draw(focus){
-  tags.sort((a, b) => a.localeCompare(b));
-  document.getElementById("filters").innerHTML = (editing
-    ? tags.map(t => `<span class="tagedit"><input value="${esc(t)}" data-rename="${esc(t)}" maxlength="30" aria-label="Rename ${esc(t)}"><button data-rmtag="${esc(t)}" title="Remove" aria-label="Remove ${esc(t)}">✕</button></span>`).join("")
-    : tags.map(t => `<button class="tag" data-tag="${esc(t)}" aria-pressed="${only === t}">${esc(t)}</button>`).join("") + `<button class="tag plus" data-plus="-1">＋ New tag</button>`)
-    + (undo ? `<span class="undo">Removed “${esc(undo.t)}” <button class="btn" data-undo="1">Undo</button></span>` : "")
-    + (tags.length ? `<button class="tag sp" data-edit="1">${editing ? "Done" : "Edit tags"}</button>` : "");
-  document.getElementById("board").innerHTML = cols.map((n, i) => { const mine = cards.filter(c => c.c === i && (!only || c.tags.includes(only)));
-    return `<section class="col" data-col="${i}"><header><input value="${esc(n)}" data-name="${i}" aria-label="Column name"><span>${mine.length}</span></header>`
-      + mine.map(c => { const k = cards.indexOf(c), on = c.w && cards.find(x => x.t === c.w), done = on && on.c === cols.length - 1;
-        return `<div class="kc" draggable="true" tabindex="0" data-card="${k}">${esc(c.t)}<small>${esc(c.s)}</small>`
-          + (on ? `<small class="${done ? "" : "wait"}">${done ? "✓ Done: " : "⏳ After: "}${esc(on.t)}</small>` : "")
-          + `<div class="tags">${c.tags.map(t => `<button class="tag" data-plus="${k}">${esc(t)}</button>`).join("")}<button class="tag plus" data-plus="${k}">＋ tag</button></div>`
-          + `<div class="mv"><button data-mv="-1" data-k="${k}" aria-label="Move left"${i ? "" : " disabled"}>←</button><button data-mv="1" data-k="${k}" aria-label="Move right"${i < cols.length - 1 ? "" : " disabled"}>→</button></div></div>`; }).join("") + "</section>"; }).join("")
-    + `<button class="addcol" id="addcol" title="Add a column" aria-label="Add a column">＋</button>`;
-  if (focus) (document.querySelector(focus) || document.body).focus();
-}
-/* the tag box: type a word and press Enter. A new word makes a tag; one you have is put on, or taken off */
-const PB = document.getElementById("pop");
-const tidy = v => v.trim().replace(/\s+/g, " ").slice(0, 30);
-const same = v => tags.find(t => t.toLowerCase() === v.toLowerCase());
-function openPop(k, at){
-  pop = { k }; const r = at.getBoundingClientRect();
-  PB.innerHTML = `<input class="in-f" id="poptext" maxlength="30" placeholder="${k < 0 ? "New tag" : "Find or make a tag"}" aria-label="${k < 0 ? "New tag" : "Find or make a tag"}"><div class="opts" id="popopts"></div>`;
-  PB.hidden = false; paintPop();
-  PB.style.left = Math.min(r.left + scrollX, document.documentElement.clientWidth - 244) + "px"; PB.style.top = r.bottom + scrollY + 6 + "px";
-  document.getElementById("poptext").focus({ preventScroll: true });
-}
-function closePop(){ pop = null; PB.hidden = true; }
-function paintPop(){
-  const v = tidy(document.getElementById("poptext").value), c = cards[pop.k], has = same(v);
-  const list = c ? tags.filter(t => t.toLowerCase().includes(v.toLowerCase())) : [];
-  if (has) list.sort((a, b) => (b === has) - (a === has));
-  document.getElementById("popopts").innerHTML = (v && !has ? `<button class="first" data-make="${esc(v)}"><span class="ck">＋</span>Make “${esc(v)}”</button>` : "")
-    + (v && has && !c ? `<button disabled><span class="ck">✓</span>You have “${esc(has)}”</button>` : "")
-    + list.map((t, i) => `<button class="${v && has && !i ? "first" : ""}" data-pick="${esc(t)}" aria-pressed="${c.tags.includes(t)}"><span class="ck">${c.tags.includes(t) ? "✓" : ""}</span>${esc(t)}<small>${uses(t) || ""}</small></button>`).join("");
-}
-function putTag(t, make){
-  const c = cards[pop.k], on = c && c.tags.includes(t);
-  if (make) tags.push(t);
-  if (c) c.tags = on ? c.tags.filter(x => x !== t) : [...c.tags, t];
-  undo = null; draw();
-  if (c && !make){ document.getElementById("poptext").value = ""; paintPop(); document.getElementById("poptext").focus({ preventScroll: true }); } else closePop();
-}
-PB.addEventListener("input", paintPop);
-document.addEventListener("keydown", e => {
-  if (e.key === "Escape"){ closePop(); if (typeof shut === "function") shut(); }
-  if (e.key === "Enter" && e.target.id === "poptext"){ const f = PB.querySelector(".opts .first"); if (f) f.click(); }
-  if (e.key === "Enter" && e.target.dataset && e.target.dataset.rename) e.target.blur();
-});
-const B = document.getElementById("board");
-document.addEventListener("click", e => {
-  const m = e.target.closest("[data-mv]"), t = e.target.closest("#filters [data-tag]");
-  if (m){ const c = cards[+m.dataset.k]; c.c = Math.max(0, Math.min(cols.length - 1, c.c + +m.dataset.mv)); draw(`[data-card="${m.dataset.k}"]`); }
-  else if (t){ only = only === t.dataset.tag ? null : t.dataset.tag; draw(); }
-  else if (e.target.id === "addcol"){ cols.splice(cols.length - 1, 0, "New column"); cards.forEach(c => { if (c.c === cols.length - 2) c.c++; }); draw(`[data-name="${cols.length - 2}"]`); }
-  if (e.target.closest("a[href='#']")) e.preventDefault();
-  const plus = e.target.closest("[data-plus]"), pick = e.target.closest("[data-pick]"), make = e.target.closest("[data-make]"), rm = e.target.closest("[data-rmtag]");
-  if (plus) return openPop(+plus.dataset.plus, plus);
-  if (pick) return putTag(pick.dataset.pick);
-  if (make) return putTag(make.dataset.make, true);
-  if (rm){ const x = rm.dataset.rmtag; undo = { t: x, on: cards.filter(c => c.tags.includes(x)) }; tags = tags.filter(y => y !== x); cards.forEach(c => c.tags = c.tags.filter(y => y !== x)); if (only === x) only = null; draw(); }
-  if (e.target.closest("[data-undo]")){ tags.push(undo.t); undo.on.forEach(c => c.tags.push(undo.t)); undo = null; draw(); }
-  if (e.target.closest("[data-edit]")){ editing = !editing; undo = null; draw(); }
-  if (pop && !PB.contains(e.target) && e.target.isConnected) closePop();
-});
-document.addEventListener("change", e => {
-  const was = e.target.dataset.rename; if (!was) return;
-  const now = tidy(e.target.value), other = now && same(now);
-  if (now && now !== was){                                          // renaming to one you have joins the two
-    const to = other && other !== was ? other : now;
-    tags = [...new Set(tags.map(t => t === was ? to : t))]; cards.forEach(c => c.tags = [...new Set(c.tags.map(t => t === was ? to : t))]); if (only === was) only = to; }
-  draw();
-});
-document.addEventListener("change", e => { if (e.target.dataset.name) cols[+e.target.dataset.name] = e.target.value.trim() || "Untitled"; });
-B.addEventListener("dragstart", e => { const k = e.target.closest && e.target.closest(".kc"); if (k){ held = +k.dataset.card; k.classList.add("lift"); e.dataTransfer.setData("text/plain", k.dataset.card); } });
-B.addEventListener("dragover", e => { const c = e.target.closest(".col"); if (held === null || !c) return; e.preventDefault(); B.querySelectorAll(".over").forEach(x => x !== c && x.classList.remove("over")); c.classList.add("over"); });
-B.addEventListener("drop", e => { const c = e.target.closest(".col"); if (held === null || !c) return; e.preventDefault(); cards[held].c = +c.dataset.col; held = null; draw(); });
-B.addEventListener("dragend", () => { held = null; draw(); });
-draw();
 
 /* the bard */
 const F = { M0: ["Mock 0", "#c4ffb0"], M1: ["Mock 1", "#c9b0ff"], M2: ["Mock 2", "#ffd3a0"], CH: ["Chance", "#8ff3ff"] };
@@ -301,7 +189,7 @@ document.addEventListener("click", e => {
   else return;
   paintBard();
 });
-document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "askb") P.querySelector("[data-ask]").click(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") shut(); if (e.key === "Enter" && e.target.id === "askb") P.querySelector("[data-ask]").click(); });
 paintBard();
 </script>
 </body>
