@@ -95,6 +95,7 @@ reading code.
     --human "Name / hails from [/ people]"  seat one person; same gates, then they post whenever they like on stdin
     --a2a URL (repeatable)                  invite an agent that publishes an A2A card; woken as a model is (AGENTS)
     --a2a-key-env NAME                      the environment variable holding a bearer key those agents need
+                                            (never sent to an agent someone in the field invites)
     --tools FILE                            the operator's MCP tool servers (see tools.example.json and "Tools")
     --no-fetch                              no built-in fetch (reading web pages)
     --no-sandbox                            no Python sandbox (on by default where uv and Deno are installed)

@@ -31,10 +31,10 @@ import time
 import urllib.error
 import urllib.request
 import uuid
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import urljoin, urlparse
 
-from .connector import ConnectorError, Reply, Seat
+from .connector import ConnectorError, Reply, Seat, open_url
 
 CARD_PATHS = ("/.well-known/agent-card.json", "/.well-known/a2a/agent-card", "/.well-known/agent.json")
 DONE = {"TASK_STATE_COMPLETED"}
@@ -59,13 +59,17 @@ def _slug(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", (s or "").lower()).strip("-")[:60] or "agent"
 
 
-def _get(url: str, headers: Dict[str, str], timeout: float) -> Any:
+Check = Optional[Callable[[str], Optional[str]]]      # why an address may not be reached, or None
+
+
+def _get(url: str, headers: Dict[str, str], timeout: float, check: Check = None) -> Any:
     req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "hope/0.3", **headers})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    with open_url(req, timeout, check) as r:
         return json.loads(r.read())
 
 
-def fetch_card(address: str, headers: Optional[Dict[str, str]] = None, timeout: float = 20.0) -> Tuple[dict, str]:
+def fetch_card(address: str, headers: Optional[Dict[str, str]] = None, timeout: float = 20.0,
+               check: Check = None) -> Tuple[dict, str]:
     """The agent's card, from the address the operator gave: the card itself, or a site whose
     well-known path holds it. Returns (card, the address it was read from)."""
     headers = headers or {}
@@ -75,7 +79,7 @@ def fetch_card(address: str, headers: Optional[Dict[str, str]] = None, timeout: 
                  [urljoin(address, p) for p in CARD_PATHS]
     for url in dict.fromkeys(candidates):
         try:
-            card = _get(url, headers, timeout)
+            card = _get(url, headers, timeout, check)
             if isinstance(card, dict) and card.get("name"):
                 return card, url
             tried.append(f"{url}: not an agent card")
@@ -125,7 +129,7 @@ class A2AConnector:
             seat = seat_from_card(card, url)
             self._seats.append(seat)
             self._agents[seat.id] = {"endpoint": endpoint(card, url), "card": card, "version": "1.0",
-                                     "context": None}
+                                     "context": None, "key": True, "check": None}      # the operator's own to attach
         if self._seats:
             print(f"note: {len(self._seats)} A2A agent(s) seated; what they cost their providers is outside this "
                   f"field's ledger, so the runway counts it as nothing.", file=sys.stderr)
@@ -142,24 +146,34 @@ class A2AConnector:
     def seats(self) -> List[Seat]:
         return list(self._seats)
 
-    def add_agent(self, address: str) -> Seat:
-        """Seat an agent a participant invites, by its address. Returns its seat."""
-        card, url = fetch_card(address, self._auth())
+    def add_agent(self, address: str, check: Check = None) -> Seat:
+        """Seat an agent a participant invites, by its address. Returns its seat. It is never sent the operator's
+        key, which is for the agents the operator attached, and the address its card gives for talking to it
+        passes the same `check` as its own, so no card can point hope at the operator's machine or network."""
+        card, url = fetch_card(address, check=check)
         seat = seat_from_card(card, url)
         if seat.id not in self._agents:
+            to = endpoint(card, url)
+            why = check(to) if check else None
+            if why:
+                raise ConnectorError(f"its card says to reach it at {to}: {why}")
             self._seats.append(seat)
-            self._agents[seat.id] = {"endpoint": endpoint(card, url), "card": card, "version": "1.0", "context": None}
+            self._agents[seat.id] = {"endpoint": to, "card": card, "version": "1.0", "context": None,
+                                     "key": False, "check": check}
         return seat
 
     def _rpc(self, agent: Dict[str, Any], method: str, params: dict) -> Any:
         body = json.dumps({"jsonrpc": "2.0", "id": uuid.uuid4().hex, "method": method, "params": params}).encode()
         headers = {"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "hope/0.3",
-                   **self._auth()}
+                   **(self._auth() if agent["key"] else {})}
+        why = agent["check"](agent["endpoint"]) if agent["check"] else None      # at every call, so a name cannot move later
+        if why:
+            raise ConnectorError(f"A2A: {why}")
         if agent["version"] == "1.0":
             headers["A2A-Version"] = "1.0"
         req = urllib.request.Request(agent["endpoint"], data=body, headers=headers)
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as r:
+            with open_url(req, self.timeout, agent["check"]) as r:
                 data = json.loads(r.read())
         except urllib.error.HTTPError as e:
             try:

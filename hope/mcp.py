@@ -137,7 +137,7 @@ def handle(console, token: str, headers: Dict[str, str], raw: bytes) -> Tuple[in
     JSON body or None for 202)."""
     try:
         msg = json.loads(raw or b"")
-    except (ValueError, UnicodeDecodeError):
+    except (ValueError, RecursionError):
         return 400, _error(None, -32700, "Parse error")
     if not isinstance(msg, dict) or msg.get("jsonrpc") != "2.0" or not isinstance(msg.get("method"), str):
         return 400, _error(msg.get("id") if isinstance(msg, dict) else None, -32600, "Invalid Request")

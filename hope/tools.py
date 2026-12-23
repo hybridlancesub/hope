@@ -39,6 +39,8 @@ from html.parser import HTMLParser
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
+from .connector import open_url
+
 MAX_READ = 5 * 1024 * 1024          # bytes read from one server or page, at most
 KINDS = ("reading", "working", "acting")
 PROTOCOL = "2025-11-25"             # what most servers speak today; the 2026-07-28 form is tried after
@@ -248,7 +250,7 @@ class HttpServer:
         req = urllib.request.Request(self.url, data=json.dumps(msg).encode(),
                                      headers=self._headers(msg["method"], params.get("name")))
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as r:
+            with open_url(req, self.timeout, self.check) as r:       # a redirect passes the same check
                 self._session = r.headers.get("Mcp-Session-Id") or self._session
                 body = _read(r)
                 ctype = r.headers.get("Content-Type") or ""
@@ -341,7 +343,7 @@ def fetch(url: str, allow_local: bool = False) -> str:
     req = urllib.request.Request(url, headers={"User-Agent": "hope/0.3 (a coordination field reading a page)",
                                                "Accept": "text/html, text/plain, application/json;q=0.9, */*;q=0.5"})
     try:
-        with urllib.request.urlopen(req, timeout=30) as r:
+        with open_url(req, 30, None if allow_local else public_web) as r:
             body = _read(r)
             ctype = r.headers.get("Content-Type") or ""
     except urllib.error.HTTPError as e:

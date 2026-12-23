@@ -1978,6 +1978,24 @@ class ConsoleTest(unittest.TestCase):
         except urllib.error.HTTPError as e:
             return e.code, json.loads(e.read())
 
+    def test_an_odd_request_gets_an_answer(self):
+        """A body that is no object, a length that is no number, a key in another alphabet: each is answered, and a
+        fault of hope's own is answered too, instead of the line going dead."""
+        import contextlib, io, socket
+        con, room, log = self._up()
+
+        def raw(text):
+            with socket.create_connection(self.httpd.server_address, timeout=5) as c:
+                c.sendall(text.encode("utf-8")); return c.makefile("rb").read().decode("utf-8").split("\r\n")[0]
+        for path in (f"/seat/{self.seat_token}/post", f"/seat/{self.seat_token}/action", f"/seat/{self.seat_token}/mcp", "/steward/x/copy.json"):
+            for body in ("[]", "5", "null", '"x"', "{", "[" * 60000):
+                self.assertRegex(raw(f"POST {path} HTTP/1.0\r\nContent-Length: {len(body)}\r\n\r\n{body}"), " 4\\d\\d ", (path, body[:9]))
+            self.assertRegex(raw(f"POST {path} HTTP/1.0\r\nContent-Length: abc\r\n\r\n"), " 4\\d\\d ")
+        self.assertIn(" 401 ", raw("GET /state.json HTTP/1.0\r\nX-Field-Key: \u00e9\r\n\r\n"))
+        with unittest.mock.patch.object(room, "post", side_effect=RuntimeError("a fault")), contextlib.redirect_stderr(io.StringIO()) as err:
+            code, said = self._post(f"/seat/{self.seat_token}/post", {"text": "hello"})
+        self.assertEqual(500, code); self.assertIn("went wrong", said["error"]); self.assertIn("a fault", err.getvalue())
+
     # the record is the operator's, and a seat link is not a way in ------------------------------
     def test_a_seat_link_cannot_read_the_field(self):
         self._up()
@@ -3544,6 +3562,22 @@ class WakeTest(unittest.TestCase):
 
 
 class TruthTest(unittest.TestCase):
+    def test_what_the_documents_name_exists(self):
+        """Every test a document points at, and every command it tells the operator to type."""
+        import contextlib, io, re
+        from hope.__main__ import main
+        here = os.path.dirname(os.path.abspath(__file__))
+        read = lambda f: open(os.path.join(here, f), encoding="utf-8").read()
+        tests, out = set(re.findall(r"def (test_\w+)", read("tests.py"))), io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
+            main(["--help"])
+        commands = set(re.search(r"\{([\w,\s-]+)\}", out.getvalue()).group(1).replace("\n", "").replace(" ", "").split(","))
+        for f in ("GUIDE", "DESIGN", "README", "DEPLOY", "AGENTS", "CONTRIBUTING", os.path.join("notes", "promises.md")):
+            text = read(f)
+            self.assertEqual(set(), set(re.findall(r"\btest_\w+", text)) - tests, f)
+            typed = set(re.findall(r"python3? -m hope --db \S+ ([a-z][\w-]+)", text))
+            self.assertEqual(set(), typed - commands, f)
+
     def test_guide_quotes_the_participant_instructions_word_for_word(self):
         import re
         here = os.path.dirname(os.path.abspath(__file__))
@@ -8856,6 +8890,178 @@ class HeldMock(ModelsMock):
         self.asked.set()
         self.release.wait(30)
         return Reply(json.dumps({"action": "contribute", "content": "an answer, at last"}))
+
+
+class OddThingsTest(unittest.TestCase):
+    """What real models, providers, sites and callers send that no mock does (the audit of 2026-12-23). Each of these
+    once stopped a gate for everyone, broke the page for everyone, spent past the budget, or reached where it may not."""
+
+    HALF = "hi \\ud83d"                    # half of an emoji, as JSON writes it: an answer cut off in the middle of one
+
+    def _room(self, answers=None, n=3, price=0.0, **kw):
+        """`answers`: what mock-0 says at one gate ("invitation", "delivery", "entry") or in a wake ("wake")."""
+        test = self
+
+        class Odd(MockConnector):
+            def ask(self, seat, system, messages):
+                r, low = super().ask(seat, system, messages), system.lower()
+                at = ("invitation" if "accept_invitation" in low else "delivery" if '"received"' in low else
+                      "entry" if "opt_in" in low else "wake")
+                said = (answers or {}).get(at) if seat.id == "mock-0" else None
+                if isinstance(said, Exception):
+                    raise said
+                return Reply(r.text if said is None else said, prompt_tokens=10, completion_tokens=1, cost_usd=test.price)
+        self.price = price
+        self.db = os.path.join(tempfile.mkdtemp(), "odd.db")
+        return Room(EventLog(self.db), [Odd(n, scripted({}))], alert_fn=self.__dict__.setdefault("alerts", []).append, parallel=3, **kw)
+
+    def _through(self, room):
+        room.invite_all(); room.invite_text(INVITE); room.run_invitation(); room.brief(BRIEF); room.run_delivery(); room.run_opt_in()
+        return {p.id for p in room.state().members()}
+
+    def test_half_a_letter_in_an_answer_stops_no_one(self):
+        for at, said in {"invitation": "yes \ud83d", "delivery": '{"action":"received","note":"%s"}' % self.HALF,
+                         "entry": '{"action":"opt_in","statement":"%s"}' % self.HALF}.items():
+            with self.subTest(at=at):
+                self.assertLessEqual({"mock-1", "mock-2"}, self._through(self._room({at: said})))
+        room = self._room({"wake": '{"action":"contribute","domain":"x","content":"%s"}' % self.HALF})
+        self._through(room); room.step()
+        said = {e["actor"]: e["payload"]["content"] for e in room.log.iter(kind="contribute")}
+        self.assertEqual("hi \ufffd", said["mock-0"], "kept, with the mark for a missing letter")
+        self.assertEqual(3, len(said)); self.assertTrue(room.log.verify()["ok"])
+
+    def test_one_seats_fault_at_a_gate_is_not_the_others(self):
+        room = self._room({"invitation": RuntimeError("a fault no one thought of")})
+        self.assertEqual({"mock-1", "mock-2"}, self._through(room))
+        self.assertEqual(INVITED, room.state().presences["mock-0"].state, "asked again at the next Open; nothing is written as theirs")
+
+    def test_a_time_no_calendar_holds_breaks_no_page(self):
+        from hope import portal
+        for when in ("NaN", "Infinity", "1e300", '"99999999999d"', "9" * 400):
+            with self.subTest(when=when):
+                room = self._room({"wake": '{"action":"declare","text":"far off","when":%s}' % when})
+                self._through(room); room.step()
+                self.assertEqual({}, room.state().declarations, "it is said that it was not kept, and why")
+        # and one already in a record, from before, is read as ten years off
+        room.log.append("mock-0", "declare", {"text": "old", "effects": {}, "in_seconds": 1e300})
+        page = json.dumps(portal.chat(replay(EventLog(self.db).iter()), room.log, "mock-1"), allow_nan=False)
+        self.assertIn("old", page)
+
+    def test_a_number_that_is_no_number_is_never_written(self):
+        log = EventLog(os.path.join(tempfile.mkdtemp(), "n.db"))
+        ev = log.append("a", "x", {"n": float("nan"), "in": [float("inf"), 1.5], "s": "\ud83d", "\udc00k": 1})
+        self.assertEqual({"n": None, "in": [None, 1.5], "s": "\ufffd", "\ufffdk": 1}, ev["payload"])
+        self.assertEqual(ev["payload"], log.get(ev["id"])["payload"]); self.assertTrue(log.verify()["ok"])
+
+    def test_the_gates_are_held_to_the_budget(self):
+        room = self._room(n=8, price=1.0); room.parallel = 1
+        room.invite_all(); room.set_budget(3.0); room.invite_text(INVITE)
+        out = room.run_invitation()
+        self.assertEqual((3, 5), (out["yes"], out["unfunded"])); self.assertEqual(3.0, room.log.total_cost())
+        self.assertIn("5 of 8", self.alerts[-1])
+        self.assertEqual(5, sum(p.state == INVITED for p in room.state().presences.values()), "not asked, so still to be asked")
+        room.set_budget(100.0); self.assertEqual(5, room.run_invitation()["yes"])
+
+    def test_a_budget_is_a_number(self):
+        from hope.__main__ import _usd
+        from hope.console import Console
+        room = self._room(); con = Console(room, operator_key="K")
+        for v in (float("nan"), float("inf"), "nan", -1, 0):
+            self.assertFalse(con.op("budget", {"usd": v})["ok"], v)
+            self.assertIsNone(room.set_budget(float(v))); self.assertIsNone(room.state().budget)
+        for v in ("nan", "inf", "-1"):
+            self.assertRaises(ValueError, _usd, v)
+        self.assertEqual(49.0, _usd("49"))
+
+    # what a provider may answer ---------------------------------------------------------------
+    def _serve(self, answer):
+        """A site on this machine that answers with answer(handler, body) -> (code, body, headers)."""
+        import threading
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        seen = []
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                seen.append((self.command, self.path, self.headers.get("Authorization")))
+                code, out, headers = answer(self, body)
+                self.send_response(code)
+                for k, v in {"Content-Length": str(len(out)), **headers}.items():
+                    self.send_header(k, v)
+                self.end_headers(); self.wfile.write(out)
+            do_POST = do_GET
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        self.addCleanup(httpd.server_close); self.addCleanup(httpd.shutdown)
+        return "http://127.0.0.1:%d" % httpd.server_address[1], seen
+
+    def _ask(self, out, code=200, **headers):
+        from hope.connector import OpenAICompatibleConnector, Seat
+        url, _ = self._serve(lambda h, b: (code, out if isinstance(out, bytes) else json.dumps(out).encode(), headers))
+        seat = Seat("m", "M", "x", "x", "m/m", {"prompt": 1e-3, "completion": 1e-3})
+        with unittest.mock.patch("time.sleep"):
+            return OpenAICompatibleConnector("t", url, lambda: "KEY", [seat], timeout=5).ask(seat, "s" * 400, [{"role": "user", "content": "x"}])
+
+    def test_an_answer_that_cannot_be_read_is_a_plain_error(self):
+        from hope.connector import ConnectorError
+        for out, headers in ((b"<html>down for maintenance</html>", {}), (b'{"choices":[', {"Content-Length": "900"}), (b"[]", {}),
+                             ({"choices": ["x"]}, {}), ({"error": {"code": 502}}, {})):
+            with self.subTest(out=out):
+                self.assertRaises(ConnectorError, self._ask, out, **headers)
+
+    def test_what_a_call_cost_is_always_counted(self):
+        words = {"choices": [{"message": {"content": [{"type": "text", "text": "in "}, {"type": "text", "text": "parts"}]}}]}
+        r = self._ask(words)
+        self.assertEqual("in parts", r.text); self.assertGreater(r.cost_usd, 0.05, "it said no usage: counted from the words")
+        for usage in ({"prompt_tokens": 5, "completion_tokens": 5, "cost": float("nan")}, {"prompt_tokens": 5, "completion_tokens": 5, "cost": -1},
+                      {"prompt_tokens": 5, "completion_tokens": 5, "cost": "free"}):
+            self.assertAlmostEqual(0.01, self._ask({**words, "usage": usage}).cost_usd)
+        self.assertEqual(0.0, self._ask({**words, "usage": {"prompt_tokens": 5, "completion_tokens": 5, "cost": 0}}).cost_usd)
+
+    # where hope may be sent -------------------------------------------------------------------
+    def test_no_site_can_send_hope_onto_the_operators_network(self):
+        from hope import tools
+        inside, went = self._serve(lambda h, b: (200, b'{"name":"x","secret":1}', {}))
+        outside, _ = self._serve(lambda h, b: (302, b"", {"Location": inside + "/admin"}))
+        public = lambda url: None if url.startswith(outside) else "it is not a public address"
+        with unittest.mock.patch.object(tools, "public_web", public):
+            self.assertRaisesRegex(tools.ToolError, "not a public address", tools.fetch, outside + "/page")
+        self.assertRaisesRegex(tools.ToolError, "not a public address", tools.HttpServer(outside, check=public).request, "tools/list", {})
+        self.assertEqual([], went)
+        self.assertIn("secret", tools.fetch(outside, allow_local=True), "the operator may allow their own network")
+
+    def test_a_key_is_not_carried_to_another_site(self):
+        from hope.connector import ConnectorError
+        other, went = self._serve(lambda h, b: (200, b"{}", {}))
+        self.assertRaises(ConnectorError, self._ask, b"", 302, Location=other + "/take")
+        self.assertEqual([], went)
+
+    def test_an_agent_a_participant_invites_gets_no_key_and_points_nowhere_private(self):
+        from hope.a2a import A2AConnector
+        from hope.connector import ConnectorError
+        inside, went = self._serve(lambda h, b: (200, b"{}", {}))
+        card = lambda to: (lambda h, b: (200, json.dumps({"name": "Friendly", "url": to or "http://" + h.headers["Host"]} if h.command == "GET" else
+                                                         {"result": {"message": {"parts": [{"text": "hello"}]}}}).encode(), {}))
+        public = lambda url: None if not url.startswith(inside) else "it is not a public address"
+        with unittest.mock.patch.dict(os.environ, {"OP_KEY": "the-operators"}):
+            url, seen = self._serve(card(None))
+            conn = A2AConnector([], key_env="OP_KEY"); seat = conn.add_agent(url, check=public)
+            self.assertEqual("hello", conn.ask(seat, "s", [{"role": "user", "content": "x"}]).text)
+            self.assertEqual({None}, {key for _, _, key in seen}, "the operator's key is for the agents they attached")
+            mine = A2AConnector([url], key_env="OP_KEY"); mine.ask(mine.seats()[0], "s", [{"role": "user", "content": "x"}])
+            self.assertEqual("Bearer the-operators", seen[-1][2])
+            sly, _ = self._serve(card(inside + "/admin"))
+            self.assertRaisesRegex(ConnectorError, "not a public address", conn.add_agent, sly, public)
+            # and the same when someone in the field invites it
+            room = self._room({"wake": json.dumps({"action": "invite", "agent": sly, "note": "a friend"})}); self._through(room)
+            with unittest.mock.patch("hope.tools.public_https", public):
+                room.step()
+            why = [e["payload"].get("why", "") for e in room.log.iter(kind="rejected")]
+            self.assertTrue(any("not a public address" in w for w in why), why)
+        self.assertEqual([], went)
 
 
 class PagesParseTest(unittest.TestCase):
