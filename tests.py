@@ -11,6 +11,7 @@ import os
 import sqlite3
 import tempfile
 import unittest
+import unittest.mock
 
 from hope.connector import MockConnector, Reply
 from hope import engine as _engine
@@ -2763,6 +2764,37 @@ class FaqTest(unittest.TestCase):
         Console(room, invitation=INVITE, briefing=BRIEF, faq=self.FAQ)._open()
         self.assertEqual(room.state().faq, self.FAQ)
         self.assertIn(self.FAQ, seen[0][1])
+
+
+class SharedRecordTest(unittest.TestCase):
+    """The record is one connection used by many threads: every use of it holds its lock. One that didn't
+    made a wake fail now and then with "API misuse", written down as if the participant's model had failed."""
+
+    def test_reads_of_the_record_never_collide_with_writes(self):
+        import sys
+        log = EventLog(os.path.join(tempfile.mkdtemp(), "r.db"))
+        log.set_meta("a", "1"); failed, stop = [], time.monotonic() + 1.5
+        def go(do):
+            while time.monotonic() < stop and not failed:
+                try:
+                    do()
+                except Exception as e:
+                    failed.append(f"{type(e).__name__}: {e}")
+        was = sys.getswitchinterval(); sys.setswitchinterval(1e-6)
+        try:
+            ts = [threading.Thread(target=go, args=(f,)) for f in (
+                lambda: log.append("room", "note", {"x": 1}), lambda: log.meta("a"), log.origin, log.witnessed_from,
+                lambda: log.recent_costs(10), lambda: log.charge("p", "m", 1, 1, 0.01), log.version)]
+            [t.start() for t in ts]; [t.join() for t in ts]
+        finally:
+            sys.setswitchinterval(was)
+        self.assertEqual(failed, [])
+
+    def test_nothing_outside_the_record_uses_its_connection(self):
+        import glob
+        users = [os.path.basename(p) for p in glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "hope", "*.py"))
+                 if os.path.basename(p) != "log.py" and "log.conn" in open(p, encoding="utf-8").read()]
+        self.assertEqual(users, [])
 
 
 class HeadlinesTest(unittest.TestCase):
@@ -8546,6 +8578,216 @@ class JoinTest(unittest.TestCase):
 
 
 from hope import portal
+
+
+class CircleEditTest(unittest.TestCase):
+    """Changing a circle's name or purpose (notes/sketch-19). The circle is told; it takes effect after a
+    wait unless someone in it objects, because a name can be changed back. It wakes no one."""
+    setUp, act, st, last, rejected, say, form = (ChannelTest.setUp, ChannelTest.act, ChannelTest.st, ChannelTest.last,
+                                                 ChannelTest.rejected, ChannelTest.say, ChannelTest.form)
+
+    def circle(self, name="evenning letters", **kw):
+        cid = self.form(self.a, name, **kw)
+        for who in (self.b, self.c):
+            if kw.get("private"):
+                self.act(self.a, action="ask", circle=cid, who=who)
+                ask = self.last("circle_ask")["id"]
+                for m in self.st().circle_needs(self.st().awaiting[ask]):
+                    self.act(m, action="answer", to=ask, yes=True)
+            else:
+                self.act(who, action="join_circle", circle=cid)
+        return cid
+
+    def edit(self, who, cid, **kw):
+        self.act(who, action="edit_circle", circle=cid, **kw)
+        return self.last("circle_edit")["id"]
+
+    def pass_time(self, seconds):
+        self.room._timers(self.st(), time.time() + seconds)
+
+    def test_an_edit_takes_effect_after_an_hour_and_the_old_name_still_opens_it(self):
+        cid = self.circle(purpose="Writing slowly")
+        eid = self.edit(self.b, cid, name="evening letters")
+        self.pass_time(3500)
+        self.assertEqual(self.st().circles[cid]["name"], "evenning letters", "not before its time")
+        self.pass_time(3700)
+        c = self.st().circles[cid]
+        self.assertEqual((c["name"], c["purpose"]), ("evening letters", "Writing slowly"), "only what the edit names changes")
+        self.assertEqual(self.st().circle_edits[eid]["status"], "in effect")
+        self.assertEqual([v["name"] for v in c["versions"]], ["evenning letters", "evening letters"], "every version is kept")
+        self.assertEqual(c["versions"][-1]["by"], self.b, "and who changed it")
+        self.act(self.d, action="join_circle", circle="evenning letters")
+        self.assertIn(self.d, self.st().circles[cid]["members"], "a name it had before still opens it")
+        self.pass_time(9000)
+        self.assertEqual(len(list(self.room.log.iter(kind="circle_edited"))), 1, "carried out once")
+
+    def test_everyones_yes_lets_it_through_at_once_and_alone_it_needs_no_wait(self):
+        cid = self.circle()
+        eid = self.edit(self.b, cid, name="evening letters")
+        self.act(self.a, action="answer", to=eid, yes=True)
+        self.assertEqual(self.st().circles[cid]["name"], "evenning letters", "one of three has not answered")
+        self.act(self.c, action="answer", to=eid, yes=True)
+        self.assertEqual(self.st().circles[cid]["name"], "evening letters")
+        alone = self.form(self.d, "a room of one")
+        self.edit(self.d, alone, purpose="Quiet work")
+        self.assertEqual(self.st().circles[alone]["purpose"], "Quiet work")
+
+    def test_the_last_one_who_had_not_answered_leaving_lets_it_through(self):
+        cid = self.circle()
+        eid = self.edit(self.b, cid, name="evening letters")
+        self.act(self.a, action="answer", to=eid, yes=True)
+        self.act(self.c, action="leave_circle", circle=cid)
+        self.assertEqual(self.st().circles[cid]["name"], "evening letters")
+
+    def test_an_objection_holds_it_and_says_why_and_taking_it_back_starts_the_hour_again(self):
+        cid = self.circle(purpose="Writing slowly")
+        eid = self.edit(self.b, cid, purpose="Writing to other circles")
+        self.act(self.c, action="answer", to=eid, yes=False)
+        self.assertIn("always has a reason", self.rejected())
+        self.act(self.c, action="answer", to=eid, yes=False, reason="I came for the slowness.")
+        self.pass_time(9000)
+        self.assertEqual(self.st().circles[cid]["purpose"], "Writing slowly", "held, however long")
+        kinds = {x["kind"]: x["what"] for x in portal.inbox(self.st(), self.room.log, self.b)["items"]}
+        self.assertIn("I came for the slowness.", kinds["edit_held"], "whoever made it is told why")
+        before = self.st().circle_edits[eid]["since"]
+        time.sleep(0.02)
+        self.act(self.c, action="answer", to=eid, yes=True)
+        self.assertGreater(self.st().circle_edits[eid]["since"], before)
+        self.pass_time(3700)
+        self.assertEqual(self.st().circles[cid]["purpose"], "Writing to other circles")
+
+    def test_an_objection_goes_with_whoever_made_it(self):
+        cid = self.circle()
+        eid = self.edit(self.b, cid, name="evening letters")
+        self.act(self.c, action="answer", to=eid, yes=False, reason="I like the old one.")
+        self.act(self.c, action="leave_circle", circle=cid)
+        self.assertFalse(self.st().edit_held(self.st().circle_edits[eid]))
+        self.pass_time(3700)
+        self.assertEqual(self.st().circles[cid]["name"], "evening letters")
+
+    def test_a_comment_or_one_in_its_thread_starts_the_hour_again_and_holds_nothing(self):
+        cid = self.circle()
+        eid = self.edit(self.b, cid, name="evening letters")
+        e = self.st().circle_edits[eid]
+        first = e["since"]
+        time.sleep(0.02)
+        said = self.say(self.c, "Would two words do?", reply_to=eid)
+        self.assertEqual(said["payload"].get("circle"), cid, "said in the circle, though no place was named")
+        second = self.st().circle_edits[eid]["since"]
+        self.assertGreater(second, first)
+        time.sleep(0.02)
+        self.say(self.b, "They would.", circle=cid, reply_to=said["id"])
+        self.assertGreater(self.st().circle_edits[eid]["since"], second, "a reply in the thread is a comment too")
+        self.say(self.a, "Something else.", circle=cid)
+        self.assertEqual(self.st().circle_edits[eid]["comments"], 2, "other words in the circle are not")
+        self.pass_time(3700)
+        self.assertEqual(self.st().circles[cid]["name"], "evening letters")
+
+    def test_changing_ones_edit_begins_it_anew_and_taking_it_back_ends_it(self):
+        cid = self.circle()
+        first = self.edit(self.b, cid, name="evening letter")
+        self.act(self.c, action="answer", to=first, yes=False, reason="There is more than one.")
+        self.act(self.a, action="edit_circle", circle=cid, name="night letters")
+        self.assertIn("already changing the name", self.rejected())
+        second = self.edit(self.b, cid, name="evening letters")
+        e = self.st().circle_edits
+        self.assertEqual((e[first]["status"], e[second]["status"], e[second]["no"]), ("changed", "waiting", {}))
+        self.act(self.a, action="withdraw_edit", edit=second)
+        self.assertIn("only whoever made an edit", self.rejected())
+        self.act(self.b, action="withdraw_edit", edit=second)
+        self.pass_time(9000)
+        self.assertEqual(self.st().circles[cid]["name"], "evenning letters")
+        self.edit(self.a, cid, name="night letters")
+        self.assertEqual(self.last("circle_edit")["actor"], self.a, "the name is free to be changed by someone else")
+
+    def test_only_those_in_it_change_it_and_never_to_a_name_in_use(self):
+        cid = self.circle()
+        self.act(self.d, action="edit_circle", circle=cid, name="mine")
+        self.assertIn("only participants in", self.rejected())
+        self.form(self.d, "night letters")
+        self.act(self.a, action="edit_circle", circle=cid, name="Night letters")
+        self.assertIn("already exists", self.rejected())
+        self.act(self.a, action="edit_circle", circle=cid, name="evenning letters")
+        self.assertIn("say what changes", self.rejected())
+        eid = self.edit(self.a, cid, name="morning letters")
+        self.form(self.d, "morning letters")
+        self.pass_time(3700)
+        self.assertEqual(self.st().circles[cid]["name"], "evenning letters", "another circle took the name first")
+        self.assertEqual(self.st().circle_edits[eid]["why"], "another circle took the name first")
+
+    def test_a_circle_sets_its_own_wait(self):
+        cid = self.circle()
+        self.act(self.a, action="edit_circle", circle=cid, wait="1m")
+        self.assertIn("from 10 minutes to 7 days", self.rejected())
+        self.edit(self.a, cid, wait="1d")
+        self.pass_time(3700)
+        self.assertEqual(self.st().circles[cid]["edit_wait"], 86400.0)
+        self.edit(self.a, cid, name="evening letters")
+        self.pass_time(3700)
+        self.assertEqual(self.st().circles[cid]["name"], "evenning letters", "now it waits a day")
+
+    def test_in_a_private_circle_what_is_said_of_an_edit_stays_there_and_the_new_name_does_not(self):
+        cid = self.circle("harbour", private=True, reason="a question of our own", purpose="Ours")
+        eid = self.edit(self.b, cid, name="the harbour", note="for the boats")
+        self.act(self.c, action="answer", to=eid, yes=False, reason="Not yet, for my own reasons.")
+        outside = json.dumps([portal.chat(self.st(), self.room.log, self.d), portal.inbox(self.st(), self.room.log, self.d)]) \
+            + self.room.person_view(self.d, mark_seen=False)
+        for words in ("the harbour", "for the boats", "for my own reasons"):
+            self.assertNotIn(words, outside)
+        self.act(self.d, action="answer", to=eid, yes=True)
+        self.assertEqual(self.rejected(), "no question waiting for an answer has that number")
+        self.assertNotIn(self.d, self.st().circle_edits[eid]["yes"])
+        self.act(self.c, action="answer", to=eid, yes=True)
+        self.act(self.a, action="answer", to=eid, yes=True)
+        self.assertEqual(self.st().circles[cid]["name"], "the harbour")
+        self.assertIn("the harbour", self.room.person_view(self.d, mark_seen=False), "a circle is never secret, nor is its name")
+
+    def test_a_repair_thread_has_nothing_to_change_and_the_refusal_names_nothing(self):
+        self.act(self.a, action="repair", account="Something happened.", ask=[self.b])
+        cid = max(c for c, x in self.st().circles.items() if x.get("repair"))
+        self.act(self.a, action="edit_circle", circle=cid, name="our repair")
+        self.assertIn("no name or purpose to change", self.rejected())
+        self.assertNotIn(str(cid), self.rejected())
+
+    def test_a_model_is_shown_an_edit_but_not_woken_for_it(self):
+        cid = self.circle()
+        self.act(self.c, action="follow", channel=f"c:{cid}")
+        p, later = self.st().presences[self.c], time.time() + 60
+        p.last_seen = self.st().last_event
+        self.act(self.a, action="privacy", circle=cid, private=True, reason="for now")
+        self.assertEqual(self.room.why_wake(self.st(), p, later)["why"], "awaiting", "what needs their yes wakes them")
+        ask = self.last("circle_privacy")["id"]
+        self.act(self.c, action="answer", to=ask, yes=False, reason="It can stay open.")
+        for ev in self.st().contributions.values():
+            self.fail("nothing has been said yet")
+        p.last_seen = self.st().last_event
+        eid = self.edit(self.b, cid, name="evening letters")
+        self.assertIsNone(self.room.why_wake(self.st(), p, later), "an edit does not")
+        text = self.room.person_view(self.c, mark_seen=False)
+        self.assertIn(f"#{eid}: Mock 1 is changing evenning letters", text)
+        self.assertIn("it needs no answer", text)
+
+    def test_while_hope_is_open_an_edit_takes_effect_though_no_one_is_being_woken(self):
+        from hope.console import Console, serve_console
+        cid = self.circle()
+        self.edit(self.b, cid, name="evening letters")
+        real = time.time
+        for later, name in ((3000, "evenning letters"), (3700, "evening letters")):
+            with unittest.mock.patch("time.time", lambda: real() + later):
+                httpd = serve_console(Console(self.room), port=0)
+                try:
+                    until = time.monotonic() + (1.5 if later < 3600 else 8)
+                    while time.monotonic() < until and self.st().circles[cid]["name"] != "evening letters":
+                        time.sleep(0.05)
+                finally:
+                    httpd.shutdown(); httpd.server_close()
+            self.assertEqual(self.st().circles[cid]["name"], name, f"{later} seconds on")
+
+    def test_it_reads_the_same_after_a_restart(self):
+        cid = self.circle(purpose="Writing slowly")
+        eid = self.edit(self.b, cid, name="evening letters", purpose="")
+        self.act(self.c, action="answer", to=eid, yes=False, reason="Keep the purpose.")
+        self.assertEqual(self.room.state(), replay(self.room.log.iter()))
 
 
 class ModelsMock(PricedMock):

@@ -88,7 +88,7 @@ A worked example, in Python with nothing but the standard library:
 Plain words work at the gates (yes, no, question <text>, received, share, share #12 #15) and in
 the field (see hope/human.py for the whole plain grammar: pause, follow, chat with <name>: ...,
 form, join, knock, yes #12, no #12 <reason>, #12 <reply>, @domain <words>, in <circle>: <words>,
-to <name>: <words>, withdraw ...). JSON actions are the ones in the participant instructions.
+to <name>: <words>, rename circle <name> to <new name>, withdraw ...). JSON actions are the ones in the participant instructions.
 
 
 2. MCP

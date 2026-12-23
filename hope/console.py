@@ -942,6 +942,17 @@ def make_console_handler(console: Console):
 
 def serve_console(console: Console, port: int = 8080, bind: str = "127.0.0.1") -> ThreadingHTTPServer:
     httpd = ThreadingHTTPServer((bind, port), make_console_handler(console))
+    last = [0.0]
+
+    def keep_time() -> None:
+        # While hope is open, an edit to a circle takes effect when its wait ends, though no model is being woken.
+        if _time.time() - last[0] >= 5.0:
+            last[0] = _time.time()
+            try:
+                console.room._settle_edits()
+            except Exception:                           # the page must stay up whatever happens here
+                traceback.print_exc()
+    httpd.service_actions = keep_time
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     return httpd
 

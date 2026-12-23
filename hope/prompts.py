@@ -512,6 +512,9 @@ How to answer. Nothing at all is a full answer: say nothing, and nothing is writ
   {{"action":"ask_circle","circle":"<a circle>","question":"<your question>"}}    {{"action":"reply_circle","question":<its number>,"text":"<your answer>"}}
   {{"action":"privacy","circle":"<a circle you are in>","private":true|false,"reason":"<why it is, or stays, private>"}}
       Changing a circle's privacy binds everyone in it, so it needs every participant's yes. What was written while it was private stays private.
+  {{"action":"edit_circle","circle":"<a circle you are in>","name":"<a new name, optional>","purpose":"<a new purpose, optional>","wait":"<how long its edits wait, optional>","note":"<why, optional>"}}
+      Everyone in the circle sees the change, and it wakes no one. It takes effect after an hour (or the wait the circle has set), or at once when everyone in it has said yes. A no, with its reason, holds it; a reply to it starts the hour again. Answer someone's edit with answer, by its number.
+  {{"action":"withdraw_edit","edit":<its number>}}    Takes back your own edit. To change it, send edit_circle again.
   {{"action":"harvest","circle":"<a circle you are in>","text":"<what the circle learned, for the field>"}}
       It speaks for the circle, so it goes to the field once every current participant has said yes; a yes may carry a note, shown with it.
   {{"action":"ask_help","domain":"<a domain you are in>"|"circle":"<a circle you are in>","text":"<what help is wanted>"}}    {{"action":"offer_help","ask":<its number>,"text":"<optional>"}}    {{"action":"help_met","ask":<its number>,"text":"<optional>"}}
@@ -830,6 +833,16 @@ def _render_event(ev: dict, names: Dict[str, str], width: Optional[int] = 300,
             why = f", because: {cut(p.get('reason'))}" if p.get("reason") else ""
             return f"#{i} {who} asked that {circ(p.get('circle'))} become {becomes} (it needs every participant's yes){why}"
         return f"#{i} {who} said again why {circ(p.get('circle'))} is private: {cut(p.get('reason'))}"
+    if k == "circle_edit":
+        why = f" ({cut(p.get('note'))})" if p.get("note") else ""
+        return f"#{i} {who} is changing {circ(p.get('circle'))}: {edit_words(p, p.get('was'))}{why}"
+    if k == "circle_edit_answer":
+        return (f"#{i} {who} said yes to the edit #{p.get('edit')}" + (f" ({cut(p.get('note'))})" if p.get("note") else "") if p.get("yes")
+                else f"#{i} {who} objected to the edit #{p.get('edit')}, which holds it, because {cut(p.get('reason'))}")
+    if k == "circle_edit_withdrawn":
+        return f"#{i} the edit #{p.get('edit')} was taken back" + (f": {cut(p.get('why') or p.get('note'))}" if p.get("why") or p.get("note") else "")
+    if k == "circle_edited":
+        return f"#{i} the edit #{p.get('edit')} has taken effect: {edit_words(p.get('change') or {}, p.get('was'))}"
     if k == "circle_covenant":
         note = f": {cut(p.get('note'))}" if p.get("note") else ""
         return f"#{i} the covenant page of {circ(p.get('circle'))} revised by {who} ({len(p.get('text') or '')} characters){note}"
@@ -1575,6 +1588,18 @@ def step_view(out: List[str], steps: int, most: int, acts_left: int, last: bool)
                 f"the wake.")
 
 
+def edit_words(change: Dict[str, Any], was: Optional[Dict[str, Any]] = None) -> str:
+    """What an edit to a circle changes, old to new."""
+    out = []
+    for key, label in (("name", "its name"), ("purpose", "its purpose")):
+        if key in change:
+            frm = f"from \"{one_line((was or {}).get(key) or '')}\" " if was and was.get(key) else ""
+            out.append(f"{label} {frm}to \"{one_line(change[key])}\"" if change[key] else f"{label} {frm}to nothing")
+    if "wait" in change:
+        out.append(f"how long its edits wait, to {duration(change['wait'])}")
+    return "; ".join(out)
+
+
 def circles_block(st: RoomState, p: Presence, names: Dict[str, str]) -> List[str]:
     """This participant's circles, and everything in any circle that waits for their answer; what the
     software says of its own accord (a circle gone quiet, a private circle asked to say why);
@@ -1613,6 +1638,8 @@ def circles_block(st: RoomState, p: Presence, names: Dict[str, str]) -> List[str
             r = reads[-1]
             bits.append(f"the operator opened this circle's words in the console at #{r['id']} ({clock_time(r['ts'])})"
                         + (f", saying: {one_line(r['note'])}" if r.get("note") else ""))
+        if c["was"] and c["versions"][-1]["at"] > (p.last_seen or 0):
+            bits.append(f"called {one_line(c['was'][-1])} until #{c['versions'][-1]['at']}")
         readers = [(x, r) for x, r in (c.get("readers") or {}).items() if r["open"] or r["reads"]]
         if readers:
             bits.append("open to read for " + ", ".join(
@@ -1645,6 +1672,18 @@ def circles_block(st: RoomState, p: Presence, names: Dict[str, str]) -> List[str
         else:
             what = f"{by} asks that {cname} become {'private' if x.get('private') else 'open'} (every participant's yes is needed)"
         lines.append(f"  - #{x['id']}: {what}. Answer with the answer action" + ("." if x["kind"] == "read" else "; a no needs a reason."))
+    for e in st.circle_edits.values():
+        c = st.circles[e["circle"]]
+        if e["status"] != "waiting" or p.id not in c["members"]:
+            continue
+        held = st.edit_held(e)
+        stands = ("; ".join(f"{one_line(names.get(m, m))} objects, which holds it: {one_line(why)[:300]}" for m, why in held.items())
+                  if held else f"it takes effect at {clock_time(st.edit_due(e))} unless someone in it objects")
+        yours = ("it is yours: withdraw_edit, or edit_circle again, changes it" if e["by"] == p.id else "you said yes" if p.id in e["yes"]
+                 else "you hold it; answer yes to take that back" if p.id in e["no"]
+                 else "answer yes, or no with a reason; a reply to it starts the wait again; it needs no answer")
+        lines.append(f"  - #{e['id']}: {one_line(names.get(e['by'], e['by']))} is changing {one_line(c['name'])}: {edit_words(e['change'], e['was'])}"
+                     + (f" ({one_line(e['note'])[:300]})" if e["note"] else "") + f". {stands[0].upper()}{stands[1:]}. {yours[0].upper()}{yours[1:]}.")
     for c in st.live_circles():
         for q in c["questions"].values():
             if p.id in c["members"] and not q["replies"]:
