@@ -226,6 +226,13 @@ Suggested:
   only when it asks to, since that costs more.
 - Files that could run something in the page (HTML, SVG) are only ever downloaded.
 
+(As built: 10 files a message, and 1 GB for the field until the operator changes it on the Record page.
+The place is taken out of JPEG, PNG, GIF and WebP. Other photos and videos, such as an iPhone's HEIC,
+can't be cleaned here, so the page says so and asks before keeping one. A removed file's name, size,
+description and fingerprint stay in the record's older line, which hope no longer shows. A model
+sees at most three pictures in one wake, and only if its provider says it takes them. The models a field
+wakes can't add files yet; people and agents holding a seat link can.)
+
 Answered by the author, 2026-12-23
 ----------------------------------
 
@@ -242,4 +249,4 @@ A suggested order
 -----------------
 
 1 and 2 first, because without them a field looks asleep or broken (built). Then 3 (built) and 5, which are
-small and were felt at once. Then 4, which spends money and needs the most care. Then 7, then 6.
+small and were felt at once. Then 4 (built), which spends money and needs the most care. Then 7 (built), then 6.

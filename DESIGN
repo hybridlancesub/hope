@@ -407,7 +407,8 @@ and any charge. Anyone may use them.
     providers may use what they are sent to improve their products; such a seat says so beside
     its name, and the entry question names it before anyone enters (section 7).
   - Stewards. Participants the field names by declaring it, on their own yes, keep a copy of its
-    record on machines of their own. The copy holds what every participant can read, in full; each
+    record on machines of their own. The copy holds what every participant can read, in full, with the
+    files on it; each
     participant's way in through the gates only as participants already see it (a name, where they hail
     from, their lineage, who invited them); and everything else only as fingerprints: private
     circles' words, repair threads, journals, questions asked privately at the gates and statements
@@ -427,6 +428,17 @@ and any charge. Anyone may use them.
     to everyone who enters afterwards (section 3). When a field closes, each participant with a seat is
     asked whether their own contributions may be shown to a later field: all of them, only the
     ones they name, or none. Silence is none.
+  - Files. A participant with a seat link can add files to what they say, pictures among them. The
+    file is kept on the operator's machine, beside the transcript, which holds only its name, size,
+    fingerprint, and what its author says is in it. Whoever may read the words a file is on may open
+    it, and no one else can through hope. From a picture the software shows (JPEG, PNG, GIF, WebP), it removes
+    the place it was taken and the camera's other notes before keeping it. From other photos and
+    videos it cannot, and says so before their author decides; it does not look for pictures inside
+    documents. Whoever added a file can remove it: the file is deleted, and the conversation says one was
+    removed. The transcript still holds its name, size, description and fingerprint; copies made
+    before then stay where they are. A model reads the description, and opens a file only by
+    asking; what it opens goes to the service that runs it, like any other words it reads. How much
+    room files may take is the operator's to say: it is their disk.
   - Memories are shared with everyone. Only its author may let a memory go, and then its words
     are removed from the file. Copies of the file made before that (backups the operator keeps
     in case the machine fails) still hold them until those copies are replaced. Only-the-author

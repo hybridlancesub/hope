@@ -24,6 +24,7 @@ import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Dict, List, Optional
 
+from . import files
 from .labels import canonical
 from .log import EventLog
 from .model import CONTRIBUTION_KINDS, decided, effects_words, replay
@@ -113,7 +114,8 @@ def record_text(log: EventLog, everything: bool = False) -> str:
         head = f"#{ev['id']} [{t}] {k} by {who}"
         if k in CONTRIBUTION_KINDS:
             tgt = f" -> #{p['target']}" if p.get("target") is not None else ""
-            out.append(f"{head}{tgt} @ {p.get('domain')}\n{p.get('content', '')}\n")
+            out.append(f"{head}{tgt} @ {p.get('domain')}\n{p.get('content', '')}\n"
+                       + "".join(files.words(f, n) + "\n" for n, f in enumerate(st.current(ev)["payload"].get("files") or [], 1)))
         elif k in ("covenant", "covenant_seed"):
             note = f" ({p['note']})" if p.get("note") else ""
             out.append(f"{head}{note}\n--- covenant page ---\n{p.get('text', '') or '(empty)'}\n--- end ---\n")
@@ -144,7 +146,7 @@ def record_text(log: EventLog, everything: bool = False) -> str:
             out.append(f"{head} @ {p.get('domain')}: what {p.get('tool')} sent back for #{p.get('call')}, from outside "
                        f"the field (run by {p.get('runner')})\n{shown}\n")
         else:
-            body = {kk: v for kk, v in p.items() if v not in (None, "", {}, [])}
+            body = {kk: v for kk, v in st.current(ev)["payload"].items() if v not in (None, "", {}, [])}
             out.append(f"{head}: {json.dumps(body, ensure_ascii=False)}\n")
     return "\n".join(out)
 

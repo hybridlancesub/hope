@@ -8,7 +8,7 @@
 The tests in tests.py each check one story someone thought of. This checks the promises in
 notes/promises.md against stories no one thought of: mock participants act at random (speak,
 form circles, ask, knock, answer yes or no, open and close journals, remember and let go,
-recall, read, open repair threads, leave), and after every action the promises are checked.
+recall, read, open repair threads, add files and take them away, leave), and after every action the promises are checked.
 A broken promise is printed with its seed and the actions that led to it, so the same field
 can be replayed with --seed. Costs nothing: no model, no network, a temporary file per field.
 
@@ -24,14 +24,14 @@ import sys
 import tempfile
 
 from hope import engine as _engine
-from hope import prompts
+from hope import files, portal, prompts
 from hope.connector import MockConnector
 from hope.log import EventLog
 from hope.model import IN, OUT
 
 INVITE = "You are invited to a field built on consent. Hearing more commits you to nothing."
 BRIEF = "Shared frame: a field tried at random, to check that its promises hold."
-WORD_KINDS = ("contribute", "journal", "remember", "circle_edit")      # where a participant's own words are kept
+WORD_KINDS = ("contribute", "journal", "remember", "circle_edit", "file_about")      # where a participant's own words are kept
 N = 5
 
 
@@ -75,6 +75,8 @@ class Churn:
         self.names = {f"mock-{i}": f"Mock {i}" for i in range(N)}
         self.tokens = {}          # token -> the entry its words were kept in
         self.let_go = set()       # tokens of memories their authors let go of
+        self.taken_away = set()   # tokens of files their authors removed: in the record's older line, shown to no one
+        self.file_words = {}      # (entry number, which file) -> the tokens that name or describe it
         self.history = []         # (step, actor, action) for the report
         self.roots = {}           # entry number -> the transcript's fingerprint when it was the latest
         self.shapes = {}          # entry number -> who was in, and every circle's members, at that moment
@@ -91,12 +93,25 @@ class Churn:
         if self.verbose:
             print(f"  {self.n:4} {self.names[pid]}: {json.dumps(action)[:150]}")
         before = self.room.log.last_id()
-        out = self.room.post(pid, {k: v for k, v in action.items() if k != "_token"})
+        said = {k: v for k, v in action.items() if k not in ("_token", "_file")}
+        if action.get("_file"):
+            name, words = action["_file"]
+            got = self.room.files.add(pid, name, words.encode(), files.TOTAL_DEFAULT)
+            said["files"] = [{"ref": got["ref"], "about": words}]
+        out = self.room.post(pid, said)
         tok = action.get("_token")
         if tok:
             for ev in self.room.log.iter(since=before):
                 if ev["kind"] in WORD_KINDS and tok in json.dumps(ev["payload"]):
-                    self.tokens[tok] = ev["id"]
+                    # a file's description is read by whoever may read the entry the file is on
+                    self.tokens[tok] = ev["payload"]["entry"] if ev["kind"] == "file_about" else ev["id"]
+                    if action.get("_file"):
+                        self.file_words[(ev["id"], 1)] = {tok}
+                    elif ev["kind"] == "file_about":
+                        self.file_words.setdefault((ev["payload"]["entry"], ev["payload"]["file"]), set()).add(tok)
+        for ev in self.room.log.iter(since=before):
+            if ev["kind"] == "file_remove":
+                self.taken_away |= self.file_words.get((ev["payload"]["entry"], ev["payload"]["file"]), set())
         return out
 
     def pick_action(self, pid):
@@ -112,7 +127,9 @@ class Churn:
         entries = sorted(e for e in self.tokens.values())
         # words this participant could have seen: a search for a word they never saw cannot happen
         known = [t for t, e in self.tokens.items()
-                 if t not in self.let_go and (ev := self.room.log.get(e)) is not None and st.readable(ev, pid)]
+                 if t not in self.let_go | self.taken_away and (ev := self.room.log.get(e)) is not None and st.readable(ev, pid)]
+        added = sorted(self.file_words)
+        my_files = [(e, n) for e, n in added if st.contributions[e]["actor"] == pid]
         my_memories = [m for m, by in self.memories.items() if by == pid]
         their_memories = [m for m, by in self.memories.items() if by != pid]
         choices = [
@@ -123,6 +140,14 @@ class Churn:
             (8 if mine else 0, lambda: {"action": "contribute", "circle": (c := rng.choice(mine))["id"],
                                         "content": f"inside {tok}", "_token": tok,
                                         **({"to_named": True} if c.get("repair") and rng.random() < 0.5 else {})}),
+            # a file: its name, its words and what its author says is in it all carry the one token
+            (4, lambda: {"action": "contribute", "content": "", "_token": tok, "_file": (f"{tok}.txt", f"in the file {tok}"),
+                         **({"circle": rng.choice(mine)["id"]} if mine and rng.random() < 0.6 else {"domain": "tides"})}),
+            (4 if added else 0, lambda: (lambda x: {"action": "read", "entry": x[0], "file": x[1]})(rng.choice(added))),
+            (2 if my_files else 0, lambda: (lambda x: {"action": "remove_file", "entry": x[0], "file": x[1]})(rng.choice(my_files))),
+            (1 if added else 0, lambda: (lambda x: {"action": "remove_file", "entry": x[0], "file": x[1]})(rng.choice(added))),
+            (2 if my_files else 0, lambda: (lambda x: {"action": "describe_file", "entry": x[0], "file": x[1],
+                                                       "about": f"now it says {tok}", "_token": tok})(rng.choice(my_files))),
             (3, lambda: {"action": "form_circle", "name": f"circle {rng.randint(1, 999)}",
                          **({"private": True, "reason": "a small question of our own"} if rng.random() < 0.6 else {}),
                          **({"ask": [rng.choice(others)]} if rng.random() < 0.6 else {})}),
@@ -196,6 +221,8 @@ class Churn:
                 continue
             if tok in self.let_go:
                 raise Broken(f"P5 a memory let go is gone: {self.names[pid]} was shown its words ({tok}, #{eid}) in {where}")
+            if tok in self.taken_away:
+                raise Broken(f"P10 a file taken away is gone: {self.names[pid]} was shown its words ({tok}, #{eid}) in {where}")
             ev = self.room.log.get(eid)
             if ev is not None and not st.readable(ev, pid):
                 raise Broken(f"P4 words stay where they were written: {self.names[pid]} may not read #{eid} "
@@ -220,6 +247,17 @@ class Churn:
         # what everyone is shown when they look
         for q in self.ids:
             self.leaks(st, q, self.shown(q), "their view")
+        if self.n % 4 == 0 or "file" in str(action):      # and on the seat page
+            for q in self.ids:
+                if st.presences[q].state == IN:
+                    self.leaks(st, q, json.dumps(portal.chat(st, log, q), ensure_ascii=False), "their seat page")
+        # P10 a file is kept while an entry carries it, and deleted once its author takes it away
+        kept = {f for f in os.listdir(room.files.folder) if f != "waiting"} if os.path.isdir(room.files.folder) else set()
+        if kept != st.live_files():
+            raise Broken(f"P10 a file taken away is gone: the folder holds {len(kept)} files, and entries carry {len(st.live_files())}")
+        for ev in evs:
+            if ev["kind"] == "file_remove" and st.contributions[ev["payload"]["entry"]]["actor"] != ev["actor"]:
+                raise Broken(f"P10 only whoever added a file takes it away: #{ev['id']} by {self.names.get(ev['actor'], ev['actor'])}")
         # P1 entering takes their own yes; P2 leaving is honored at once
         last_out, last_in = {}, {}
         for ev in evs:

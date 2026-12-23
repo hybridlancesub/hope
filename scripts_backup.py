@@ -7,6 +7,11 @@
 The transcript is the field's memory: members are told it is kept so the field can remember. A
 memory that lives on exactly one disk is one dead disk from gone, so this exists.
 
+The files people added sit in a folder beside the transcript (field.db.files). They are copied to
+field.db.files beside the copies: one folder for all of them, since a file is named by its own
+fingerprint and never changes. One its author has removed from the field is deleted there too.
+To put a field back: a copy as field.db, and that folder as field.db.files beside it.
+
 Two things it does that `cp` does not:
 
   It uses SQLite's own online backup, so a copy taken while the field is running is consistent.
@@ -59,11 +64,43 @@ def backup(db: str, out_dir: str, keep: int = 0) -> str:
                  f"{dest}.BROKEN for inspection; the original was not touched.")
     os.replace(tmp, dest)
 
+    held, missing = _files(db, dest, os.path.join(out_dir, base))
     pruned = _prune(out_dir, base, keep) if keep else 0
     size = os.path.getsize(dest)
     print(f"{dest}  ({size:,} bytes, {events:,} events, whole through #{last_id})"
+          + (f"; {held} file{'s' if held != 1 else ''} people added" if held else "")
           + (f"; pruned {pruned} older" if pruned else ""))
+    if missing:
+        print(f"WARNING: {missing} file{'s' if missing != 1 else ''} people added could not be copied: not in "
+              f"{db}.files, or not what the transcript says they are")
     return dest
+
+
+def _files(db: str, copy: str, beside: str):
+    """Bring the copies' folder of files in step with what the transcript copied says is still there. One
+    missing from the field's own folder is kept here if it was copied before: only a removal the
+    transcript records takes one away. Returns (held, missing)."""
+    from hope.files import Store
+    from hope.log import EventLog
+    from hope.model import replay
+    log = EventLog(copy)
+    try:
+        live = replay(log.iter()).live_files()
+    finally:
+        log.conn.close()
+    ours, theirs = Store(db), Store(beside)
+    for sha in live:
+        if not theirs.has(sha):
+            data = ours.read(sha)
+            if data is not None:
+                theirs.put(sha, data)            # refused if it is not what its fingerprint says
+    if os.path.isdir(theirs.folder):
+        for name in os.listdir(theirs.folder):
+            path = os.path.join(theirs.folder, name)
+            if name not in live and os.path.isfile(path):
+                os.remove(path)
+    held = sum(theirs.has(sha) for sha in live)
+    return held, len(live) - held
 
 
 def _verify(path: str):
@@ -89,7 +126,8 @@ def _verify(path: str):
 
 def _prune(out_dir: str, base: str, keep: int) -> int:
     rows = sorted(f for f in os.listdir(out_dir)
-                  if f.startswith(base + ".") and not f.endswith((".partial", ".BROKEN")))
+                  if f.startswith(base + ".") and not f.endswith((".partial", ".BROKEN"))
+                  and os.path.isfile(os.path.join(out_dir, f)))         # never the folder of files
     doomed = rows[:-keep] if keep < len(rows) else []
     for f in doomed:
         os.remove(os.path.join(out_dir, f))

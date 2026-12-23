@@ -105,6 +105,8 @@ class Provider:
     # Models ending ":free" are asked only of providers that collect no data (OpenRouter's
     # "data_collection": "deny"), so a free seat never trains anyone's model on the field's words.
     free_models_private: bool = False
+    # Whether its models take pictures, where it does not say for each one (most do: see sees()).
+    sees: Optional[bool] = None
 
 
 PRESETS: Dict[str, Provider] = {
@@ -114,10 +116,10 @@ PRESETS: Dict[str, Provider] = {
     "groq": Provider("groq", "Groq", "https://api.groq.com/openai/v1", "GROQ_API_KEY",
                      id_prefix="groq__", trains=False),
     "gemini": Provider("gemini", "the Gemini API (a paid key)", "https://generativelanguage.googleapis.com/v1beta/openai",
-                       "GEMINI_API_KEY", id_prefix="gemini__", trains=False, maker="Google"),
+                       "GEMINI_API_KEY", id_prefix="gemini__", trains=False, maker="Google", sees=True),
     "gemini-free": Provider("gemini-free", "the Gemini API (free tier)",
                             "https://generativelanguage.googleapis.com/v1beta/openai", "GEMINI_API_KEY",
-                            id_prefix="gemini-free__", trains=True, free=True, maker="Google"),
+                            id_prefix="gemini-free__", trains=True, free=True, maker="Google", sees=True),
     "ollama": Provider("ollama", "the operator's own machine (Ollama)", "http://localhost:11434/v1", None,
                        local=True, id_prefix="ollama__", trains=False),
     "lmstudio": Provider("lmstudio", "the operator's own machine (LM Studio)", "http://localhost:1234/v1", None,
@@ -253,9 +255,22 @@ def roster(models: List[dict], p: Provider) -> List[Seat]:
             model=mid,
             pricing=prices,
             powered=powered(p, mid),
+            sees=sees(m, p),
         ))
     seats.sort(key=lambda s: s.model)
     return seats
+
+
+def sees(m: dict, p: Provider) -> bool:
+    """Whether a model takes pictures, as its provider lists it. A provider that does not say, and that hope
+    knows nothing of, counts as no: the model reads what a picture's author says is in it."""
+    listed = (m.get("architecture") or {}).get("input_modalities") or m.get("input_modalities")
+    if isinstance(listed, list):
+        return "image" in listed
+    can = m.get("capabilities")
+    if isinstance(can, dict) and isinstance(can.get("vision"), bool):
+        return can["vision"]
+    return bool(p.sees)
 
 
 def _seat_id(p: Provider, mid: str) -> str:

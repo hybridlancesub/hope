@@ -42,7 +42,7 @@ import re
 import time
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from . import labels, prompts
+from . import files, labels, prompts
 from .log import EventLog
 from .model import ACTED_KINDS, IN, OPERATIONS, OUT, RoomState, a_turn, acts_as_model, effects_words, price_words
 
@@ -1110,6 +1110,8 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
             "to": [names.get(x, x) for x in (pl.get("to") or [])], "ask": bool(pl.get("ask")) and bool(pl.get("to")),
             "for_me": pid is not None and pid in (pl.get("to") or []), "play": pl.get("play") or None,
             "announce": bool(pl.get("announce")), "how_it_went": pl.get("how_it_went") or None,
+            **({"files": [{k: f.get(k) for k in ("name", "size", "type", "w", "h", "about", "gone") if f.get(k)}
+                          for f in pl["files"]]} if pl.get("files") else {}),
             **_help_row(st, pl, eid, pid, names)})
     # asks to read a private circle, openings, closings and readings: said in the circle, where its people see them
     for kind in ("circle_read_ask", "circle_read_open", "circle_read_close", "circle_read"):
@@ -1223,7 +1225,9 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
         journals.append({"key": f"j:{owner}", "owner": owner, "name": names.get(owner, owner), "open": open_,
                          "asked": bool(mine) and not open_})
     return {"tab": "chat", "viewer": _viewer_json(st, pid, op), "upto": st.last_event, "channels": channels,
-            "messages": by_place, "lines": software_lines(st, log, names), "wakes": wakes, "waiting": waiting, "memories": memories, "people": people,
+            "messages": by_place, "lines": software_lines(st, log, names), "wakes": wakes,
+            "file_limits": None if st.files_total == 0 else {"one": files.FILE_LIMIT, "each": files.FILES_EACH, "about": files.ABOUT_LIMIT},
+            "waiting": waiting, "memories": memories, "people": people,
             "private_places": private_places, "journals": journals,
             "decisions": decisions, "instruments": instruments, **shelf,
             "docs_at": max([st.briefing_event or 0, st.invitation_event or 0, st.covenant_at or 0]
