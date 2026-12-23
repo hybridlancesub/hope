@@ -67,6 +67,7 @@ import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Dict, List, Optional
 
+from . import files
 from .log import EventLog
 from .serve import admission_json, record_text, spend_json, state_json
 
@@ -88,7 +89,7 @@ _NO_SEAT = ("<!doctype html><meta charset=utf-8><title>hope</title><body style=\
 # The portal page's own scripts and styles are written inside it; it reads and writes only this server, and
 # shows the Firmament from here in a frame. Nothing from another site may run in it.
 PORTAL_POLICY = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
-                 "img-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; "
+                 "img-src 'self' data: blob:; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; "
                  "base-uri 'none'; form-action 'self'")
 
 # A browser that arrives without a key gets a page, not a JSON error. Dropping the ?k= part of
@@ -322,6 +323,19 @@ class Console:
             out = self.room.answer_bridge(rid, outcome == "done", payload.get("note") or "")
             if out.get("ok"):
                 self._say(f"#{rid}: " + ("done; the field is told" if outcome == "done" else "not yet; the field is told why"))
+            return out
+
+        if action == "files_total":
+            # How much the field's files may take, all together: it is the operator's disk.
+            try:
+                mb = float(payload.get("mb"))
+            except (TypeError, ValueError):
+                mb = -1.0
+            if not 0 <= mb <= 1024 * 1024:
+                return {"ok": False, "error": "say how much in MB: 0 for no files, 1024 for 1 GB"}
+            out = self.room.set_files_total(int(mb * files.MB))
+            self._say(f"said the field may keep up to {files.size_words(int(mb * files.MB))} of files" if mb else
+                      "said the field keeps no more files")
             return out
 
         if action == "invite_limits":
@@ -657,6 +671,7 @@ class Console:
                 "spend": spend, "entries": log.last_id(), "remote": self.rv is not None,
                 "inviting": {"providers": self.room.invite_providers(), "limits": st.invite_limits,
                              "tokens": list(self.room.turn_tokens())},
+                "files": {**dict(zip(("count", "used"), self.room.files.used())), "total": self.room.files_total(st)},
                 "at": _time.time()}
 
     def operator_seat_path(self) -> Optional[str]:
@@ -690,7 +705,8 @@ def make_console_handler(console: Console):
             for name, value in (headers or {}).items():
                 self.send_header(name, value)
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
+            if "Cache-Control" not in (headers or {}):
+                self.send_header("Cache-Control", "no-store")
             self.send_header("Referrer-Policy", "no-referrer")          # keep tokens out of referers
             self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()
@@ -751,6 +767,54 @@ def make_console_handler(console: Console):
 
         def log_message(self, *a):
             pass
+
+        def _file(self, pid: str, which: str):
+            """GET a file on an entry this seat may read, by the entry's number and the file's. A picture may be
+            shown in the page; anything else is only ever downloaded, and nothing in either may run."""
+            from urllib.parse import quote
+            from .model import IN
+            entry, _, n = which.partition("/")
+            st = console.room.state()
+            p, ev, f = st.presences.get(pid), st.contributions.get(_int(entry)), st.file_on(_int(entry), _int(n))
+            if not p or p.state != IN or f is None or not st.readable(ev, pid):
+                return self._json({"error": "there is no such file that you may open"}, 404)
+            data = console.room.files.read(f["sha256"]) if not f.get("gone") else None
+            if data is None:
+                return self._json({"error": "that file was removed by whoever added it" if f.get("gone") else
+                                   "that file is no longer kept on the machine that runs the field"}, 410)
+            shown = f.get("type") in files.PICTURES and files.picture_type(data) == f["type"]     # by its own bytes, again
+            return self._send(200, data, f["type"] if shown else "application/octet-stream", {
+                "Content-Disposition": f"{'inline' if shown else 'attachment'}; filename*=UTF-8''{quote(f['name'], safe='')}",
+                "Content-Security-Policy": "default-src 'none'; sandbox", "Cross-Origin-Resource-Policy": "same-origin",
+                # pictures are asked for again whenever the page is drawn: the browser may keep them for a while
+                **({"Cache-Control": "private, max-age=3600"} if shown else {})})
+
+        def _take_file(self, pid: str):
+            """POST a file's bytes, for the message this seat is writing. It is rebuilt or refused before anything is
+            written (hope/files.py), and only a message its sender sends makes it anyone else's to see."""
+            from urllib.parse import parse_qs, urlparse
+            from .model import IN
+            n = _int(self.headers.get("Content-Length") or "") or 0
+            if n > files.FILE_LIMIT or n <= 0 or self.headers.get("Transfer-Encoding"):
+                self.close_connection = True
+                left = min(max(n, 0), 4 * files.FILE_LIMIT)
+                while left > 0:                          # read past it, so the browser hears the answer and not a broken line
+                    got = len(self.rfile.read(min(left, 1 << 16)))
+                    if not got:
+                        break
+                    left -= got
+                return self._json({"ok": False, "error": f"a file may be up to {files.size_words(files.FILE_LIMIT)}"
+                                   if n > 0 else "send the file's bytes, with their length"}, 413 if n > 0 else 411)
+            data = self.rfile.read(n)
+            st = console.room.state()
+            p = st.presences.get(pid)
+            if len(data) != n or not p or p.state != IN:
+                return self._json({"ok": False, "error": "the file did not arrive whole" if len(data) != n else
+                                   "only a participant in the field can add a file"}, 409)
+            q = parse_qs(urlparse(self.path).query)
+            out = console.room.files.add(pid, (q.get("name") or [""])[0], data, console.room.files_total(st),
+                                         keep_place=(q.get("keep_place") or [""])[0] == "1")
+            return self._json(out, 200 if out["ok"] else 409)
 
         def _portal(self, tab: str, token: Optional[str]):
             """GET one portal tab: ?since=<entry>&wait=<seconds> waits for something new, as field.json does;
@@ -815,6 +879,8 @@ def make_console_handler(console: Console):
                     return self._portal(tail[len("/portal/"):-len(".json")], token)
                 if tail == "/turn.json":
                     return self._json(console.seat_turn(token))
+                if tail.startswith("/file/"):
+                    return self._file(rv.seat_for_token(token).id, tail[len("/file/"):])
                 if tail == "/field.json":
                     from urllib.parse import parse_qs
                     q = parse_qs(urlparse(self.path).query)
@@ -891,6 +957,9 @@ def make_console_handler(console: Console):
             from urllib.parse import urlparse
             route = urlparse(self.path).path
             token = self._seat_token(route)
+            if token is not None and route.split(token, 1)[1] == "/files" and rv is not None and rv.seat_for_token(token):
+                rv.saw(token)
+                return self._take_file(rv.seat_for_token(token).id)
             if token is not None and route.split(token, 1)[1] == "/mcp":
                 # the seat as an MCP server (hope/mcp.py); the token in the address is the seat
                 return self._mcp(token)
@@ -901,6 +970,10 @@ def make_console_handler(console: Console):
                 # a steward's machine catching its copy up (hope/steward.py); the link is the steward's
                 out = console.room.serve_copy(parts[1], payload.get("since"), payload.get("held"))
                 return self._json(out, 200 if out.get("ok") else 404)
+            if len(parts) == 3 and parts[0] == "steward" and parts[2] == "file":
+                data = console.room.serve_file(parts[1], payload.get("entry"), payload.get("file"))
+                return self._json({"error": "no such file for this copy"}, 404) if data is None else \
+                    self._send(200, data, "application/octet-stream")
             if len(parts) == 3 and parts[0] == "steward" and parts[2] == "handover":
                 # the steward the field is moving to: their machine has it all, up to an entry
                 out = console.room.hand_over(parts[1], payload.get("upto"))
@@ -919,6 +992,9 @@ def make_console_handler(console: Console):
                         console._say(f"{seat.name} asked to return; {out['to']} is put to them "
                                      + ("during the next run (or Ask who enters)" if out["to"] == "the entry question" else "at the next Open"))
                     return self._json(out, 200 if out.get("ok") else 409)
+                if tail == "/files/drop":
+                    # a file added and not sent, taken back
+                    return self._json({"ok": console.room.files.drop(rv.seat_for_token(token).id, str(payload.get("ref") or ""))})
                 if tail == "/check":
                     # does an old fingerprint still match? Answers yes or no, and reveals no words
                     try:

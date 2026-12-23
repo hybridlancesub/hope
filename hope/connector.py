@@ -44,6 +44,7 @@ class Seat:
     # it is sent to improve its products), "acts": "woken" (the field wakes it) | "turned" (its person turns it),
     # "by": "<presence id of the participant who powers it>", if anyone}. None = not said.
     powered: Optional[Dict[str, Any]] = None
+    sees: bool = False         # its provider says it takes pictures, so it may be shown one it asks to look at
 
 
 class Connector(Protocol):

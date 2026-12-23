@@ -11,7 +11,7 @@ from __future__ import annotations
 import time
 from typing import Any, Dict, List, Optional
 
-from . import prompts
+from . import files, prompts
 from .model import RoomState, duration, price_words
 
 ROWS = 15                          # models one answer lists; the rest are reached by asking for fewer
@@ -84,8 +84,10 @@ def spending_words(st: RoomState, log, funder: bool, spend: Dict[str, Any], fund
     return funding.strip() + "\nYour own share is on your page, under Your share of the time."
 
 
-def status_words(st: RoomState, wakes: Dict[str, Any], models: int, now: Optional[float] = None, beat: Optional[float] = None) -> str:
-    """How the field is doing: whether models are being woken, who is here, and what is open."""
+def status_words(st: RoomState, wakes: Dict[str, Any], models: int, now: Optional[float] = None, beat: Optional[float] = None,
+                 kept: Optional[tuple] = None) -> str:
+    """How the field is doing: whether models are being woken, who is here, what is open, and the files
+    whoever asks can open (how many are kept in private places is not theirs to work out)."""
     now = time.time() if now is None else now
     if st.closed_at is not None:
         first = "The field is closed, by its own declaration."
@@ -105,4 +107,6 @@ def status_words(st: RoomState, wakes: Dict[str, Any], models: int, now: Optiona
                                                                                   and st.readable({"id": q["id"], "payload": {}}, None)]
     waits = len(st.waiting_on_operator()) + len(st.invites_waiting())
     out.append(f"Open decisions: {len(open_)}. Waiting on {prompts.operator_name(st)} as operator: {waits}.")
+    if kept and (kept[0] or not kept[1]):
+        out.append(f"Files you can open: {kept[0]}. " + (f"The field keeps up to {files.size_words(kept[1])} in all." if kept[1] else "No more can be added."))
     return "\n".join(out)

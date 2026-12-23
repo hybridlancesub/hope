@@ -525,7 +525,10 @@ def cmd_steward(args):
         if out["ok"]:
             print(f"{now}: your copy holds the field's record up to #{out['upto']} ({out['size']} entries: "
                   f"{out['held_as_fingerprints']} only as fingerprints, {out['stand_ins']} participants' ways in as stand-ins; "
-                  f"{out['added']} new, {out['filled']} filled in). Its fingerprint is {out['fingerprint']}, the field's own.")
+                  f"{out['added']} new, {out['filled']} filled in). Its fingerprint is {out['fingerprint']}, the field's own."
+                  + (f" It holds {out['files']} file{'s' if out['files'] != 1 else ''} ({out['files_new']} new)" if out["files"] or out["files_missing"] else "")
+                  + (f"; {out['files_missing']} could not be fetched, and will be asked for again" if out["files_missing"] else "")
+                  + ("." if out["files"] or out["files_missing"] else ""))
             if out.get("moved_to_you"):
                 print(f"THE FIELD HAS MOVED TO YOU (#{out['moved']['at']}, declared at #{out['moved']['from']}). To carry "
                       f"it on at this machine: python3 -m hope --db {args.db} carry-on --note \"...\", then enter and run "

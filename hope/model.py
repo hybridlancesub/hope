@@ -360,6 +360,8 @@ VISIBLE_KINDS = VISIBLE_KINDS + TOOL_ENTRY_KINDS + TOOL_KINDS + JOURNAL_KINDS + 
 VISIBLE_KINDS = VISIBLE_KINDS + ("powered",)   # a seat saying again what powers it (notes/sketch-10)
 VISIBLE_KINDS = VISIBLE_KINDS + SKILL_DEBUT_KINDS   # a debut settled, or opened again (sketch 18)
 VISIBLE_KINDS = VISIBLE_KINDS + ("wake_field", "wakes_ask")   # waking the field, and asking for wakes (sketch 19)
+FILE_KINDS = ("file_remove", "file_about")     # a file taken away, or described again, by whoever added it (hope/files.py)
+VISIBLE_KINDS = VISIBLE_KINDS + FILE_KINDS
 # What sets the quiet beat back: something said or done that others could take up. Not a pause, a status, a
 # reading, a tool's answer, one's own journal, or waking the field itself.
 WORD_KINDS = frozenset(VISIBLE_KINDS) - frozenset(JOURNAL_KINDS + TOOL_ENTRY_KINDS + (
@@ -450,6 +452,7 @@ class RoomState:
     budget: Optional[float] = None           # USD the operator has said this field may spend, if they said
     budget_at: Optional[int] = None          # the event that set it: a spend alert before it has been answered
     runway: Optional[Dict[str, Any]] = None  # the latest runway notice, if the budget is running low
+    files_total: Optional[int] = None        # bytes of files the operator's disk keeps for the field (hope/files.py)
     declarations: Dict[int, Dict[str, Any]] = field(default_factory=dict)  # by event id: what, when, answers, status
     bridges: Dict[int, Dict[str, Any]] = field(default_factory=dict)       # what the field asked the operator's help with
     friction: Dict[str, Dict[str, Any]] = field(default_factory=lambda: {k: dict(v) for k, v in FRICTION_DEFAULTS.items()})
@@ -825,6 +828,22 @@ class RoomState:
         if r and ev["id"] <= r["upto"]:
             return True                       # opened to them, up to their last reading, which is written into the circle
         return any(leave is not None and ev["id"] < leave for _, leave in c["spans"].get(pid, []))
+
+    def file_on(self, eid: Any, n: Any) -> Optional[Dict[str, Any]]:
+        """The nth file (from 1) on a contribution, as it stands: one its author removed says only that."""
+        fs = ((self.contributions.get(eid) or {}).get("payload") or {}).get("files") or []
+        return fs[n - 1] if isinstance(n, int) and 1 <= n <= len(fs) else None
+
+    def live_files(self) -> set:
+        """The fingerprints of every file a contribution still carries."""
+        return {f["sha256"] for ev in self.contributions.values() for f in ev["payload"].get("files") or [] if f.get("sha256")}
+
+    def current(self, ev: Dict[str, Any]) -> Dict[str, Any]:
+        """An entry as it stands: the record's row says what a contribution's files were, this says what they are.
+        What its author once said was in a file they have since removed is not said again either."""
+        if ev["kind"] == "file_about" and (self.file_on(ev["payload"].get("entry"), ev["payload"].get("file")) or {}).get("gone"):
+            return {**ev, "payload": {k: v for k, v in ev["payload"].items() if k != "about"}}
+        return self.contributions.get(ev["id"], ev)
 
     def news_for(self, pid: str, since: int) -> List[Dict[str, Any]]:
         """Contributions after `since` that a participant may read and did not write, oldest first."""
@@ -1295,6 +1314,19 @@ class RoomState:
                     self._in_effort(key[2:], a, None)              # writing in a domain puts you in it, as joining does
                 self._help_from(eid, a, ts, ev)
                 self._end_pauses(ev)
+        elif k in FILE_KINDS:
+            src, f = self.contributions.get(p.get("entry")), self.file_on(p.get("entry"), p.get("file"))
+            if f and src["actor"] == a and not f.get("gone"):
+                if k == "file_remove":
+                    f.clear()
+                    f["gone"] = True
+                else:
+                    f["about"] = p.get("about") or ""
+            if p.get("entry") in self.scoped:
+                self.scoped[eid] = dict(self.scoped[p["entry"]])       # read by whoever may read the file
+        elif k == "files_total":
+            if isinstance(p.get("bytes"), int) and p["bytes"] >= 0:
+                self.files_total = p["bytes"]
         elif k in TOOL_ENTRY_KINDS:
             # A tool's use: the call where it was made, what came back in "tools / <tool>" (or both in
             # a private circle). In the channels like any entry, but not the caller's own words: it

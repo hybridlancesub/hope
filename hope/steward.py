@@ -6,7 +6,7 @@ On the field's machine: which entries travel, and how (copy_plan, serve_copy), a
 links (Links), kept in a file beside the transcript and never in it. On a steward's machine:
 keeping the copy in step, and checking it (sync), which `hope steward` runs.
 
-What travels is what every participant can read, in full; each participant's way in through the gates as a
+What travels is what every participant can read, in full, with the files on it; each participant's way in through the gates as a
 stand-in, carrying only what participants already see of it (so their entries can be read back); and
 everything else only as its leaf. Every row keeps its leaf, so the copy's fingerprints are the
 field's. Nothing held in full is ever withdrawn, and an entry held only as a fingerprint is filled
@@ -35,6 +35,7 @@ import urllib.error
 import urllib.request
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from .files import FILE_LIMIT, Store
 from .log import ERASED, WITHHELD, EventLog, _push, _root, fingerprint_text, leaf_hash, payload_hash
 from .model import RoomState, replay
 
@@ -162,6 +163,13 @@ def serve_copy(log: EventLog, since: int, held: List[int], page: int = PAGE, for
             "more": bool(new) and new[-1]["id"] < rows[-1]["id"]}
 
 
+def serve_file(log: EventLog, store: Store, entry: Optional[int], n: Optional[int], for_pid: Optional[str] = None) -> Optional[bytes]:
+    """A file on an entry that travels in full to this copy, or None: a private circle's files go where its words go."""
+    plan, st = copy_plan(log.rows(), for_pid)
+    f = st.file_on(entry, n) if plan.get(entry) == "full" else None
+    return store.read(f["sha256"]) if f and f.get("sha256") else None
+
+
 def len_of(frontier: List[Tuple[int, bytes]]) -> int:
     return sum(n for n, _ in frontier)
 
@@ -189,10 +197,43 @@ def _post(link: str, body: Dict[str, Any], timeout: float = 60.0, what: str = "c
         return json.loads(r.read().decode("utf-8"))
 
 
-def sync(link: str, log: EventLog, fetch: Optional[Callable[[str, Dict[str, Any]], Dict[str, Any]]] = None) -> Dict[str, Any]:
+def _get_file(link: str, body: Dict[str, Any], timeout: float = 120.0) -> Optional[bytes]:
+    req = urllib.request.Request(link.rstrip("/") + "/file", data=json.dumps(body).encode("utf-8"), method="POST",
+                                 headers={"Content-Type": "application/json", "User-Agent": "hope-steward"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.read(FILE_LIMIT + 1)
+    except (urllib.error.URLError, OSError, ValueError):     # not there, or not now: asked for again next time
+        return None
+
+
+def sync_files(link: str, log: EventLog, st: RoomState, get: Optional[Callable[[str, Dict[str, Any]], Optional[bytes]]]) -> Dict[str, int]:
+    """Bring a copy's files in step with its entries: fetch those it lacks, each checked against its
+    fingerprint, and delete those their authors removed."""
+    store, live, new, missing = Store(log.path), st.live_files(), 0, 0
+    for eid, ev in sorted(st.contributions.items()):
+        for n, f in enumerate(ev["payload"].get("files") or [], 1):
+            if f.get("sha256") and not store.has(f["sha256"]):
+                data = get(link, {"entry": eid, "file": n}) if get else None
+                if data is not None and store.put(f["sha256"], data):
+                    new += 1
+                else:
+                    missing += 1
+    try:
+        for name in os.listdir(store.folder):
+            if name not in live and os.path.isfile(os.path.join(store.folder, name)):
+                os.remove(os.path.join(store.folder, name))
+    except OSError:
+        pass
+    return {"files": sum(store.has(x) for x in live), "files_new": new, "files_missing": missing}
+
+
+def sync(link: str, log: EventLog, fetch: Optional[Callable[[str, Dict[str, Any]], Dict[str, Any]]] = None,
+         get: Optional[Callable[[str, Dict[str, Any]], Optional[bytes]]] = None) -> Dict[str, Any]:
     """Bring a steward's copy up to date, checking it as it goes. Nothing already held is ever
     overwritten: if the field's record of what the copy holds has changed, the copy stops there and
     says so. Returns what happened."""
+    get = get or (None if fetch else _get_file)
     fetch = fetch or _post
     if log.meta("carried_on"):
         return {"ok": False, "problem": "this copy has been carried on: it is the field's home now, not a copy", "upto": log.last_id()}
@@ -255,7 +296,7 @@ def sync(link: str, log: EventLog, fetch: Optional[Callable[[str, Dict[str, Any]
             "fingerprint": fingerprint_text(root2), "held_as_fingerprints": sum(1 for b in kept if not b.get("as")),
             "stand_ins": sum(1 for b in kept if b.get("as")),
             "moved_to_you": bool(st.moved and st.moved.get("to") == me),
-            "moved": st.moved, "steward": me}
+            "moved": st.moved, "steward": me, **sync_files(link, log, st, get)}
 
 
 def report_handover(link: str, body: Dict[str, Any]) -> Dict[str, Any]:

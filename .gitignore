@@ -10,3 +10,5 @@ records/
 # a retelling or map of a sitting holds participants' words: it never leaves the machine
 firmament/story.json
 firmament/map-*.html
+# files people add to what they say (hope/files.py), kept beside a transcript: they never leave the machine
+*.files/
