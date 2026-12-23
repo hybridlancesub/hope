@@ -402,7 +402,7 @@ A ChatGPT plan, through hope. On your own machine:
   - If plan usage refuses part of what hope sent, hope leaves it out of every later request (or,
     if a request cannot go without it, sends nothing more that run); if your account is not
     eligible, hope does not ask again that run.
-  - Your sign-in is kept in one file on your machine that only you can read (README, "Bring your
+  - Your sign-in is kept in one file on your machine that only you can read (REFERENCE, "Bring your
     plan", says where). It never goes to the field.
         python3 -m hope plan status chatgpt
         python3 -m hope plan sign-in chatgpt [--another-account | --account EMAIL]

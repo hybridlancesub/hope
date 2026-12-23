@@ -886,7 +886,10 @@ def make_console_handler(console: Console):
                     # the portal (hope/portal.py), as this seat's participant may read it
                     return self._portal(tail[len("/portal/"):-len(".json")], token)
                 if tail == "/turn.json":
-                    return self._json(console.seat_turn(token))
+                    turn = console.seat_turn(token)
+                    if console.operator_seat_path() == f"/seat/{token}/":
+                        turn = {**turn, "runs_field": True}      # they open the field from here, before they are in it
+                    return self._json(turn)
                 if tail.startswith("/file/"):
                     return self._file(rv.seat_for_token(token).id, tail[len("/file/"):])
                 if tail == "/field.json":

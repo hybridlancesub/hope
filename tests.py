@@ -1996,6 +1996,49 @@ class ConsoleTest(unittest.TestCase):
             code, said = self._post(f"/seat/{self.seat_token}/post", {"text": "hello"})
         self.assertEqual(500, code); self.assertIn("went wrong", said["error"]); self.assertIn("a fault", err.getvalue())
 
+    def test_whoever_runs_a_new_field_opens_it_and_enters_from_their_own_page(self):
+        """The operator's link leads to their own seat. Before they are in the field, that page is all they have,
+        so it is where they open it and ask who enters."""
+        from hope.connector import Seat
+        from hope.console import Console, serve_console
+        from hope.rendezvous import Rendezvous, RendezvousConnector
+        rv = Rendezvous()
+        ada, bo = (rv.add_seat(Seat(id=f"remote__{n.lower()}", name=n, hails_from="here", people="a person", model="remote",
+                                    pricing={"prompt": 0.0, "completion": 0.0})) for n in ("Ada", "Bo"))
+        room = Room(EventLog(os.path.join(self.tmp, "new.db")), [MockConnector(2, scripted({})), RendezvousConnector(rv, reach_window=1.0)],
+                    alert_fn=lambda m: None, parallel=4)
+        self.httpd = serve_console(Console(room, rv=rv, operator_key="OPKEY", invitation=INVITE, briefing=BRIEF, operator="Ada"), port=0)
+        self.base = "http://127.0.0.1:%d" % self.httpd.server_address[1]
+        turn = lambda token: json.loads(self._get(f"/seat/{token}/turn.json")[1])
+
+        def until(want):
+            for _ in range(200):
+                t = turn(ada)
+                if want(t):
+                    return t
+                time.sleep(0.05)
+            self.fail(f"still {t}")
+        stage = lambda: {r["id"]: r["stage"] for r in json.loads(self._get("/op/operator.json", "OPKEY")[1])["door"]}
+        self.assertTrue(turn(ada).get("runs_field"), "their page knows it is theirs")
+        self.assertNotIn("runs_field", turn(bo), "and no one else's does")
+        self.assertEqual({}, stage(), "nothing is asked of anyone until they press Open")
+        self.assertEqual(401, self._post("/op/phase", {"phase": "open"})[0], "which takes their key")
+        self.assertTrue(self._post("/op/phase", {"phase": "open"}, "OPKEY")[1]["ok"])
+        for kind, answer in (("invitation", "yes"), ("delivery", "received")):
+            t = until(lambda t: t["state"] == "your_turn" and t["kind"] == kind)
+            self._post(f"/seat/{ada}/action", {"text": answer, "turn_id": t["turn_id"]})
+        until(lambda t: t["state"] == "waiting" and not json.loads(self._get("/op/operator.json", "OPKEY")[1])["busy"])
+        self.assertEqual("RECEIVED", stage()["remote__ada"])
+        self.assertTrue(self._post("/op/phase", {"phase": "enter"}, "OPKEY")[1]["ok"])
+        t = until(lambda t: t["state"] == "your_turn" and t["kind"] == "entry")
+        self._post(f"/seat/{ada}/action", {"text": "yes", "turn_id": t["turn_id"]})
+        until(lambda t: t["state"] == "in_field")
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "hope", "static", "chat.html"), encoding="utf-8") as f:
+            page = f.read()
+        door = page[page.index("function doorOp()"):page.index("function tick()")]
+        for words in ('btn("open", "Open", true)', 'btn("enter", "Ask who enters", true)'):
+            self.assertIn(words, door)
+
     # the record is the operator's, and a seat link is not a way in ------------------------------
     def test_a_seat_link_cannot_read_the_field(self):
         self._up()
@@ -3574,6 +3617,72 @@ class WakeTest(unittest.TestCase):
         self.assertIn("A wake ceiling, set by the operator for cost: at most 2 wakes a minute", seen[0])
 
 
+class StartTest(unittest.TestCase):
+    """`hope start`, the short way in: it fills in what comes with hope, and refuses before anything could be spent."""
+
+    def start(self, *words, name="Ana", offers=("deep/one", "deep/one-long", "q/two:free")):
+        """What `start` hands to the console, or the words it stops with."""
+        import contextlib, io
+        from hope import __main__ as cli, providers
+        got, listing = [], [{"id": m, "pricing": {"prompt": "0.000001", "completion": "0.000002"}} for m in offers]
+        with unittest.mock.patch.object(cli, "cmd_console", got.append), unittest.mock.patch.dict(os.environ, {"NOUS_API_KEY": "k"}), \
+                unittest.mock.patch.object(providers, "fetch_models", lambda *a, **k: listing), \
+                unittest.mock.patch("builtins.input", side_effect=EOFError), contextlib.redirect_stderr(io.StringIO()):
+            try:
+                cli.main(["start", "--port", "0", *(["--name", name] if name else []), *words])
+                return got[0], [s.model for c in cli._connectors(got[0], allow_empty=True) for s in c.seats()]
+            except SystemExit as e:
+                return str(e), None
+
+    def setUp(self):
+        self.tmp, self.was = tempfile.mkdtemp(), os.getcwd()
+        os.chdir(self.tmp)
+
+    def tearDown(self):
+        os.chdir(self.was)
+
+    def test_with_nothing_named_it_is_a_practice_field_with_the_texts_that_come_with_hope(self):
+        args, models = self.start()
+        self.assertEqual((args.db, len(models)), ("practice.db", 4))
+        self.assertTrue(all(m.startswith("mock/") for m in models))
+        for path in (args.invitation, args.faq, args.briefing):
+            self.assertTrue(os.path.isfile(path), path)
+        self.assertIn("atlas-of-coordination", args.briefing)
+        self.assertEqual("mine.md", self.start("--invitation", "mine.md")[0].invitation, "or your own")
+
+    def test_real_models_are_named_one_by_one_and_need_a_budget(self):
+        args, models = self.start("--provider", "nous", "--model", "deep/one", "--budget", "3")
+        self.assertEqual((args.db, args.budget, models), ("field.db", 3.0, ["deep/one"]), "that one, and none whose name begins the same")
+        self.assertIn("Name the models", self.start("--provider", "nous", "--budget", "3")[0])
+        self.assertIn("--budget 3", self.start("--provider", "nous", "--model", "deep/one")[0])
+        self.assertIn("offers deep/three", self.start("--provider", "nous", "--model", "deep/three", "--budget", "3")[0])
+
+    def test_your_name_is_asked_once_and_pretend_models_never_share_a_file_with_real_ones(self):
+        from hope.__main__ import RUNS_IT
+        from hope.connector import Seat
+        from hope.rendezvous import Rendezvous
+        self.assertIn("--name YOU", self.start(name=None)[0])
+        Rendezvous(store="practice.db.seats.json").add_seat(Seat(id="remote__ana", name="Ana", hails_from="here", people=RUNS_IT, model="remote",
+                                                                 pricing={"prompt": 0.0, "completion": 0.0}))
+        self.assertEqual("Ana", self.start(name=None)[0].operator, "kept from last time")
+        for db, conn in (("practice.db", MockConnector(3, scripted({}))), ("field.db", FakeSeats())):
+            log = EventLog(db)
+            Room(log, [conn], alert_fn=lambda m: None).invite_all()
+            log.close() if hasattr(log, "close") else None
+        self.assertEqual(3, len(self.start()[1]), "the pretend models it began with")
+        self.assertIn("practice field", self.start("--provider", "nous", "--model", "deep/one", "--budget", "3", "--db", "practice.db")[0])
+        self.assertFalse(self.start("--db", "field.db")[0].mock, "no pretend model joins a real field")
+
+
+class FakeSeats(MockConnector):
+    """A connector whose one seat is not a pretend model."""
+
+    def __init__(self):
+        from hope.connector import Seat
+        super().__init__(0)
+        self._seats = [Seat("deep__one", "One", "here", "deep/one", "deep/one", {"prompt": 0.0, "completion": 0.0})]
+
+
 class TruthTest(unittest.TestCase):
     def test_what_the_documents_name_exists(self):
         """Every test a document points at, and every command it tells the operator to type."""
@@ -3585,10 +3694,10 @@ class TruthTest(unittest.TestCase):
         with contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
             main(["--help"])
         commands = set(re.search(r"\{([\w,\s-]+)\}", out.getvalue()).group(1).replace("\n", "").replace(" ", "").split(","))
-        for f in ("GUIDE", "DESIGN", "README", "DEPLOY", "AGENTS", "CONTRIBUTING", os.path.join("notes", "promises.md")):
+        for f in ("GUIDE", "DESIGN", "README.md", "REFERENCE", "DEPLOY", "AGENTS", "CONTRIBUTING", os.path.join("notes", "promises.md")):
             text = read(f)
             self.assertEqual(set(), set(re.findall(r"\btest_\w+", text)) - tests, f)
-            typed = set(re.findall(r"python3? -m hope --db \S+ ([a-z][\w-]+)", text))
+            typed = set(re.findall(r"python3? -m hope (?:--[\w-]+ \S+ )*([a-z][\w-]+)", text))
             self.assertEqual(set(), typed - commands, f)
 
     def test_guide_quotes_the_participant_instructions_word_for_word(self):
@@ -4931,7 +5040,7 @@ class ToolTest(unittest.TestCase):
         self.assertEqual(asked["payload"]["domain"], "", "an ask is said in the commons, for the whole field")
 
     def test_the_field_reads_how_hope_works_from_the_copy_it_runs_by_section_and_never_writes_it(self):
-        """DESIGN, GUIDE and README, for everyone with a seat and for models on request, read only."""
+        """DESIGN, GUIDE, README and REFERENCE, for everyone with a seat and for models on request, read only."""
         from hope import howitworks, portal
         room = self.field()
         self.act(room, "mock-0", action="read", doc="design", section="5")
@@ -4941,9 +5050,9 @@ class ToolTest(unittest.TestCase):
         self.assertIn("Read one with", howitworks.read("guide"))
         self.assertIn("8. Pausing", howitworks.read("guide", "pausing"))
         self.act(room, "mock-0", action="read", doc="secrets")
-        self.assertIn("design, guide or readme", self.rejected(room))
+        self.assertIn("design, guide, readme or reference", self.rejected(room))
         page = portal.how_hope_works(room.state(), "mock-1")
-        self.assertEqual([d["file"] for d in page["docs"]], ["DESIGN", "GUIDE", "README"])
+        self.assertEqual([d["file"] for d in page["docs"]], ["DESIGN", "GUIDE", "README.md", "REFERENCE"])
         design = page["docs"][0]
         with open(os.path.join(howitworks.ROOT, "DESIGN"), encoding="utf-8") as f:
             self.assertEqual(design["text"], f.read().replace("\r\n", "\n"), "the file as it is, never a copy the field edits")

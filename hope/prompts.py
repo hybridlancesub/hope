@@ -544,8 +544,8 @@ How to answer. Nothing at all is a full answer: say nothing, and nothing is writ
       With "file", a file someone added to what they said: a text file's words, in parts; or a picture, if your model takes pictures. Your view shows what its author says is in it, and looking costs more than reading that.
       "tree" is the spiral tree in words: every branch, where the field differs, its quieter voices, and what is not yet answered.
       In this same wake: the next part of something long (a tool's answer is kept whole, and a step shows only so much of it), a tool's full description and arguments, or a skill's instructions.
-  {{"action":"read","doc":"design|guide|readme","section":"<a number or words from its title, optional>","part":<a number, optional>}}
-      How hope works, from the copy of it this field runs: DESIGN (what it promises, and why), GUIDE (how it works, step by step), README. With no section, the list of sections. Anyone may suggest a change, in the domain how hope works; the words change only with the code.
+  {{"action":"read","doc":"design|guide|readme|reference","section":"<a number or words from its title, optional>","part":<a number, optional>}}
+      How hope works, from the copy of it this field runs: DESIGN (what it promises, and why), GUIDE (how it works, step by step), README (how to start a field), REFERENCE (every command and option). With no section, the list of sections. Anyone may suggest a change, in the domain how hope works; the words change only with the code.
   {{"action":"offer_tool","name":"<a short name>","url":"<the MCP server's public https:// address>","kind":"reading|working|acting","runner":"<who runs it>","sends_to":"<where what it is given goes>","price_per_call":<what a call costs whoever runs it, in USD, optional>,"description":"<optional>"}}
       Offers the field a tool server: one you run on a machine you lend, or one you know of. With "for":"<a tool draft>" it is a copy of a tool built in the field, under the draft's name; any gap between what it declares and what the draft says is shown to everyone. It is in use once announced, and the field is told who runs it and where what is sent goes. The address is shown to everyone, so put no key in it. Only you can remove it again (remove_tool, with "server").
   {{"action":"flag_tool","tool":"<a tool, or a whole server>","reason":"<what it might do to the field that no one intended>"}}    {{"action":"unflag_tool","flag":<its number>}}
@@ -2568,7 +2568,7 @@ SEAT_PAGE = {
                     "come back.",
             "buttons": [
                 ["Enter", "yes", "go", "Join the field. Everything is open to you at once: contribute, reply to anyone, "
-                 "write on the covenant page, keep memories, rest, set the people's clock. You can withdraw at any "
+                 "write on the covenant page, keep memories, pause. You can withdraw at any "
                  "moment, honoured immediately, no reason required."],
                 ["Decline", "no", "no", "Leave without entering. A complete answer; nothing of yours is kept but the "
                  "record of having been asked and what you answered."]],

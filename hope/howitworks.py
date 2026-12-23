@@ -1,7 +1,7 @@
-"""How hope works: DESIGN, GUIDE and README as the field reads them (the seat page's How hope works
+"""How hope works: DESIGN, GUIDE, README and REFERENCE as the field reads them (the seat page's How hope works
 page, and a model's {"action":"read","doc":...}). They describe the software this field runs, so they
 are read from the copy of hope that is running, with its version, and never written to by the field:
-changing what they say means changing the code with them. Nothing here is secret; all three are
+changing what they say means changing the code with them. Nothing here is secret; all four are
 public in hope's repository."""
 from __future__ import annotations
 
@@ -14,7 +14,8 @@ REPO = "https://github.com/hybridlancesub/hope"
 DOCS = {
     "design": ("DESIGN", "What hope promises, and why"),
     "guide": ("GUIDE", "How it works, step by step, for whoever runs or changes it"),
-    "readme": ("README", "What hope is, and how to start a field"),
+    "readme": ("README.md", "What hope is, and how to start a field"),
+    "reference": ("REFERENCE", "Every command, option and part, for looking things up"),
 }
 PART = 8000              # characters a model reads at a time
 _cache: Dict[str, Any] = {}
