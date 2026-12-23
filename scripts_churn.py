@@ -7,8 +7,8 @@
 
 The tests in tests.py each check one story someone thought of. This checks the promises in
 notes/promises.md against stories no one thought of: mock participants act at random (speak,
-form circles, ask, knock, answer yes or no, open and close journals, remember and let go,
-recall, read, open repair threads, add files and take them away, leave), and after every action the promises are checked.
+form circles, ask, knock, answer yes or no, take up the role of bard, open and close journals, remember and let go,
+pause, recall, read, open repair threads, add files and take them away, leave), and after every action the promises are checked.
 A broken promise is printed with its seed and the actions that led to it, so the same field
 can be replayed with --seed. Costs nothing: no model, no network, a temporary file per field.
 
@@ -22,6 +22,7 @@ import random
 import string
 import sys
 import tempfile
+import time
 
 from hope import engine as _engine
 from hope import files, portal, prompts
@@ -81,7 +82,7 @@ class Churn:
         self.roots = {}           # entry number -> the transcript's fingerprint when it was the latest
         self.shapes = {}          # entry number -> who was in, and every circle's members, at that moment
         self.memories = {}        # memory id -> its author, while it is held
-        self.n = 0
+        self.n = self.barded = 0  # actions so far, and after how many of them someone was the bard
 
     # -- what participants do ---------------------------------------------------------------
     def token(self) -> str:
@@ -89,6 +90,8 @@ class Churn:
 
     def act(self, pid, action):
         self.n += 1
+        if self.n % 5 == 0:                      # time passes: what was declared about the bard is carried out
+            self.room._timers(self.room.state(), time.time() + 3700)
         self.history.append((self.n, pid, action))
         if self.verbose:
             print(f"  {self.n:4} {self.names[pid]}: {json.dumps(action)[:150]}")
@@ -181,6 +184,11 @@ class Churn:
             (1, lambda: {"action": "status", "set": rng.choice(["here", "away", "📖 reading", "back soon"])}),
             (1, lambda: {"action": "status", "set": "away", "words": rng.choice(["back in an hour", "tending something else"])}),
             (1, lambda: {"action": "wake_field"}),
+            (2, lambda: {"action": "pause", "until": "news", "note": "a breath"}),
+            (3, lambda: {"action": "bard", "yes": rng.random() < .75, "note": rng.choice(["", "in verse"])}),
+            (2, lambda: {"action": "declare", "text": "who is the bard next",
+                         "bard": [self.names[x] for x in rng.sample(self.ids, rng.randint(1, 2))]}),
+            (1, lambda: {"action": "tell", "story": "so it went"}),
             (1, lambda: {"action": "ask_for_wakes", "note": rng.choice(["", "I have a reply to give"])}),
             (1, lambda: {"action": "hails_from", "from": rng.choice(["a harbour town", "a machine in Ana's kitchen"])}),
             (3, lambda: {"action": "remember", "text": f"worth carrying {tok}", "_token": tok}),
@@ -258,6 +266,22 @@ class Churn:
         for ev in evs:
             if ev["kind"] == "file_remove" and st.contributions[ev["payload"]["entry"]]["actor"] != ev["actor"]:
                 raise Broken(f"P10 only whoever added a file takes it away: #{ev['id']} by {self.names.get(ev['actor'], ev['actor'])}")
+        # P11 no one is the bard without their own yes: they said so, or named themselves, and have not set it down,
+        # paused or left since; a wish to be next is for the next time only
+        said = set()
+        for ev in evs:
+            q, pl = ev["actor"], ev["payload"]
+            if ev["kind"] == "bard":
+                (said.add if pl["yes"] else said.discard)(q)
+            elif ev["kind"] == "declare" and q in ((pl.get("effects") or {}).get("bard") or []):
+                said.add(q)
+            elif ev["kind"] in ("pause", "withdraw", "decline"):
+                said.discard(q)
+        for q in st.bard["who"]:
+            if q not in said or st.presences[q].state != IN or st.presences[q].pause:
+                raise Broken(f"P11 no one is the bard without their own yes: {self.names[q]} holds the role")
+        if st.bard["who"]:
+            self.barded += 1
         # P1 entering takes their own yes; P2 leaving is honored at once
         last_out, last_in = {}, {}
         for ev in evs:
@@ -366,10 +390,11 @@ def main() -> int:
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args()
     seeds = [args.seed] if args.seed is not None else range(1, args.seeds + 1)
-    broken = 0
+    broken = barded = 0
     for seed in seeds:
         c = Churn(seed, args.steps, args.verbose)
         why = c.run()
+        barded += c.barded
         if why:
             broken += 1
             print(f"seed {seed}: BROKEN after {c.n} actions: {why}")
@@ -379,6 +404,7 @@ def main() -> int:
         elif args.seed is not None or args.verbose:
             print(f"seed {seed}: every promise held for {c.n} actions")
     total = len(list(seeds))
+    print(f"\n(someone was the bard after {barded} of the actions)", end="")
     print(f"\nCHURN {'OK' if not broken else 'BROKEN'}: {total - broken} of {total} fields kept every promise")
     return 1 if broken else 0
 

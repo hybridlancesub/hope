@@ -96,7 +96,10 @@ DECISIONS = ("pause", "close", "other")   # what earlier versions' declarations 
 # carries out itself; "ask" is anything else, asked of the operator as a bridge.
 EFFECTS = ("pause", "resume", "close", "bring", "put_down", "pin", "unpin", "rhythm", "quiet_beat", "friction", "ask",
            "steward", "unsteward", "move",   # stewards (notes/sketch-9-stewards.md)
-           "invite")                         # inviting a model on the field's budget (notes/sketch-19, 4)
+           "invite",                         # inviting a model on the field's budget (notes/sketch-19, 4)
+           "bard")                           # who tells the field's story next (notes/sketch-19, 6)
+BARD = labels.normalize("bard")              # the domain where who is next is talked over: there once someone has taken the role up
+BARDS = 3                                    # how many may share it
 OPERATIONS = labels.normalize("operations")    # the path (labels fold plurals) of the domain, there from the start, where the field and its operator overlap: inviting, funding, running
 STEWARD_RECORD = 3600.0      # seconds: how often a steward's catching up is written in the transcript, at most
 NOTICE = 180.0               # seconds a declaration is announced before it takes effect (the author, 2026-09-28: 3 minutes)
@@ -116,6 +119,7 @@ FRICTION_DEFAULTS = {
     "move": {"notice": 3600.0, "yes": 1, "hold": True, "settle": 86400.0},
     # inviting a model spends what everyone shares: one beat of the heart, so everyone has woken once, and an objection holds it
     "invite": {"notice": HEARTBEAT, "yes": 0, "hold": True},
+    "bard": {"notice": 3600.0, "yes": 0, "hold": True},         # long enough to say no, or that someone else would like to
 }
 GONE_AFTER = 3 * 86400.0     # seconds a field's machine may be silent before a steward may carry it on (the author: 3 days)
 FRICTION_FOR = ("declare", "pinned") + EFFECTS   # every declaration, the pinned sections, or declarations that carry one act
@@ -248,7 +252,7 @@ def friction_words(f: Dict[str, Any]) -> str:
 def friction_target(key: str) -> str:
     """What a friction is for, in words."""
     return {"declare": "every declaration", "pinned": "the briefing's pinned sections"}.get(
-        key, f"declarations that {({'pause': 'pause the field', 'resume': 'resume it', 'close': 'close it', 'bring': 'bring an instrument into practice', 'put_down': 'put an instrument down', 'pin': 'pin a section', 'unpin': 'unpin a section', 'rhythm': 'change its rhythm', 'quiet_beat': 'change its quiet beat', 'friction': 'change friction', 'ask': 'ask the operator for help', 'steward': 'name stewards', 'unsteward': 'end a stewardship', 'move': 'move the field', 'invite': 'invite a model'}).get(key, key)}")
+        key, f"declarations that {({'pause': 'pause the field', 'resume': 'resume it', 'close': 'close it', 'bring': 'bring an instrument into practice', 'put_down': 'put an instrument down', 'pin': 'pin a section', 'unpin': 'unpin a section', 'rhythm': 'change its rhythm', 'quiet_beat': 'change its quiet beat', 'friction': 'change friction', 'ask': 'ask the operator for help', 'steward': 'name stewards', 'unsteward': 'end a stewardship', 'move': 'move the field', 'invite': 'invite a model', 'bard': 'choose the bard'}).get(key, key)}")
 
 
 def effects_words(fx: Dict[str, Any], names: Optional[Dict[str, str]] = None, versions: Optional[Dict[int, Any]] = None) -> str:
@@ -298,6 +302,8 @@ def effects_words(fx: Dict[str, Any], names: Optional[Dict[str, str]] = None, ve
         inv = fx["invite"]
         out.append(f"invite {_line(inv.get('model') or '')} from {_line(inv.get('label') or inv.get('provider') or '')} "
                    f"({a_turn(inv.get('per_turn') or 0.0)})")
+    if fx.get("bard"):
+        out.append(f"make {who(fx['bard'])} the field's bard{'s' if len(fx['bard']) > 1 else ''}, on their own yes")
     if fx.get("ask"):
         out.append(f"ask the operator's help: {_line(fx['ask'])[:300].rstrip('.')}")
     return "; ".join(out)
@@ -349,7 +355,7 @@ ENTRY_KINDS = CONTRIBUTION_KINDS + TOOL_ENTRY_KINDS       # what the channels ho
 # Step 4 (notes/sketch-5-small-pieces.md). A journal's entries are read by its author and whoever it opens to.
 JOURNAL_KINDS = ("journal", "journal_access", "journal_erase")
 STEP4_KINDS = ("declaration_withdrawn", "roles", "status", "hails_from", "play_tag", "play_untag", "briefing_revision", "telling",
-               "repair_status", "repair_widen", "response", "revision_withdrawn")
+               "repair_status", "repair_widen", "response", "revision_withdrawn", "bard")
 REPAIR_STATUSES = ("open", "partly resolved", "resolved", "stepping back")
 INSTRUMENT_PURPOSES = ("decide", "adopt", "separate")
 INSTRUMENT_KINDS = ("instrument", "iquestion", "iresponse", "iquestion_withdrawn", "iquestion_due")
@@ -483,6 +489,10 @@ class RoomState:
     offers: Dict[int, Dict[str, Any]] = field(default_factory=dict)        # by event id: text, status
     closed_at: Optional[int] = None          # the event that closed the field, by its own declaration
     narrator: Optional[Dict[str, Any]] = None  # who writes tellings: kind ("model" | "mechanical"), model, every
+    # The bard (notes/sketch-19, 6): who holds the role; since when; when a stretch was theirs to tell; when and why the
+    # role last became available; who would like to be next; and whom the field named that has not said yes
+    bard: Dict[str, Any] = field(default_factory=lambda: {"who": [], "at": 0, "due": None, "free_at": None, "free_why": "",
+                                                          "would": {}, "next": None, "log": []})
     witness_published: Optional[Dict[str, Any]] = None  # where the operator publishes fingerprints, if anywhere
     tellings: List[Dict[str, Any]] = field(default_factory=list)       # every telling: id, since, upto, story, ...
     external_inputs: List[Dict[str, Any]] = field(default_factory=list)
@@ -661,6 +671,8 @@ class RoomState:
             self.friction[f["for"]] = cur
         if fx.get("invite"):
             self._want_invite(source, ts, ready=True)     # the software seats it, once it needs nothing more (Room._settle_invites)
+        if fx.get("bard"):
+            self._bard_named(list(fx["bard"]), eid, ts, source)
         if fx.get("ask"):
             self.bridges[source["id"]] = {"id": source["id"], "kind": "bridge", "by": source["by"], "text": fx["ask"],
                                           "status": "asked", "notes": [], "at": eid, "answered_at": None}
@@ -795,6 +807,58 @@ class RoomState:
 
     def schemas_of(self, ev: Dict[str, Any]) -> List[str]:
         return self.schemas_at(self.channel_key(ev))
+
+    def untold(self, since: Optional[int] = None) -> List[int]:
+        """What everyone can read that no telling of the field has reached (and, with `since`, later than that)."""
+        told = self.field_tellings()
+        after = max(int(told[-1].get("upto") or 0) if told else 0, since or 0)
+        return [eid for eid, ev in self.contributions.items()
+                if eid > after and ev["kind"] in CONTRIBUTION_KINDS and eid not in self.scoped]
+
+    def _bard_said(self, eid: int, ts: float, what: str, **more: Any) -> None:
+        self.bard["log"].append({"id": eid, "ts": ts, "what": what, **more})
+
+    def _bard_is(self, who: List[str], eid: int, ts: float) -> None:
+        """These hold the role from now, each by their own yes. A wish to be next was for this time only."""
+        b = self.bard
+        same = set(who) == set(b["who"])
+        if not same:
+            b["at"], b["due"], b["would"] = eid, None, {}
+        b["who"] = list(who)
+        self.domain_names.setdefault(BARD, "bard")
+        self._bard_said(eid, ts, "on" if same else "is", who=list(who))
+
+    def _bard_leaves(self, pid: str, eid: int, ts: float, why: str) -> None:
+        """Someone sets the role down, pauses or leaves: they no longer hold it, and no longer wish or are asked to."""
+        b = self.bard
+        b["would"].pop(pid, None)
+        if b["next"] and pid in b["next"]["who"]:
+            b["next"]["who"].remove(pid)
+            if not b["next"]["who"]:
+                b["next"] = None
+        if pid in b["who"]:
+            b["who"].remove(pid)
+            self._bard_said(eid, ts, "down", by=pid, why=why)
+            if not b["who"]:
+                self._bard_free(eid, ts, why)
+
+    def _bard_free(self, eid: int, ts: float, why: str) -> None:
+        b = self.bard
+        b["who"], b["due"], b["free_at"], b["free_why"] = [], None, eid, why
+        self._bard_said(eid, ts, "free", why=why)
+
+    def _bard_named(self, chosen: List[str], eid: int, ts: float, source: Dict[str, Any]) -> None:
+        """The field's choice takes effect. Being named puts no one in the role: whoever holds it, said they would
+        like to, or named themselves has said yes, and anyone else is asked. Until one has, the bard goes on."""
+        b = self.bard
+        chosen = [x for x in chosen if x in self.presences and self.presences[x].state == IN]
+        ready = [x for x in chosen if not self.presences[x].pause and (x in b["who"] or x in b["would"] or x == source.get("by"))]
+        asked = [x for x in chosen if x not in ready]
+        if ready:
+            self._bard_is(ready, eid, ts)
+        b["next"] = {"who": asked, "chosen": chosen, "from": source["id"], "at": eid, "ts": ts} if asked else None
+        if asked:
+            self._bard_said(eid, ts, "asked", who=list(asked))
 
     def field_tellings(self) -> List[Dict[str, Any]]:
         """Tellings of the field (not a circle's own)."""
@@ -1006,6 +1070,8 @@ class RoomState:
 
         node("")
         node(OPERATIONS)
+        if BARD in self.domain_names:
+            node(BARD)
         for eid, ev in self.contributions.items():
             if ev["payload"].get("circle") is not None:
                 continue
@@ -1263,9 +1329,12 @@ class RoomState:
                 pr.state, pr.joined_at, pr.returning = IN, eid, False
                 pr.rest_until, pr.last_turn_round, pr.joined_ts = 0, self.round, ts
                 self.beat_ts = self.beat_ts or ts     # the field's heart beats from its first entry
+                if self.bard["free_at"] is None:
+                    self._bard_free(eid, ts, "new")   # a role the field offers from its beginning
         elif k == "decline":
             if pr and pr.state != OUT:
                 pr.state, pr.left_at, pr.left_reason = OUT, eid, p.get("reason") or "declined"
+                self._bard_leaves(a, eid, ts, "left")
                 pr.ask_again, pr.returning = p.get("ask_again") or None, False
                 self.stewards.pop(a, None)
                 self.steward_asks.pop(a, None)
@@ -1274,6 +1343,7 @@ class RoomState:
         elif k == "withdraw":
             if pr and pr.state != OUT:
                 pr.state, pr.left_at, pr.left_reason = OUT, eid, p.get("reason") or "withdrew"
+                self._bard_leaves(a, eid, ts, "left")
                 pr.ask_again = p.get("ask_again") or None
                 self.stewards.pop(a, None)        # a steward who leaves keeps no link to the field
                 self.steward_asks.pop(a, None)
@@ -1717,9 +1787,34 @@ class RoomState:
             self.narrator = None if p.get("kind") in (None, "none") else dict(p)
         elif k == "witness_publication":
             self.witness_published = dict(p) if p.get("where") else None
+        elif k == "bard":                             # taking the role up, wishing to be next, answering the field, setting it down
+            b, note = self.bard, p.get("note") or ""
+            if pr and pr.state == IN and p.get("yes"):
+                named = b["next"] if b["next"] and a in b["next"]["who"] else None
+                if named:
+                    named["who"].remove(a)
+                    b["next"] = named if named["who"] else None
+                    self._bard_is([x for x in b["who"] if x in named["chosen"]] + [a], eid, ts)
+                elif not b["who"]:
+                    self._bard_is([a], eid, ts)
+                elif a not in b["who"]:
+                    b["would"][a] = {"at": eid, "note": note}
+                    self._bard_said(eid, ts, "would", by=a, note=note)
+            elif pr and pr.state == IN:
+                if a not in b["who"]:
+                    self._bard_said(eid, ts, "not", by=a, note=note)
+                self._bard_leaves(a, eid, ts, "down")
+        elif k == "bard_stretch":                     # the software: a stretch has gathered, and is the bard's to tell
+            self.bard["due"] = eid
+        elif k == "bard_free":                        # the software: a second stretch gathered, and neither was told
+            self._bard_free(eid, ts, p.get("why") or "untold")
         elif k == "telling":
             if pr is not None or a not in self.presences:     # a member's telling, or the software's own
                 self.tellings.append({"id": eid, "by": a, **p})
+                if p.get("circle") is None:
+                    self.bard["due"] = None
+                    if a in self.bard["who"]:
+                        self._bard_said(eid, ts, "told", by=a, since=p.get("since"), upto=p.get("upto"))
                 c = self.circles.get(p.get("circle")) if p.get("circle") is not None else None
                 if c and c["private"]:
                     self.scoped[eid] = {"circle": c["id"]}
@@ -1775,6 +1870,7 @@ class RoomState:
                 until = p.get("until") or (None if secs else "addressed")
                 pr.pause = {"at": eid, "ts": ts, "until_ts": ts + float(secs) if secs else None,
                             "until": until, "in": p.get("in"), "note": p.get("note") or ""}
+                self._bard_leaves(a, eid, ts, "paused")
         elif k in ("wake", "seen"):
             # the software's own record that someone was shown the field up to an entry: a model
             # woken, or a person opening their page, so no one is woken twice for the same news
