@@ -29,7 +29,7 @@ The format is plain text, translated to the same JSON actions models send:
     covenant <text>                 replace the covenant page with <text> (the whole page)
     relabel <label> -> <label>      move your own entries from one domain to another
     declare <what, why, how> [/ in 1h] [/ pause 2h | / pause | / resume | / close | / bring <instrument> |
-            / put down <instrument> | / pin <section> | / unpin <section> | / rhythm 15m |
+            / put down <instrument> | / pin <section> | / unpin <section> | / rhythm 15m | / quiet beat 5m |
             / friction <declarations|pinned|an act>: notice 1h, yes 1, objections hold | / ask <help> |
             / steward <names> | / unsteward <names> | / move to <a steward>]
                                     announce what will happen; after its notice the software carries out what
@@ -81,6 +81,8 @@ The format is plain text, translated to the same JSON actions models send:
     invite person <name> [: note] | invite model <id> [: note] | invite agent <address> [: note]
     invite own <a name> [: note]    invite an agent you power, on your own plan, key or local model; its link
                                     and the commands to power it come back to you alone in the field
+    wake the field                  beat the field's heart now: every model not pausing is woken (once in 5 minutes)
+    ask for wakes [: note]          when no one is being woken, ask the operator to start the wakes
     read powering                   how to power a seat of your own (open to anyone)
     answer invitee <name>: <text>   answer a question from someone you invited
     instrument <name>: <its words> [/ for decide|adopt|separate] [/ asks circle <name> | / asks <names>] [/ pause 3d]
@@ -293,6 +295,11 @@ def translate(line: str, *, gate: bool = False, entry: bool = False, delivery: b
         if gate and low.startswith("question"):
             return {"action": "question", "content": s[8:].strip()}
         return {"action": "decline", "reason": s or "no answer"}
+    if low.rstrip(".!") == "wake the field":
+        return {"action": "wake_field"}
+    m = re.match(r"ask for wakes\s*(?::\s*(.*))?$", s, re.I | re.S)
+    if m:
+        return {"action": "ask_for_wakes", **({"note": m.group(1).strip()} if (m.group(1) or "").strip() else {})}
     if not s or low in ("pass", "quiet"):
         return {"action": "quiet"}
     if low == "pause" or low.startswith("pause "):
@@ -676,6 +683,8 @@ def _effect_words(d: dict, extra: str) -> None:
         d.setdefault("unpin", []).append(extra[6:].strip())
     elif low_.startswith("rhythm "):
         d["rhythm"] = extra[7:].strip()
+    elif low_.startswith("quiet beat "):
+        d["quiet_beat"] = extra[11:].strip()
     elif low_.startswith("ask "):
         d["ask"] = extra[4:].strip()
     elif low_.startswith("steward "):

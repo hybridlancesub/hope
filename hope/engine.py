@@ -60,7 +60,7 @@ from .model import FLOOR, PRIVACY_EVERY, QUIET_HOURS, WAKE_ACTIONS, TOOL_ENTRY_K
 from .model import FIRM_DEFAULT, PLAY_WORDS, ROLE_LENGTH, firm_ranges, touches_firm
 from .model import INVITE_PAUSE, REPAIR_STATUSES, VISIBLE_KINDS, JOURNAL_KINDS
 from .model import INSTRUMENT_PURPOSES, RESPONSES
-from .model import BEAT_SHARE, EFFECTS, EVERYONE, FRICTION_FOR, RHYTHM_MIN, duration, effects_words, friction_words
+from .model import BEAT_SHARE, EFFECTS, EVERYONE, FRICTION_FOR, RHYTHM_MIN, WAKE_AGAIN, duration, effects_words, friction_words
 from .model import STEWARD_RECORD
 from .model import acts_as_model, powered_problem
 from . import steward as stewardship
@@ -73,6 +73,7 @@ HUMAN_TEMPO = ("human", "remote")   # seats that post for themselves: a person a
 PARTICIPANT_ACTIONS = {"contribute", "remember", "let_go", "covenant", "revise_invitation", "recall", "rest", "declare", "offer",
                        "clock", "relabel", "pass", "quiet", "withdraw",
                        # channels: domains and circles (notes/sketch-3-channels.md)
+                       "wake_field", "ask_for_wakes",       # a field that moves by itself (notes/sketch-19-after-the-first-field.md)
                        "chat", "follow", "unfollow", "join_domain", "step_away", "pause", "wake", "form_circle", "join_circle", "leave_circle", "ask",
                        "knock", "answer", "ask_circle", "reply_circle", "privacy", "harvest", "quiet_for",
                        "ask_to_read", "open_to", "close_to", "read_circle",   # reading a private place, opened by its people
@@ -99,6 +100,8 @@ HARVEST_LIMIT = 4000        # characters: a circle's account of what it learned
 REASON_LIMIT = 600          # characters for a reason: why a circle is private, why a knock was turned away
 BREATH_LIMITS = (3600, 30 * 86400)   # a breath, if a member wants one: from an hour to thirty days
 QUIET_LIMITS = (1, 30 * 24)          # hours a circle may be quiet before it is told so
+GAP_TOLD = 300.0            # seconds: a stretch in which no one was woken is told to the field once it is this long
+RUN_CLOSING_MIN = 300.0     # a run started for at least this long ends with a closing wake for each model; a shorter one is a trial
 WAKE_COST_MARGIN = 1.15     # a wake is estimated this much dearer than recent ones, so the closing wakes are really paid for
 RATE_WINDOW = 300.0         # seconds: the runway is measured, continuously, over the last five minutes
 TOOL_STEPS = 32             # tool uses (and readings on) in one wake: a guard against a loop, which the operator can raise
@@ -155,6 +158,10 @@ class Room:
         self.parallel = parallel
         self.on_event = on_event
         self._stop = threading.Event()
+        self.waking = False                      # whether the scheduler is running here, now
+        self._end_asked = False                  # the operator asked for the wakes to stop, after a closing wake for each model
+        self._ending: Optional[Dict[str, Any]] = None   # the run is ending: since when, by when at the latest, and why
+        self.stopped_why = ""                    # why the last run stopped, for whoever runs the software
         self._nudge = threading.Event()          # set by every new entry, so the scheduler looks again at once
         self.recalled: Dict[str, str] = {}       # presence id -> passage to show on its next wake (the recall event is the record)
         self.narrator = narrator                 # writes tellings (narrator.ModelNarrator / MechanicalNarrator), or None
@@ -195,6 +202,7 @@ class Room:
                "tool_steps": self.tool_steps, "tool_view": self.tool_view}
         if st is not None:
             out["beat"] = self.beat_every(st)
+            out["quiet"] = self.quiet_waits(st)
         return out
 
     # -- helpers ----------------------------------------------------------------
@@ -477,7 +485,7 @@ class Room:
             upto = int(upto)
         except (TypeError, ValueError):
             return {"ok": False, "error": "upto is an entry's number"}
-        quiet = {"wake", "seen", "late", "wake_cut", "connector_error", "connector_ok", "steward_synced", "heartbeat"}
+        quiet = {"wake", "seen", "late", "wake_cut", "connector_error", "connector_ok", "steward_synced", "heartbeat", "wakes"}
         later = [e for e in self.log.iter(since=upto) if e["kind"] not in quiet]
         if later:
             return {"ok": False, "behind": True,
@@ -856,6 +864,15 @@ class Room:
     def request_stop(self) -> None:
         self._stop.set()
 
+    def end_wakes(self) -> bool:
+        """Stop waking models once each has had one closing wake, told it is the last (sketch 19): what the
+        operator says before it is read by then. False when nothing is running here to end."""
+        if not self.waking or self._stop.is_set():
+            return False
+        self._end_asked = True
+        self._nudge.set()
+        return True
+
     # -- wakes -----------------------------------------------------------------------
     # Nobody is asked to take a turn. People post whenever they like (post). Models cannot act on
     # their own, so the software wakes them, and only for what each chose. A wake is not a turn:
@@ -922,7 +939,8 @@ class Room:
             return {"why": "news", "where": st.channel_key(hit[-1])}
         if p.wake.get("untold") and len(self.untold(st, p, since=p.last_seen)) >= self.tell_every:
             return {"why": "untold", "where": None}       # a storyteller asked to be woken for this
-        if st.beat_at and p.wake.get("heartbeat", True) and st.beat_ts > max(p.last_wake_ts, p.joined_ts or 0.0):
+        if st.beat_at and p.wake.get("heartbeat", True) and st.beat.get("by") != p.id \
+                and st.beat_ts > max(p.last_wake_ts, p.joined_ts or 0.0):
             return {"why": "heartbeat", "where": None}    # the field's rhythm: everyone not pausing, together
         breath = float(p.wake.get("breath") or 0)
         if breath and now - max(p.last_wake_ts, p.joined_ts or 0.0) >= breath:
@@ -959,6 +977,10 @@ class Room:
         now = time.time() if now is None else now
         if st.closed_at is not None or (st.runway or {}).get("ended"):
             return []                                        # a closed field, or funding ended: no one is woken
+        if self._ending and not (st.runway or {}).get("closing"):
+            # the run is ending: one closing wake for each model the software runs, and nothing else
+            return [(p.id, {"why": "run_ending", "where": None}) for p in self._closing_waits(st, now)
+                    if p.id not in self._busy and p.id not in self._late and now - p.last_wake_ts >= self.floor]
         out = []
         for p in st.reachable_members():
             if p.id not in self.seat_of or self._human_tempo(p.id):
@@ -971,6 +993,12 @@ class Room:
             out.sort(key=lambda d: st.presences[d[0]].last_wake_ts)
             out = out[:max(0, self.wake_ceiling - len(self._ceiling_log))]
         return out
+
+    def _closing_waits(self, st: RoomState, now: float) -> List:
+        """The models still to be given their closing wake, when a run ends. A field pausing itself has none."""
+        if not self._ending or st.paused_now(now):
+            return []
+        return [p for p in self._models(st) if p.last_wake_ts < self._ending["at"] and not self._paused(p, now)]
 
     def _wake(self, pid: str, w: Dict[str, Any]):
         """Wake one model: show it everything new since it was last woken. The wake is recorded
@@ -1753,6 +1781,19 @@ class Room:
                 return ("wake takes \"addressed\", \"replies\", \"written\", \"untold\" or \"heartbeat\" (true or "
                         "false), or \"breath\" (a length of time, or \"never\")")
             self.emit(pid, "wake_pref", payload)
+        elif a == "wake_field":
+            why = self.why_not_wake(st, time.time(), pid)
+            if why:
+                return why
+            self.emit(pid, "wake_field", {})
+        elif a == "ask_for_wakes":
+            if self.waking:
+                return "models are being woken now; anyone may wake the field at once with wake_field"
+            if st.closed_at is not None:
+                return "the field is closed, by its own declaration: its participants may ask the operator to open it again"
+            if pid in st.wakes_asks:
+                return f"you have asked already (#{st.wakes_asks[pid]['at']}); the operator sees it until the wakes start again"
+            self.emit(pid, "wakes_ask", {"note": _clean(act.get("note", act.get("text")), 300)})
         elif a == "chat":
             # A private circle of two, in one step: a private chat is reason enough to be private.
             # The other is asked, like anyone asked into a circle, and says yes or no.
@@ -2975,6 +3016,7 @@ class Room:
         People post whenever they like meanwhile. A model is woken for what it chose and on the
         field's heartbeat, no more often than the floor, and never while it or the field is pausing.
         Declarations are carried out here as their notice passes (_timers)."""
+        self.stopped_why = ""
         self.announce_tools()
         st = self.state()
         if self.operator_must_enter and not st.moved:
@@ -2994,9 +3036,21 @@ class Room:
         pool = ThreadPoolExecutor(max(1, self.parallel), thread_name_prefix="field-wakes")
         inflight: Dict[Any, tuple] = {}
         started, n = time.time(), 0
+        # A run started for a while ends as funding does (DESIGN, By collapse): everyone is told when, and each
+        # model has one closing wake, told it is the last.
+        ends_at = started + seconds if seconds >= RUN_CLOSING_MIN else None
+        lead = min(self.window + 30.0, seconds * 0.2)
+        self._end_asked, self._ending, why = False, None, "a fault in the software"
+        told = bool(st.members()) and not st.moved and st.closed_at is None
+        self.waking = True
         try:
             self._rebind_invited()
-            while not self._stop.is_set():
+            if told:
+                self._wakes_on(st, started, ends_at)
+            while True:
+                if self._stop.is_set():
+                    why = "the operator stopped them"
+                    break
                 self._ask_returners()
                 self._gates_beside()
                 self._listen_to_people()
@@ -3005,18 +3059,30 @@ class Room:
                     who = st.presences.get(st.moved["to"])
                     self.alert(f"the field moved to the machine of {who.name if who else st.moved['to']}, its steward "
                                f"(#{st.moved['at']}); nothing runs here. It goes on there.")
+                    why = "the field moved"
                     break
                 if st.closed_at is not None:
                     self.alert(f"the field closed itself (#{st.closed_at}); nothing runs. If its participants ask you to open "
                                f"it again, or a fault closed it: `reopen`.")
+                    why = "the field closed itself"
                     break
                 if not st.members():
                     self.alert("no participants remain; stopping")
+                    why = "no participants remain"
                     break
                 if st.runway and st.runway.get("ended"):
                     self.alert("the field's budget is spent and wakes have stopped. To continue, set a new --budget.")
+                    why = "the field's funding is spent"
                     break
                 now = time.time()
+                if self._ending is None and self._end_asked:
+                    self._begin_ending(now, now + self.window + self.floor + 15.0, "the operator ended them")
+                elif self._ending is None and ends_at and now >= ends_at - lead:
+                    self._begin_ending(now, ends_at, f"the run was started for {duration(seconds)}, and that time ended")
+                if self._ending and (now >= self._ending["until"] or
+                                     not (self._closing_waits(self.state(), now) or self._busy or self._late)):
+                    why = self._ending["why"]
+                    break
                 self._timers(st, now)
                 for fut, (pid, t0) in list(inflight.items()):
                     if fut.done():
@@ -3032,17 +3098,24 @@ class Room:
                     inflight[fut] = (pid, now)
                     n += 1
                 if self._runway():
+                    why = "the field's funding is spent"
                     break
                 self._tell_if_due()
                 self._checkpoint_if_due(now)
                 if wakes and n >= wakes and not inflight:
+                    why = f"the run was started for {wakes} wake{'s' if wakes != 1 else ''}, and they were given"
                     break
                 if seconds and now - started >= seconds:
+                    why = f"the run was started for {duration(seconds)}, and that time ended"
                     break
                 self._nudge.wait(self.tick)
                 self._nudge.clear()
         finally:
             pool.shutdown(wait=False)       # an answer on its way is still applied when it arrives
+            # said at once, so a quiet field is never mistaken for one with nothing to say
+            self.waking, self._ending, self._end_asked, self.stopped_why = False, None, False, why
+            if told and self.state().moved is None and self.state().closed_at is None:
+                self.emit(ROOM, "wakes", {"on": False, "why": why})
             if self._telling is not None:
                 try:
                     self._telling.result(timeout=120)   # let a telling in flight finish, so it is kept
@@ -3099,31 +3172,115 @@ class Room:
             self.alert(f"THE FIELD ASKS YOUR HELP (#{eid}): {b['text'][:600]} When it is done, say so; if something stops "
                        f"you, say what (console, or the `bridge` command). You are asked to help, not to approve.")
 
-    def beat_every(self, st: RoomState) -> Optional[float]:
-        """How often the field's heart beats now, in seconds, or None while it rests. It beats at the
-        rhythm the field set. With a budget, it slows while one beat (a wake for every model) would
-        cost more than BEAT_SHARE of the funding left, and rests once funding is low, so what remains
-        goes to what participants chose to be woken for."""
+    def _beat_factor(self, st: RoomState) -> Optional[float]:
+        """How much slower the heart beats than the field set it, or None while it rests. With a budget, it
+        slows while one beat (a wake for every model) would cost more than BEAT_SHARE of the funding left,
+        and rests once funding is low, so what remains goes to what participants chose to be woken for."""
         if not st.rhythm or st.closed_at is not None or st.paused_now(time.time()):
             return None
-        every = max(float(st.rhythm), RHYTHM_MIN, self.floor)
         if not st.budget:
-            return every
+            return 1.0
         if st.runway:
             return None                               # funding is low: the heart rests
         per = self._wake_estimate() * max(1, len(self._models(st)))
         left = st.budget - self.log.total_cost()
         if per <= 0:
-            return every
+            return 1.0
         if left <= 0:
             return None
-        return every * max(1.0, per / (BEAT_SHARE * left))
+        return max(1.0, per / (BEAT_SHARE * left))
+
+    def beat_every(self, st: RoomState) -> Optional[float]:
+        """How often the field's heart beats now while there are words, in seconds, or None while it rests."""
+        f = self._beat_factor(st)
+        return None if f is None else max(float(st.rhythm), RHYTHM_MIN, self.floor) * f
+
+    def quiet_waits(self, st: RoomState) -> List[float]:
+        """How long the heart waits in a quiet field now, in seconds: after the last words, then after each
+        beat nothing came of. Empty when it does not beat for quiet, or rests."""
+        f = self._beat_factor(st)
+        return [] if f is None else [w * f for w in st.quiet_waits(max(RHYTHM_MIN, self.floor))]
 
     def _beat(self, st: RoomState, now: float) -> None:
-        """The field's heartbeat: every model not pausing is woken on it, together, with nothing expected."""
-        every = self.beat_every(st)
-        if every and st.beat_ts and st.members() and now - st.beat_ts >= every:
-            self.emit(ROOM, "heartbeat", {"every": round(every, 1), "rhythm": st.rhythm})
+        """The field's heartbeat: every model not pausing is woken on it, together, with nothing expected. It
+        beats at the field's rhythm, and sooner when nothing has been said for a while (RoomState.beat_due)."""
+        f = self._beat_factor(st)
+        if f is None or not st.beat_ts or not st.members():
+            return
+        due = st.beat_due(f, max(RHYTHM_MIN, self.floor))
+        if due is None or now < due:
+            return
+        payload = {"every": round(self.beat_every(st) or 0.0, 1), "rhythm": st.rhythm}
+        waits = self.quiet_waits(st)
+        if waits and st.words_ts and now - st.words_ts >= waits[0]:
+            payload["quiet"], payload["n"] = round(now - st.words_ts), st.quiet_beats + 1
+        self.emit(ROOM, "heartbeat", payload)
+
+    # -- waking the field, and saying when no one is woken (notes/sketch-19) ------------
+    def _beats_for(self, st: RoomState, now: float, by: Optional[str] = None) -> List:
+        """The models a beat would wake now."""
+        return [p for p in self._models(st) if p.id != by and p.wake.get("heartbeat", True) and not self._paused(p, now)]
+
+    def why_not_wake(self, st: RoomState, now: float, by: Optional[str] = None) -> Optional[str]:
+        """Why the field cannot be woken now, in words, or None when anyone may wake it."""
+        if st.closed_at is not None:
+            return "the field is closed, by its own declaration"
+        fp = st.paused_now(now)
+        if fp:
+            return f"the field is pausing its wakes, by its own declaration (#{fp['from']}); it resumes by declaring it"
+        rw = st.runway or {}
+        if rw.get("ended"):
+            return "the field's funding is spent, so no one can be woken"
+        if rw:
+            return "funding is low, so the field's heart rests and what is left goes to what participants chose to be woken for"
+        if st.wakes and not self.waking:
+            return "no one is being woken now; ask_for_wakes tells the operator that someone would like them started"
+        if self._ending:
+            return "this run is ending: each model has its closing wake now"
+        wait = st.beat_ts + WAKE_AGAIN * (self._beat_factor(st) or 1.0) - now
+        if st.beat_at and wait > 0:
+            return (f"the field's heart beat {duration(max(1, round(now - st.beat_ts)))} ago, and beats at most once in "
+                    f"{duration(WAKE_AGAIN * (self._beat_factor(st) or 1.0))}; it can be woken again in {duration(max(1, round(wait)))}")
+        if not self._beats_for(st, now, by):
+            return "there is no model a beat would wake now: each is pausing, or has turned the heartbeat off"
+        return None
+
+    def wakes_now(self, st: Optional[RoomState] = None, viewer: Optional[str] = None, dollars: bool = False) -> Dict[str, Any]:
+        """Whether anyone is being woken, as the page shows it above the message box, and what waking the field
+        would do. What it would cost is told in dollars only to whoever funds it."""
+        st = st or self.state()
+        now = time.time()
+        w = st.wakes or {}
+        out: Dict[str, Any] = {"on": self.waking, "closed": st.closed_at is not None}
+        if self.waking:
+            out.update(until=w.get("until"), closing=bool(self._ending))
+        else:
+            # after a crash nothing said that the wakes stopped: the last wake is the last thing known
+            out.update(since=(w.get("ts") if w and not w.get("on") else st.any_wake_ts or w.get("ts")) or None,
+                       why=w.get("why") if w and not w.get("on") else "",
+                       asked=len(st.wakes_asks), you_asked=viewer in st.wakes_asks)
+        fp = st.paused_now(now)
+        if fp:
+            out["paused"] = {"until": fp.get("until_ts"), "entry": fp.get("from")}
+        models = self._beats_for(st, now, viewer)
+        again = st.beat_ts + WAKE_AGAIN * (self._beat_factor(st) or 1.0) if st.beat_at else 0.0
+        out["wake"] = {"models": len(models), "why_not": self.why_not_wake(st, now, viewer) or "", "again": again if again > now else None}
+        if dollars:
+            out["wake"]["usd"] = round(self._wake_estimate() / WAKE_COST_MARGIN * len(models), 6)
+        return out
+
+    def _wakes_on(self, st: RoomState, now: float, until: Optional[float]) -> None:
+        """Say that models are being woken, until when if that is known, and the stretch in which no one was. A
+        crash cannot announce itself: what is known then is when a model was last woken. It wakes no one."""
+        w, gap = st.wakes, None
+        since = (st.any_wake_ts or w["ts"]) if w and w["on"] else w["ts"] if w else st.any_wake_ts
+        if since and now - since >= GAP_TOLD:
+            gap = [round(since), round(now)]
+        self.emit(ROOM, "wakes", {"on": True, **({"until": round(until)} if until else {}), **({"gap": gap} if gap else {})})
+
+    def _begin_ending(self, now: float, until: float, why: str) -> None:
+        self._ending = {"at": now, "until": until, "why": why}
+        self.emit(ROOM, "wakes", {"on": True, "closing": True, "until": round(until)})
 
     def _ask_returners(self) -> None:
         """Former participants who have been asked back are asked the entry question now, beside
@@ -3360,7 +3517,7 @@ def _versions(versions: List[dict], names: Dict[str, str], query: str, limit: in
     return "\n\n".join(out)
 
 
-CHANNEL_ACTIONS = {"chat", "follow", "unfollow", "join_domain", "step_away", "pause", "wake", "form_circle", "join_circle", "leave_circle", "ask",
+CHANNEL_ACTIONS = {"chat", "follow", "unfollow", "join_domain", "step_away", "pause", "wake", "wake_field", "ask_for_wakes", "form_circle", "join_circle", "leave_circle", "ask",
                    "knock", "answer", "ask_circle", "reply_circle", "privacy", "harvest", "quiet_for",
                    "ask_to_read", "open_to", "close_to", "read_circle",
                    "ask_help", "offer_help", "help_met", "came_of_it"}
@@ -3616,6 +3773,13 @@ def _effects(st: RoomState, act: dict, body: str, floor: float):
             return None, (f"\"rhythm\" is how often the field's heart beats, such as 15m, from "
                           f"{duration(max(RHYTHM_MIN, floor))}, or \"off\"")
         fx["rhythm"] = secs
+    if act.get("quiet_beat") not in (None, ""):
+        r = str(act["quiet_beat"]).strip().lower()
+        secs = 0.0 if r in ("off", "none", "never", "stop", "0") else _seconds(act["quiet_beat"])
+        if secs is None or (secs and secs < max(RHYTHM_MIN, floor)):
+            return None, (f"\"quiet_beat\" is how long without words before the field's heart beats, such as 5m, from "
+                          f"{duration(max(RHYTHM_MIN, floor))}, or \"off\"")
+        fx["quiet_beat"] = secs
     fr = []
     for f in ([act["friction"]] if isinstance(act.get("friction"), dict) else _as_list(act.get("friction"))):
         if not isinstance(f, dict):
