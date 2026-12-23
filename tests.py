@@ -2765,6 +2765,37 @@ class FaqTest(unittest.TestCase):
         self.assertIn(self.FAQ, seen[0][1])
 
 
+class SharedRecordTest(unittest.TestCase):
+    """The record is one connection used by many threads: every use of it holds its lock. One that didn't
+    made a wake fail now and then with "API misuse", written down as if the participant's model had failed."""
+
+    def test_reads_of_the_record_never_collide_with_writes(self):
+        import sys
+        log = EventLog(os.path.join(tempfile.mkdtemp(), "r.db"))
+        log.set_meta("a", "1"); failed, stop = [], time.monotonic() + 1.5
+        def go(do):
+            while time.monotonic() < stop and not failed:
+                try:
+                    do()
+                except Exception as e:
+                    failed.append(f"{type(e).__name__}: {e}")
+        was = sys.getswitchinterval(); sys.setswitchinterval(1e-6)
+        try:
+            ts = [threading.Thread(target=go, args=(f,)) for f in (
+                lambda: log.append("room", "note", {"x": 1}), lambda: log.meta("a"), log.origin, log.witnessed_from,
+                lambda: log.recent_costs(10), lambda: log.charge("p", "m", 1, 1, 0.01), log.version)]
+            [t.start() for t in ts]; [t.join() for t in ts]
+        finally:
+            sys.setswitchinterval(was)
+        self.assertEqual(failed, [])
+
+    def test_nothing_outside_the_record_uses_its_connection(self):
+        import glob
+        users = [os.path.basename(p) for p in glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "hope", "*.py"))
+                 if os.path.basename(p) != "log.py" and "log.conn" in open(p, encoding="utf-8").read()]
+        self.assertEqual(users, [])
+
+
 class HeadlinesTest(unittest.TestCase):
     """Older entries stay in every participant's view as one line each, in their authors' own words, and
     any entry can be read in full by its number: far more of the field's own conversation, for a

@@ -3305,8 +3305,7 @@ class Room:
     def _wake_estimate(self) -> float:
         recent = [c for c in self._wake_costs[-10:] if c > 0]
         if not recent:
-            rows = self.log.conn.execute("select cost_usd from ledger where cost_usd > 0 order by id desc limit 10").fetchall()
-            recent = [r[0] for r in rows]
+            recent = self.log.recent_costs(10)
         return max(recent) * WAKE_COST_MARGIN if recent else 0.0
 
     def _spend_rate(self) -> float:
