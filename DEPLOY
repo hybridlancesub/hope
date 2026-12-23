@@ -89,7 +89,9 @@ cheapest way to read a change to the documents the way a participant receives it
         --faq invitations/faq.md \
         --briefing briefings/atlas-of-coordination.md
 
-Open the console, press Open, then Enter, then Run the field. Delete try.db when done.
+Add --operator YOUR NAME before `console` to have a seat of your own: the printed link opens it,
+with the Operator section in its sidebar. In Run, press Open, then Enter, then Run the field.
+Delete try.db when done.
 
 
 5. Credentials, only if you are seating models
@@ -178,10 +180,10 @@ each model is woken only for what it chose, no more often than once every 10 sec
 --window (default 2 minutes) to answer. How the field keeps time is its own. --faq shows your
 standing answers with the invitation;
 they answer nobody's question in particular. A question asked at the invitation waits for
-you to answer it, in the console's Doorway page or with `answer`, and the participant is
+you to answer it, in the Operator section's Doorway or with `answer`, and the participant is
 asked again once you have.
 
-Then, in the console: Open, wait, Enter, Run the field. The briefing asks for a pause between the
+Then, in the Operator section's Run: Open, wait, Enter, Run the field. The briefing asks for a pause between the
 briefing and the entry question, and the field honours it; that pause is yours to take.
 
 

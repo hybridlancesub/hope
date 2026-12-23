@@ -666,16 +666,16 @@ def cmd_console(args):
     httpd = serve_console(console, port=args.port, bind=args.bind)
     shown = "127.0.0.1" if args.bind in ("0.0.0.0", "::") else args.bind
     url = f"http://{shown}:{args.port}/?k={console.key}"
-    print(f"\n  console: {url}\n", flush=True)
+    print(f"\n  your operator link: {url}\n", flush=True)
     if own:
         print(f"  your own seat, as {args.operator}: http://{shown}:{args.port}/seat/{own}/\n"
               f"  (the field goes live once you have entered it, through the same gates as everyone)\n", flush=True)
     elif not args.operator:
         print("  note: name your own seat with --operator NAME; the field does not go live until the person who\n"
               "  runs it has entered it as a participant.\n", flush=True)
-    print("  Keep that link private: it is the key to the transcript. Seat links are made in the console\n"
-          "  and show their holder only their own turns. Ctrl-C stops the process, which decides\n"
-          "  nothing in the field -- use the console's stop, which records a notice first.\n", flush=True)
+    print("  Keep that link private: it is the key to the transcript. It opens your own seat, with the\n"
+          "  Operator section in its sidebar, where seat links are made. Ctrl-C stops the process, which\n"
+          "  decides nothing in the field -- use Run's stop, which records a notice first.\n", flush=True)
     if not args.budget:
         print("  note: no --budget given, so the field will not be warned before its funding runs out.\n", flush=True)
     if not args.no_browser:

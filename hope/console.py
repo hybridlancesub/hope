@@ -4,32 +4,22 @@
     python3 -m hope console --db R.db --invitation FILE --briefing FILE
 
 It runs the engine in this process and serves two different surfaces from it, through one page,
-the portal (hope/static/portal.html), which shows each reader only what they may read:
+the seat page (hope/static/chat.html), which shows each reader only what they may read:
 
-  the OPERATOR's window  /?k=<operator key>     the portal as the operator reads it: their Inbox (what
-                                                waits on them), Agents, Runtime with an Operator section
-                                                (phases, budget, stop, seats, gates, private circles,
-                                                tools, the record), and the Firmament (the whole field
-                                                as a sky). /console is the classic console, with the
-                                                covenant page and the Loom, kept while the portal grows
-  a SEAT                 /seat/<seat token>/    the portal as one participant reads it: their own gate
-                                                 questions in their Inbox, then the field as they may read
-                                                 it, and posting; /seat/<token>/classic is the classic seat
-                                                 page. /mcp is the same seat as an MCP server (hope/mcp.py;
-                                                 AGENTS says how)
-  the portal's data      /seat/<seat token>/portal/<tab>.json and /op/portal/<tab>.json (the operator key):
-                                                 inbox, agents, runtime and activity (hope/portal.py), each as
-                                                 its reader may read it, with ?wait= as field.json has. They
-                                                 only read; answering goes through /post, /action and /op/*
+  the OPERATOR's link    /?k=<operator key>     opens the operator's own seat, where the operator's tools are one
+                                                more section of the same page (Run, Doorway, Needs you, Spending,
+                                                Record); the key travels once in the link, then as a cookie this
+                                                server alone can read (HttpOnly, SameSite=Strict)
+  a SEAT                 /seat/<seat token>/    the field as one participant may read it: their own gate questions,
+                                                then the conversation, the map and every page, and posting.
+                                                /mcp is the same seat as an MCP server (hope/mcp.py; AGENTS says how)
+  the data               /seat/<seat token>/portal/<tab>.json and /op/portal/<tab>.json (the operator key): chat,
+                                                inbox, agents, runtime and activity (hope/portal.py), each as its
+                                                reader may read it, with ?wait= as field.json has. They only read;
+                                                answering goes through /post, /action and /op/*
   how to power a seat    /powering.txt          open to anyone, with no key and no seat: how any participant
                                                  brings an agent of their own, on their own plan, key or
                                                  local model (notes/sketch-10-bring-your-plan.md)
-
-The Loom and the Firmament are the files in firmament/, served here under /firmament/. Their
-code is public and needs no key; their data (/firmament/state.json and story.json) does. The key
-travels once in the link, and the page then keeps it as a cookie this server alone can read
-(HttpOnly, SameSite=Strict), so the views inside it can load their data without the key in every
-address.
 
 They are not the same surface and must never become so. A seat token shows that seat's own
 parked question, and, once its holder is in the field, what any participant may read (the
@@ -88,6 +78,12 @@ VIEWER_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; ch
 # files in firmament/ that hold participants' words, which only the operator key opens
 VIEWER_DATA = ("state.json", "story.json")
 MAX_BODY = 1 << 20
+# The operator's link, when the field names no seat for them: the tools are a section of their own seat's page
+_NO_SEAT = ("<!doctype html><meta charset=utf-8><title>hope</title><body style=\"font:16px system-ui;max-width:40rem;margin:4rem auto;"
+            "padding:0 1rem;background:#1a1d21;color:#e8e8e8\"><h1>No seat for you yet</h1><p>The field's tools are a section of "
+            "your own seat's page, and this field has no seat for the one who runs it. Start it again with "
+            "<code>--operator YOUR NAME</code> (for example <code>python -m hope --db R.db --operator Sam console ...</code>); "
+            "the link it prints opens your seat.</p></body>")
 # The portal page's own scripts and styles are written inside it; it reads and writes only this server, and
 # shows the Firmament from here in a frame. Nothing from another site may run in it.
 PORTAL_POLICY = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
@@ -412,7 +408,8 @@ class Console:
         return out
 
     def seat_tree(self, token: str) -> Dict[str, Any]:
-        """The spiral tree as this seat's participant may see it (hope/spiral.py): only what they may read."""
+        """The field's branches as this seat's participant may read them (hope/spiral.py): only what they
+        may read. Its page is retired; an agent's runner (hope/join.py) reads it to tell its person what is new."""
         from .spiral import tree_data
         seat = self.rv.seat_for_token(token)
         st = self.room.state()
@@ -631,11 +628,12 @@ class Console:
 
     def operator_seat_path(self) -> Optional[str]:
         """The operator's own seat page, when they hold a seat link: where their tools are, as one more section."""
-        pid = self.room.state().operator_presence
-        if not pid or self.rv is None:
+        if self.rv is None:
             return None
+        pid = self.room.state().operator_presence
         for s in self.rv._slots.values():
-            if s.seat.id == pid:
+            # once the field is opened, the seat it named; before, the seat made for --operator NAME
+            if (s.seat.id == pid) if pid else (self.operator and s.seat.name.lower() == self.operator.lower()):
                 return f"/seat/{s.token}/"
         return None
 
@@ -670,8 +668,8 @@ def make_console_handler(console: Console):
             self._send(code, json.dumps(obj, ensure_ascii=False).encode(), "application/json; charset=utf-8")
 
         def _static(self, name: str, headers: Optional[dict] = None):
-            if name in ("portal.html", "chat.html", "map.html"):
-                # the portal and the conversation load no code from other sites, and the browser is told to refuse any
+            if name in ("chat.html", "map.html"):
+                # the conversation and the map load no code from other sites, and the browser is told to refuse any
                 headers = {**(headers or {}), "Content-Security-Policy": PORTAL_POLICY}
             path = os.path.join(STATIC, name)
             if not os.path.isfile(path):
@@ -695,20 +693,6 @@ def make_console_handler(console: Console):
             except Exception:
                 return ""
             return jar[COOKIE].value.strip() if COOKIE in jar else ""
-
-        def _viewer(self, rel: str):
-            """The Loom and the Firmament: public code, served as files. Never their data."""
-            rel = rel or "index.html"
-            root = os.path.realpath(console.viewer_dir)
-            path = os.path.realpath(os.path.join(root, rel))
-            if not path.startswith(root + os.sep) or not os.path.isfile(path):
-                return self._json({"error": "no such file"}, 404)
-            name = os.path.basename(path)
-            if name in VIEWER_DATA or (name.startswith("map-") and name.endswith(".html")):
-                return self._json({"error": "that file holds participants' words; the operator key opens it"}, 401)
-            ctype = VIEWER_TYPES.get(os.path.splitext(name)[1].lower(), "application/octet-stream")
-            with open(path, "rb") as f:
-                self._send(200, f.read(), ctype)
 
         def _body(self) -> dict:
             n = int(self.headers.get("Content-Length") or 0)
@@ -790,15 +774,9 @@ def make_console_handler(console: Console):
                 if tail in ("", "/"):
                     # the field as a conversation (notes/sketch-12): channels, what is said in each, one box to speak
                     return self._static("chat.html")
-                if tail in ("/portal", "/portal/"):
-                    # the portal: agents, runtime and bringing an agent of one's own, kept beside the conversation
-                    return self._static("portal.html")
                 if tail == "/map":
                     # the map (notes/sketch-14-pulse.md), shown inside the conversation's Map page
                     return self._static("map.html")
-                if tail == "/classic":
-                    # the classic seat page, kept while the portal grows (Circles, Threads and Skills come next)
-                    return self._static("seat.html")
                 if tail.startswith("/portal/") and tail.endswith(".json"):
                     # the portal (hope/portal.py), as this seat's participant may read it
                     return self._portal(tail[len("/portal/"):-len(".json")], token)
@@ -824,13 +802,11 @@ def make_console_handler(console: Console):
                 if tail == "/mcp":
                     # MCP has no standalone stream in this revision: POST only
                     return self._send(405, b"", "text/plain", {"Allow": "POST"})
+                if tail == "/tree.json":
+                    return self._json(console.seat_tree(token))
                 if tail == "/words.json":
                     from .prompts import SEAT_PAGE
                     return self._json(SEAT_PAGE)
-                if tail in ("/tree", "/tree/"):
-                    return self._static("tree.html")
-                if tail == "/tree.json":
-                    return self._json(console.seat_tree(token))
                 if tail == "/witness.json":
                     # the transcript's fingerprint: a short code and a number, no one's words
                     w = console.room.log.witness()
@@ -842,37 +818,22 @@ def make_console_handler(console: Console):
                 from .prompts import POWERING
                 return self._send(200, POWERING.encode("utf-8"), "text/plain; charset=utf-8")
 
-            # the views' code is public; their data is not
-            if route == "/firmament":
-                return self._send(302, b"", "text/plain", {"Location": "/firmament/"})
-            if route.startswith("/firmament/"):
-                rel = route[len("/firmament/"):]
-                if rel not in VIEWER_DATA:
-                    return self._viewer(rel)
-
             # everything else is the operator's, key or no answer
             if not console.authorized(self._key()):
                 return self._refuse(401, "the operator key is required", _NEED_KEY)
-            if route in ("/firmament/state.json", "/state.json"):
+            if route == "/state.json":
                 return self._json(state_json(console.room.log, budget=console.budget))
-            if route == "/firmament/story.json":
-                story = os.path.join(console.viewer_dir, "story.json")
-                if not os.path.isfile(story):
-                    return self._json({"error": "no story has been written"}, 404)
-                with open(story, "rb") as f:
-                    return self._send(200, f.read(), "application/json; charset=utf-8")
-            if route in ("/", "/index.html", "/console"):
-                # the key travels once in the link, then as a cookie only this server reads; the portal takes it out
-                # of the address bar. /console is the classic console, kept while the portal grows
+            if route in ("/", "/index.html"):
+                # one app: the operator is a participant, so their tools are a section of their own seat's page.
+                # The key travels once in the link, then as a cookie only this server reads.
                 given = self._query_key()
                 cookie = ({"Set-Cookie": f"{COOKIE}={given}; HttpOnly; SameSite=Strict; Path=/"}
                           if given and console.authorized(given) else None)
-                if route != "/console" and "portal" not in (urlparse(self.path).query or ""):
-                    # one app: the operator is a participant, so their tools are a section of their own seat's page
-                    mine = console.operator_seat_path()
-                    if mine:
-                        return self._send(302, b"", "text/plain", {"Location": mine, **(cookie or {})})
-                return self._static("console.html" if route == "/console" else "portal.html", cookie)
+                mine = console.operator_seat_path()
+                if mine:
+                    return self._send(302, b"", "text/plain", {"Location": mine, **(cookie or {})})
+                return self._send(200, _NO_SEAT.encode("utf-8"), "text/html; charset=utf-8",
+                                  {"Content-Security-Policy": PORTAL_POLICY, **(cookie or {})})
             if route == "/op/state.json":
                 return self._json(console.op_state())
             if route == "/op/operator.json":
