@@ -81,7 +81,7 @@ PARTICIPANT_ACTIONS = {"contribute", "remember", "let_go", "covenant", "revise_i
                        "use_tool", "read", "offer_tool", "flag_tool", "unflag_tool", "remove_tool", "skill",
                        "settled", "debut", "how_it_went", "tool_draft",   # building skills and tools (notes/sketch-18-building-together.md)
                        # step 4 (notes/sketch-5-small-pieces.md)
-                       "journal", "role", "tell", "tag", "untag", "revise_briefing", "withdraw_declaration",
+                       "journal", "role", "status", "tell", "tag", "untag", "revise_briefing", "withdraw_declaration",
                        "withdraw_revision", "steward", "host", "travel",
                        # step 5 (notes/sketch-6-repair-and-invitations.md)
                        "repair", "announce", "invite", "answer_question",
@@ -1811,6 +1811,9 @@ class Room:
             if c is None:
                 return why
             member = pid in c["members"]
+            if c.get("repair"):
+                # a refusal is an entry others may read: about a repair thread, it never says which one
+                c = {**c, "name": "this repair thread"}
             if c["dispersed_at"] is not None and a != "ask_circle":
                 return f"{c['name']!r} has dispersed; its words stay, and a new circle can be formed"
             if a == "join_circle":
@@ -1829,6 +1832,8 @@ class Room:
             elif a == "knock":
                 if member:
                     return f"you are already in {c['name']!r}"
+                if c.get("repair"):
+                    return "a repair thread grows as the person harmed chooses; no one knocks on it"   # named nowhere
                 if not c["private"]:
                     return f"{c['name']!r} is open: join it (join_circle)"
                 if _waiting_admission(st, c["id"], pid):
@@ -2225,6 +2230,17 @@ class Room:
             if new == cur:
                 return "that changes none of your roles; role takes \"add\", \"remove\", or \"set\" (a list)"
             self.emit(pid, "roles", {"roles": new, "note": _clean(act.get("note"), 300)})
+        elif a == "status":
+            # here, away, or a few words of one's own ("📖 Reading"), shown beside one's name; it decides nothing,
+            # and wakes no one. Pausing is its own action (pause), with its note as its status.
+            v = act.get("set", act.get("status", act.get("words")))
+            word = " ".join(str(v or "").split())[:STATUS_LENGTH]
+            low = word.lower()
+            set_ = "here" if low in ("", "here", "clear", "none") else "away" if low == "away" else "words"
+            cur = st.presences[pid]
+            if set_ == (cur.status or "here") and (set_ != "words" or word == cur.status_words):
+                return "that is already your status"
+            self.emit(pid, "status", {"set": set_, **({"words": word} if set_ == "words" else {})})
         elif a == "tell":
             story = str(act.get("story", act.get("text")) or "").strip()
             if not story:
@@ -3332,9 +3348,10 @@ CHANNEL_ACTIONS = {"chat", "follow", "unfollow", "join_domain", "step_away", "pa
                    "ask_help", "offer_help", "help_met", "came_of_it"}
 TOOL_ACTIONS = {"use_tool", "read", "offer_tool", "flag_tool", "unflag_tool", "remove_tool", "skill", "settled", "debut", "how_it_went",
                 "tool_draft"}
-STEP4_ACTIONS = {"journal", "role", "tell", "tag", "untag", "revise_briefing", "withdraw_declaration",
+STEP4_ACTIONS = {"journal", "role", "status", "tell", "tag", "untag", "revise_briefing", "withdraw_declaration",
                  "withdraw_revision", "repair", "announce", "invite", "answer_question",
                  "instrument", "raise", "respond", "withdraw_question", "steward", "host", "travel"}
+STATUS_LENGTH = 60              # characters of a status in one's own words
 INSTRUMENT_TEXT_LIMIT = 6000    # characters of an instrument's words, as long as a covenant page
 
 

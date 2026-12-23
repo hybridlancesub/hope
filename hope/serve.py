@@ -84,8 +84,8 @@ def spend_json(log: EventLog, budget: Optional[float] = None) -> Dict[str, Any]:
 
 def record_text(log: EventLog, everything: bool = False) -> str:
     """The transcript as plain text, in order, nothing summarized. The raw stream, for reading.
-    Words written in a private circle are never here: the console opens a private circle only on
-    purpose (read_circle), and records that in the circle, where its participants see it."""
+    Words written in a private circle or a journal are never here: they open only by their people's
+    yes, asked from a seat, like anyone's (ask_to_read)."""
     st = replay(log.iter())
     names = {pid: p.name for pid, p in st.presences.items()}
     out: List[str] = []
@@ -93,11 +93,11 @@ def record_text(log: EventLog, everything: bool = False) -> str:
         k, p, who = ev["kind"], ev["payload"], names.get(ev["actor"], ev["actor"])
         if ev["id"] in st.scoped and st.scoped[ev["id"]].get("self") is None:   # the operator reads searches
             if st.scoped[ev["id"]].get("journal") is not None:
-                out.append(f"#{ev['id']} (in a participant's journal; not shown here. Opening it from the console is "
-                           f"recorded in the journal)\n")
+                out.append(f"#{ev['id']} (in a participant's journal; not shown here. It opens only by its "
+                           f"author's yes)\n")
             else:
-                out.append(f"#{ev['id']} (written in a private circle; not shown here. Opening it from the console is "
-                           f"recorded in the circle)\n")
+                out.append(f"#{ev['id']} (written in a private circle; not shown here. It opens only by its "
+                           f"participants' yes)\n")
             continue
         if k in ("connector_ok", "connector_error", "briefed") and not everything:
             continue

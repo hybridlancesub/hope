@@ -552,6 +552,7 @@ How to answer. Nothing at all is a full answer: say nothing, and nothing is writ
       Your own page. Closing it makes it yours alone again (the operator still holds the file). An erased entry's words leave the file.
   {{"action":"role","add":"<a role>"}}    {{"action":"role","remove":"<a role>"}}    {{"action":"role","set":["<roles>"]}}
       As many as you like. Shown beside your name (a view shows the first of them, and says how many more). A role grants nothing.
+  {{"action":"status","set":"here"|"away"|"<a few words of your own>"}}    Shown beside your name; it decides nothing. Pausing is pause.
   {{"action":"tell","story":"<your account of a stretch, citing entries as [#12]>","since":<#id where it begins, optional>,"circle":"<optional: a circle you are in, to tell it inside the circle>"}}
       A tag to nothing, or to words not everyone who reads the telling may read, is refused, with the list.
   {{"action":"tag","play":"<a schema of play>","domain":"<a domain>"}} or with "circle"; {{"action":"untag", ...}} the same way, for your own tags
@@ -865,6 +866,9 @@ def _render_event(ev: dict, names: Dict[str, str], width: Optional[int] = 300,
         if p.get("answer") == "withdrawn":
             return f"#{i} {who} took back their answer to #{p.get('to')}"
         return f"#{i} {who} answered #{p.get('to')}: {p.get('answer')}{why}"
+    if k == "status":
+        return (f"#{i} {who} is here again" if p.get("set") == "here" else f"#{i} {who} is away" if p.get("set") == "away"
+                else f"#{i} {who}'s status: {one_line(p.get('words') or '')}")
     if k == "roles":
         rs = ", ".join(one_line(r) for r in p.get("roles") or [])
         return f"#{i} {who} now takes on: {rs}" if rs else f"#{i} {who} set down their roles"
@@ -1799,6 +1803,10 @@ def field_view(st: RoomState, p: Presence, why: str, where: Optional[str] = None
                 bits.append(pw)
             if m.pause and m.pause.get("note"):
                 bits.append(f"pausing: {one_line(m.pause['note'])[:200]}")
+            elif m.status == "away":
+                bits.append("away")
+            elif m.status == "words" and m.status_words:
+                bits.append(f"status: {one_line(m.status_words)}")
             # A wake allowance is told only to its own member, never listed beside the others.
             lines.append(f"  - {one_line(m.name)}{tag} [{m.id}]" + (f" — {'; '.join(bits)}" if bits else ""))
     else:
