@@ -220,6 +220,19 @@ def decided(decision: str) -> str:
     return {"pause": "to pause", "close": "to close"}.get(decision, "something it asks the operator to carry out")
 
 
+LONGEST = 10 * 365 * 86400.0        # ten years: the longest a length of time said here is taken to be
+
+
+def ahead(seconds: Any) -> float:
+    """A length of time as it may be counted from now: never less than none, never past LONGEST, and none at all when
+    it is no number. A date further off than a computer can write would leave the page unreadable for everyone."""
+    try:
+        s = float(seconds or 0.0)
+    except (TypeError, ValueError, OverflowError):
+        return 0.0
+    return min(max(s, 0.0), LONGEST) if s == s else 0.0
+
+
 def duration(seconds: float) -> str:
     """A length of time in plain words: seconds, minutes or hours."""
     s = float(seconds)
@@ -1539,7 +1552,7 @@ class RoomState:
             if pr and pr.state == IN:
                 fx = p["effects"]
                 f = self.friction_of(fx)             # the friction when it was made holds for it
-                wait = max(float(p.get("in_seconds") or 0.0), f["notice"])
+                wait = max(ahead(p.get("in_seconds")), f["notice"])
                 if fx.get("move") and f.get("settle") and self.last_move_ts():
                     wait = max(wait, self.last_move_ts() + f["settle"] - ts)   # a field that just moved settles first
                 self.declarations[eid] = {"id": eid, "kind": "declaration", "by": a, "text": p.get("text", ""),

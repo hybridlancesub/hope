@@ -922,7 +922,7 @@ test_a_knock_turned_away_carries_its_reason; test_a_question_to_a_private_circle
 test_words_written_in_private_stay_private_when_a_circle_opens;
 test_a_harvest_is_shared_only_with_every_current_members_yes;
 test_a_cold_circle_is_told_once_and_a_private_one_is_asked_why_every_three_days;
-test_the_operators_reading_of_a_private_circle_is_written_where_its_members_see_it;
+test_the_console_no_longer_opens_a_private_circle;
 test_a_domain_channel_is_never_private.
 
 Atlas. Section 21 (Focus: taking turns is "sequential, ordered, and hierarchical"; fractal focus
@@ -1235,7 +1235,11 @@ Atlas. Section 26 (Endings: "encourage communication around completion"); Sectio
 ------------------------------------
 What happens. The operator states a budget. (No provider lets the field read the account's
 balance, so the budget is what the operator says. Spend from every provider counts against
-it, at the prices the provider lists; models on the operator's own machine cost nothing.) As the
+it, at the prices the provider lists, or, when a provider does not say how much was used, counted
+from the length of the words; models on the operator's own machine cost nothing.) It covers
+asking, too: at Open and Enter, a model is not asked once the budget is spent, nothing is
+written as its answer, and the next Open or Enter asks it. Calls already under way when it runs
+out still finish, so the spend can end a few calls past it. As the
 field runs, the engine estimates what one wake costs (the dearest of the last ten, plus 15%), and the
 rate, measured each time it is needed over the last five minutes (at least a minute counted), so
 it follows the field minute by minute. It holds back one wake for every model, so the end is
@@ -1268,7 +1272,8 @@ Where it lives. hope/engine.py (_runway, _wake_estimate, _spend_rate, set_budget
 hope/prompts.py (runway_text).
 
 How it is checked. test_the_runway_warns_then_holds_a_closing_wake_for_every_model_then_stops;
-test_without_a_budget_the_field_is_never_told_about_funding; test_wakes_carry_no_money_ticker;
+test_without_a_budget_the_field_is_never_told_about_funding; test_the_gates_are_held_to_the_budget;
+test_what_a_call_cost_is_always_counted; test_wakes_carry_no_money_ticker;
 test_spend_reports_totals_and_a_runway_in_time.
 
 Atlas. Section 26 (Endings: "Jarring stops often amplify noise"); Section 12 (Capacity: time,
@@ -2217,7 +2222,7 @@ Run them with: python3 -m unittest tests -v
         test_a_harvest_is_shared_only_with_every_current_members_yes
         test_the_last_member_leaving_disperses_a_circle_and_its_words_stay
         test_a_cold_circle_is_told_once_and_a_private_one_is_asked_why_every_three_days
-        test_the_operators_reading_of_a_private_circle_is_written_where_its_members_see_it
+        test_the_console_no_longer_opens_a_private_circle
     The covenant page
         test_any_member_may_revise_the_covenant_and_every_revision_is_attributed
         test_a_covenant_seed_is_used_only_before_anyone_writes

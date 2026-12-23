@@ -332,15 +332,14 @@ gets in. There is no automatic re-ask.
     For Nous, set NOUS_API_KEY (hope no longer uses Hermes' login). For Ollama or LM Studio,
     its server is not running.
 
-A member declared something the field has decided
-    The console opens a panel with the declaration, what it cites, the replies, and the
-    covenant page, and a box for a message to the field. You promised to carry it out if the
-    transcript shows the field made that decision in the way its covenant describes, and
-    otherwise to reply in the field. There is no ignoring one: it stays open, in every member's
-    view, until you carry it out. Without the console:
-        python3 -m hope --db field.db status        (shows what is waiting on you)
-        python3 -m hope --db field.db declaration --id N --carry-out --note "what you are doing"
-        (or --reply --note "what the transcript does not yet show, or when you will answer")
+A decision asks for something only you can do
+    Decisions take effect by themselves once their notice has passed; none of them waits for your
+    approval. When one needs something outside hope, such as installing a tool, it shows under
+    Needs you in the Operator section. Do it, or say what stops you for now: it stays open, and
+    the field sees your answer. Without the console:
+        python3 -m hope --db field.db status        (shows what is waiting on you, with its number)
+        python3 -m hope --db field.db bridge --id N --done --note "what you did"
+        (or --not-yet --note "what stops you, and when you will look again")
 
 Someone who left asks to come back, or their own terms for being asked again are met
     A person with a seat link can press "Ask to return" on their seat page; it is recorded and

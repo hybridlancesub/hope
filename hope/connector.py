@@ -6,13 +6,16 @@ participant say? It returns text plus usage. A refusal is a valid, recorded answ
 """
 from __future__ import annotations
 
+import http.client
 import json
+import math
 import random
 import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Protocol
+from typing import Any, Callable, Dict, List, Optional, Protocol
+from urllib.parse import urlparse
 
 # How hope names itself to every service it calls. Not another app's name: a provider should know
 # who is asking.
@@ -65,6 +68,42 @@ def no_reply() -> Reply:
 
 def is_no_reply(reply: Optional[Reply]) -> bool:
     return bool(reply is not None and isinstance(reply.raw, dict) and reply.raw.get("no_reply"))
+
+
+class _Redirects(urllib.request.HTTPRedirectHandler):
+    """Follows an address that sends hope on, only where hope would have gone itself: each new address passes the same
+    check as the first, and a key is never carried to a site it was not given for."""
+
+    def __init__(self, check: Optional[Callable[[str], Optional[str]]] = None):
+        self.check = check
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        why = self.check(newurl) if self.check else None
+        if why:
+            raise urllib.error.URLError(f"it sends hope on to another address, and {why}")
+        a, b = urlparse(req.full_url), urlparse(newurl)
+        if req.has_header("Authorization") and (a.scheme, a.netloc) != (b.scheme, b.netloc):
+            raise urllib.error.URLError(f"it sends hope on to {b.netloc}, and hope does not carry a key to another site")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def open_url(req: urllib.request.Request, timeout: float, check: Optional[Callable[[str], Optional[str]]] = None):
+    """urlopen, with redirects held to the same rules as the address first given."""
+    return urllib.request.build_opener(_Redirects(check)).open(req, timeout=timeout)
+
+
+def _said(content: Any) -> str:
+    """A reply's words: a string, or (as some services send them) a list of parts."""
+    if isinstance(content, list):
+        return "".join(str(x.get("text") or "") if isinstance(x, dict) else str(x) for x in content)
+    return content if isinstance(content, str) else ""
+
+
+def _tokens(v: Any) -> int:
+    try:
+        return max(0, int(v or 0))
+    except (TypeError, ValueError, OverflowError):
+        return 0
 
 
 # --------------------------------------------------------------------------- OpenAI-compatible
@@ -170,7 +209,7 @@ class OpenAICompatibleConnector:
         attempt = 0
         while attempt < 2:
             try:
-                with urllib.request.urlopen(req, timeout=self.timeout) as r:
+                with open_url(req, self.timeout) as r:
                     data = json.loads(r.read())
                 break
             except urllib.error.HTTPError as e:
@@ -192,6 +231,8 @@ class OpenAICompatibleConnector:
                     raise last
             except (urllib.error.URLError, TimeoutError, OSError) as e:
                 last = ConnectorError(f"{type(e).__name__}: {e}")
+            except (ValueError, RecursionError, http.client.HTTPException) as e:     # a web page, or an answer cut off
+                last = ConnectorError(f"the answer could not be read ({type(e).__name__})")
             attempt += 1
             if attempt < 2:
                 time.sleep(1.5 * attempt + random.random())
@@ -199,17 +240,21 @@ class OpenAICompatibleConnector:
             raise last
         try:
             msg = data["choices"][0]["message"]
-            text = msg.get("content") or ""
-            if not text and msg.get("reasoning"):
-                text = ""
-        except (KeyError, IndexError, TypeError):
+            text = _said(msg.get("content"))
+        except (KeyError, IndexError, TypeError, AttributeError):
             raise ConnectorError(f"malformed response: {str(data)[:300]}")
-        usage = data.get("usage") or {}
-        pt, ct = int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0)
-        cost = usage.get("cost")  # authoritative when the gateway reports it
-        if cost is None:
+        usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
+        pt, ct = _tokens(usage.get("prompt_tokens")), _tokens(usage.get("completion_tokens"))
+        if not pt and not ct:
+            # it did not say how much was used: counted from the words (about four letters each), so that the
+            # budget still counts the call instead of taking it for free
+            pt, ct = len(req.data) // 4, len(text) // 4
+        try:
+            cost = float(usage.get("cost"))  # authoritative when the gateway reports it
+        except (TypeError, ValueError):
+            cost = -1.0
+        if not math.isfinite(cost) or cost < 0:
             cost = pt * seat.pricing.get("prompt", 0.0) + ct * seat.pricing.get("completion", 0.0)
-        cost = float(cost)
         return Reply(text=text, prompt_tokens=pt, completion_tokens=ct, cost_usd=cost, raw=data)
 
     def close(self) -> None:

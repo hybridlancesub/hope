@@ -62,6 +62,7 @@ from .model import FLOOR, PRIVACY_EVERY, QUIET_HOURS, WAKE_ACTIONS, TOOL_ENTRY_K
 from .model import FIRM_DEFAULT, PLAY_WORDS, ROLE_LENGTH, firm_ranges, touches_firm
 from .model import INVITE_PAUSE, REPAIR_STATUSES, VISIBLE_KINDS, JOURNAL_KINDS
 from .model import INSTRUMENT_PURPOSES, RESPONSES
+from .model import LONGEST
 from .model import BARDS, BEAT_SHARE, EDIT_WAITS, EFFECTS, EVERYONE, FRICTION_FOR, RHYTHM_MIN, WAKE_AGAIN, duration, effects_words, friction_words
 from .model import STEWARD_RECORD
 from .model import acts_as_model, powered_problem
@@ -366,7 +367,7 @@ class Room:
         never in dollars: funding added (from an accepted offer, say) is something the field should
         know about. Returns, in a plain sentence for the operator, whether the field was told (and their
         message with it), or None when nothing was recorded."""
-        if not usd or usd <= 0:
+        if not usd or not math.isfinite(usd) or usd <= 0:     # no number is no limit: it would never be reached
             return None
         st = self.state()
         before = st.budget
@@ -784,9 +785,12 @@ class Room:
         """A consent gate: one question, one attributed answer. An unparseable reply is asked
         once more; if still unparseable it is recorded as a decline (consent is never assumed)."""
         counts = {"yes": 0, "declined": 0, "question": 0, "unreachable": 0}
+        limit = self.state().budget
 
         def one(p):
             c, seat = self.seat_of[p.id]
+            if limit and not self._human_tempo(p.id) and self.log.total_cost() >= limit:
+                return p, None, UNFUNDED                # asking a model costs money here too, long before anyone is woken
             msgs = [{"role": "user", "content": user_fn(p)}]
             try:
                 reply = c.ask(seat, system, msgs)
@@ -797,13 +801,16 @@ class Room:
                              {"role": "user", "content": prompts.RETRY}]
                     reply = c.ask(seat, system, msgs)
                     self._charge(p.id, seat, reply)
-            except ConnectorError as e:
-                return p, None, str(e)
+            except Exception as e:                      # whatever went wrong with one seat, the others are still asked
+                return p, None, str(e) or type(e).__name__
             return p, reply, None
 
         with ThreadPoolExecutor(self.parallel) as ex:
             for fut in as_completed([ex.submit(one, p) for p in pending]):
                 p, reply, err = fut.result()
+                if err == UNFUNDED:                     # not asked, so nothing is written as theirs: the next Open asks them
+                    counts["unfunded"] = counts.get("unfunded", 0) + 1
+                    continue
                 if err:
                     self.emit(p.id, "connector_error", {"phase": phase, "error": err})
                     counts["unreachable"] += 1
@@ -850,6 +857,9 @@ class Room:
                     self.emit(p.id, "decline", {"reason": str(act.get("reason", ""))[:600],
                                                 "ask_again": str(act.get("ask_again", ""))[:600] or None})
                     counts["declined"] += 1
+        if counts.get("unfunded"):
+            self.alert(f"the budget (${limit:.2f}) was spent before {counts['unfunded']} of {len(pending)} could be asked. "
+                       f"They were not asked; raise the budget and ask again")
         return counts
 
     # -- closing: a note, and a question whose answer is recorded ----------------
@@ -880,8 +890,8 @@ class Room:
                              {"role": "user", "content": prompts.RETRY}]
                     reply = c.ask(seat, prompts.SYSTEM_SHARE, msgs)
                     self._charge(p.id, seat, reply)
-            except ConnectorError as e:
-                return p, None, str(e)
+            except Exception as e:                      # one seat's trouble is not the others'
+                return p, None, str(e) or type(e).__name__
             return p, reply, None
 
         with ThreadPoolExecutor(self.parallel) as ex:
@@ -904,7 +914,7 @@ class Room:
                 else:
                     scope = "some" if act.get("scope") == "some" else "all"
                     mine = {e["id"] for e in own.get(p.id, [])}
-                    ids = sorted(i for i in (_int(x) for x in (act.get("events") or [])) if i is not None and i in mine) if scope == "some" else sorted(mine)
+                    ids = sorted(i for i in (_int(x) for x in _as_list(act.get("events"))) if i is not None and i in mine) if scope == "some" else sorted(mine)
                     if scope == "some" and not ids:
                         scope = "none"  # named nothing of their own: nothing is shared
                     self.emit(p.id, "share_consent", {"scope": scope, "events": ids, "note": _clean(act.get("note"), 600)})
@@ -1626,7 +1636,7 @@ class Room:
                 return reject("a memory needs words, as \"text\"")
             if len(body) > MEMORY_LIMIT:
                 return reject(f"a memory holds at most {MEMORY_LIMIT} characters; this one has {len(body)}. Nothing was kept.")
-            refs = [i for i in (_int(x) for x in (act.get("refs") or [])) if i is not None][:12]
+            refs = [i for i in (_int(x) for x in _as_list(act.get("refs"))) if i is not None][:12]
             self.emit(pid, "remember", {"text": body, "refs": refs})
         elif a == "let_go":
             mid = _int(act.get("memory", act.get("target")))
@@ -1690,6 +1700,8 @@ class Room:
             secs = _seconds(when) if when not in (None, "") else 0.0
             if secs is None or secs < 0:
                 return reject("\"when\" is how long from now it takes effect, such as 10m or 2h (at least the field's notice)")
+            if secs >= LONGEST:
+                return reject("\"when\" is less than ten years from now")
             refs = [i for i in (_int(x) for x in _as_list(act.get("refs"))) if i is not None][:20]
             ev = self.emit(pid, "declare", {"text": body, "effects": fx, "in_seconds": float(secs),
                                             **({"refs": refs} if refs else {})})
@@ -2867,9 +2879,9 @@ class Room:
                 conn = A2AConnector([])
                 self.connectors.append(conn)
             try:
-                seat = conn.add_agent(url)
+                seat = conn.add_agent(url, check=None if self.tools.allow_local else public_https)
             except ConnectorError as e:
-                return f"the agent could not be reached: {e}"
+                return f"the agent could not be reached: {e}".replace("a tool server offered by a participant", "an agent a participant invites")
             via, extra = "agent", url
         elif act.get("own") not in (None, ""):
             # Bringing your plan (notes/sketch-10): an agent of the participant's own, which they power with
@@ -3103,7 +3115,9 @@ class Room:
                     if p.invite.get("kind") == "model" and hasattr(c, "add_model"):
                         self.seat_of[p.id] = (c, c.add_model(p.invite["model"]))
                     elif p.invite.get("kind") == "agent" and hasattr(c, "add_agent"):
-                        self.seat_of[p.id] = (c, c.add_agent(p.invite["address"]))
+                        from .tools import public_https
+                        self.seat_of[p.id] = (c, c.add_agent(p.invite["address"],
+                                                             check=None if self.tools.allow_local else public_https))
                 except ConnectorError:
                     continue
                 if p.id in self.seat_of:
@@ -3944,6 +3958,7 @@ CHANNEL_ACTIONS = {"chat", "follow", "unfollow", "join_domain", "step_away", "pa
                    "ask_to_read", "open_to", "close_to", "read_circle", "edit_circle", "withdraw_edit",
                    "ask_help", "offer_help", "help_met", "came_of_it"}
 FILE_ACTIONS = {"remove_file", "describe_file"}
+UNFUNDED = "the budget is spent"           # why a gate did not ask a model: said to the operator, written as no one's
 TOOL_ACTIONS = {"use_tool", "read", "offer_tool", "flag_tool", "unflag_tool", "remove_tool", "skill", "settled", "debut", "how_it_went",
                 "tool_draft"}
 STEP4_ACTIONS = {"journal", "role", "bard", "status", "hails_from", "tell", "tag", "untag", "revise_briefing", "withdraw_declaration",
@@ -4132,11 +4147,13 @@ def _seconds(v: Any) -> Optional[float]:
     if isinstance(v, bool):
         return None
     if isinstance(v, (int, float)):
-        return float(v)
+        if v != v:                                      # NaN: no length at all
+            return None
+        return float(min(v, LONGEST))                   # (min first: a whole number can be too large to be a float)
     m = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*([a-zA-Z]*)\s*", str(v))
     if not m or m.group(2).lower() not in _UNITS:
         return None
-    return float(m.group(1)) * _UNITS[m.group(2).lower()]
+    return min(float(m.group(1)) * _UNITS[m.group(2).lower()], LONGEST)
 
 
 def _effects(st: RoomState, act: dict, body: str, floor: float, quote=None):
