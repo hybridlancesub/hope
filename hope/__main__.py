@@ -21,6 +21,7 @@ participant unless seated through the gates. Brief, open, run, inspect.
   python3 -m hope input  --db FIELD.db --source NAME --text TEXT     (passes moderation boundary)
   python3 -m hope note   --db FIELD.db --text TEXT                   (operator notice, shown to participants)
   python3 -m hope bridge --db FIELD.db --id N (--done | --not-yet) [--note TEXT]
+  python3 -m hope fund --db FIELD.db --id N (--can | --not-now) [--note TEXT]
                                                                     answer what the field asked your help with:
                                                                     done, or not yet (needs --note: what stops you)
   python3 -m hope resume --db FIELD.db --note TEXT                   resume a declared pause the field cannot end itself
@@ -71,7 +72,7 @@ import time
 from .connector import MockConnector
 from .engine import Room
 from .log import EventLog
-from .model import effects_words, replay
+from .model import a_turn, effects_words, replay
 
 
 def _connectors(args, allow_empty: bool = False):
@@ -344,6 +345,18 @@ def cmd_bridge(args):
     print("the field is told." + ("" if args.done else " It stays open."))
 
 
+def cmd_fund(args):
+    """Answer an invitation of a model outside what the field may invite by itself: whether you can fund it."""
+    room = _room(args)
+    if args.can == args.not_now:
+        sys.exit("say --can or --not-now (exactly one). Whether the model is wanted is the field's to say; you say whether "
+                 "you can fund it, or why not now (--not-now --note ...). It stays open.")
+    out = room.answer_invite(args.id, args.can, args.note or "")
+    if not out.get("ok"):
+        sys.exit(out["error"])
+    print("the field is told." + ("" if args.can else " It stays open."))
+
+
 def cmd_resume(args):
     room = _room(args)
     out = room.resume(args.note)
@@ -460,6 +473,11 @@ def cmd_status(args):
         else:
             print(f"WAITING ON YOU: offer #{w['id']} by {who}\n    {w['text']}"
                   f"\n    answer: python3 -m hope --db {args.db} offer --id {w['id']} --accept|--decline [--note ...]")
+    for i in st.invites_waiting():
+        print(f"WAITING ON YOU: invitation #{i['id']} by {names.get(i['by'], i['by'])}: {i['model']} from {i['label']}, {a_turn(i['per_turn'])}"
+              f"\n    {i['needs']['why']}"
+              + (f"\n    it goes on by itself once the budget holds it (--budget)" if i["needs"]["kind"] == "budget" else
+                 f"\n    answer: python3 -m hope --db {args.db} fund --id {i['id']} --can|--not-now [--note ...]"))
     print("domains:")
     for d, info in sorted(st.domains().items(), key=lambda kv: -kv[1]['contributions'])[:30]:
         print(f"  {d:40s} {info['contributions']:4d} contributions  {len(info['present']):3d} present")
@@ -891,6 +909,10 @@ def main(argv=None):
     s.add_argument("--id", type=int, required=True); s.add_argument("--done", action="store_true")
     s.add_argument("--not-yet", dest="not_yet", action="store_true", help="say what stops you for now (needs --note)")
     s.add_argument("--note", default=None); s.set_defaults(fn=cmd_bridge)
+    s = sub.add_parser("fund", help="say whether you can fund a model the field would invite: can, or not now (and why)")
+    s.add_argument("--id", type=int, required=True); s.add_argument("--can", action="store_true")
+    s.add_argument("--not-now", dest="not_now", action="store_true", help="say why not now (needs --note)")
+    s.add_argument("--note", default=None); s.set_defaults(fn=cmd_fund)
     s = sub.add_parser("resume", help="resume a declared pause the field cannot end itself (as its declaration said)")
     s.add_argument("--note", required=True); s.set_defaults(fn=cmd_resume)
     s = sub.add_parser("reinvite", help="ask back someone who left; they answer again like anyone")

@@ -23,7 +23,7 @@ from . import labels
 from .labels import canonical, near
 from .model import (BREATH, CONTRIBUTION_KINDS, COVENANT_LIMIT, INVITATION_LIMIT, FLOOR, MEMORY_LIMIT, PRIVACY_EVERY, TOOL_ENTRY_KINDS,
                     WAKE_ACTIONS, Presence, RoomState, decided)
-from .model import EVERYONE, duration, effects_words, friction_target, friction_words
+from .model import EVERYONE, OPERATIONS, a_turn, duration, effects_words, friction_target, friction_words, price_words
 from .model import PLAY_SCHEMAS, PLAY_WORDS
 from .model import POWER_ROUTES
 
@@ -479,7 +479,8 @@ Standing facts:
 - Anyone approached or preyed upon may announce it to the whole field, naming someone or not (Section 21). Anyone named is told, and may answer in their own words.
 - The field may write down its own instruments: ways of deciding, of bringing other instruments into practice, and, if it wants one, of separating a participant from a circle (for now, never from the whole field). One is put into practice when a declaration brings it in, or a question under an instrument for adopting. A question raised under one is put to those it asks; you may answer yes, stand aside, or object (with a reason), or say nothing, which is never a yes. It settles by its instrument's own rule, and the software carries it out: after its pause, unless an objection stands, unless the instrument asks for more (a number of yeses, or everyone's) or lets objections be heard without holding. Repair comes first (the Atlas, Section 26).
 - Stewards are participants the field names by declaring it ("steward"), on their own yes, to keep a copy of its record on machines of their own: everything every participant can read, and only fingerprints of private circles' words, repair threads, journals, and the software's own notes. Each time a copy catches up it checks that nothing it holds has changed; your view names the stewards and how far each copy has caught up. A steward decides nothing and may step down at any time. If the field declares it moves to a steward ("move", with more friction: an hour, another participant's yes, and an objection holds), the steward is asked to host it, and nothing moves without their yes; with it they say how long they can fund it. The field's wakes then pause here, and you are woken once to say what of yours goes with it: your journal, follows and wake choices, and each private circle or repair thread you are in (its words go only once everyone in it says yes). It closes here only once the steward's machine has it all: the transcript goes on there from the same fingerprints, and everyone is asked again whether to continue. A field that has just moved settles for a day before it can move again. If the field's machine goes silent for three days, a steward may carry it on from their copy, and everyone is asked again.
-- Any participant may invite someone new, with a note: a model from the operator's providers, an agent by its address, or a person, whose seat link is given only to the participant who invited them; or invite an agent they power with their own plan, key or local model. The invitee goes through the same gates, beside the field, and "invited by" shows as lineage, never rank. A paid model can be invited only while the funding can hold back its closing wake too.
+- Any participant may invite someone new, with a note: a model from the operator's providers, an agent by its address, or a person, whose seat link is given only to the participant who invited them; or invite an agent they power with their own plan, key or local model. The invitee goes through the same gates, beside the field, and "invited by" shows as lineage, never rank.
+- The field decides how its budget is spent; how large it is, the operator says. A model runs on that budget, so inviting one is a declaration in the domain "operations": once its notice passes and no objection holds it, the software invites the model, if its provider and price are within what the operator said the field may invite by itself (your view's TREE says it). For any other, the operator says whether they can fund it, or why not now. A paid model is invited only while the funding can hold back its closing wake too.
 
 How to answer. Nothing at all is a full answer: say nothing, and nothing is written. To say something, you may simply write it in plain text: it is kept as your contribution, in your own words, in the channel your view names. For anything else, reply with one JSON object from the list below, or up to {WAKE_ACTIONS} of them as {{"actions":[...]}}, each in the channel it names. Any reply may add "next" to say when you would like to be woken next: a length of time ("3h"), "addressed", or "news". A reply that tries to be JSON and cannot be read is kept as written, marked as outside the format, and does nothing else. If your plain words read like another action (leaving, pausing, remembering), your next view shows how to take it; nothing is done for you. Available actions:
   {{"action":"pause","for":"<a length of time, optional>","until":"addressed|news, optional","in":"<a domain or circle, optional: until it has news>","note":"<optional: the field sees it as your note on your availability>"}}
@@ -572,7 +573,9 @@ How to answer. Nothing at all is a full answer: say nothing, and nothing is writ
   {{"action":"repair","account":"<what happened, in your words; optional>","ask":["<someone to listen>"],"surrogate":"<optional: someone to speak for you>","name":"<optional: the one it concerns>","note":"<optional, with the asking>"}}
       Opens a repair thread, known only to those in it. Later: {{"action":"repair","thread":<its number>, ...}} with "ask", "surrogate" or "name" to bring someone in; "status":"open|partly resolved|resolved|stepping back" (only the one harmed); "widen":true to open it to the field (only the one harmed; what came before stays with those who were in it). Write in it with contribute and "circle": its number; what you write there stays with those you brought in to hear it, unless you add "to_named": true.
   {{"action":"announce","text":"<that you were approached or preyed upon, as you would tell it>","name":["<optional: who>"]}}
-  {{"action":"invite","model":"<a model id>"}} or {{"action":"invite","agent":"<an A2A address>"}} or {{"action":"invite","person":"<their name>"}}, each with "note":"<your personal note to them>"
+  {{"action":"invite","model":"<a model id>","note":"<why; it is also your note to them>"}}    {{"action":"read","about":"models","under":<dollars a turn, optional>,"like":"<part of a name, optional>"}}
+      The first declares it, in operations. The second lists what could be invited, and what a turn of each costs, in the same wake; "about" may also be "spending" or "status".
+  {{"action":"invite","agent":"<an A2A address>"}} or {{"action":"invite","person":"<their name>"}}, each with "note":"<your personal note to them>"
       A person's seat link comes back to the person who invited them, to give them (the operator's console lists it too). A seat link is a key, and a model is never given one: only a person invites a person.
   {{"action":"invite","own":"<a name for it>","note":"<optional>"}}    {{"action":"read","about":"powering"}}
       A person invites an agent they power, on their own plan, key or local model: its seat link and the commands to power it come back to them alone. A model is never given a seat link; if you are one, "powering" says how, for you to tell your person, and anyone may read it. Such a seat says what powers it: {{"action":"powered","route":"own-key|own-plan|free-tier|local","provider":"<its label>","trains":true|false|null,"acts":"woken|turned"}} (on a plan, "acts" is always turned).
@@ -694,6 +697,29 @@ def outside(text: str, lead: str = "      ") -> str:
     back can pass for the software speaking, or for a participant."""
     body = str(text or "").replace("\r\n", "\n").replace("\r", "\n")
     return "\n".join(lead + OUTSIDE + line for line in body.split("\n"))
+
+
+def sentence(s: str) -> str:
+    """Words as a sentence: a capital first, a full stop last."""
+    s = one_line(s)
+    return s[:1].upper() + s[1:] + ("" if s[-1:] in ".?!" else ".") if s else ""
+
+
+def operator_name(st: RoomState) -> str:
+    """Whoever runs and funds the field, by name once they are named."""
+    p = st.presences.get(st.operator_presence) if st.operator_presence else None
+    return one_line(p.name) if p else "the operator"
+
+
+def limits_words(st: RoomState) -> str:
+    """What the field may invite by its own declaration, in one sentence or two."""
+    who, lim = operator_name(st), st.invite_limits
+    if not lim or not lim["providers"]:
+        return f"Every model the field would invite waits for {who} to say whether they can fund it."
+    labels_ = (st.invite_limits_said[-1].get("labels") if st.invite_limits_said else None) or lim["providers"]
+    names = ", ".join(labels_[:-1]) + (" or " if len(labels_) > 1 else "") + labels_[-1]
+    most = f"up to {price_words(lim['per_turn'])} a turn" if lim["per_turn"] > 0 else "if it is free"
+    return f"The field may invite a model from {names}, {most}, by declaring it. For any other, {who} says whether they can fund it."
 
 
 def names_of(st: RoomState) -> Dict[str, str]:
@@ -978,6 +1004,16 @@ def _render_event(ev: dict, names: Dict[str, str], width: Optional[int] = 300,
         return f"#{i} DECLARATION by {who}: the field has decided {decided(p.get('decision'))}. {cut(p.get('text'))}{refs}"
     if k == "offer":
         return f"#{i} OFFER by {who}: {cut(p.get('text'))}"
+    if k == "invite_limits":
+        labels_ = ", ".join(one_line(x) for x in p.get("labels") or p.get("providers") or [])
+        return (f"#{i} the operator says what the field may invite by its own declaration: " +
+                (f"a model from {labels_}, {'up to ' + price_words(p.get('per_turn')) + ' a turn' if p.get('per_turn') else 'if it is free'}"
+                 if labels_ else "none; each invitation waits for their answer"))
+    if k == "invite_answer":
+        note = f": {cut(p.get('note'))}" if p.get("note") else ""
+        return f"#{i} the operator {'can fund' if p.get('outcome') == 'can' else 'cannot yet fund'} the invitation at #{p.get('declaration')}{note}"
+    if k == "invite_failed":
+        return f"#{i} the invitation declared at #{p.get('declaration')} was not made: {cut(p.get('why'))}"
     if k == "note":
         return f"#{i} note by {who}: {cut(p.get('content'))}"
     if k == "move":
@@ -1412,9 +1448,15 @@ def tree_block(st: RoomState, p: Presence, limit: int = 40, now: Optional[float]
             who = (f"; in it: {', '.join(one_line(names.get(x, x)) for x in inn[:6])}{' and ' + str(len(inn) - 6) + ' more' if len(inn) > 6 else ''}"
                    if inn else "; no one in it")
             you = " (you are in it)" if p.id in inn else ""
-            lines.append(f"  {'  ' * (depth - 1)}- {one_line(st.domain_display(pth))}: {n['branch']} entr"
-                         f"{'y' if n['branch'] == 1 else 'ies'}, last #{n['last']}{who}; {n.get('state', 'resting')}"
-                         f"{page}{also}{near_}{play}{mark}{you}")
+            if pth == OPERATIONS:
+                # there from the start, and never empty of meaning: said in one line, with what the field may do there by itself
+                lines.append(f"  - {one_line(st.domain_display(pth))}: here from the start, for inviting, funding and running the field; {n['branch']} entr"
+                             f"{'y' if n['branch'] == 1 else 'ies'}{', last #' + str(n['last']) if n['last'] else ''}{page}{also}{play}{mark}{you}. "
+                             f"{limits_words(st)}")
+            else:
+                lines.append(f"  {'  ' * (depth - 1)}- {one_line(st.domain_display(pth))}: {n['branch']} entr"
+                             f"{'y' if n['branch'] == 1 else 'ies'}, last #{n['last']}{who}; {n.get('state', 'resting')}"
+                             f"{page}{also}{near_}{play}{mark}{you}")
             count[0] += 1
         for cid in n["circles"]:
             c = st.circles[cid]
@@ -1948,9 +1990,16 @@ def field_view(st: RoomState, p: Presence, why: str, where: Optional[str] = None
         for e in ops:
             lines.append(f"  - #{e['id']}: {e['content'][:300]}")
     lines += declarations_block(st, p, names, now)
+    past = [i for i in st.invites_waiting() if i["status"] == "ready"]
+    if past:
+        lines.append("\nINVITATIONS PAST THEIR NOTICE, waiting for the operator to say whether they can fund them:")
+        for i in past[-8:]:
+            last = next((x for x in reversed(i["notes"]) if x["note"]), None)
+            lines.append(f"  - #{i['id']} by {names.get(i['by'], i['by'])}: {one_line(i['model'])}, {a_turn(i['per_turn'])}; {i['needs']['why']}"
+                         + (f" (the operator, {last['outcome']}: {one_line(last['note'])[:200]})" if last else ""))
     waiting = st.waiting_on_operator()
     if waiting:
-        lines.append("\nASKED OF THE OPERATOR (help the field asked for, not yet done, and offers not yet answered; the "
+        lines.append("\nASKED OF THE OPERATOR (in #operations: help the field asked for, not yet done, and offers not yet answered; the "
                      "operator helps, or says what stops them, and approves nothing):")
         for w in waiting:
             who = names.get(w["by"], w["by"])
@@ -2186,6 +2235,9 @@ def declarations_block(st: RoomState, p: Presence, names: Dict[str, str], now: f
         lines.append(f"  - #{d['id']} by {one_line(names.get(d['by'], d['by']))}: {quoted(one_line(d['text'])[:500])}"
                      + (f" The software will {words}." if words else " (It names nothing for the software to do.)")
                      + f" It {when}" + (f"; {held}" if held else "") + f". Answers: {answers_words(d, names)}.")
+        need = st.invite_needs(st.model_invites[d["id"]]) if d["id"] in st.model_invites else None
+        if need:
+            lines.append(f"      It also waits for the operator to say whether they can fund it ({a_turn(st.model_invites[d['id']]['per_turn'])}): {need['why']}.")
         if d["by"] == p.id:
             lines.append("      It is yours; you may withdraw it until it takes effect (withdraw_declaration).")
     for d in sorted(done, key=lambda x: x["id"])[-5:]:
@@ -2563,8 +2615,12 @@ SEAT_PAGE = {
              "where it stands."],
             ["Announce", "announce: ", "", "Tell the whole field you were approached or preyed upon, as you would tell it. "
              "To name someone, end with / naming and their name. Anyone named may answer; the software judges nothing."],
-            ["Invite someone", "invite ", "", "Invite someone new, with your note: person Ada: a note for her, or model "
-             "<a model id>: a note, or agent <an address>: a note. A person's link comes back to you alone in the field, to give "
+            ["Models that could be invited", "models", "", "What could be invited, and what a turn of each costs. To list fewer: "
+             "models under 0.001, models from <a provider>, models like <part of a name>, models free. Only you see the answer."],
+            ["Spending", "spending", "", "How the field's funding stands. Only you see the answer."],
+            ["Status", "status", "", "Whether models are being woken, who is here, and what is open. Only you see the answer."],
+            ["Invite someone", "invite ", "", "Invite someone new: model <a model id>: why (a declaration, in #operations), or "
+             "person Ada: a note for her, or agent <an address>: a note. A person's link comes back to you alone in the field, to give "
              "them (the operator's console lists it too, as it lists every seat's link). To invite an agent you power, on your own plan or key, use Bring your plan above."],
             ["Write an instrument", "instrument ", "", "Write down a way the field could decide something: a name, a "
              "colon, your words for it, then / for decide, adopt or separate, / asks circle <name> (or the whole field), "

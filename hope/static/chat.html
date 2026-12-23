@@ -80,6 +80,10 @@
   .pcard > .btn, .pc-ask .btn { margin-top: 6px; font-size: 13px; padding: 3px 10px; }
   .pcard .li-confirm, .col .li-confirm { grid-template-columns: minmax(0, 1fr); padding: 8px 0 0; background: none; border: 0; }
   .pcard .li-confirm .li-acts, .col .li-confirm .li-acts { flex-wrap: wrap; }
+  .card .li-confirm { padding: 10px 0 0; background: none; border: 0; }
+  .li-confirm .checks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; }
+  .li-confirm .checks label { display: inline-flex; align-items: center; gap: 6px; }
+  .li-confirm .checks input { margin: 0; accent-color: var(--accent); }
   .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px; }
   .stat { border: 1px solid var(--line); background: var(--side); border-radius: 10px; padding: 12px 14px; }
   .stat small { display: block; color: var(--faint); font-size: 12px; }
@@ -161,10 +165,16 @@
   /* ---------- main ---------- */
   main { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; min-height: 0; min-width: 0; }
   .top { display: flex; align-items: center; gap: 12px; padding: 0 16px; height: 52px; border-bottom: 1px solid var(--line); min-width: 0; }
-  .top h1 { font-size: 16px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%; }
+  .top h1 { font-size: 16px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%; flex: none; }
+  /* too narrow for every button's words: their icons stay, and the title comes first. Screen readers still hear the words */
+  .top.short { gap: 4px; }
+  .top.short h1 { max-width: 60%; flex: 0 1 auto; min-width: 84px; margin-right: auto; }
+  .top.short .topic { display: none; }
+  .top.short .tbtn { flex: none; padding: 6px; }
+  .top.short .w { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .top .topic { flex: 1; min-width: 0; color: var(--faint); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 1px solid var(--line); padding-left: 12px; }
   .top .topic.tight { visibility: hidden; }        /* too narrow to say anything: a letter and dots is noise */
-  .search { width: 200px; }
+  .search { width: 200px; flex: 0 1 200px; min-width: 90px; }
   .tbtn { white-space: nowrap; color: var(--soft); padding: 6px 8px; border-radius: 6px; font-size: 13px; }
   .tbtn:hover, .tbtn.on { color: var(--text); background: var(--hover); }
   .tbtn:disabled, .tbtn:disabled:hover { opacity: .45; color: var(--soft); background: none; cursor: default; }
@@ -234,6 +244,15 @@
   .card input { flex: 1; min-width: 180px; background: var(--deep); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font-size: 14px; }
   .activity { padding: 0 16px; }
   .activity .card { max-width: 760px; }
+  /* an answer from the software itself, shown to whoever asked and to no one else */
+  .card.told { max-width: 760px; }
+  .card.told p { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; color: var(--soft); }
+  .card.told .wide { overflow-x: auto; margin: 10px 0 4px; }
+  .card.told table { border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; width: 100%; }
+  .card.told th { text-align: left; font-weight: 500; color: var(--faint); }
+  .card.told th, .card.told td { padding: 5px 16px 5px 0; white-space: nowrap; border-top: 1px solid var(--line); }
+  .card.told tr:first-child th { border-top: 0; padding-top: 0; }
+  .card.told td:first-child button { color: var(--accent); text-align: left; } .card.told td:first-child button:hover { text-decoration: underline; }
   .activity .where { color: var(--faint); font-size: 12px; }
 
   .composer { padding: 0 16px 16px; position: relative; }
@@ -274,14 +293,14 @@
   .list { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--side); }
   .list > :first-child { border-top-left-radius: 9px; border-top-right-radius: 9px; }
   .list > :last-child { border-bottom-left-radius: 9px; border-bottom-right-radius: 9px; }
-  .li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--line); }
+  .li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--line); }
   .li:first-child { border-top: 0; }
   .li-ic { font-size: 18px; width: 24px; text-align: center; flex: none; }
-  .li-what { flex: 1; min-width: 0; }
+  .li-what { flex: 1 1 170px; min-width: 0; }       /* its buttons go under it when both don't fit */
   .li-what b { margin-right: 6px; font-weight: 650; }
   .li-what .line { color: var(--soft); }
   .li-what .said { display: block; color: var(--text); font-size: 14px; margin-top: 3px; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .li-acts { display: flex; gap: 6px; flex: none; }
+  .li-acts { display: flex; flex-wrap: wrap; gap: 6px; flex: none; margin-left: auto; max-width: 100%; }
   .li-confirm { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; padding: 10px 14px 12px 50px; background: var(--raise); border-top: 1px dashed var(--line); }
   .li-confirm .q { grid-column: 1 / -1; color: var(--soft); font-size: 14px; }
   .li-confirm input { background: var(--deep); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font-size: 14px; outline: none; }
@@ -528,7 +547,7 @@
   .askin .askend { display: grid; gap: 8px; padding: 12px 16px 4px; justify-items: start; } .askin .askend input { width: 100%; background: var(--deep); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 14px; color: var(--text); outline: none; }
   .askin .askend input:focus { border-color: var(--soft); } .askin .reach { padding: 4px 16px; }
   .prow .v button { color: var(--accent); }
-  .keyrow { grid-template-columns: 64px minmax(0, 1fr); }
+  .keyrow { grid-template-columns: minmax(64px, max-content) minmax(0, 1fr); }
   .keyrow .i { text-align: left; white-space: nowrap; }
   .keyrow .v small { display: block; color: var(--faint); font-size: 12px; }
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--here); vertical-align: middle; }
@@ -577,13 +596,13 @@
       <div class="topic" id="topic"></div>
       <label class="sr" for="search">Search what you can read</label>
       <input class="search" id="search" placeholder="Search" autocomplete="off" data-tip="Searches only what you may read. Nothing is recorded.">
-      <button class="tbtn" id="editcbtn" type="button" data-editcircle hidden data-tip="Change this circle's name or purpose. Everyone in it sees the change first">✏️ Edit</button>
-      <button class="tbtn" id="askinbtn" type="button" data-askin hidden data-tip="Ask participants into this circle. Each answers yes or no">➕ Ask in</button>
+      <button class="tbtn" id="editcbtn" type="button" data-editcircle hidden data-tip="Change this circle's name or purpose. Everyone in it sees the change first">✏️<span class="w"> Edit</span></button>
+      <button class="tbtn" id="askinbtn" type="button" data-askin hidden data-tip="Ask participants into this circle. Each answers yes or no">➕<span class="w"> Ask in</span></button>
       <button class="tbtn" id="wakebtn" type="button" hidden></button>
-      <button class="tbtn" id="keepbtn" type="button" hidden data-tip="Put it in your Activity, to come back to. Only you see that">🔔 Keep</button>
-      <button class="tbtn" id="onmapbtn" type="button" hidden data-tip="Show where this sits on the map">🗺️ On the map</button>
-      <button class="tbtn" id="fbbtn" type="button" data-tip="Suggest a change to hope itself, from wherever you are, and follow it">💬 Feedback</button>
-      <button class="tbtn" id="keybtn" type="button" data-tip="What the marks, colours and icons mean">🗝️ Key</button>
+      <button class="tbtn" id="keepbtn" type="button" hidden data-tip="Put it in your Activity, to come back to. Only you see that">🔔<span class="w"> Keep</span></button>
+      <button class="tbtn" id="onmapbtn" type="button" hidden data-tip="Show where this sits on the map">🗺️<span class="w"> On the map</span></button>
+      <button class="tbtn" id="fbbtn" type="button" data-tip="Suggest a change to hope itself, from wherever you are, and follow it">💬<span class="w"> Feedback</span></button>
+      <button class="tbtn" id="keybtn" type="button" data-tip="What the marks, colours and icons mean">🗝️<span class="w"> Key</span></button>
       <button class="tbtn on" id="peoplebtn" type="button" data-tip="Participants"></button>
     </div>
     <div class="stream" id="stream" role="log" aria-live="polite"></div>
@@ -632,7 +651,7 @@ const S = {
   closed: JSON.parse(localStorage.getItem("hope-closed:" + BASE) || "{}"),
   fold: JSON.parse(localStorage.getItem("hope-fold:" + BASE) || "{}"),
   children: {}, byId: {}, chanOfMsg: {}, threadTarget: null, person: null, askTo: null,
-  docs: null, docsAt: null, docVer: {}, hope: null, hopeDoc: "design", hopeLit: null, fb: null, selPassage: "", lineAnchor: null, docHit: null, litSection: null, revising: false, revPassage: "", revList: false,
+  told: [], docs: null, docsAt: null, docVer: {}, hope: null, hopeDoc: "design", hopeLit: null, fb: null, selPassage: "", lineAnchor: null, docHit: null, litSection: null, revising: false, revPassage: "", revList: false,
   shelfView: JSON.parse(localStorage.getItem("hope-shelf:" + BASE) || '{"skills":"grid","tools":"grid"}'),
   shelfOpen: {skills: null, tools: null}, shelfFilter: {skills: "all", tools: "all"}, skillEdit: null, flagging: null, removing: null, debutForm: null, auditOn: false, tdEdit: null, copyOf: null, retiring: null, domTab: {},
 };
@@ -752,13 +771,34 @@ async function act(body, okWords){
   const {data} = await postJSON(BASE + "post", {...body, channel: body.channel || (/^[dc]:/.test(S.here) ? S.here : undefined)});
   const rec = (data.recorded || [])[0] || {};
   if (data.ok) forgetSent();
+  const told = (data.results || []).map(r => typeof r === "string" ? r : (r.text || JSON.stringify(r))).join("\n").trim();
+  const stays = told && data.ok && /^(d:|c:|j:|draft:)/.test(S.here);
+  if (stays){
+    S.told.push({n: ++toldN, key: S.here, after: S.data.upto, ts: Date.now() / 1000, asked: body.text || "", words: told});
+    S.told = S.told.slice(-20); paintMain();
+  }
   if (data.private) toast(data.private);
   else if (data.ok && rec.to_unknown && rec.to_unknown.length)
     toast(`No one here is named ${rec.to_unknown.join(", ")}` + (body.ask && rec.ask ? `; the others were asked.` : body.ask ? `; it was posted as ordinary words, not a request.` : `.`), true);
-  else if (data.ok && okWords) toast(okWords);
+  else if (data.ok && okWords && !stays) toast(okWords);
   else if (!data.ok) toast(data.error || "Nothing was recorded.", true);
-  if (data.results && data.results.length) toast(data.results.map(r => typeof r === "string" ? r : (r.text || JSON.stringify(r))).join("\n").slice(0, 600));
+  if (told && !stays) toast(told.slice(0, 600));
   return data;
+}
+// what the software answers at once (/models, /spending, /status, a search): to whoever asked, here, until the page is reloaded
+let toldN = 0;
+function toldBody(words){
+  return words.split(/\n{2,}/).map(b => {
+    const rows = b.split("\n").map(l => l.trim().split(/ {3,}/));
+    if (rows.length < 2 || rows[0][0] !== "model") return `<p>${linkify(b.replace(/^To invite one: .*$/m, "To invite one, choose its name.")
+      .replace(/^To list fewer: (.*)$/m, (m, w) => "To list fewer: " + w.split(", ").map(x => "/" + x).join(", ")))}</p>`;
+    const n = rows[0].length + 1;
+    return `<div class="wide"><table><tr>${rows[0].map(c => `<th scope="col">${esc(c)}</th>`).join("")}<th></th></tr>`
+      + rows.slice(1).map(r => `<tr>${Array.from({length: n}, (_, i) => `<td>${i || r[n - 1] === "in the field" ? esc(r[i] || "") : `<button type="button" data-invitemodel="${esc(r[0])}" data-tip="Declare inviting it, in #operations">${esc(r[0])}</button>`}</td>`).join("")}</tr>`).join("") + `</table></div>`;
+  }).join("");
+}
+function toldRow(x){
+  return `<div class="msg first"><div class="gutter"><span class="av" style="background:var(--raise)" aria-hidden="true">🔎</span></div><div><div class="card told"><div class="kicker">${pill("only you see this", "info", "An answer from the software. No one else sees it, it wakes no one, and it is gone when you reload the page")}${x.asked ? `<code>/${esc(x.asked)}</code>` : ""}<button class="btn ghost" type="button" data-untold="${x.n}">Dismiss</button></div>${toldBody(x.words)}</div></div></div>`;
 }
 let toastTimer = null;
 function toast(msg, bad){
@@ -816,6 +856,9 @@ function linkify(text){
   return out.replace(/\uE000(\d+)\uE001/g, (m, i) => kept[+i]);
 }
 function chanOf(key){ return (S.data && S.data.channels.find(p => p.key === key)) || S.drafts.find(p => p.key === key); }
+const OPS = "d:operation";      // #operations: a domain's key folds plurals (hope/labels.py)
+// a notice from whoever runs the field lives in #commons, with its thread. #operations shows the same one, never a copy
+const noticesIn = key => key === OPS ? messages("d:").filter(m => m.notice) : [];
 function messages(key){ return (S.data && S.data.messages[key]) || []; }
 function findMsg(id){ return S.byId[id] || null; }
 function whereOf(id){ return S.chanOfMsg[id] || null; }
@@ -879,6 +922,7 @@ const decOf = id => ((S.data && S.data.decisions) || []).find(x => x.id === +id)
 const insOf = key => ((S.data && S.data.instruments) || []).find(x => x.key === key);
 const isOpen = d => d.status === "announced" || d.status === "open" || (d.kind === "revision" && d.status === "waiting");
 function decTitle(d){
+  if (d.invite) return "Invite " + d.invite.model;
   if (d.kind === "revision") return "Revise: “" + (d.passage.length > 50 ? d.passage.slice(0, 48).trimEnd() + "…" : d.passage) + "”";
   const t = (d.text || "").split("\n")[0].trim(), m = t.match(/^.{8,}?[.!?](?=\s|$)/), w = (m ? m[0] : t).trim();
   const x = w.replace(/\.$/, "");
@@ -917,7 +961,34 @@ function helpActs(m){
   return bits.length ? `<div class="li-acts helpacts">${bits.join("")}</div>` : "";
 }
 const pill = (word, cls, tip) => `<span class="pill${cls ? " " + cls : ""}"${tip ? ` data-tip="${esc(tip)}"` : ""}>${esc(word)}</span>`;
+/* inviting a model on the field's budget (sketch 19, 4): declared in #operations. Whether it is wanted is the field's to say;
+   whoever funds the field says only whether they can fund it, and only for one outside what the field may invite by itself */
+const funderName = () => { const x = ((S.data && S.data.people) || []).find(p => p.runs_the_software); return x ? x.name : "the operator"; };
+function inviteTag(d){
+  const v = d.invite, n = v.needs;
+  if (v.status === "invited") return pill("invited", "good", "The software invited them. Being invited is not being in: each gate opens by their own yes");
+  if (v.status === "failed") return pill("not invited", "", v.why || "The software could not invite them");
+  if (v.status === "withdrawn") return pill(...DEC_TAGS.withdrawn);
+  if (n) return n.kind === "budget" ? pill("needs a budget", "warm", upFirst(n.why) + ". It goes on by itself once the budget holds it")
+    : pill("needs funding", "warm", upFirst(n.why) + ". It waits for " + funderName() + " to say whether they can fund it");
+  return v.funded ? pill("can be funded", "good", funderName() + " can fund it") : pill("inside the budget", "good", "Inside what the field may invite by itself: no one else is asked");
+}
+function inviteLine(d){   // who they are, what they cost, and what it still waits for
+  const v = d.invite, last = v.said[v.said.length - 1];
+  return `${esc(v.model)}, from ${esc(v.label)}, ${esc(v.price)}.` + (v.needs ? " " + esc(upFirst(v.needs.why)) + "." : v.status === "failed" ? " " + esc(upFirst(v.why)) + "." : "")
+    + (v.needs && last && last.note ? `<br>${who(funderName())}: ${last.outcome === "can" ? "can fund it" : "not now"}, ${quoted(last.note)}` : "");
+}
+function fundActs(id, needs, k, primary){   // whoever funds the field, wherever the invitation is shown: [buttons, their forms]
+  const send = p => p.then(o => { if (o.ok && !S.here.startsWith("op:")){ S.opForm = null; paintMain(true); kick(); } return o; });
+  if (needs.kind === "budget") return [opBtn(k + ":budget", "Set the budget…", primary), opForm(k + ":budget", "The field sees the change as time: how much longer it lasts.", "budget, in dollars", "Set it",
+    t => send(opDo("budget", {usd: +String(t).replace(/[$,\s]/g, "")})), {required: true, kind: "number", value: S.op && S.op.spend && S.op.spend.budget_usd != null ? S.op.spend.budget_usd : ""})];
+  return [opBtn(k + ":can", "I can fund it…", primary) + opBtn(k + ":not", "Not now…"),
+    opForm(k + ":can", "Its turns are paid from the field's budget. Anyone may still object until its notice passes.", "a note for the field (optional)", "I can fund it", t => send(opDo("invite_answer", {id, outcome: "can", note: t}, "The field is told.")))
+    + opForm(k + ":not", "The field reads why. The invitation stays open.", "why not now", "Tell the field", t => send(opDo("invite_answer", {id, outcome: "not_now", note: t}, "The field is told.")), {required: true})];
+}
+const canFund = d => !!(d.invite && d.invite.needs && isOp() && S.opKey !== false);
 function decTag(d){
+  if (d.invite) return (isOpen(d) ? pill(...DEC_TAGS[d.held ? "held" : "open"]) + " " : "") + inviteTag(d);
   const k = isOpen(d) ? (d.held ? "held" : "open") : d.status, t = DEC_TAGS[k];
   return t ? pill(...t) : pill(d.status);
 }
@@ -994,10 +1065,14 @@ function decisionPage(d){
   if (d.kind === "question") rows.push(li({ic: "🧭", name: "Under", line: `the instrument ${esc(d.instrument || "")}. It asks ${(d.asked || []).length ? whoList(d.asked) : "no one"}.`, acts: d.instrument_key && insOf(d.instrument_key) ? openBtn("ins:" + d.instrument_key) : ""}));
   const settles = settlesLine(d);
   if (settles) rows.push(li({ic: "⏳", name: "How it settles", line: esc(settles)}));
+  if (d.invite){
+    const v = d.invite, [acts, below] = canFund(d) ? fundActs(d.id, v.needs, "fund:" + d.id) : ["", ""];
+    if (v.status !== "withdrawn") rows.push(li({ic: "💰", name: v.status === "invited" ? "Invited" : v.status === "failed" ? "Not invited" : "Funding", line: v.status === "invited" ? `${who(v.invited, v.model)}, from ${esc(v.label)}, ${esc(v.price)}.` : inviteLine(d) + (v.needs || v.status === "failed" ? "" : v.funded ? ` ${who(funderName())} can fund it.` : " The field may invite it by itself."), acts, below}));
+  }
   if (d.status === "withdrawn") rows.push(li({ic: "↩️", name: "Withdrawn", line: d.note ? `${who(d.by)}: ${quoted(d.note)}` : `by ${who(d.by)}.`}));
-  else if (!open) rows.push(li({ic: "✅", name: DEC_TAGS[d.status] ? DEC_TAGS[d.status][0].replace(/^./, c => c.toUpperCase()) : esc(d.status), line: d.settled_at ? `at #${d.settled_at}.` : ""}));
+  else if (!open && !d.invite) rows.push(li({ic: "✅", name: DEC_TAGS[d.status] ? DEC_TAGS[d.status][0].replace(/^./, c => c.toUpperCase()) : esc(d.status), line: d.settled_at ? `at #${d.settled_at}.` : ""}));
   rows.push(li({ic: "💬", name: open ? `Talk it through in ${esc(placeName)}` : `Its thread in ${esc(placeName)}`, line: open ? "in its thread." : "", acts: `<button class="btn" type="button" data-dectalk="${d.id}">Open its thread</button>`}));
-  const same = d.text.trim().replace(/\.$/, "") === decTitle(d);   // one sentence: its title says it all
+  const same = d.text.trim().replace(/\.$/, "") === decTitle(d);   // one sentence, or no words of its own: its title says it all
   return `<div class="page"><div class="dhead"><h2>${esc(decTitle(d))} ${decTag(d)}</h2>${same ? "" : `<p class="dtext">${linkify(d.text)}</p>`}</div>`
     + list(rows) + saidHtml(d) + standHtml(d) + `</div>`;
 }
@@ -1076,11 +1151,11 @@ function editCard(m){
 setInterval(() => document.querySelectorAll("[data-due]").forEach(x => { const w = dueWords(+x.dataset.due); if (x.textContent !== w) x.textContent = w; }), 15000);
 function decisionCard(d){
   const open = isOpen(d), mine = d.answers.find(x => x.id === me().id);
-  const objs = d.answers.filter(x => x.answer === "object");
-  return `<div class="card"><div class="kicker">${pill(d.kind === "question" ? "question" : d.kind === "revision" ? "revision" : "declaration", "info", d.kind === "question" ? "A question raised under one of the field's instruments" : d.kind === "revision" ? "A change to a pinned section of the Atlas, answered like any decision" : "A declaration: what will happen, why and how, announced to the field")}${decTag(d)}</div>
-    <div>${d.kind === "revision" ? esc(decTitle(d)) + (d.text ? ": " + quoted(d.text) : "") : linkify(d.text)}</div>
+  const objs = d.answers.filter(x => x.answer === "object"), [fund, fundForm] = canFund(d) ? fundActs(d.id, d.invite.needs, "fund:" + d.id) : ["", ""];
+  return `<div class="card"><div class="kicker">${d.invite ? pill("invitation", "info", "A declaration to invite a model, which runs on the field's budget") : pill(d.kind === "question" ? "question" : d.kind === "revision" ? "revision" : "declaration", "info", d.kind === "question" ? "A question raised under one of the field's instruments" : d.kind === "revision" ? "A change to a pinned section of the Atlas, answered like any decision" : "A declaration: what will happen, why and how, announced to the field")}${decTag(d)}</div>
+    <div>${d.invite ? `<b>${esc(decTitle(d))}</b>${d.text.trim().replace(/\.$/, "") === decTitle(d) ? "" : ": " + linkify(d.text)}<div class="said">${inviteLine(d)}</div>` : d.kind === "revision" ? esc(decTitle(d)) + (d.text ? ": " + quoted(d.text) : "") : linkify(d.text)}</div>
     ${objs.length ? `<div class="said">${objs.map(x => `<b>${who(x.id, x.id === me().id ? "You" : x.name)}</b> ${stanceTag("object", open, x.id === me().id)} ${quoted(x.reason)}`).join("<br>")}</div>` : ""}
-    <div class="answers">${openBtn("dec:" + d.id, d.can_answer && !mine ? "Read it and say where you stand" : "Open", d.can_answer && !mine)}</div></div>`;
+    <div class="answers">${openBtn("dec:" + d.id, d.can_answer && !mine ? "Read it and say where you stand" : "Open", d.can_answer && !mine)}${fund}</div>${fundForm}</div>`;
 }
 
 /* ------------------------------------------------------------------ the story so far: each telling, by the narrator or a participant */
@@ -1661,11 +1736,16 @@ function msgRow(m, prev, opts = {}){
     ${quote}
     <div class="gutter">${grouped ? `<span class="time-sm">${esc(when(m.ts).replace(/^.* at /, ""))}</span>` : avatar(m.by, m.name, false, null, true)}</div>
     <div>${grouped ? "" : `<div class="head"><button class="name" type="button" data-person="${esc(m.by)}">${esc(m.name)}</button>${author.kind === "model" ? '<span class="tag" data-tip="A language model, taking part as a participant">model</span>' : ""}${author.runs_the_software ? '<span class="tag" data-tip="Runs the software this field is held on, and takes part as anyone does">runs the field</span>' : ""}<span class="time">${esc(when(m.ts))}</span></div>`}
-      ${m.edit ? editCard(m) : m.docrev ? docRevCard(m) : m.offer ? offerCard(m) : m.decision && decOf(m.decision) ? decisionCard(decOf(m.decision)) : `<div class="words">${to}${m.stance ? stanceTag(m.stance, isOpen(decOf(m.reply_to) || {status: "open"})) + " " : ""}${m.notice ? pill("notice", "warm", "A notice from whoever runs the field's software, to everyone in the field. Anyone may answer it in its thread") + " " : ""}${m.how_it_went ? pill("how it went", "debut", `How using the skill ${m.how_it_went} went, said by someone who used it`) + " " : ""}${helpTags(m)}${m.readnote ? readNote(m) : ""}${m.debutnote ? pill(m.debutnote === "settled" ? "debut settled" : "debut opened again", "debut", m.debutnote === "settled" ? `Said the debut of ${m.skill} has settled` : `Opened the debut of ${m.skill} again, after a change large enough to make it new`) + " " : ""}${m.title ? `<b>${esc(m.title)}</b> · ` : ""}${linkify(m.text)}</div>${helpActs(m)}`}${thread}${card}</div>
+      ${m.edit ? editCard(m) : m.docrev ? docRevCard(m) : m.offer ? offerCard(m) : m.decision && decOf(m.decision) ? decisionCard(decOf(m.decision)) : `<div class="words">${to}${m.stance ? stanceTag(m.stance, isOpen(decOf(m.reply_to) || {status: "open"})) + " " : ""}${m.notice ? pill("notice", "warm", "A notice from whoever runs the field's software, to everyone in the field. Anyone may answer it in its thread") + " " : ""}${m.limits ? limitsLine(m.limits) : ""}${m.funds ? (m.funds === "can" ? pill("can fund it", "good", "Whoever funds the field can fund this invitation") : pill("not now", "warm", "Whoever funds the field cannot fund this now. The invitation stays open")) + " " : ""}${m.how_it_went ? pill("how it went", "debut", `How using the skill ${m.how_it_went} went, said by someone who used it`) + " " : ""}${helpTags(m)}${m.readnote ? readNote(m) : ""}${m.debutnote ? pill(m.debutnote === "settled" ? "debut settled" : "debut opened again", "debut", m.debutnote === "settled" ? `Said the debut of ${m.skill} has settled` : `Opened the debut of ${m.skill} again, after a change large enough to make it new`) + " " : ""}${m.title ? `<b>${esc(m.title)}</b> · ` : ""}${linkify(m.text)}</div>${helpActs(m)}`}${thread}${card}</div>
     ${opts.noTools ? "" : `<div class="tools">${opts.inThread ? (opts.speaks ? `<button type="button" data-reply="${m.id}" data-tip="Answer this message, here in the thread">↩ Reply</button>` : "") : `<button type="button" data-thread="${m.id}">💬 Reply in thread</button>`}<button type="button" data-remember="${m.id}" data-tip="Ask the field to keep these words">💭 Remember</button><button type="button" data-toactivity="${m.id}" data-tip="Put it in your Activity, to come back to. Only you see that">🔔 Keep</button><button type="button" data-copy="${m.id}" data-tip="Copy its #id, to cite it">#${m.id}</button></div>`}
   </div>`;
 }
 
+function limitsLine(x){
+  const names = x.labels.length > 1 ? x.labels.slice(0, -1).join(", ") + " or " + x.labels[x.labels.length - 1] : x.labels[0];
+  return pill("what the field may invite", "info", "Inside this, a declaration is enough. For any other model, whoever funds the field is asked too") + " "
+    + (names ? `A model from ${esc(names)}, ${x.most === "free" ? "if it is free" : "up to " + esc(x.most) + " a turn"}, by declaring it. For any other, ask me too.` : "None by itself for now: ask me about each.");
+}
 function intro(p){
   const k = p.kind;
   const big = k === "domain" ? "#" : iconOf(p);
@@ -1686,6 +1766,7 @@ function intro(p){
     }
     action = `<div class="act"><button class="btn go" type="button" data-${p.me_in ? "awaydom" : "joindom"}="${esc(p.name)}">${p.me_in ? "Step away" : "Join this domain"}</button></div>`;
   }
+  if (p.key === OPS) action = `<div class="act">${[["models", "Models that could be invited"], ["spending", "Spending"], ["status", "Status"]].map(([w, l]) => `<button class="btn" type="button" data-askops="${w}" data-tip="/${w}: only you see the answer">${l}</button>`).join(" ")}</div>`;
   if (k === "circle" && !p.member && !p.private) action = `<div class="act"><button class="btn go" type="button" data-join="${esc(p.name)}">Join this circle</button></div>`;
   if (k === "circle" && p.private && !p.repair && p.member){
     const rs = p.readers || [];
@@ -1829,17 +1910,21 @@ function paintMain(keepScroll, auto){
     }
     if (tab === "draft"){ /* the draft alone; its conversation is one tab over */ } else {
     for (const x of d.waiting) if (x.circle === key && x.kind !== "circle_edit" && x.kind !== "edit_held") html += `<div class="activity">${askCard(x)}</div>`;
-    const rows = messages(key), seen = S.lastRead[key] || 0;
+    const rows = [...messages(key), ...noticesIn(key)].sort((a, b) => a.id - b.id), readAt = S.lastRead[key] || 0;
+    const seenOf = m => m.notice && key === OPS ? Math.max(readAt, S.lastRead["d:"] || 0) : readAt;
+    const told = S.told.filter(x => x.key === key);
     let prev = null, newShown = false, day = null;
     const onDay = ts => { if (dayOf(ts) !== day){ day = dayOf(ts); html += `<div class="divider">${esc(dayLabel(ts))}</div>`; prev = null; } };
     const lines = p.kind === "root" ? (d.lines || []).filter(x => rows.length < 400 || x.id > rows[0].id) : [];
     const linesTo = id => { while (lines.length && lines[0].id < id){ const x = lines.shift(); onDay(x.ts); html += sysLine(x); prev = null; } };
+    const toldTo = id => { while (told.length && told[0].after < id){ const x = told.shift(); onDay(x.ts); html += toldRow(x); prev = null; } };
     rows.filter(m => !inThread(m)).forEach(m => {
-      linesTo(m.id); onDay(m.ts);
+      const seen = seenOf(m);
+      linesTo(m.id); toldTo(m.id); onDay(m.ts);
       if (!newShown && seen && m.id > seen && m.by !== me().id){ html += `<div class="divider new">New</div>`; newShown = true; prev = null; }
       html += msgRow(m, prev); prev = m;
     });
-    linesTo(Infinity);
+    linesTo(Infinity); toldTo(Infinity);
     const speaks = p.kind === "root" || p.kind === "domain" || (p.kind === "circle" && p.member) || (p.kind === "journal" && p.mine);
     compose = speaks;
     if (speaks){
@@ -1851,7 +1936,7 @@ function paintMain(keepScroll, auto){
     if (rows.length){ S.lastRead[key] = Math.max(S.lastRead[key] || 0, rows[rows.length - 1].id); saveRead(); }
     }
   }
-  $("title").textContent = title; $("topic").textContent = topic || "";
+  $("title").textContent = title; $("topic").textContent = topic || ""; setTimeout(fitTop, 0);
   const same = S.paintedKey === key && S.paintedHtml === html;
   if (!same){
     const snap = S.paintedKey === key ? snapshot(s) : null;
@@ -1864,7 +1949,7 @@ function paintMain(keepScroll, auto){
   $("editcbtn").hidden = $("askinbtn").hidden;
   if ((S.right === "askin" && S.askin !== key) || (S.right === "editcircle" && S.editing !== key)){ S.right = "people"; setTimeout(paintRight, 0); }
   $("onmapbtn").hidden = !(/^[dc]:/.test(key) || key.startsWith("dec:"));
-  $("keepbtn").hidden = !key.startsWith("dec:"); if (key.startsWith("dec:")) $("keepbtn").textContent = BOARD.has(+key.slice(4)) ? "🔔 In your Activity" : "🔔 Keep";
+  $("keepbtn").hidden = !key.startsWith("dec:"); if (key.startsWith("dec:")) $("keepbtn").innerHTML = `🔔<span class="w"> ${BOARD.has(+key.slice(4)) ? "In your Activity" : "Keep"}</span>`;
   if (key === "activity") auto ? BOARD.update() : BOARD.draw();
   paintWakes();
   const unhid = compose && document.querySelector(".box").hidden;
@@ -1890,6 +1975,11 @@ function sysLine(x){
     off: () => ["🌙", "The wakes stopped" + (x.why ? ": " + esc(x.why) : "")]}[x.line]();
   return `<div class="sysline"><span class="e" aria-hidden="true">${e}</span><span>${words}</span><time>${esc(when(x.ts).replace(/^.* at /, ""))}</time></div>`;
 }
+function fitTop(){   // the page's name is read before its buttons' words: when both don't fit, the buttons keep their icons
+  const t = document.querySelector(".top"), h = $("title");
+  t.classList.remove("short");
+  if (t.scrollWidth > t.clientWidth + 1 || h.scrollWidth > h.clientWidth + 1) t.classList.add("short");
+}
 function paintWakes(){
   if (!S.data) return;
   const w = S.data.wakes, now = Date.now() / 1000, btn = $("wakebtn"), bar = $("wakebar");
@@ -1898,7 +1988,7 @@ function paintWakes(){
   if (!btn.hidden){
     const k = w.wake, no = k.why_not && !(k.again && k.again <= now) ? k.why_not : "";
     btn.disabled = !!no;
-    btn.innerHTML = "💓 Wake the field" + (k.usd != null && k.models ? ` <small>${cents(k.usd)}</small>` : "");
+    btn.innerHTML = `💓<span class="w"> Wake the field${k.usd != null && k.models ? ` <small>${cents(k.usd)}</small>` : ""}</span>`;
     btn.dataset.tip = no ? no[0].toUpperCase() + no.slice(1) : `Wakes ${k.models === 1 ? "the one model" : k.models + " models"} not pausing, now, with nothing expected of them`;
   }
   let html = "";
@@ -2071,6 +2161,13 @@ function paintRightNow(){
       + k(pill(...DEC_TAGS["in practice"]), "In practice", "An instrument the field decides with now.")
       + k(pill(...DEC_TAGS.withdrawn), "Withdrawn", "Its author withdrew it.")
       + k(stanceTag("object", true), "An answer", "Says yes, stands aside, or objects; in the past tense once it is decided.")
+      + `<div class="mgroup">Inviting a model</div>`
+      + k(pill("invitation", "info"), "Someone would invite a model", "It runs on the field's budget, so it is declared in #operations, where anyone may object until its notice passes.")
+      + k(pill("inside the budget", "good"), "The field may invite it by itself")
+      + k(pill("needs funding", "warm"), "It also waits for whoever funds the field", "They say whether they can fund it. Whether it is wanted is the field's to say.")
+      + k(pill("needs a budget", "warm"), "The budget doesn't hold it yet", "It goes on by itself once it does.")
+      + k(pill("invited", "good"), "Invited", "Being invited is not being in: each gate opens by their own yes.")
+      + k(pill("only you see this", "info"), "An answer from the software", "To /models, /spending or /status. It wakes no one, and is gone when you reload the page.")
       + `<div class="mgroup">Marks in the sidebar</div>`
       + k(`<b>bold</b>`, "New words since you last looked")
       + k(`<span class="badge" style="margin:0">2</span>`, "Things that ask something of you there")
@@ -2101,8 +2198,8 @@ function paintRightNow(){
         + k(`<span style="color:var(--op);font-weight:600">Operator</span>`, "Your tools as the one who runs the field", "Coral, at the foot of the sidebar, with a thin coral line across the top while you are in it. Everything you do from here that touches others is said in the field.")
         + k("▶️", "Run", "The field's life, step by step: Prepare, Invite, Doorway, Live, Close. Open, Ask who enters, Run, and Stop with a note the field reads first.")
         + k("🚪", "Doorway", "Who is at which gate. Yours: invite, answer questions asked before deciding, ask back. Not yours: moving anyone through a gate.")
-        + k("📥", "Needs you", "Everything waiting on you as operator. What the field asked and offers are also in #commons; Ask the field… asks for help in its thread.")
-        + k("💰", "Spending", "Dollars: yours to see. Participants see the same pool as time.")
+        + k("📥", "Needs you", "Everything waiting on you as operator. What the field asked, and invitations to fund, are also in #operations, and offers in #commons. Ask the field… asks for help in its thread.")
+        + k("💰", "Spending", "Dollars: yours to see. Participants see the same pool as time. Also what the field may invite by itself: which providers, and the highest price a turn.")
         + k("🗄️", "Record", "The field's file on your machine, checked against its fingerprints. Private words are left out.") : "");
   } else if (S.right === "search"){
     const q = $("search").value.trim(), lq = q.toLowerCase();
@@ -2128,7 +2225,7 @@ const isOp = () => !!(S.data && S.data.viewer && S.data.viewer.runs_field);
 const OP_PAGES = {"op:run": ["▶️", "Run"], "op:door": ["🚪", "Doorway"], "op:needs": ["📥", "Needs you"], "op:spend": ["💰", "Spending"], "op:record": ["🗄️", "Record"]};
 Object.assign(PAGES, OP_PAGES);
 const NEED_KINDS = {door: ["🚪", "At the door", ["gate_question"]], asked: ["🙋", "Asked of you", ["bridge"]], offer: ["🎁", "Offers", ["offer"]],
-  funding: ["💰", "Funding", ["runway", "cost_alert"]], field: ["⏸️", "The field", ["field_pause", "closed", "wakes_ask"]]};
+  invite: ["✉️", "Invitations", ["invite"]], funding: ["💰", "Funding", ["runway", "cost_alert"]], field: ["⏸️", "The field", ["field_pause", "closed", "wakes_ask"]]};
 const needGroup = k => Object.keys(NEED_KINDS).find(g => NEED_KINDS[g][2].includes(k)) || "field";
 const OPF = {};
 const NOW_DOT = `<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="13" style="fill:var(--side);stroke:var(--op);stroke-width:2"/><circle cx="14" cy="14" r="5" style="fill:var(--op)"/></svg>`;     // the open form's sender, by its row key
@@ -2240,7 +2337,8 @@ function opNeeds(o){
   const chips = `<div class="chips" role="group" aria-label="Show">${chip("all", "All")}${Object.entries(NEED_KINDS).filter(([g]) => count(g)).map(([g, [e, l]]) => chip(g, e + " " + l)).join("")}</div>`;
   const row = x => {
     const g = needGroup(x.kind), label = NEED_KINDS[g][1], e = x.kind === "wakes_ask" ? "🌙" : NEED_KINDS[g][0], k = "need:" + x.kind + ":" + (x.entry || x.by || "");
-    const replies = x.entry && S.children ? (S.children[x.entry] || []).length : 0, inField = x.kind === "bridge" || x.kind === "offer";
+    const replies = x.entry && S.children ? (S.children[x.entry] || []).length : 0, inField = ["bridge", "offer", "invite"].includes(x.kind);
+    const inPlace = x.entry && chanOf(whereOf(x.entry)) ? titleOf(chanOf(whereOf(x.entry))).replace(/^# /, "#") : "#commons";
     let acts = "", forms = "";
     if (x.kind === "gate_question"){ acts = opBtn(k, "Answer…", true); forms = opForm(k, "Your answer is attributed to you. They are asked again with it.", "your answer", "Answer", t => opDo("answer", {presence: x.by, text: t}), {required: true}); }
     else if (x.kind === "bridge"){
@@ -2251,21 +2349,33 @@ function opNeeds(o){
       acts = opBtn(k + ":yes", "Accept…", true) + opBtn(k + ":no", "Decline…");
       forms = opForm(k + ":yes", "Accepting moves no money; the note says what happens next.", "a note for the field (optional)", "Accept", t => opDo("offer", {id: x.entry, outcome: "accept", note: t}))
         + opForm(k + ":no", "The field reads your note.", "a note for the field (optional)", "Decline", t => opDo("offer", {id: x.entry, outcome: "decline", note: t}));
+    } else if (x.kind === "invite"){ [acts, forms] = fundActs(x.entry, {kind: x.needs}, k, true);
     } else if (x.kind === "wakes_ask"){ acts = `<button class="btn yes" type="button" data-opphase="run"${o.busy ? " disabled" : ""}>Start the wakes</button>`; }
     else if (x.kind === "field_pause"){ acts = opBtn(k, "Resume…", true); forms = opForm(k, "The field reads why its pause ends.", "why, in your words", "Resume", t => opDo("resume", {note: t}), {required: true}); }
     else if (x.kind === "closed"){ acts = opBtn(k, "Reopen…", true); forms = opForm(k, "The field reads why it is opened again.", "why, in your words", "Reopen", t => opDo("reopen", {note: t}), {required: true}); }
     else { acts = opBtn(k, "Set the budget…", true); forms = opForm(k, "The field sees the change as time: how much longer it lasts.", "budget, in dollars", "Set it", t => opDo("budget", {usd: +String(t).replace(/[$,\s]/g, "")}), {required: true, kind: "number", value: o.spend && o.spend.budget_usd != null ? o.spend.budget_usd : ""}); }
     if (inField && x.entry){
       acts += replies ? `<button class="btn" type="button" data-thread="${x.entry}">Open thread · ${replies}</button>` : opBtn(k + ":ask", "Ask the field…");
-      forms += opForm(k + ":ask", "Posted in its thread in #commons, from you. It stays open: asking is not answering.", "what would help", "Ask the field", t => act({action: "contribute", content: t, reply_to: x.entry, channel: whereOf(x.entry) || "d:"}, "Asked, in its thread.").then(() => { S.opForm = null; paintMain(true); }), {required: true});
+      forms += opForm(k + ":ask", `Posted in its thread in ${esc(inPlace)}, from you. It stays open: asking is not answering.`, "what would help", "Ask the field", t => act({action: "contribute", content: t, reply_to: x.entry, channel: whereOf(x.entry) || "d:"}, "Asked, in its thread.").then(() => { S.opForm = null; paintMain(true); }), {required: true});
     }
-    return li({ic: e, name: label, line: esc(x.what), said: x.entry && x.kind !== "wakes_ask" ? `<button class="oplink" type="button" data-goto="${x.entry}">#${x.entry}</button>${x.ts ? " · " + ago(x.ts) : ""}` : (x.ts ? ago(x.ts) : ""), acts, below: forms});
+    return li({ic: e, name: label, line: esc(x.what), said: (x.kind === "invite" && x.text ? quoted(x.text) + "<br>" : "") + (x.kind === "invite" && x.said && x.said.length ? `you: ${x.said[0].outcome === "can" ? "can fund it" : "not now"}${x.said[0].note ? ", " + quoted(x.said[0].note) : ""}<br>` : "") + (x.entry && x.kind !== "wakes_ask" ? `<button class="oplink" type="button" data-goto="${x.entry}">#${x.entry}</button>${x.ts ? " · " + ago(x.ts) : ""}` : (x.ts ? ago(x.ts) : "")), acts, below: forms});
   };
   const open = o.needs.filter(x => f === "all" || needGroup(x.kind) === f);
-  const done = (o.answered || []).map(a => li({ic: a.kind === "offer" ? "🎁" : "🙋", name: esc(a.status[0].toUpperCase() + a.status.slice(1)), line: `${esc(a.by_name)}: ${esc(String(a.text).slice(0, 160))}`, said: (a.notes || []).filter(n => n.note).map(n => "you: " + esc(n.note)).join("<br>"), attrs: ' data-record="1"'}));
-  return `<p class="info">ℹ️ Everything waiting on you as operator. What the field asked of you and offers are also in #commons, where anyone may answer or help, and your answers are read there.</p>`
+  const done = (o.answered || []).map(a => li({ic: a.kind === "offer" ? "🎁" : a.kind === "invite" ? "✉️" : "🙋", name: esc(a.status[0].toUpperCase() + a.status.slice(1)), line: `${esc(a.by_name)}: ${esc(String(a.text).slice(0, 160))}`, said: (a.notes || []).filter(n => n.note).map(n => "you: " + esc(n.note)).join("<br>"), attrs: ' data-record="1"'}));
+  return `<p class="info">ℹ️ Everything waiting on you as operator. What the field asked of you, and invitations to fund, are also in #operations, and offers in #commons, where anyone may answer or help. Your answers are read there.</p>`
     + (o.needs.length ? chips : "") + (open.length ? list(open.map(row)) : list([li({ic: "✨", name: "Nothing waits on you.", attrs: ' data-record="1"'})]))
     + (done.length ? `<h3>Answered</h3>` + list(done) : "");
+}
+function limitsRow(o){   // what the field may invite by its own declaration: from whom, and up to what a turn
+  const v = o.inviting || {providers: []}, lim = v.limits, name = "What the field may invite by itself", [tin, tout] = v.tokens || [0, 0];
+  if (!v.providers.length) return li({ic: "✉️", name, line: "no provider here lists models to invite."});
+  const on = lim ? lim.providers : [], labels = v.providers.filter(p => on.includes(p.name)).map(p => p.label);
+  const line = labels.length ? `a model from ${esc(labels.join(", "))}, ${lim.per_turn > 0 ? "up to $" + esc(String(lim.per_turn)) + " a turn" : "if it is free"}, by declaring it. For any other, it asks you.` : "nothing yet. It asks you about each.";
+  OPF.limits = {required: true, send: t => opDo("invite_limits", {providers: [...document.querySelectorAll("#stream [name=limprov]:checked")].map(x => x.value), per_turn: String(t).replace(/[$,\s]/g, "")})};
+  const below = S.opForm !== "limits" ? "" : `<div class="li-confirm opform"><span class="q">The field reads this in #operations. A turn here is about ${tin.toLocaleString()} tokens in and ${tout.toLocaleString()} out.</span>`
+    + `<span class="checks">${v.providers.map(p => `<label><input type="checkbox" name="limprov" value="${esc(p.name)}" data-prov="${esc(p.name)}"${on.includes(p.name) ? " checked" : ""}> ${esc(p.label)}</label>`).join("")}</span>`
+    + `<input id="opin" inputmode="decimal" maxlength="20" aria-label="The highest price for one turn, in dollars" placeholder="highest price for one turn, in dollars. 0 is free models only" value="${lim ? esc(String(lim.per_turn)) : ""}"><span class="li-acts"><button class="btn yes" type="button" data-opsend="limits">Tell the field</button><button class="btn" type="button" data-opcancel="1">Cancel</button></span></div>`;
+  return li({ic: "✉️", name, line, acts: opBtn("limits", "Change…"), below});
 }
 function opSpend(o){
   const s = o.spend || {}, day = (s.rate_usd_per_minute || 0) * 1440;
@@ -2275,6 +2385,7 @@ function opSpend(o){
     + `<div class="stats">${stat("Spent", usd(s.total_usd || 0))}${stat("Budget", s.budget_usd != null ? usd(s.budget_usd) : "none set")}${stat("Pace", day ? usd(day) + " a day" : "no pace yet")}${stat("Lasts", s.budget_usd != null ? lasts(s.seconds_left) : "—")}</div>`
     + list([li({ic: "💰", name: "Budget", line: s.budget_usd != null ? `${usd(s.budget_usd)}. The field is told before its funding runs out.` : "none set. The field is told before its funding runs out, once one is.", acts: opBtn(k, "Change…"),
         below: opForm(k, "The field sees the change as time: how much longer it lasts.", "budget, in dollars", "Change it", t => opDo("budget", {usd: +String(t).replace(/[$,\s]/g, "")}), {required: true, kind: "number", value: s.budget_usd != null ? s.budget_usd : ""})}),
+      limitsRow(o),
       li({ic: "🗺️", name: "Where it goes", line: "each place's share of the energy, and the runway.", acts: openBtn("map", "Open the map")})])
     + ((s.by_presence || []).length ? `<h3>By seat</h3>` + list(s.by_presence.slice().sort((a, b) => b.usd - a.usd).map(r => li({av: r.presence, avName: r.name, name: who(r.presence, r.name), line: esc(r.powered_words || r.model || "") + ` · ${r.calls} ${r.calls === 1 ? "turn" : "turns"}`, acts: `<span class="amt">${usd(r.usd)}</span>`, attrs: ' data-record="1"'}))) : "");
 }
@@ -2953,6 +3064,7 @@ function popKey(e, pop){   // the arrows, Enter, Tab and Escape, while a list of
     return true;
   }
   if (e.key === "Escape"){ e.preventDefault(); pop.hidden = true; return true; }
+  if (e.key === "Enter" && !e.shiftKey && e.target.id === "text" && /^\/(models|spending|status|wake)$/i.test(e.target.value.trim())){ pop.hidden = true; return false; }   // whole as typed, and only asks: Enter sends it
   const sel = (e.key === "Enter" && !e.shiftKey || e.key === "Tab") && pop.querySelector(".sel"); if (!sel) return false;
   e.preventDefault();
   if (sel.dataset.tagname != null) pickTag(e.target, sel.dataset.tagname); else pickCommand(sel.dataset.cmd);
@@ -2961,9 +3073,12 @@ function popKey(e, pop){   // the arrows, Enter, Tab and Escape, while a list of
 function syncPop(){
   const t = $("text"), pop = $("pop");
   if (!t.value.startsWith("/") && syncTags(t)) return;
+  const v = t.value.slice(1).toLowerCase(), all = commands().map(c => c[1].toLowerCase());
+  if (all.some(c => v.startsWith(c.trim() + " ")) && !all.some(c => c.startsWith(v.trim()) && c.trim() !== v.trim())){ pop.hidden = true; return; }   // being written, not looked for
   if (!t.value.startsWith("/") || /\s/.test(t.value.slice(1).trimEnd()) && S.command){ pop.hidden = true; return; }
   const q = t.value.slice(1).toLowerCase().trim();
-  const list = commands().filter(([label, prefix, , tip]) => !q || (label + " " + prefix + " " + tip).toLowerCase().includes(q));
+  const list = commands().filter(([label, prefix, , tip]) => !q || (label + " " + prefix + " " + tip).toLowerCase().includes(q))
+    .map((c, i) => [!q || c[1].toLowerCase().startsWith(q) ? 0 : c[0].toLowerCase().startsWith(q) ? 1 : 2, i, c]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
   pop.innerHTML = list.length ? `<div class="grp">Everything you can do</div>` + list.map(([label, prefix, , tip], i) =>
     `<button type="button" class="${i ? "" : "sel"}" data-cmd="${esc(prefix)}"><code>/${esc(prefix.trim() || label.toLowerCase())}</code> ${esc(label)}<span>${esc(tip)}</span></button>`).join("") : "";
   pop.hidden = !list.length;
@@ -3102,7 +3217,7 @@ function circleForm(){
 document.addEventListener("click", e => {
   if (S.hopeLit != null && !e.target.closest("[data-hopesec]")){ S.hopeLit = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
   if (S.litSection != null && !e.target.closest("[data-sec]")){ S.litSection = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
-  const t = e.target.closest("#mystatus,[data-tagname],[data-untarget],[data-askin],[data-askinsend],[data-editcircle],[data-edyes],[data-edno],[data-edback],[data-askwakes],#wakebtn,[data-fromedit],[data-fromset],[data-aside],[data-toactivity],#keepbtn,[data-stkind],[data-stset],[data-bringgo],[data-copyown],[data-roleaway],[data-roleadd],[data-readno],[data-openjournal],[data-readcircle],[data-closeto],[data-offerhelp],[data-helpmet],[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],[data-hopesec],[data-hopedoc],[data-hopesuggest],[data-debut],[data-tdedit],[data-copyof],#tdsave,#cpsend,[data-audit],[data-retire],[data-domtab],[data-opendom],#debutsend,#retiresend,#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#onmapbtn,#fbbtn,#fbsend,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend,[data-opform],[data-opsend],[data-opcancel],[data-opphase],[data-opfilter],[data-opcheck],[data-copylink],[data-oplinkdone]");
+  const t = e.target.closest("[data-untold],[data-invitemodel],[data-askops],#mystatus,[data-tagname],[data-untarget],[data-askin],[data-askinsend],[data-editcircle],[data-edyes],[data-edno],[data-edback],[data-askwakes],#wakebtn,[data-fromedit],[data-fromset],[data-aside],[data-toactivity],#keepbtn,[data-stkind],[data-stset],[data-bringgo],[data-copyown],[data-roleaway],[data-roleadd],[data-readno],[data-openjournal],[data-readcircle],[data-closeto],[data-offerhelp],[data-helpmet],[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],[data-hopesec],[data-hopedoc],[data-hopesuggest],[data-debut],[data-tdedit],[data-copyof],#tdsave,#cpsend,[data-audit],[data-retire],[data-domtab],[data-opendom],#debutsend,#retiresend,#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#onmapbtn,#fbbtn,#fbsend,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend,[data-opform],[data-opsend],[data-opcancel],[data-opphase],[data-opfilter],[data-opcheck],[data-copylink],[data-oplinkdone]");
   if (!e.target.closest(".menu") && !e.target.closest("#fieldbtn,#doorbtn,[data-add='circle']")) closeMenus();
   if (!e.target.closest(".composer")) $("pop").hidden = true;
   if ($("tpop") && !e.target.closest("#rfoot")) $("tpop").hidden = true;
@@ -3110,6 +3225,9 @@ document.addEventListener("click", e => {
   const ds = t.dataset;
   if (ds.go){ SIDEQ = ""; $("sidefind").value = ""; S.decAsk = null; S.decAgain = null; return go(ds.go); }
   if (ds.sec) return showSection(ds.sec);
+  if (ds.untold){ S.told = S.told.filter(x => x.n !== +ds.untold); return paintMain(true); }
+  if (ds.askops){ t.disabled = true; return act({text: ds.askops}).finally(() => { if (t.isConnected) t.disabled = false; }); }
+  if (ds.invitemodel){ const x = $("text"); x.value = `/invite model ${ds.invitemodel}: `; S.command = commands().find(c => c[1] === "invite ") || null; $("pop").hidden = true; grow(x); syncSend(); paintMain(true); x.focus(); x.setSelectionRange(x.value.length, x.value.length); return; }
   if (ds.skilledit){ S.skillEdit = S.skillEdit === ds.skilledit ? null : ds.skilledit; paintMain(true); const x = $(ds.skilledit === "+" ? "skname" : "sktext"); if (x) x.focus(); return; }
   if (ds.flag){ S.flagging = S.flagging === ds.flag ? null : ds.flag; S.removing = null; paintMain(true); if ($("flagwhy")) $("flagwhy").focus(); return; }
   if (ds.removetool){ S.removing = S.removing === ds.removetool ? null : ds.removetool; S.flagging = null; return paintMain(true); }
@@ -3154,7 +3272,7 @@ document.addEventListener("click", e => {
   if (ds.opcancel){ S.opForm = null; return paintMain(true); }
   if (ds.opsend){ const f = OPF[ds.opsend], i = $("opin"), v = i ? i.value.trim() : "";
     if (!f) return; if (f.required && !v){ toast("Write something first.", true); if (i) i.focus(); return; }
-    t.disabled = true; return f.send(v); }
+    t.disabled = true; return Promise.resolve(f.send(v)).finally(() => { if (t.isConnected) t.disabled = false; }); }
   if (ds.opphase) return opDo("phase", {phase: ds.opphase}, {open: "Opening: the invitation goes to whoever hasn't answered.", enter: "Asking who enters.", run: "Running: models are woken."}[ds.opphase]);
   if (ds.opfilter){ S.opFilter = ds.opfilter; return paintMain(true); }
   if (ds.opcheck) return getJSON("/op/witness.json").then(({data}) => { S.opCheck = data; paintMain(true); });
@@ -3431,6 +3549,7 @@ function setOffline(on){
 }
 loop();
 new ResizeObserver(es => es.forEach(e => e.target.classList.toggle("tight", e.contentRect.width < 90))).observe(document.getElementById("topic"));
+new ResizeObserver(() => fitTop()).observe(document.querySelector(".top"));
 </script>
 </body>
 </html>
