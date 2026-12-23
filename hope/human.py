@@ -23,6 +23,9 @@ The format is plain text, translated to the same JSON actions models send:
     yes #12 [note] | no #12 <reason>                answer something waiting for you (a no has a reason)
     question <circle>: <text>       put a question to a circle; respond #12 <text> answers one put to yours
     privacy <circle> private <why> | privacy <circle> open
+    rename circle <name> to <name> | purpose of <circle>: <text>
+                                    change a circle you are in; it takes effect after an hour unless someone
+                                    in it objects (no #12 <reason>); withdraw edit #12 takes yours back
     harvest <circle>: <text>        what a circle learned, for the field (every participant's yes sends it)
     remember <text>                 add a memory for the field to carry forward (#ids in it become refs)
     let go 123                      let go of a memory you added; its words are removed
@@ -376,6 +379,15 @@ def translate(line: str, *, gate: bool = False, entry: bool = False, delivery: b
     if m:
         return {"action": "privacy", "circle": m.group(1).strip(), "private": m.group(2).lower() == "private",
                 "reason": m.group(3).strip()}
+    m = re.match(r"rename\s+(?:the\s+)?circle\s+(.+?)\s+to\s+(.+)$", s, re.I | re.S)
+    if m:
+        return {"action": "edit_circle", "circle": m.group(1).strip(), "name": m.group(2).strip()}
+    m = re.match(r"purpose\s+of\s+([^:]+):(.*)$", s, re.I | re.S)
+    if m:
+        return {"action": "edit_circle", "circle": m.group(1).strip(), "purpose": m.group(2).strip()}
+    m = re.match(r"withdraw\s+edit\s+#?(\d+)\s*(.*)$", s, re.I | re.S)
+    if m:
+        return {"action": "withdraw_edit", "edit": int(m.group(1)), "note": m.group(2).strip()}
     if low.startswith("harvest "):
         circle, _, text = s[8:].partition(":")
         return {"action": "harvest", "circle": circle.strip(), "text": text.strip()}

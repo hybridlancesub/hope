@@ -117,7 +117,7 @@ class EventLog:
         for col in ("payload_hash", "leaf"):
             if col not in cols:
                 self.conn.execute(f"alter table events add column {col} text")
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()     # every use of the one connection holds it: two threads at once is an error
         self.rewrites = 0   # bumped whenever a row already written changes (erase, fill): what was read from it may be stale
         self._frontier: List[Tuple[int, bytes]] = []
         self._size = 0
@@ -126,7 +126,8 @@ class EventLog:
 
     # -- witnesses ----------------------------------------------------------
     def _meta(self, k: str, default: Optional[str] = None) -> Optional[str]:
-        row = self.conn.execute("select v from meta where k = ?", (k,)).fetchone()
+        with self.lock:
+            row = self.conn.execute("select v from meta where k = ?", (k,)).fetchone()
         return row[0] if row else default
 
     def _witnessing(self) -> None:
@@ -386,6 +387,12 @@ class EventLog:
     def total_cost(self) -> float:
         with self.lock:
             return self.conn.execute("select coalesce(sum(cost_usd),0) from ledger").fetchone()[0]
+
+    def recent_costs(self, n: int = 10) -> List[float]:
+        """What the latest n calls that cost anything cost, newest first."""
+        with self.lock:
+            return [float(x[0]) for x in self.conn.execute(
+                "select cost_usd from ledger where cost_usd > 0 order by id desc limit ?", (n,)).fetchall()]
 
     def median_recent_cost(self, n: int = 50) -> float:
         """Median cost of the last n calls: what a typical turn currently costs this field."""

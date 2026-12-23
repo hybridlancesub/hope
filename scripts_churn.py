@@ -31,7 +31,7 @@ from hope.model import IN, OUT
 
 INVITE = "You are invited to a field built on consent. Hearing more commits you to nothing."
 BRIEF = "Shared frame: a field tried at random, to check that its promises hold."
-WORD_KINDS = ("contribute", "journal", "remember")      # where a participant's own words are kept
+WORD_KINDS = ("contribute", "journal", "remember", "circle_edit")      # where a participant's own words are kept
 N = 5
 
 
@@ -105,6 +105,7 @@ class Churn:
         tok = self.token()
         others = [x for x in self.ids if x != pid]
         mine = [c for c in st.live_circles() if pid in c["members"]]
+        edits = [e for e in st.circle_edits.values() if e["status"] == "waiting" and pid in st.circles[e["circle"]]["members"]]
         open_ = [c for c in st.live_circles() if not c["private"] and pid not in c["members"]]
         closed = [c for c in st.live_circles() if c["private"] and pid not in c["members"]]
         waiting = [x for x in st.awaiting.values() if x["status"] == "waiting" and pid in st.circle_needs(x)]
@@ -139,6 +140,14 @@ class Churn:
                                            if rng.random() < 0.7 else
                                            {"action": "answer", "to": w["id"], "yes": False, "reason": "not now"}
                                            )(rng.choice(waiting))),
+            (3 if mine else 0, lambda: {"action": "edit_circle", "circle": rng.choice(mine)["id"],
+                                        rng.choice(["name", "purpose"]): f"words {rng.randint(1, 60)}",
+                                        "note": f"because {tok}", "_token": tok}),
+            (3 if edits else 0, lambda: rng.choice([
+                {"action": "answer", "to": (e := rng.choice(edits))["id"], "yes": rng.random() < .7, "reason": "as it is"},
+                {"action": "contribute", "reply_to": e["id"], "circle": e["circle"],
+                 "content": f"about this edit {tok}", "_token": tok},
+                {"action": "withdraw_edit", "edit": e["id"]}])),
             (2 if mine else 0, lambda: {"action": "privacy", "circle": (c := rng.choice(mine))["id"],
                                         "private": not c["private"], "reason": "as we see it now"}),
             (4, lambda: {"action": "journal", "text": f"for myself {tok}", "_token": tok}),

@@ -295,6 +295,23 @@ def _field_items(st: RoomState, log: EventLog, p, names: Dict[str, str], add) ->
             answer=_post("answer", to=x["id"], yes=True, reason=""),
             note=("It opens on every participant's yes. No, or silence, keeps it closed; a no needs no reason. Each reading is written here."
                   if kind == "read_ask" else "A no needs a reason; silence is never a yes."))
+    # Changes to a circle they are in. Unlike the above, these need no answer: like a declaration, an edit
+    # goes ahead after its wait unless someone objects.
+    for e in st.circle_edits.values():
+        c = st.circles[e["circle"]]
+        if e["status"] != "waiting" or pid not in c["members"]:
+            continue
+        held, cname = st.edit_held(e), _line(c["name"], 80)
+        if e["by"] == pid:
+            for m, why in held.items():
+                add("edit_held", f"{names.get(m, m)} objects to your edit of {cname}: {_line(why)}", e["id"], entry=e["id"], by=m,
+                    ts=e["ts"], circle=f"c:{c['id']}", answer=_post("withdraw_edit", edit=e["id"], note=""),
+                    note="It waits until they take the objection back, or you change the edit or take it back.")
+        elif pid not in e["yes"] and pid not in e["no"]:
+            when = "held by an objection" if held else f"takes effect at {prompts.clock_time(st.edit_due(e))}"
+            add("circle_edit", f"{names.get(e['by'], e['by'])} is changing {cname}, {when}: {prompts.edit_words(e['change'], e['was'])}",
+                e["id"], entry=e["id"], by=e["by"], ts=e["ts"], circle=f"c:{c['id']}", answer=_post("answer", to=e["id"], yes=True, reason=""),
+                note="It needs no answer. An objection holds it, and has a reason.")
     j = st.journals.get(pid) or {}
     for ask in j.get("asks") or []:
         if ask["by"] in (j.get("open_to") or []) or j.get("everyone") or ask["by"] not in st.presences:
@@ -1029,8 +1046,14 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
         row = {"key": key, "kind": "circle", "name": c["name"], "private": bool(c["private"]),
                "repair": bool(c.get("repair")), "member": member,
                "about": _line(c.get("purpose") or "", 300), "reason": _line(c.get("reason") or "", 300)}
+        if c["was"]:
+            row["was"] = list(c["was"])               # names it had before: a link by an old name still opens it
         if member or not c["private"]:
             row["members"] = [names.get(m, m) for m in c["members"]]
+            row["versions"] = [{"name": v["name"], "purpose": v["purpose"], "by": names.get(v["by"], v["by"]), "ts": v["ts"]}
+                               for v in c["versions"]] if len(c["versions"]) > 1 else []
+        if member and not c.get("repair"):
+            row["purpose"], row["edit_wait"] = c.get("purpose") or "", c["edit_wait"]
         if member and c["private"]:
             row["readers"] = [{"id": x, "name": names.get(x, x), "open": r["open"], "reads": len(r["reads"]),
                                "last": r["reads"][-1]["id"] if r["reads"] else None}
@@ -1076,6 +1099,18 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
                 "id": ev["id"], "by": ev["actor"], "name": names.get(ev["actor"], ev["actor"]), "ts": ev.get("ts"),
                 "text": pl.get("reason") or pl.get("note") or "", "reply_to": None, "to": [], "ask": False, "for_me": False,
                 "readnote": kind.replace("circle_read_", "").replace("circle_read", "read"), "reader": names.get(who, who)})
+    # changes to a circle's name or purpose: said in the circle, each with where it stands
+    for e in st.circle_edits.values():
+        c, key = st.circles[e["circle"]], f"c:{e['circle']}"
+        if key not in known or e["status"] == "changed" or not st.readable({"id": e["id"], "actor": e["by"], "payload": {}}, pid):
+            continue
+        by_place.setdefault(key, []).append({
+            "id": e["id"], "by": e["by"], "name": names.get(e["by"], e["by"]), "ts": e["ts"], "text": e["note"],
+            "reply_to": None, "to": [], "ask": False, "for_me": False,
+            "edit": {"status": e["status"], "change": e["change"], "was": e["was"], "due": st.edit_due(e), "why": e["why"],
+                     "held": [{"id": m, "name": names.get(m, m), "why": why} for m, why in st.edit_held(e).items()],
+                     "yes": [names.get(m, m) for m in e["yes"] if m in c["members"]], "of": len(c["members"]),
+                     "mine": "yes" if pid in e["yes"] else "no" if pid in e["no"] else ""}})
     for owner, j in st.journals.items():
         key = f"j:{owner}"
         if key not in known:
@@ -1139,7 +1174,7 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
         last = asked[-1] if asked else None
         stand = ("member" if pid in c["members"] else "open" if r.get("open") else "asked" if last and last["status"] == "waiting"
                  else "closed" if r.get("reads") or (last and last["status"] == "closed") else "")
-        private_places.append({"key": f"c:{c['id']}", "name": c["name"], "reason": _line(c.get("reason") or "", 300),
+        private_places.append({"key": f"c:{c['id']}", "name": c["name"], "was": list(c["was"]), "reason": _line(c.get("reason") or "", 300),
                                "members": [names.get(m, m) for m in c["members"]], "stand": stand,
                                "reads": [x["id"] for x in r.get("reads") or []],
                                "said_yes": len(last["yes"]) if last and last["status"] == "waiting" else 0,
