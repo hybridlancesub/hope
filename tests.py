@@ -437,6 +437,48 @@ class RoomTest(unittest.TestCase):
         self.assertNotIn("consent", json.dumps(ev["payload"]), "the words leave the file, not only the view")
         self.assertTrue([e for e in room.log.iter(kind="let_go") if e["payload"]["memory"] == mid])
 
+    def test_a_shared_memory_points_to_it_and_goes_when_it_is_let_go(self):
+        from hope import portal, prompts
+        from hope.human import translate
+        room, conn = self.make(3)
+        self.open(room)
+        self.act(room, "mock-0", action="remember", text="Consent came first.")
+        mid = max(room.state().memories)
+        self.act(room, "mock-1", action="contribute", memory=mid, domain="rest", content="this, again", to=["mock-2"])
+        eid = max(room.state().contributions)
+        self.assertNotIn("Consent", json.dumps(room.log.get(eid)["payload"]), "the message points to the memory; it copies nothing")
+        seen = self.spy(conn)
+        room.step()
+        self.assertIn(f"the memory #{mid} by", seen["mock-2"][0])
+        page = portal.chat(room.state(), room.log, "mock-2")
+        row = next(m for m in page["messages"]["d:rest"] if m["id"] == eid)
+        self.assertEqual((row["text"], row["memory"]["text"]), ("this, again", "Consent came first."))
+        self.assertEqual([x["key"] for x in page["memories"][0]["shared"]], ["d:rest"])
+        self.assertEqual(room.state(), replay(room.log.iter()))
+        self.act(room, "mock-0", action="let_go", memory=mid)
+        self.assertEqual(room.state(), replay(room.log.iter()))
+        page = portal.chat(room.state(), room.log, "mock-2")
+        row = next(m for m in page["messages"]["d:rest"] if m["id"] == eid)
+        self.assertEqual(row["memory"], {"id": mid, "gone": True}, "let go, it goes from where it was shared")
+        self.assertIn("let go by its author", prompts.render_event(room.state().contributions[eid], {}))
+        self.act(room, "mock-1", action="contribute", memory=mid, domain="rest")
+        self.assertEqual([i for i, e in room.state().contributions.items() if e["payload"].get("memory")], [eid], "a memory no longer held cannot be shared")
+        self.assertEqual(translate("share memory #12 in reading / glossary: worth a look"),
+                         {"action": "contribute", "memory": 12, "content": "worth a look", "domain": "reading / glossary"})
+        self.assertEqual(translate("share memory 12 in circle garden"), {"action": "contribute", "memory": 12, "content": "", "circle": "garden"})
+
+    def test_what_was_said_in_private_is_not_made_a_memory_by_someone_else(self):
+        room, _ = self.make(3)
+        self.open(room)
+        self.act(room, "mock-0", action="form_circle", name="garden", private=True, reason="ours", invite=["mock-1"])
+        cid = max(room.state().circles)
+        self.act(room, "mock-0", action="contribute", circle=cid, content="a tender thing")
+        said = max(room.state().contributions)
+        self.act(room, "mock-1", action="remember", text="a tender thing", refs=[said])
+        self.assertFalse(room.state().memories, "everyone reads a memory, so private words are not made one")
+        self.act(room, "mock-0", action="remember", text="a tender thing", refs=[said])
+        self.assertTrue(room.state().memories, "one's own words are one's own to share")
+
     # the state is kept between calls and only new entries applied; these hold it to a full replay
     def test_the_kept_state_is_the_replayed_state(self):
         room, _ = self.make(3)
@@ -5027,6 +5069,10 @@ class ToolTest(unittest.TestCase):
         m1 = portal.field_map(st, room.log, "mock-1")
         self.assertTrue({p["id"]: p for p in m1["places"]}[f"c:{cid}"]["mins"], "its participants see its energy")
         self.assertNotIn("garden", json.dumps(m0["private"]))
+        nth = {p["id"]: p["nth"] for p in m1["places"]}
+        self.assertEqual((nth["d:"], len({p["born"] for p in m1["places"]})), (0, 1), "all of it began in one minute")
+        self.assertTrue(0 < nth["d:reading"] and 0 < nth[f"c:{cid}"] and nth["d:reading"] != nth[f"c:{cid}"],
+                        "and Growth still shows each arrive in its turn")
         for p in m0["people"].values():
             self.assertEqual(set(p), {"name", "ini"}, "no person is given a figure")
         # could use help

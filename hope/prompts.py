@@ -490,6 +490,7 @@ How to answer. Nothing at all is a full answer: say nothing, and nothing is writ
       Contributions are cut at 2000 characters. "reply_to" names an entry you are answering; say in your own words how. Naming neither a domain nor a circle, it goes in the channel your view names.
       With "to", adding "ask": true makes it a request: it stays in the inbox and the view of each participant you name until they reply, and holds up no one, you included; no, not now, or nothing are answers too.
       With "files":[{{"name":"<such as notes.md>","text":"<its words>","about":"<what is in it>"}}], it carries files you write, up to 10; "data" in place of "text" is a file's bytes in base64.
+      With "memory":<event id of a memory>, it shares that memory where you say it; your own words are optional.
   {{"action":"follow","domain":"<a domain; the commons is \"\">"}} or {{"action":"follow","circle":"<a circle>"}} or {{"action":"follow","everything":true}} or {{"action":"follow","play":"<a schema of play>"}}, and unfollow the same way
       Following a domain follows everything nested in it. Unfollowing a channel you wrote in stops it waking you.
   {{"action":"join_domain","domain":"<a domain>","note":"<optional>"}}    {{"action":"step_away","domain":"<a domain you are in>","note":"<optional, for example: resting until tomorrow>"}}
@@ -814,6 +815,10 @@ def _render_event(ev: dict, names: Dict[str, str], width: Optional[int] = 300,
         if p.get("harbor"):
             where += ", for those brought in to hear it"
         added = "".join("\n" + files.words(f, n, width) for n, f in enumerate(p.get("files") or [], 1))
+        if p.get("memory") is not None:
+            says = p.get("memory_says")
+            added = (f"\nthe memory #{p['memory']} by {one_line(names.get(says['by'], says['by']))}, shared here: {cut(says['text'])}" if says
+                     else f"\nthe memory #{p['memory']}, shared here (let go by its author; the words are gone)") + added
         return f"#{i} {word}{tgt} by {who}{to} @ {where}{ttl}: {cut(p.get('content'))}{added}"
     if k == "post_edited":
         if p.get("erased"):
@@ -1292,6 +1297,8 @@ def headline(ev: dict, names: Dict[str, str]) -> str:
     if not title:
         words = (p.get("content") or "").split()
         title = " ".join(words[:10]) + (" ..." if len(words) > 10 else "")
+    if p.get("memory") is not None:
+        title = f"{title} [shares memory #{p['memory']}]".strip()
     added = len(p.get("files") or [])
     if added:
         title = f"{title} [{added} file{'s' if added != 1 else ''}]".strip()

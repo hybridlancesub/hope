@@ -288,7 +288,7 @@
   .bardp .verse { margin: 0 0 10px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 8; overflow: hidden; overflow-wrap: anywhere; }
   .card.story .story-body.verse { white-space: pre-wrap; font-size: 16px; line-height: 1.65; }
   .hasdot .stream { padding-bottom: 72px; } .hasdot .bpane { padding-bottom: 72px; } .hasdot .bscroll { padding-bottom: 72px; } .hasdot .asboard .bscroll { padding-bottom: 12px; } .hasdot .bbar { padding-right: 80px; }   /* what scrolls can always clear the dot */
-  .activity .card { max-width: 760px; }
+  .activity .card { max-width: 760px; } .page > .card { max-width: none; margin: 0; } .page > .card + .card { margin-top: 10px; }
   /* an answer from the software itself, shown to whoever asked and to no one else */
   .card.told { max-width: 760px; }
   .card.told p { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; color: var(--soft); }
@@ -328,6 +328,9 @@
   .pf .fown { position: absolute; top: 7px; right: 7px; background: #14161de0; border-radius: 8px; padding: 2px; opacity: 0; } .pf:hover .fown, .pf:focus-within .fown { opacity: 1; } @media (hover: none) { .pf .fown { opacity: 1; } }
   .fcard { display: flex; align-items: center; gap: 12px; width: 420px; max-width: 100%; background: var(--side); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; } .fcard .i { font-size: 20px; }
   .fcard .n { min-width: 0; flex: 1; } .fcard .n b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-weight: 600; line-height: 1.35; overflow: hidden; overflow-wrap: anywhere; } .fcard .n small { display: block; color: var(--faint); font-size: 13px; overflow-wrap: anywhere; }
+  .memq { width: fit-content; max-width: min(100%, 620px); box-sizing: border-box; margin: 4px 0 2px; border: 1px solid var(--line); border-radius: 10px; background: var(--side); padding: 10px 12px; }
+  .memq .from { color: var(--faint); font-size: 12.5px; margin-bottom: 4px; } .memq.gone { color: var(--faint); font-size: 14px; padding: 6px 12px; } .fbform .memq { width: auto; max-width: none; margin: 0; }
+  .li .mwords { display: block; } .li .mwords + .line { display: block; font-size: 13px; margin-top: 4px; }
   .fcard.gone { width: auto; color: var(--faint); font-size: 14px; padding: 6px 12px; }
   .fask { flex: 0 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; color: var(--soft); margin-bottom: 4px; } .fask input { flex: 0 1 420px; min-width: 160px; width: auto; }
   .fcard a.btn, #viewer a.btn { color: inherit; text-decoration: none; flex: none; } .fcard a.btn:hover, #viewer .btn:hover { border-color: #5a6378; }
@@ -1159,6 +1162,8 @@ const noticesIn = key => key === OPS ? messages("d:").filter(m => m.notice) : []
 function messages(key){ return (S.data && S.data.messages[key]) || []; }
 function findMsg(id){ return S.byId[id] || null; }
 function whereOf(id){ return S.chanOfMsg[id] || null; }
+// everyone reads a memory: what was said in a private circle or a journal isn't made one
+const keepable = m => { const p = chanOf(whereOf(m.id)); return !!p && p.kind !== "journal" && !p.private && !m.memory; };
 // threads, as Slack and Discord keep them: a reply lives in the thread of what it answers, in the same place
 function indexThreads(){
   S.children = {}; S.byId = {}; S.chanOfMsg = {};
@@ -1318,6 +1323,37 @@ function tensionPanel(body){
     <div class="acts"><button class="btn" type="button" id="rclose">Cancel</button><button class="btn yes" type="button" data-tensend>Raise it</button></div>
   </div>`;
   setTimeout(() => { const t = $("tenwhy"); if (t) t.focus(); }, 0);
+}
+/* a memory, and bringing one into a conversation: the message points to the memory, so it goes when its author lets it go */
+const chanTitle = key => { const p = chanOf(key); return !p ? "a place" : p.kind === "root" ? "#commons" : p.kind === "domain" ? "#" + p.name : p.name; };
+function memRow(m){
+  const mine = m.by === me().id, fk = "letgo:" + m.id, places = [...new Map((m.shared || []).map(x => [x.key, x])).values()];
+  return li({av: m.by, avName: m.name, key: "mem:" + m.id, attrs: ` id="m${m.id}"`, name: who(m.by, m.name), line: `kept this${m.ts ? " " + esc(lowerWhen(m.ts)) : ""}`,
+    said: `<span class="mwords">${rich(m.text)}</span>` + (places.length ? `<span class="line">Shared in ${places.map(x => `<button class="inlink" type="button" data-goto="${x.id}">${esc(chanTitle(x.key))}</button>`).join(", ")}</span>` : ""),
+    acts: `<button class="btn" type="button" data-memshare="${m.id}">Share…</button>` + (m.from ? `<button class="btn" type="button" data-goto="${m.from}">See where</button>` : "") + (mine ? opBtn(fk, "Let go…") : ""),
+    below: mine ? opForm(fk, `It goes from Memories${places.length ? " and from where it was shared" : ""}, for everyone. Its words leave the field's record.`, "", "Let it go",
+      () => act({action: "let_go", memory: m.id}, "Let go.").then(o => { if (o.ok){ S.opForm = null; kick(); } return o; }), {kind: "none"}) : ""});
+}
+function openShare(id){ S.memShare = +id; S.memFresh = true; S.right = "share"; paintRight(); }
+function sharePanel(body){
+  const m = (S.data.memories || []).find(x => x.id === S.memShare);
+  $("rtitle").textContent = `${ICON.brain} Share a memory`;
+  if (!m){ body.innerHTML = `<div class="page"><p class="none">That memory was let go.</p></div>`; return; }
+  if (!S.memFresh && $("memform")) return;     // what is being written stays as it is while the panel is redrawn
+  S.memFresh = false;
+  const ch = S.data.channels, dom = ch.filter(p => p.kind === "root" || p.kind === "domain"), cir = ch.filter(p => p.kind === "circle");
+  const opt = (p, no) => `<option value="${esc(p.key)}"${no ? " disabled" : ""}>${esc(chanTitle(p.key))}${no ? ` · ${no}` : ""}</option>`;
+  body.innerHTML = `<div class="fbform" id="memform"><div class="memq"><div class="from">Kept by ${who(m.by, m.name)}</div><div class="words">${rich(m.text)}</div></div>
+    <label>Where<select id="memto"><option value="">Choose a domain or circle</option><optgroup label="Domains">${dom.map(p => opt(p)).join("")}</optgroup>${cir.length ? `<optgroup label="Circles">${cir.map(p => opt(p, p.member ? "" : p.private ? "only its members" : "join it to share")).join("")}</optgroup>` : ""}</select></label>
+    <label>A note, if you like<textarea id="memnote" rows="4" maxlength="2000"></textarea></label>
+    <small class="reach">If its author lets the memory go, it goes from there too.</small>
+    <div class="acts"><button class="btn" type="button" id="rclose">Cancel</button><button class="btn yes" type="button" data-memsend>Share</button></div></div>`;
+  setTimeout(() => { const t = $("memto"); if (t) t.focus(); }, 0);
+}
+async function sendShare(){
+  const to = $("memto").value; if (!to) return $("memto").focus();
+  const o = await act({action: "contribute", memory: S.memShare, content: $("memnote").value.trim(), channel: to}, `Shared in ${chanTitle(to)}.`);
+  if (o.ok){ S.right = null; paintRight(); kick(); }
 }
 function openTension(from, pick, withWhom){ S.tenFrom = from || null; S.tenPick = pick || null; S.tenWith = withWhom || null; S.tenKind = withWhom ? "with" : "things"; S.tenFresh = true; S.right = "tension"; paintRight(); }
 async function sendTension(){
@@ -2124,7 +2160,10 @@ function participationMenu(){
 /* ------------------------------------------------------------------ files on a message, and files being added */
 const sizeOf = n => n < 1024 ? n + (n === 1 ? " byte" : " bytes") : n < 1048576 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1048576).toFixed(1).replace(/\.0$/, "") + " MB";
 // a message in a few words, wherever only a line of it is shown: its words, or the names of its files
-const gist = m => m.deleted ? "a message, deleted" : unmark(m.text) || (m.files || []).map(f => f.gone ? "a file, removed" : `${ICON.paperclip} ` + f.name).join(", ");
+// a memory shared in a message: the memory as it is held now, or its place once its author let it go
+const memHtml = m => !m.memory || m.deleted ? "" : m.memory.gone ? `<div class="memq gone">${ICON.brain} A memory, let go by its author.</div>`
+  : `<div class="memq"><div class="from">${ICON.brain} <button class="inlink" type="button" data-memgo="${m.memory.id}">A memory</button> kept by ${who(m.memory.by, m.memory.name)}</div><div class="words">${rich(m.memory.text)}</div></div>`;
+const gist = m => m.deleted ? "a message, deleted" : unmark(m.text) || (m.memory ? (m.memory.gone ? "a memory, let go" : `${ICON.brain} ` + unmark(m.memory.text)) : "") || (m.files || []).map(f => f.gone ? "a file, removed" : `${ICON.paperclip} ` + f.name).join(", ");
 function filesHtml(m){
   if (!m.files || !m.files.length) return "";
   const mine = m.by === me().id, ask = S.fileAsk || {};
@@ -2268,8 +2307,8 @@ function msgRow(m, prev, opts = {}){
     ${quote}
     <div class="gutter">${m.deleted ? `<span class="av gone" aria-hidden="true">${ICON.trash2}</span>` : grouped ? `<span class="time-sm">${esc(when(m.ts).replace(/^.* at /, ""))}</span>` : avatar(m.by, m.name, false, null, true)}</div>
     <div>${grouped || m.deleted ? "" : `<div class="head"><button class="name" type="button" data-person="${esc(m.by)}">${esc(m.name)}</button>${author.kind === "model" ? '<span class="tag" data-tip="A language model, taking part as a participant">model</span>' : ""}${bardTag(m.by)}${author.runs_the_software ? '<span class="tag" data-tip="Runs the software this field is held on, and takes part as anyone does">runs the field</span>' : ""}<span class="time">${esc(when(m.ts))}</span></div>`}
-      ${m.edit ? editCard(m) : m.docrev ? docRevCard(m) : m.offer ? offerCard(m) : m.tension && !m.deleted && S.editMsg !== m.id ? tensionCard(m) : m.decision && decOf(m.decision) ? decisionCard(decOf(m.decision)) : m.deleted ? `<div class="words gone">This message was deleted.</div>` : m.mine && S.editMsg === m.id && !opts.noTools ? editBox(m) : m.tool ? `<div class="words">${pill(m.tool.back ? "from outside the field" : "used a tool", m.tool.back ? "warm" : "", m.tool.back ? "What the tool sent back. No participant wrote it" : "")} <code>${esc(m.tool.name)}</code> <span class="outside">${esc(m.text)}</span></div>` : `<div class="words">${to}${m.stance ? stanceTag(m.stance, isOpen(decOf(m.reply_to) || {status: "open"})) + " " : ""}${m.notice ? pill("notice", "warm", "A notice from whoever runs the field's software, to everyone in the field. Anyone may answer it in its thread") + " " : ""}${m.limits ? limitsLine(m.limits) : ""}${m.funds ? (m.funds === "can" ? pill("can fund it", "good", "Whoever funds the field can fund this invitation") : pill("not now", "warm", "Whoever funds the field cannot fund this now. The invitation stays open")) + " " : ""}${m.how_it_went ? pill("how it went", "debut", `How using the skill ${m.how_it_went} went, said by someone who used it`) + " " : ""}${helpTags(m)}${m.readnote ? readNote(m) : ""}${m.debutnote ? pill(m.debutnote === "settled" ? "debut settled" : "debut opened again", "debut", m.debutnote === "settled" ? `Said the debut of ${m.skill} has settled` : `Opened the debut of ${m.skill} again, after a change large enough to make it new`) + " " : ""}${m.title ? `<b>${esc(m.title)}</b> · ` : ""}${rich(m.text)}${editedTag(m)}</div>${wasBox(m)}${filesHtml(m)}${helpActs(m)}`}${delBox(m)}${thread}${card}</div>
-    ${opts.noTools || m.deleted ? "" : `<div class="tools">${opts.inThread ? (opts.speaks ? `<button type="button" data-reply="${m.id}" data-tip="Answer this message, here in the thread">${ICON.reply} Reply</button>` : "") : `<button type="button" data-thread="${m.id}">${ICON.messageCircle} Reply in thread</button>`}<button type="button" data-remember="${m.id}" data-tip="Ask the field to keep these words">${ICON.brain} Remember</button>${m.tension || !(whereOf(m.id) || "").startsWith("d:") ? "" : `<button type="button" data-tenfrom="${m.id}" data-tip="Raise a tension between this and something the field holds">${ICON.zap} Tension</button>`}<button type="button" data-toactivity="${m.id}" data-tip="Put it in your Activity, to come back to. Only you see that">${ICON.bell} Keep</button>${ownTools(m)}<button type="button" data-copy="${m.id}" data-tip="Copy its #id, to cite it">#${m.id}</button></div>`}
+      ${m.edit ? editCard(m) : m.docrev ? docRevCard(m) : m.offer ? offerCard(m) : m.tension && !m.deleted && S.editMsg !== m.id ? tensionCard(m) : m.decision && decOf(m.decision) ? decisionCard(decOf(m.decision)) : m.deleted ? `<div class="words gone">This message was deleted.</div>` : m.mine && S.editMsg === m.id && !opts.noTools ? editBox(m) : m.tool ? `<div class="words">${pill(m.tool.back ? "from outside the field" : "used a tool", m.tool.back ? "warm" : "", m.tool.back ? "What the tool sent back. No participant wrote it" : "")} <code>${esc(m.tool.name)}</code> <span class="outside">${esc(m.text)}</span></div>` : `<div class="words">${to}${m.stance ? stanceTag(m.stance, isOpen(decOf(m.reply_to) || {status: "open"})) + " " : ""}${m.notice ? pill("notice", "warm", "A notice from whoever runs the field's software, to everyone in the field. Anyone may answer it in its thread") + " " : ""}${m.limits ? limitsLine(m.limits) : ""}${m.funds ? (m.funds === "can" ? pill("can fund it", "good", "Whoever funds the field can fund this invitation") : pill("not now", "warm", "Whoever funds the field cannot fund this now. The invitation stays open")) + " " : ""}${m.how_it_went ? pill("how it went", "debut", `How using the skill ${m.how_it_went} went, said by someone who used it`) + " " : ""}${helpTags(m)}${m.readnote ? readNote(m) : ""}${m.debutnote ? pill(m.debutnote === "settled" ? "debut settled" : "debut opened again", "debut", m.debutnote === "settled" ? `Said the debut of ${m.skill} has settled` : `Opened the debut of ${m.skill} again, after a change large enough to make it new`) + " " : ""}${m.title ? `<b>${esc(m.title)}</b> · ` : ""}${rich(m.text)}${editedTag(m)}</div>${wasBox(m)}${memHtml(m)}${filesHtml(m)}${helpActs(m)}`}${delBox(m)}${thread}${card}</div>
+    ${opts.noTools || m.deleted ? "" : `<div class="tools">${opts.inThread ? (opts.speaks ? `<button type="button" data-reply="${m.id}" data-tip="Answer this message, here in the thread">${ICON.reply} Reply</button>` : "") : `<button type="button" data-thread="${m.id}">${ICON.messageCircle} Reply in thread</button>`}${keepable(m) ? `<button type="button" data-remember="${m.id}" data-tip="Ask the field to keep these words">${ICON.brain} Remember</button>` : ""}${m.tension || !(whereOf(m.id) || "").startsWith("d:") ? "" : `<button type="button" data-tenfrom="${m.id}" data-tip="Raise a tension between this and something the field holds">${ICON.zap} Tension</button>`}<button type="button" data-toactivity="${m.id}" data-tip="Put it in your Activity, to come back to. Only you see that">${ICON.bell} Keep</button>${ownTools(m)}<button type="button" data-copy="${m.id}" data-tip="Copy its #id, to cite it">#${m.id}</button></div>`}
   </div>`;
 }
 
@@ -2396,10 +2435,9 @@ function paintMain(keepScroll, auto){
     title = `${ICON.keyRound} Private places`; topic = "Private circles and journals, and who they are opened to";
     html = privatePage();
   } else if (key === "memories"){
-    title = `${ICON.brain} Memories`; topic = "Words someone asked the field to keep. Shared with everyone; only a memory's author can let it go.";
+    title = `${ICON.brain} Memories`; topic = "Words someone asked the field to keep. Everyone reads them; only a memory's author can let it go.";
     html = `<div class="intro"><div class="big">${ICON.brain}</div><h2>Memories the field holds</h2><p>Hover any message and choose ${ICON.brain} Remember to keep it, or write one below.</p></div>`
-      + d.memories.map(m => `<div class="msg first" id="m${m.id}"><div class="gutter">${avatar(m.by, m.name, false, null, true)}</div><div><div class="head"><button class="name" type="button" data-person="${esc(m.by)}">${esc(m.name)}</button><span class="time">#${m.id}</span></div><div class="words">${rich(m.text)}</div>
-          ${m.by === me().id ? `<button class="thread-link" type="button" data-letgo="${m.id}">Let it go</button>` : ""}</div></div>`).join("");
+      + `<div class="page">` + list(d.memories.map(memRow)) + `</div>`;
     compose = true; placeholder = "Something for the field to keep (at most 600 characters)"; reach = "Kept for <b>everyone in the field</b>, until you let it go";
   } else if (key === "decisions"){
     title = `${ICON.scrollText} Everything decided`; topic = "Every declaration and question, and the field's instruments";
@@ -2761,6 +2799,8 @@ function paintRightNow(){
       + (inCircles.length ? prow(ICON.circle, "In circles", links(inCircles)) : "")
       + (x.hails_from || mine ? prow(ICON.mapPin, "From", (x.hails_from ? esc(x.hails_from) : "") + (mine ? ` <button type="button" data-fromedit aria-expanded="${!!S.fromEdit}">${x.hails_from ? "Edit" : "Say where you're from"}</button>` : "")) : "")
       + (mine && S.fromEdit ? `<div class="stedit fromedit"><div class="row"><input id="fromwords" maxlength="200" placeholder="Where you're from, in your own words" value="${esc(x.hails_from || "")}"></div><div class="row"><button class="btn yes" type="button" data-fromset>Save</button></div></div>` : "");
+  } else if (S.right === "share"){
+    sharePanel(body);
   } else if (S.right === "tension"){
     tensionPanel(body);
   } else if (S.right === "feedback"){
@@ -2789,7 +2829,7 @@ function paintRightNow(){
       + k(ICON.messagesSquare, "Threads", "Threads you started, replied in, or were named in.")
       + k(ICON.zap, "Tensions", "Two things the field holds, or two participants, pulling against each other. Suggested, marked, being talked through, or eased.")
       + k(ICON.star, "A favourite", "Kept at the top of your sidebar. Only you see that.") + k(ICON.bellOff, "Muted", "What asks you still shows. Only you see that.")
-      + k(ICON.brain, "Memories", "Words someone asked the field to keep.")
+      + k(ICON.brain, "Memories", "Words someone asked the field to keep. Share… brings one into a domain or a circle.")
       + k(ICON.handshake, "Covenant page", "The field's own page. Anyone may revise it.")
       + k(ICON.pin, "What we all hold", "What everyone carries into every conversation.")
       + k(ICON.scrollText, "Everything decided", "Every declaration and question, and the field's instruments.")
@@ -3959,7 +3999,7 @@ document.addEventListener("click", e => {
   if (S.hopeLit != null && !e.target.closest("[data-hopesec]")){ S.hopeLit = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
   if (S.litSection != null && !e.target.closest("[data-sec]")){ S.litSection = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
   if (S.tenLit != null && !e.target.closest(`[data-row="ten:${S.tenLit}"]`)){ S.tenLit = null; litTension(); }
-  const t = e.target.closest("#bardot,[data-more],[data-chdo],[data-tenmode],[data-tenshow],[data-tenfold],[data-tenkind],[data-tenperson],[data-tenrepair],[data-tensee],[data-tentalk],[data-tenfrom],[data-tennew],[data-tensend],[data-tengo],[data-fmt],[data-fmtbar],[data-edit],[data-del],[data-edsave],[data-edcancel],[data-delyes],[data-delno],[data-was],[data-deldomain],[data-deldomyes],[data-doormode],[data-doorfold],[data-toall],[data-notall],[data-bardside],[data-bardshut],[data-bardmore],[data-bardask],[data-bardread],[data-barddown],[data-bardtuck],[data-bard],[data-bardnext],[data-bardname],[data-attach],[data-addoff],[data-addplace],[data-pic],[data-fabout],[data-fremove],[data-fdo],#tplus,[data-untold],[data-invitemodel],[data-askops],#mystatus,[data-tagname],[data-untarget],[data-askin],[data-askinsend],[data-editcircle],[data-edyes],[data-edno],[data-edback],[data-askwakes],#wakebtn,[data-fromedit],[data-fromset],[data-aside],[data-toactivity],#keepbtn,[data-stkind],[data-stset],[data-bringgo],[data-copyown],[data-roleaway],[data-roleadd],[data-readno],[data-openjournal],[data-readcircle],[data-closeto],[data-offerhelp],[data-helpmet],[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],[data-hopesec],[data-hopedoc],[data-hopesuggest],[data-debut],[data-tdedit],[data-copyof],#tdsave,#cpsend,[data-audit],[data-retire],[data-domtab],[data-opendom],#debutsend,#retiresend,#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#onmapbtn,#fbbtn,#fbsend,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend,[data-opform],[data-opsend],[data-opcancel],[data-opphase],[data-opfilter],[data-opcheck],[data-copylink],[data-oplinkdone]");
+  const t = e.target.closest("#bardot,[data-memshare],[data-memsend],[data-memgo],[data-more],[data-chdo],[data-tenmode],[data-tenshow],[data-tenfold],[data-tenkind],[data-tenperson],[data-tenrepair],[data-tensee],[data-tentalk],[data-tenfrom],[data-tennew],[data-tensend],[data-tengo],[data-fmt],[data-fmtbar],[data-edit],[data-del],[data-edsave],[data-edcancel],[data-delyes],[data-delno],[data-was],[data-deldomain],[data-deldomyes],[data-doormode],[data-doorfold],[data-toall],[data-notall],[data-bardside],[data-bardshut],[data-bardmore],[data-bardask],[data-bardread],[data-barddown],[data-bardtuck],[data-bard],[data-bardnext],[data-bardname],[data-attach],[data-addoff],[data-addplace],[data-pic],[data-fabout],[data-fremove],[data-fdo],#tplus,[data-untold],[data-invitemodel],[data-askops],#mystatus,[data-tagname],[data-untarget],[data-askin],[data-askinsend],[data-editcircle],[data-edyes],[data-edno],[data-edback],[data-askwakes],#wakebtn,[data-fromedit],[data-fromset],[data-aside],[data-toactivity],#keepbtn,[data-stkind],[data-stset],[data-bringgo],[data-copyown],[data-roleaway],[data-roleadd],[data-readno],[data-openjournal],[data-readcircle],[data-closeto],[data-offerhelp],[data-helpmet],[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],[data-hopesec],[data-hopedoc],[data-hopesuggest],[data-debut],[data-tdedit],[data-copyof],#tdsave,#cpsend,[data-audit],[data-retire],[data-domtab],[data-opendom],#debutsend,#retiresend,#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#onmapbtn,#fbbtn,#fbsend,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend,[data-opform],[data-opsend],[data-opcancel],[data-opphase],[data-opfilter],[data-opcheck],[data-copylink],[data-oplinkdone]");
   if (!e.target.closest(".menu") && !e.target.closest("[data-more],#fieldbtn,#doorbtn,#bardmore,[data-add='circle']")) closeMenus();
   if (!e.target.closest(".composer")) $("pop").hidden = true;
   if ($("tpop") && !e.target.closest("#rfoot")) $("tpop").hidden = true;
@@ -4093,7 +4133,9 @@ document.addEventListener("click", e => {
   if (ds.closeto) return sendRead({action: "close_to", circle: ds.closeto.slice(2), who: ds.who}, "Closed again. What was read stays read.");
   if (ds.joindom) return act({action: "join_domain", domain: ds.joindom}, "You are in " + ds.joindom + ". You follow it now.");
   if (ds.awaydom) return act({action: "step_away", domain: ds.awaydom}, "You stepped away from " + ds.awaydom + ".");
-  if (ds.letgo) return act({action: "let_go", memory: +ds.letgo}, "Let go.");
+  if (ds.memshare) return openShare(ds.memshare);
+  if (ds.memsend != null) return sendShare();
+  if (ds.memgo) return go("memories", +ds.memgo);
   if (ds.tensee) return act({action: "tension", see: +ds.tensee}, "Said: you see it too.").then(kick);
   if (ds.tentalk) return gotoEntry(+ds.tentalk), openThread(+ds.tentalk);
   if (ds.tenfrom) return openTension(+ds.tenfrom);

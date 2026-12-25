@@ -1234,6 +1234,9 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
                           for f in pl["files"]]} if pl.get("files") else {}),
             **({"tension": _tension_row(st, log, st.tensions[eid], pid, names)} if eid in st.tensions else {}),
             **next(({"tension_said": [m, pl["tension_" + m]]} for m in ("seen", "not", "eased") if pl.get("tension_" + m)), {}),
+            **({"memory": {"id": pl["memory"], **({"by": says["by"], "name": names.get(says["by"], says["by"]), "text": says["text"]}
+                                                  if (says := pl.get("memory_says")) else {"gone": True})}}
+               if pl.get("memory") is not None and not pl.get("erased") else {}),
             **_help_row(st, pl, eid, pid, names)})
     # asks to read a private circle, openings, closings and readings: said in the circle, where its people see them
     for kind in ("circle_read_ask", "circle_read_open", "circle_read_close", "circle_read"):
@@ -1322,7 +1325,14 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
         x["last_by"] = rows[-1]["by"] if rows else None
         x["count"] = len(rows)
 
-    memories = [{"id": m["id"], "by": m["by"], "name": names.get(m["by"], m["by"]), "text": m["text"]}
+    shared: Dict[int, List[Dict[str, Any]]] = {}      # where each memory was brought, of the places this reader may read
+    for eid, ev in sorted(st.contributions.items()):
+        mid = ev["payload"].get("memory")
+        if mid is not None and not ev["payload"].get("erased") and st.channel_key(ev) in known and st.readable(ev, pid):
+            shared.setdefault(mid, []).append({"id": eid, "key": st.channel_key(ev)})
+    memories = [{"id": m["id"], "by": m["by"], "name": names.get(m["by"], m["by"]), "text": m["text"], "ts": m.get("ts"),
+                 "from": next((r for r in m["refs"] if r in st.contributions and st.readable(st.contributions[r], pid)), None),
+                 "shared": shared.get(m["id"], [])}
                 for m in sorted(st.memories.values(), key=lambda m: m["id"])
                 if st.readable({"id": m["id"], "actor": m["by"], "payload": {}}, pid)]
     people = []
@@ -1409,8 +1419,10 @@ def field_map(st: RoomState, log: EventLog, viewer: Optional[str], *, now: Optio
 
     places: Dict[str, Dict[str, Any]] = {}
     efforts: Dict[str, Dict[str, Any]] = {}
+    began: Dict[str, float] = {}
 
     def blank(key: str, name: str, kind: str, frm: Optional[str], own: str, born: float, members: List[str]) -> Dict[str, Any]:
+        began[key] = float(born)
         return {"id": key, "name": name, "kind": kind, "from": frm, "own": own, "born": mins_ago(born),
                 "members": members, "skills": {}, "tools": {}, "made": [], "decisions": [], "efforts": [],
                 "mins": {}, "days": {}}
@@ -1443,6 +1455,10 @@ def field_map(st: RoomState, log: EventLog, viewer: Optional[str], *, now: Optio
         if c["private"]:
             x["why"] = _line(c.get("reason") or "", 300)
         places[key] = x
+    # which began first, second, third: many can begin in the same minute, so Growth goes by this and not by the clock
+    nth = {t: i + 1 for i, t in enumerate(sorted({began[k] for k in places if began[k] > start}))}
+    for key, x in places.items():
+        x["nth"] = nth.get(began[key], 0)
 
     def top_of(key: str) -> Optional[str]:
         if key in places:

@@ -28,6 +28,8 @@ The format is plain text, translated to the same JSON actions models send:
                                     in it objects (no #12 <reason>); withdraw edit #12 takes yours back
     harvest <circle>: <text>        what a circle learned, for the field (every participant's yes sends it)
     remember <text>                 add a memory for the field to carry forward (#ids in it become refs)
+    share memory #123 in <domain>: <note>
+                                    bring a memory into a domain, or "in circle <name>"; the note is optional
     let go 123                      let go of a memory you added; its words are removed
     covenant <text>                 replace the covenant page with <text> (the whole page)
     relabel <label> -> <label>      move your own entries from one domain to another
@@ -581,6 +583,10 @@ def translate(line: str, *, gate: bool = False, entry: bool = False, delivery: b
     if low.startswith("remember "):
         text = s[9:].strip()
         return {"action": "remember", "text": text, "refs": [int(x) for x in re.findall(r"#(\d+)", text)]}
+    m = re.match(r"share memory #?(\d+)(?:\s+in\s+(circle\s+)?#?([^:]+?))?\s*(?::\s*(.*))?$", s, re.I | re.S)
+    if m:
+        at = {} if not m.group(3) else {"circle": m.group(3)} if m.group(2) else {"domain": m.group(3)}
+        return {"action": "contribute", "memory": int(m.group(1)), "content": (m.group(4) or "").strip(), **at}
     if low.startswith("let go "):
         return {"action": "let_go", "memory": _int(s[7:].strip().lstrip("#"))}
     m = re.match(r"(edit|delete)\s+#(\d+)\s*:?\s*(.*)$", s, re.I | re.S)

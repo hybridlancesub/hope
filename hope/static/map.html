@@ -45,7 +45,7 @@
   .seg button { border: none; background: none; padding: 4px 10px; font-size: 12.5px; color: var(--soft); cursor: pointer; }
   .seg button[aria-pressed="true"] { background: #2d3240; color: var(--text); }
   .seg.lens button { padding: 5px 12px; font-size: 13.5px; } .seg.lens button[aria-pressed="true"] { font-weight: 600; }
-  .grow { display: flex; align-items: center; gap: 10px; } .grow input { width: 220px; accent-color: var(--soft); } .grow span { color: var(--soft); font-size: 12.5px; min-width: 90px; }
+  .grow { display: flex; align-items: center; gap: 10px; } .grow input { width: 220px; accent-color: var(--soft); } .grow span { color: var(--soft); font-size: 12.5px; min-width: 90px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .grow .ctl { border: 1px solid var(--line); border-radius: 8px; background: none; color: var(--soft); padding: 4px 10px; font-size: 12.5px; cursor: pointer; }
   .hdot { fill: var(--raise); stroke-width: 2; } .hdot.st-open, .hdot.st-held { stroke-dasharray: 4.5 3.2; } .hdot.st-practice { fill: #1f2b44; stroke-width: 2.5; }
   .stbadge circle { fill: var(--raise); stroke: var(--decide); stroke-width: 1.5; } .stbadge.st-practice circle { fill: var(--decide); } .stbadge.st-practice text { fill: #0f1524; font-weight: 800; } .hnode { cursor: pointer; } .hnode.sel .hdot { stroke-width: 3.5; fill: #2d3240; } .hnode:focus-visible { outline: none; } .hnode:focus-visible .hdot { stroke: var(--text); }
@@ -297,7 +297,7 @@ const ICON = {banknote: "\ue102", batteryFull: "\ue103", check: "\ue10c", chevro
 "use strict";
 let TUCKED = false, FOCUS = false, LATELY_ALL = false, EVERYONE = false, RENDERED_LABELS = [], MAPARGS = [], VIEW = "map", FLOWMOVE = false, PEOPLE = {}, S = null, CLOCK = 0, TICKS = 0, PAUSED = false, WIN = "hour", SEL = null, HL = null, FOLD_OPEN = false,
     LENS = "pulse", GT = null, RP = 0, AROUND = 0;   // AROUND: in Connections, how many steps around the chosen thing stay lit (0: the whole field)
-      // the lens (pulse, links, growth); in Growth, the moment shown (minutes since the field began; null: now) and the replay running
+      // the lens (pulse, links, growth); in Growth, how many beginnings are shown (0: the start; null: now) and the replay running
 const P = id => PEOPLE[id] || { name: id, ini: id.slice(0, 2) };
 let EFFORTS = true;   // efforts (domains nested in a domain) drawn beside their parent: on unless switched off
 const EFF_NAMES = 1.5, EFF_KIDS = 2.5;   // zooms past which effort names, and the efforts inside efforts, show
@@ -324,7 +324,7 @@ function fromLive(d) {
   const ten = Object.fromEntries((d.tensions || []).map(x => ["t" + x.id, { a: x.a, b: x.b, why: x.why, ha: side(x.refs[0]), hb: side(x.refs[1] || ""), app: "tension:" + x.id }]));
   S = { live: true, ageDays: d.age_days || 1, ageMin: d.age_min || 1, decisions: d.decisions || {}, ten, needs: [], lately: [], ops: [], circles: [] };
   for (const p of d.places || []) S.circles.push({ id: p.id, from: p.from || undefined, kind: p.kind === "domain" ? undefined : p.kind, name: p.name,
-    own: p.own || "", why: p.why || "", members: p.members || [], born: p.born || 0, skills: p.skills || [], tools: p.tools || [],
+    own: p.own || "", why: p.why || "", members: p.members || [], born: p.born || 0, nth: p.nth || 0, skills: p.skills || [], tools: p.tools || [],
     ten: p.id === "d:" ? Object.keys(ten) : [], made: p.made || [], decisions: p.decisions || [], efforts: p.efforts || [], ask: p.ask || "", askId: p.ask_id || null,
     helpers: p.helpers || [], shut: !!p.shut, mins: expand(p.mins, DAY), days: daysOf(p.days) });
   S.privMins = expand((d.private || {}).mins, DAY); S.privDays = daysOf((d.private || {}).days);
@@ -487,7 +487,7 @@ function holdSearch(hs, where, k) {
   }
   return Object.fromEntries(hs.map(h => [h.id, [Math.round(at[h.id][0] / k * 10) / 10, Math.round(at[h.id][1] / k * 10) / 10]]));
 }
-const visible = c => !FOLDED.has(c.id) && (LENS !== "growth" || GT == null || S.ageMin - c.born <= GT);   // in Growth's replay, only circles begun by then
+const visible = c => !FOLDED.has(c.id) && (LENS !== "growth" || GT == null || c.nth <= GT);   // in Growth's replay, only circles begun by then
 const shownMarks = c => LENS === "pulse" && !closed(c) ? marks(c).filter(m => m.map !== false) : [];   // marks belong to the pulse: what is happening now
 const LENSES = [["pulse", `${ICON.heartPulse} Pulse`, "Where energy and effort are going now"], ["links", `${ICON.waypoints} Connections`, "What touches what"], ["growth", `${ICON.trendingUp} Growth`, "How the field grew"]];
 
@@ -967,14 +967,28 @@ function drawMap(shares, priv, up, total, hl) {
   const left = Math.max(0, S.budget - spentTotal()), pct = Math.round(100 * left / S.budget);
   const f1 = v => v.toFixed(1), nameBox = id => { const i = S.circles.findIndex(c => c.id === id), L = i >= 0 && LAB[i]; return L ? L.b : null; };
   // a straight line from where it leaves A (its ring, its name) to the first thing it meets at B
-  const cut = (A, B, rA, rB, nA, nB) => { const SA = scr(A), SB = scr(B), lerp = t => [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t];
+  const cut = (A, B, rA, rB, nA, nB, C) => { const SA = scr(A), SB = scr(B), lerp = t => C ? bow(A, C, B, t, t) : [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t];
     const inside = (P, n) => n && P[0] > n.x0 - 3 && P[0] < n.x1 + 3 && P[1] > n.y0 - 3 && P[1] < n.y1 + 3;
     // it starts past the last point that touches A's ring or name, and ends before the first that touches B's
     const atA = t => { const P = scr(lerp(t)); return Math.hypot(P[0] - SA[0], P[1] - SA[1]) < rA || inside(P, nA); };
     const atB = t => { const P = scr(lerp(t)); return Math.hypot(P[0] - SB[0], P[1] - SB[1]) < rB || inside(P, nB); };
     let t0 = 0; for (let t = 0; t <= 1; t += .004) if (atA(t)) t0 = t + .004;
     let t1 = 1; for (let t = t0; t <= 1; t += .004) if (atB(t)) { t1 = t - .004; break; }
-    return t1 > t0 + .01 ? [lerp(t0), lerp(t1)] : null; };
+    return t1 > t0 + .01 ? [lerp(t0), lerp(t1), C && bow(A, C, B, t0, t1)] : null; };
+  // a point on the curve A, C, B; with two different moments, the middle point of the piece of curve between them
+  const bow = (A, C, B, t, w) => [0, 1].map(k => (1 - t) * (1 - w) * A[k] + (t * (1 - w) + w * (1 - t)) * C[k] + t * w * B[k]);
+  // the gentlest bend from A to B that passes no other circle, name or mark; straight when straight is clear
+  const around = (A, B, ids) => { const SA = scr(A), SB = scr(B), len = Math.hypot(SB[0] - SA[0], SB[1] - SA[1]), M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], N = [A[1] - B[1], B[0] - A[0]];
+    const near = P => Math.hypot(P[0] - (SA[0] + SB[0]) / 2, P[1] - (SA[1] + SB[1]) / 2) < len + 60;
+    const dots = S.circles.flatMap((c, i) => visible(c) && !ids.includes(c.id) ? [scr(pts[i])] : []).concat(ids.length > 1 ? [[PX, PY]] : []).filter(near);
+    const boxes = LAB.filter((L, i) => L && !ids.includes(S.circles[i].id)).map(L => L.b).concat(EB).filter(b => near([(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]));
+    let best = null, least = Infinity;
+    for (const d of [0, .15, .22, .3, .38, .45, .52, .6, .7, .8, .95].flatMap(d => d ? [d, -d] : [0])) { const C = d ? [M[0] + N[0] * d, M[1] + N[1] * d] : null, met = new Set(); let cost = Math.abs(d);
+      for (let t = .02; t < 1; t += .02) { const P = scr(C ? bow(A, C, B, t, t) : [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t]);
+        dots.forEach((o, i) => { if (!met.has(i) && Math.hypot(P[0] - o[0], P[1] - o[1]) < 35) { met.add(i); cost += 10; } });
+        boxes.forEach((b, i) => { if (!met.has("b" + i) && P[0] > b.x0 && P[0] < b.x1 && P[1] > b.y0 && P[1] < b.y1) { met.add("b" + i); cost += 2; } }); }
+      if (cost < least) { least = cost; best = C; } if (cost < 1) break; }
+    return best; };
   let lensLines = "", lensTop = "";
   if (LENS === "links") {
     lensLines = HS.flatMap(h => h.touches.filter(id => at[id]).map(id => { const g = cut(hat[h.id], at[id], 17, 33, HBOX[h.id].name, nameBox(id)) || cut(hat[h.id], at[id], 17, 33, null, null); if (!g) return ""; const [A, B] = g;
@@ -994,10 +1008,10 @@ function drawMap(shares, priv, up, total, hl) {
         ${HBOX[h.id].nm ? `<text class="sub hname" text-anchor="middle" y="32">${esc(HBOX[h.id].nm)}</text>` : ""}</g>`; }).join("");
   }
   if (LENS === "growth") {
-    lensLines = S.circles.filter(c => visible(c)).map(c => { const up = c.from && at[c.from], A = up || [0, 0];
-      // a line passes clear of names where it can; where a circle sits right under its parent's name, it runs behind the name instead
-      const g = cut(A, at[c.id], up ? 33 : 36, 33, up ? nameBox(c.from) : rootCap, nameBox(c.id)) || cut(A, at[c.id], up ? 33 : 36, 33, null, null); if (!g) return ""; const [P, Q] = g;
-      return `<path class="gline" data-to="${c.id}${c.from ? " " + c.from : ""}" stroke-width="${(2 * u).toFixed(2)}" d="M${f1(P[0])} ${f1(P[1])} L${f1(Q[0])} ${f1(Q[1])}"><title>#${esc(c.name)} grew from ${up ? "#" + esc(S.circles.find(k => k.id === c.from).name) : "the field itself"}</title></path>`; }).join("");
+    lensLines = S.circles.filter(c => visible(c)).map(c => { const up = c.from && at[c.from], A = up || [0, 0], C = around(A, at[c.id], up ? [c.from, c.id] : [c.id]);
+      // a line passes clear of circles and names where it can; where a circle sits right under its parent's name, it runs behind the name instead
+      const g = cut(A, at[c.id], up ? 33 : 36, 33, up ? nameBox(c.from) : rootCap, nameBox(c.id), C) || cut(A, at[c.id], up ? 33 : 36, 33, null, null, C); if (!g) return ""; const [P, Q, K] = g;
+      return `<path class="gline" data-to="${c.id}${c.from ? " " + c.from : ""}" stroke-width="${(2 * u).toFixed(2)}" d="M${f1(P[0])} ${f1(P[1])} ${K ? `Q${f1(K[0])} ${f1(K[1])}` : "L"} ${f1(Q[0])} ${f1(Q[1])}"><title>#${esc(c.name)} grew from ${up ? "#" + esc(S.circles.find(k => k.id === c.from).name) : "the field itself"}</title></path>`; }).join("");
     lensTop = `<g transform="scale(${u})"><circle r="30" class="root"/><text text-anchor="middle" y="7" font-size="20">${ICON.sprout}</text>
       ${(() => { const [x, y, a] = { below: [0, 52, "middle"], above: [0, -56, "middle"], right: [40, -4, "start"], left: [-40, -4, "end"] }[rootSide];
         return `<text class="lbl" text-anchor="${a}" x="${x}" y="${y}">the field</text><text class="sub" text-anchor="${a}" x="${x}" y="${y + 16}">began ${ago(S.ageMin)}</text>`; })()}</g>`;
@@ -1073,7 +1087,7 @@ function keyBody() {
       row(G(`<circle r="13" fill="#17201a" stroke="var(--soft)" stroke-width="1.5"/><text text-anchor="middle" y="5" font-size="13">${ICON.sprout}</text>`), "The field", "Where it all began. Circles that grew from the field itself start here."),
     ]) + group("Lines", [
       row(G(`<circle cx="-13" cy="7" r="6" fill="var(--side)" stroke="var(--edge)" stroke-width="1.5"/><circle cx="13" cy="-7" r="6" fill="var(--side)" stroke="var(--edge)" stroke-width="1.5"/><path d="M-7 4 L7 -4" stroke="#8a93a6" stroke-width="2"/>`), "Grew from", "From the domain or circle a circle grew from, to that circle."),
-      row(G(`<text text-anchor="middle" y="5" font-size="14">${ICON.play}</text>`), "Replay", "Builds the field from its first domain to now. The slider holds any moment."),
+      row(G(`<text text-anchor="middle" y="5" font-size="14">${ICON.play}</text>`), "Replay", "Builds the field from its start to now, in the order things began. The slider holds any moment."),
     ]);
   return lens + group("The field", [
       row(G(`<circle r="14" fill="var(--side)" stroke="#2c303b" stroke-width="3"/><circle r="14" fill="none" stroke="var(--act)" stroke-width="3" stroke-linecap="round" stroke-dasharray="52 99" transform="rotate(-90)"/>${dot}`), "A circle", "Every circle is drawn the same size. The grey arc is how much has been said there lately."),
@@ -1107,19 +1121,25 @@ function keyBody() {
     ]);
 }
 function syncGrow() {
-  const g = document.getElementById("gt"); g.max = S.ageMin; g.value = GT == null ? S.ageMin : Math.round(GT);
-  document.getElementById("gtl").textContent = GT == null ? "now" : GT < 1 ? "the start" : ago(S.ageMin - GT);
-  const r = document.getElementById("replay"); r.textContent = RP ? `${ICON.square} Stop` : `${ICON.play} Replay`; r.setAttribute("aria-pressed", String(!!RP));
+  const g = document.getElementById("gt"), n = begun(), just = GT ? S.circles.filter(c => c.nth === GT) : []; if (GT > n) GT = null;
+  g.max = n; g.value = GT == null ? n : GT; g.disabled = !n;
+  const words = GT == null ? "now" : !just.length ? "the start" : nm(just[0]) + (just.length > 1 ? ` and ${just.length - 1} more` : "") + " · " + ago(just[0].born);
+  document.getElementById("gtl").textContent = words; g.setAttribute("aria-valuetext", words);
+  const r = document.getElementById("replay"); r.disabled = !n; r.textContent = RP ? `${ICON.square} Stop` : `${ICON.play} Replay`; r.setAttribute("aria-pressed", String(!!RP));
 }
-// the replay builds the field from its first domain to now, in eight seconds; Pause or Stop holds it where it is
+// Growth goes by beginnings, one after another, not by the clock: things that began in the same minute, or a week apart, each get their turn
+const begun = () => S.circles.reduce((n, c) => Math.max(n, c.nth), 0);
+const still = () => { clearTimeout(RP); RP = 0; };
+// the replay builds the field from its start to now in about ten seconds at most; Pause or Stop holds it where it is
 function replay() {
-  if (RP) { cancelAnimationFrame(RP); RP = 0; syncGrow(); return; }
-  const D = 8000, from = GT == null || GT >= S.ageMin - 1 ? 0 : GT, t0 = performance.now() - D * from / S.ageMin;
-  const step = now => { if (PAUSED) { RP = 0; syncGrow(); return; }
-    const f = Math.min(1, (now - t0) / D); GT = f >= 1 ? null : f * S.ageMin; RP = f >= 1 ? 0 : requestAnimationFrame(step); syncGrow(); if (MAPARGS.length) renderMap(...MAPARGS); };
-  RP = requestAnimationFrame(step); syncGrow();
+  if (RP) { still(); syncGrow(); return; }
+  const n = begun(), gap = Math.max(250, Math.min(700, 8000 / (n + 1))), by = Math.max(1, Math.ceil(n * gap / 9000));
+  GT = GT == null || GT >= n ? 0 : GT;
+  const show = () => { syncGrow(); if (MAPARGS.length) renderMap(...MAPARGS); };
+  const step = () => { RP = 0; GT = GT >= begun() ? null : Math.min(begun(), GT + by); if (GT != null) RP = setTimeout(step, gap); show(); };
+  RP = setTimeout(step, gap); show();
 }
-document.getElementById("gt").addEventListener("input", e => { if (RP) { cancelAnimationFrame(RP); RP = 0; } GT = +e.target.value >= S.ageMin ? null : +e.target.value; syncGrow(); mapRedraw(); });
+document.getElementById("gt").addEventListener("input", e => { still(); GT = +e.target.value >= begun() ? null : +e.target.value; syncGrow(); mapRedraw(); });
 
 // ---------- zoom and pan ----------
 const Z = { k: 1, x: 0, y: 0 }; let DRAG = null, DRAGGED = false, ZRAF = 0;
@@ -1158,7 +1178,7 @@ function markNear(root) {
   root.querySelectorAll(".hline, .dline, .onwire").forEach(l => l.classList.toggle("far", !!on && !(l.dataset.to || "").split(" ").every(x => keep.has(x))));
 }
 function setLens(k) {
-  if (RP) { cancelAnimationFrame(RP); RP = 0; }
+  still();
   LENS = k; GT = null; if (k !== "pulse") VIEW = "map"; HL = k === "pulse" ? HL : null;
   if (SEL && k !== "links" && !S.circles.some(c => c.id === SEL)) SEL = null;   // a held thing is chosen only on Connections; a place stays chosen in every lens
   render();
@@ -1197,7 +1217,7 @@ document.addEventListener("click", e => {
   else if (t.id === "effbtn") { EFFORTS = !EFFORTS; t.setAttribute("aria-pressed", EFFORTS); render(); }
   else if (t.closest(".echip")) { const id = t.closest(".echip").dataset.ezoom, n = document.querySelector(`.node[data-sel="${id}"]`), m = MAPEL.getBoundingClientRect(), r = n.getBoundingClientRect(); zoomAt(Math.max(1, (EFF_NAMES + .3) / Z.k), r.x + r.width / 2 - m.x, r.y + r.height / 2 - m.y); render(); }
   else if (t.closest(".enode")) { const n = t.closest(".enode"); if (EMBED) appGo(n.dataset.effort); else { SEL = n.dataset.parent; FOCUS = true; TUCKED = false; render(); } }
-  else if (t.id === "pause") { PAUSED = !PAUSED; t.setAttribute("aria-pressed", PAUSED); t.textContent = PAUSED ? `${ICON.play} Resume` : `${ICON.pause} Pause`; render(); }
+  else if (t.id === "pause") { PAUSED = !PAUSED; if (PAUSED) still(); t.setAttribute("aria-pressed", PAUSED); t.textContent = PAUSED ? `${ICON.play} Resume` : `${ICON.pause} Pause`; render(); }
   else if (t.id === "keybtn") { const l = document.getElementById("legend"); l.classList.toggle("show"); t.setAttribute("aria-expanded", l.classList.contains("show")); appKeyState(); }
   else if (!t.closest("#legend") && document.getElementById("legend").classList.contains("show") && !t.closest(".keybtn")) { /* leave the key open while working */ }
   else if (t.id === "needsbtn") { document.querySelector(".need")?.focus(); }
@@ -1224,8 +1244,8 @@ window.addEventListener("message", e => { if (e.source !== parent || e.origin !=
   if (m.mapActive != null) { const was = ACTIVE; ACTIVE = !!m.mapActive; if (ACTIVE && !was) load(false); } if (m.pulseShow && !S.circles.some(c => c.id === m.pulseShow)) { const h = holdings().find(x => x.id === m.pulseShow) || holdings().find(x => x.id.startsWith(m.pulseShow)); if (h) m.pulseShow = h.id;
     else { const inside = (list, id) => (list || []).some(ef => ef.id === id || inside(ef.kids, id)), p = S.circles.find(c => inside(c.efforts, m.pulseShow)); if (p) m.pulseShow = p.id; } }
   if (m.pulseWho) { const id = Object.keys(PEOPLE).find(k => PEOPLE[k].name === m.pulseWho); if (id) { WHO = id; WHO_OUT = m.leaveOut || null; SEL = null; TUCKED = false; render(); } }
-  if (m.pulseLens && !m.pulseShow) { if (m.pulseLens !== LENS) { if (RP) { cancelAnimationFrame(RP); RP = 0; } LENS = m.pulseLens; GT = null; VIEW = "map"; } SEL = null; render(); }
-  if (m.pulseShow) { if (m.lens && m.lens !== LENS) { if (RP) { cancelAnimationFrame(RP); RP = 0; } LENS = m.lens; GT = null; VIEW = "map"; } SEL = m.pulseShow; FOCUS = true; TUCKED = false; render(); }
+  if (m.pulseLens && !m.pulseShow) { if (m.pulseLens !== LENS) { still(); LENS = m.pulseLens; GT = null; VIEW = "map"; } SEL = null; render(); }
+  if (m.pulseShow) { if (m.lens && m.lens !== LENS) { still(); LENS = m.lens; GT = null; VIEW = "map"; } SEL = m.pulseShow; FOCUS = true; TUCKED = false; render(); }
   if (m.pulseKey) { const l = document.getElementById("legend"); l.classList.toggle("show"); document.getElementById("keybtn").setAttribute("aria-expanded", l.classList.contains("show")); appKeyState(); } });
 const appKeyState = () => { if (EMBED) try { parent.postMessage({ pulseKeyOpen: document.getElementById("legend").classList.contains("show") }, location.origin); } catch (e) {} };
 // the ⚡ between two held things: in the app, straight to that tension; on its own, choose one so its panel shows both

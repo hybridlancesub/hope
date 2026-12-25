@@ -1593,6 +1593,11 @@ class Room:
                 act = {**act, "circle": about["circle"]}            # a comment on an edit is said in its circle
             payload = {"domain": labels.display(_label(act.get("domain"), DOMAIN_LIMIT)),
                        "content": _clean(act.get("content"), CONTRIBUTION_LIMIT)}
+            if act.get("memory") not in (None, ""):             # a memory shared here: pointed to, never copied
+                mid = _int(str(act["memory"]).strip().lstrip("#"))
+                if mid not in st.memories:
+                    return reject(f"no memory #{act['memory']} is held" if mid is None else f"no memory #{mid} is held")
+                payload["memory"] = mid
             if not payload["domain"] and act.get("circle") in (None, ""):
                 payload.update(self._where(st, pid, where))     # no channel named: where it was woken, or is looking
             said = _clean(act.get("said"), CONTRIBUTION_LIMIT) if act.get("plain") else ""
@@ -1663,7 +1668,7 @@ class Room:
                     for ref in made:
                         self.files.drop(pid, ref)
                     return reject(why)
-            if not payload["content"] and not picked:
+            if not payload["content"] and not picked and "memory" not in payload:
                 return reject("empty content")
             if payload["domain"]:
                 payload["domain"] = st.named(payload["domain"])       # by its name now, if it was called something else
@@ -1693,6 +1698,10 @@ class Room:
             if len(body) > MEMORY_LIMIT:
                 return reject(f"a memory holds at most {MEMORY_LIMIT} characters; this one has {len(body)}. Nothing was kept.")
             refs = [i for i in (_int(x) for x in _as_list(act.get("refs"))) if i is not None][:12]
+            st = self.state()
+            shut = [i for i in refs if i in st.scoped and (st.contributions.get(i) or {}).get("actor") != pid]
+            if shut:       # everyone reads a memory
+                return reject(f"#{shut[0]} was said in private by someone else, and everyone reads a memory. Nothing was kept.")
             self.emit(pid, "remember", {"text": body, "refs": refs})
         elif a == "let_go":
             mid = _int(act.get("memory", act.get("target")))

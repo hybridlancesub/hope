@@ -194,6 +194,7 @@ def fill(room: Room) -> None:
 
     # what is remembered, kept to oneself, and told
     do(a, "remember", text="The field is quiet, and that is not a problem.")
+    do(b, "contribute", memory=max(room.state().memories), domain="hello", content="I keep coming back to this one.")
     do(YOU, "journal", text="First evening in the field. Read Section 6 again.")
     do(b, "bard", yes=True, note="I will try it in verse.")
     do(b, "tell", story=f"Four came in by the same slow gate,\nand one had a question, and one came late.\nOne asks still, and waits: [#{max(room.state().contributions)}].")

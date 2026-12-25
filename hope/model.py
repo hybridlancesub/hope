@@ -1039,6 +1039,13 @@ class RoomState:
         """The fingerprints of every file a contribution still carries."""
         return {f["sha256"] for ev in self.contributions.values() for f in ev["payload"].get("files") or [] if f.get("sha256")}
 
+    def _show_memory(self, eid: int) -> None:
+        """A message that shares a memory points to it and never copies it: what it shows is the memory as it is
+        held now, and nothing once its author lets it go."""
+        ev = self.contributions[eid]
+        m = self.memories.get(ev["payload"]["memory"])
+        self.contributions[eid] = {**ev, "payload": {**ev["payload"], "memory_says": {"by": m["by"], "text": m["text"]} if m else None}}
+
     def current(self, ev: Dict[str, Any]) -> Dict[str, Any]:
         """An entry as it stands: the record's row says what a contribution's files were, this says what they are.
         What its author once said was in a file they have since removed is not said again either."""
@@ -1552,6 +1559,8 @@ class RoomState:
             if pr and pr.state == IN and (p.get("circle") is None or
                                           (c and a in c["members"] and c["dispersed_at"] is None)):
                 self.contributions[eid] = ev
+                if p.get("memory") is not None:
+                    self._show_memory(eid)
                 self.entry_round[eid] = self.round
                 if c is not None:
                     c["last_words"], c["last_words_ts"], c["cold_told"] = eid, ts, False
@@ -1714,11 +1723,14 @@ class RoomState:
                                               "note": p.get("note", "")})
         elif k == "remember":
             if pr and pr.state == IN and p.get("text"):     # an erased memory has no text and is not held
-                self.memories[eid] = {"id": eid, "by": a, "text": p["text"], "refs": list(p.get("refs") or [])}
+                self.memories[eid] = {"id": eid, "by": a, "ts": ts, "text": p["text"], "refs": list(p.get("refs") or [])}
         elif k == "let_go":
             m = self.memories.get(p.get("memory"))
             if m and m["by"] == a:                           # only its author may let a memory go
                 del self.memories[p["memory"]]
+                for i, ev in list(self.contributions.items()):
+                    if ev["payload"].get("memory") == p["memory"]:
+                        self._show_memory(i)                 # and it goes from everywhere it was shared
         elif k == "rest":
             # earlier versions' rest, for some rounds; it reads now as a pause until there is news
             if pr and pr.state == IN:

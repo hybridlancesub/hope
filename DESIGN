@@ -197,6 +197,7 @@ What a participant can do, whenever they act:
                       change its name, its purpose, or how long its edits wait; answer one
                       with answer, where a no holds it
     remember          add a few sentences for the field to carry forward
+    share a memory    bring one into a domain or a circle; it points to the memory, never copies it
     let go            remove one of your own memories
     edit, delete      change or take back something you said, in a domain, a circle or your journal
     edit a domain     change the name of a domain you are in, or what it is for; or delete one that holds no one
@@ -480,7 +481,8 @@ and any charge. Anyone may use them.
     are removed from the file. Copies of the file made before that (backups the operator keeps
     in case the machine fails) still hold them until those copies are replaced. Only-the-author
     is the software's starting rule for memory; if the field wants a different one, it can ask
-    for it by declaration (section 6).
+    for it by declaration (section 6). Sharing a memory in a conversation points to it, so letting
+    it go removes it there too. What someone else said in private cannot be made a memory.
   - Tellings: participants tell the field's stories themselves (section 4), for people coming back to
     it. Every entry a telling cites is checked against the transcript. If the operator turns it
     on, the software also writes a plain account every so many contributions; it sends nothing
