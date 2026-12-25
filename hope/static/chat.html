@@ -103,7 +103,7 @@
   .sidenone { color: var(--faint); font-size: 13px; padding: 6px 8px; }
   .chrow { position: relative; }
   .chrow.folds .item { padding-right: 30px; }
-  .chrow .more { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; display: grid; place-items: center; border-radius: 4px; color: var(--soft); opacity: 0; }
+  .chrow .more { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; padding: 0; display: grid; place-items: center; border-radius: 4px; color: var(--soft); opacity: 0; }
   .chrow.folds .more { right: 28px; } .chrow .more:hover, .chrow .more[aria-expanded="true"] { background: var(--raise); color: var(--text); }
   /* the state or the number a row ends with makes room for its menu, and comes back when the pointer leaves */
   .chrow:hover .more, .chrow .more:focus-visible, .chrow .more[aria-expanded="true"] { opacity: 1; }
@@ -2057,7 +2057,7 @@ function paintSide(){
     const btn = `<button class="${cls}" type="button" data-go="${esc(p.key)}"><span class="ico" data-tip="${esc(tipOf(p))}">${iconOf(p)}</span><span class="label">${hit(o.label || p.name, q)}${o.path ? `<small class="path">${esc(o.path)}</small>` : ""}</span>${extra}</button>`;
     return p.draft || p.kind === "journal" ? btn : withMore(btn, p.key, p.name, o.kids ? `<button class="fold" type="button" data-fold="${esc(p.key)}" aria-expanded="${!o.folded}" aria-label="${o.folded ? "Unfold" : "Fold"} the ${o.kids} inside ${esc(p.name)}">${o.folded ? ICON.chevronRight : ICON.chevronDown}</button>` : "");
   };
-  const withMore = (btn, key, name, fold) => `<div class="chrow${fold ? " folds" : ""}" data-ch="${esc(key)}">${btn}<button class="more" type="button" data-more="${esc(key)}" aria-haspopup="menu" aria-expanded="${S.moreOf === key}" aria-label="Options for ${esc(name)}">⋯</button>${fold || ""}</div>`;
+  const withMore = (btn, key, name, fold) => `<div class="chrow${fold ? " folds" : ""}" data-ch="${esc(key)}">${btn}<button class="more" type="button" data-more="${esc(key)}" aria-haspopup="menu" aria-expanded="${S.moreOf === key}" aria-label="Options for ${esc(name)}">${THREE_DOTS}</button>${fold || ""}</div>`;
   const page = (key, badge, bold) => `<button class="item ${S.here === key ? "on" : ""} ${bold ? "unread" : ""}" type="button" data-go="${key}"><span class="ico">${PAGES[key][0]}</span><span class="label">${hit(PAGES[key][1], q)}</span>${badge ? `<span class="badge">${badge}</span>` : ""}</button>`;
   const acts = BOARD.waits();
   const mine = chans.find(p => p.kind === "journal" && p.mine), root = chans.find(p => p.kind === "root");
