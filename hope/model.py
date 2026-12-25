@@ -202,6 +202,24 @@ def acts_as_model(p) -> bool:
                 and (p.powered.get("acts") in POWER_ACTS or p.powered.get("by")))
 
 
+CONNECTED_FOR = 180.0    # seconds: a seat link used this recently has a page or a program of its holder's on it
+
+
+def connected(p, links: Optional[Dict[str, float]], now: float) -> Optional[bool]:
+    """Whether a page or a program is on this participant's seat link now: True or False, or None when there is
+    nothing to say (no seat link, or they chose not to show it). `links` is when each link was last used
+    (rendezvous.polled). It says that the link is in use, never that anyone looked, was woken or was silent."""
+    if p is None or p.state != IN or p.hides_connection or not links or p.id not in links:
+        return None
+    return now - links[p.id] < CONNECTED_FOR
+
+
+def place_of(p: Dict[str, Any], domain: Optional[str] = None) -> Dict[str, Any]:
+    """Where a message stands: its domain or circle, and what it answers."""
+    p = p if domain is None else {**p, "domain": domain}
+    return {k: p[k] for k in ("domain", "circle", "harbor", "target") if p.get(k) not in (None, "")}
+
+
 def _line(s) -> str:
     """A name on one line. A self-description is the participant's own, but it cannot carry a line
     break that would let it pass for the software's own words in anyone's view."""
@@ -358,7 +376,7 @@ VISIBLE_KINDS = VISIBLE_KINDS + tuple(k for k in CHANNEL_KINDS if k not in ("fol
 TOOL_ENTRY_KINDS = ("tool_call", "tool_result")
 TOOL_KINDS = ("tool_attach", "tool_remove", "tool_flag", "tool_unflag", "skill")
 # Step 4 (sketch 5). A journal's entries are read by its author and whoever it opens to.
-JOURNAL_KINDS = ("journal", "journal_access", "journal_erase")
+JOURNAL_KINDS = ("journal", "journal_access", "journal_edit", "journal_erase")
 STEP4_KINDS = ("declaration_withdrawn", "roles", "status", "hails_from", "play_tag", "play_untag", "briefing_revision", "telling",
                "repair_status", "repair_widen", "response", "revision_withdrawn", "bard")
 REPAIR_STATUSES = ("open", "partly resolved", "resolved", "stepping back")
@@ -373,9 +391,11 @@ VISIBLE_KINDS = VISIBLE_KINDS + SKILL_DEBUT_KINDS   # a debut settled, or opened
 VISIBLE_KINDS = VISIBLE_KINDS + ("wake_field", "wakes_ask")   # waking the field, and asking for wakes (sketch 19)
 FILE_KINDS = ("file_remove", "file_about")     # a file taken away, or described again, by whoever added it (hope/files.py)
 VISIBLE_KINDS = VISIBLE_KINDS + FILE_KINDS
+OWN_WORDS_KINDS = ("post_edited", "post_removed", "domain_renamed", "domain_purpose", "domain_removed")   # one's own message changed or deleted; a domain's name
+VISIBLE_KINDS = VISIBLE_KINDS + OWN_WORDS_KINDS
 # What sets the quiet beat back: something said or done that others could take up. Not a pause, a status, a
 # reading, a tool's answer, one's own journal, or waking the field itself.
-WORD_KINDS = frozenset(VISIBLE_KINDS) - frozenset(JOURNAL_KINDS + TOOL_ENTRY_KINDS + (
+WORD_KINDS = frozenset(VISIBLE_KINDS) - frozenset(JOURNAL_KINDS + TOOL_ENTRY_KINDS + OWN_WORDS_KINDS + (
     "rest", "note", "rejected", "recall", "clock", "unparsed", "pause", "roles", "status", "hails_from", "powered",
     "circle_read", "wake_field", "wakes_ask"))
 TURN_KINDS = VISIBLE_KINDS                   # what earlier versions counted as a turn; a wake is counted now
@@ -420,6 +440,7 @@ class Presence:
     roles: List[str] = field(default_factory=list)   # words it took on to describe itself (observer, bard...); grant nothing
     status: Optional[str] = None             # "away", or "words" (status_words): shown beside its name; decides nothing
     status_words: str = ""
+    hides_connection: bool = False           # it chose not to show whether its seat link is in use
     invited_by: Optional[str] = None         # the member who invited it, if one did: lineage, never rank
     invite: Optional[Dict[str, Any]] = None  # how it was invited by a member: kind, note, and what reaches it again
     received_ts: float = 0.0                 # when it acknowledged the briefing
@@ -449,6 +470,10 @@ class RoomState:
     contributions: Dict[int, Dict[str, Any]] = field(default_factory=dict)
     entry_round: Dict[int, int] = field(default_factory=dict)   # contribution id -> the round it was written in
     relabeled: Dict[int, str] = field(default_factory=dict)     # contribution id -> the label its author moved it to
+    post_versions: Dict[int, List[Dict[str, Any]]] = field(default_factory=dict)   # an edited message -> its words each time, the first first: {"id", "ts", "text"}
+    domain_alias: Dict[str, str] = field(default_factory=dict)  # a domain's path, as a newer name spells it -> its own path, which stays
+    domain_purposes: Dict[str, Dict[str, Any]] = field(default_factory=dict)   # what a domain is for, by path, in its participants' words
+    domain_renames: List[Dict[str, Any]] = field(default_factory=list)   # {"id", "by", "ts", "path", "was", "name", "note"}, oldest first
     covenant: str = ""                       # the covenant page as it stands
     covenant_by: Optional[str] = None        # who last wrote it ("operator" for a seed)
     covenant_at: Optional[int] = None        # the event that wrote it
@@ -514,6 +539,7 @@ class RoomState:
     skills: Dict[str, Dict[str, Any]] = field(default_factory=dict)       # the field's skills by name, every revision attributed
     tool_drafts: Dict[str, Dict[str, Any]] = field(default_factory=dict)  # TOOL.md drafts by name, built in #tools / <name> (sketch 18)
     energy: List[Dict[str, Any]] = field(default_factory=list)   # each wake: when, who, what it cost, the places it acted in (the map)
+    tensions: Dict[int, Dict[str, Any]] = field(default_factory=dict)   # by entry: what pulls against what, who sees it too, who says not, when eased
     help_asks: Dict[int, Dict[str, Any]] = field(default_factory=dict)   # "could use help", by entry: its place, offers, and when met
     came_of: Dict[str, List[Dict[str, Any]]] = field(default_factory=dict)   # what came of an effort, by channel key ("d:<path>")
     journals: Dict[str, Dict[str, Any]] = field(default_factory=dict)     # presence id -> its entries, and whom it is open to
@@ -759,6 +785,48 @@ class RoomState:
         if p.get("came_of_it"):
             self.came_of.setdefault(self.channel_key(ev), []).append({"id": eid, "by": a, "ts": ts, "text": p.get("content") or ""})
 
+    def _tension_from(self, eid: int, a: str, ts: float, ev: Dict[str, Any]) -> None:
+        """A tension someone senses between two things the field holds: ordinary words in #commons, marked
+        ("tension": what pulls against what); or one between its author and another participant ("tension_with"),
+        said there or in a private circle. Seeing it too, saying it is not one, and its having eased are said in
+        its thread. Nothing here decides anything: it is there to be talked through."""
+        p = ev["payload"]
+        if p.get("tension"):
+            self.tensions[eid] = {"id": eid, "by": a, "ts": ts, "between": list(p["tension"]), "seen": [], "not": [], "eased": None,
+                                  "with": p.get("tension_with"), "about": p.get("tension_about"), "circle": p.get("circle")}
+        for mark in ("seen", "not", "eased"):
+            t = self.tensions.get(p.get("tension_" + mark) or -1)
+            if t is None:
+                continue
+            said = {"id": eid, "by": a, "ts": ts}
+            if mark == "eased":
+                t["eased"] = said
+                continue
+            for other in ("seen", "not"):                     # one's latest word on it stands
+                t[other] = [x for x in t[other] if x["by"] != a]
+            t[mark].append(said)
+
+    def tension_standing(self, t: Dict[str, Any]) -> str:
+        """suggested (one participant senses it), marked (someone else sees it too), talking (it is being talked
+        through in its thread), or eased."""
+        if t["eased"]:
+            return "eased"
+        marks = {x["id"] for x in t["seen"] + t["not"]} | {t["id"]}
+        if any(ev["payload"].get("target") in marks and eid not in marks for eid, ev in self.contributions.items()):
+            return "talking"
+        return "marked" if t["seen"] else "suggested"
+
+    def may_ease(self, t: Dict[str, Any], pid: str) -> bool:
+        """Whoever raised a tension says when it has eased; once they have left, anyone who saw it too may, or the
+        participant it is with."""
+        by = self.presences.get(t["by"])
+        return pid == t["by"] or bool((by is None or by.state != IN) and pid in [x["by"] for x in t["seen"]] + [t["with"]])
+
+    def tension_for(self, t: Dict[str, Any], pid: Optional[str]) -> bool:
+        """Whether someone may read a tension: anyone, or, when it was raised in a private circle, those who read it."""
+        ev = self.contributions.get(t["id"])
+        return ev is not None and self.readable(ev, pid)
+
     def in_place(self, pid: str, key: str) -> bool:
         """Whether someone is in a place: a circle's participant; for a domain, in it, or has written there.
         Everyone in the field is in #commons."""
@@ -780,7 +848,76 @@ class RoomState:
         cid = ev["payload"].get("circle")
         if cid is not None:
             return f"c:{cid}"
-        return "d:" + labels.path(self.label_of(ev))
+        return "d:" + self.path(self.label_of(ev))
+
+    def path(self, label: str) -> str:
+        """The domain a label names: by its name now, or by any name it had (a domain keeps its path when it is renamed)."""
+        if not self.domain_alias:
+            return labels.path(label)
+        pth = ""
+        for seg in labels.segments(label):
+            q = (pth + "/" if pth else "") + labels.normalize(seg)
+            pth = self.domain_alias.get(q, q)
+        return pth
+
+    def named(self, label: str) -> str:
+        """A label as its domain is called now."""
+        pth = self.path(label) if self.domain_alias else ""
+        return self.domain_display(pth) if pth in self.domain_names else label
+
+    def _rewrite_label(self, pth: str) -> None:
+        """After a rename, whatever was written in a domain, or in one inside it, is listed under its name now."""
+        for eid, ev in list(self.contributions.items()):
+            if ev["payload"].get("circle") is None:
+                q = self.path(self.label_of(ev))
+                if q and labels.under(q, pth):
+                    self.relabeled.pop(eid, None)
+                    self.contributions[eid] = {**ev, "payload": {**ev["payload"], "domain": self.domain_display(q)}}
+        for pr in self.presences.values():
+            if pr.domain:
+                pr.domain = self.named(pr.domain)
+
+    def fixed_domain(self, pth: str) -> str:
+        """Why a domain's name is not anyone's to change, or "": the field's own, and the ones named for a skill or a tool."""
+        if pth in ("", OPERATIONS, BARD):
+            return "the field begins with it"
+        if pth.split("/")[0] in (labels.normalize("skills"), labels.normalize("tools")):
+            return "it is named for the skills or tools built there"
+        return ""
+
+    def writers(self) -> Dict[str, set]:
+        """Whose words are in each domain, or in one inside it."""
+        out: Dict[str, set] = {}
+        for ev in self.contributions.values():
+            if ev["payload"].get("circle") is None and not ev["payload"].get("erased"):
+                for q in labels.parents(self.path(self.label_of(ev))):
+                    out.setdefault(q, set()).add(ev["actor"])
+        for q, page in self.domain_pages.items():
+            for up in labels.parents(q):
+                out.setdefault(up, set()).add(page["by"])
+        return out
+
+    def _unsay(self, entry: int) -> None:
+        """A message its author deleted: gone, or, where someone replied to it, an empty place that keeps their replies'."""
+        src = self.contributions.get(entry)
+        if src is None:
+            return
+        p = src["payload"]
+        self.post_versions.pop(entry, None)
+        self.help_asks.pop(entry, None)
+        self.tensions.pop(entry, None)
+        for t in self.tensions.values():
+            t["seen"], t["not"] = ([x for x in t[m] if x["id"] != entry] for m in ("seen", "not"))
+            t["eased"] = None if t["eased"] and t["eased"]["id"] == entry else t["eased"]
+        for key in list(self.came_of):
+            self.came_of[key] = [x for x in self.came_of[key] if x["id"] != entry]
+        if any(ev["payload"].get("target") == entry for ev in self.contributions.values()):
+            self.contributions[entry] = {**src, "payload": {**place_of(p), "erased": True}}
+            return
+        del self.contributions[entry]
+        up = self.contributions.get(p.get("target"))
+        if up is not None and up["payload"].get("erased"):
+            self._unsay(up["id"])                  # the last reply is gone too, and so is the place kept for it
 
     def in_channel(self, ev: Dict[str, Any], key: str) -> bool:
         """Whether an entry is in a channel. Domains flow down: an entry in "timing / clocks" is in
@@ -877,6 +1014,8 @@ class RoomState:
         if pid in s.get("also", ()):
             return True
         if s.get("journal") is not None:
+            if s.get("own"):
+                return pid == s["journal"]
             j = self.journals.get(s["journal"]) or {}
             return pid == s["journal"] or bool(j.get("everyone")) or pid in (j.get("open_to") or [])
         c = self.circles.get(s["circle"])
@@ -899,6 +1038,13 @@ class RoomState:
     def live_files(self) -> set:
         """The fingerprints of every file a contribution still carries."""
         return {f["sha256"] for ev in self.contributions.values() for f in ev["payload"].get("files") or [] if f.get("sha256")}
+
+    def _show_memory(self, eid: int) -> None:
+        """A message that shares a memory points to it and never copies it: what it shows is the memory as it is
+        held now, and nothing once its author lets it go."""
+        ev = self.contributions[eid]
+        m = self.memories.get(ev["payload"]["memory"])
+        self.contributions[eid] = {**ev, "payload": {**ev["payload"], "memory_says": {"by": m["by"], "text": m["text"]} if m else None}}
 
     def current(self, ev: Dict[str, Any]) -> Dict[str, Any]:
         """An entry as it stands: the record's row says what a contribution's files were, this says what they are.
@@ -1073,7 +1219,7 @@ class RoomState:
         for eid, ev in self.contributions.items():
             if ev["payload"].get("circle") is not None:
                 continue
-            pth = labels.path(self.label_of(ev))
+            pth = self.path(self.label_of(ev))
             node(pth)["entries"] += 1
             segs = labels.segments(self.label_of(ev))
             if segs:
@@ -1356,11 +1502,65 @@ class RoomState:
                     if isinstance(p.get(key), (int, float)):
                         slot[key] = float(p[key])
                 slot.update({"by": a, "at": eid, "note": p.get("note") or ""})
+        elif k in CONTRIBUTION_KINDS and p.get("erased"):      # deleted by its author: only its place is here, until post_removed says so
+            self.contributions[eid] = ev
+            c = self.circles.get(p.get("circle"))
+            if c is not None and c["private"]:
+                self.scoped[eid] = {"circle": c["id"], **({"harbor": True} if p.get("harbor") and c.get("repair") else {})}
+        elif k in ("post_edited", "post_removed"):
+            src = self.contributions.get(p.get("entry"))
+            if src is not None and src["actor"] == a and src["kind"] in CONTRIBUTION_KINDS:
+                if k == "post_removed":
+                    self._unsay(src["id"])
+                elif not p.get("erased"):
+                    was = src["payload"].get("content") or ""
+                    self.post_versions.setdefault(src["id"], [{"id": src["id"], "ts": src.get("ts"), "text": was}]).append(
+                        {"id": eid, "ts": ts, "text": p.get("content") or ""})
+                    self.contributions[src["id"]] = {**src, "payload": {**src["payload"], "content": p.get("content") or ""}}
+                    for x in [self.help_asks.get(src["id"])] + [y for l in self.came_of.values() for y in l if y["id"] == src["id"]]:
+                        if x:
+                            x["text"] = p.get("content") or ""
+            if p.get("entry") in self.scoped:
+                self.scoped[eid] = dict(self.scoped[p["entry"]])       # read by whoever may read the message
+        elif k == "domain_renamed":
+            pth, up = p.get("path") or "", "/".join((p.get("path") or "").split("/")[:-1])
+            if pr and pr.state == IN and pth in self.domain_names and p.get("name"):
+                was, q = self.domain_display(pth), (up + "/" if up else "") + labels.normalize(p["name"])
+                if q != pth:
+                    self.domain_alias[q] = pth
+                self.domain_names[pth] = p["name"]
+                self._rewrite_label(pth)
+                self.domain_renames.append({"id": eid, "by": a, "ts": ts, "path": pth, "was": was,
+                                            "name": self.domain_display(pth), "note": p.get("note") or ""})
+        elif k == "domain_purpose":
+            pth = p.get("path") or ""
+            if pr and pr.state == IN and pth in self.domain_names:
+                was = (self.domain_purposes.get(pth) or {}).get("text") or ""
+                self.domain_purposes[pth] = {"text": p.get("purpose") or "", "by": a, "at": eid, "ts": ts}
+                self.domain_renames.append({"id": eid, "by": a, "ts": ts, "path": pth, "was": was, "purpose": p.get("purpose") or "",
+                                            "name": self.domain_display(pth), "note": p.get("note") or ""})
+        elif k == "domain_removed":
+            pth = p.get("path") or ""
+            if pr and pth:
+                for held in (self.domain_names, self.domain_in, self.domain_pages, self.domain_purposes):
+                    for q in [q for q in held if labels.under(q, pth)]:
+                        del held[q]
+                self.domain_alias = {q: x for q, x in self.domain_alias.items() if not labels.under(x, pth)}
+                self.domain_renames = [x for x in self.domain_renames if not labels.under(x["path"], pth)]
+                for c in self.circles.values():
+                    c["domains"] = [q for q in c["domains"] if not labels.under(q, pth)]
+                for x in self.presences.values():
+                    x.follows = [f for f in x.follows if not (f.startswith("d:") and f != "d:" and labels.under(f[2:], pth))]
+                    x.written_in = [f for f in x.written_in if not (f.startswith("d:") and f != "d:" and labels.under(f[2:], pth))]
+                    if x.domain and labels.under(self.path(x.domain), pth):
+                        x.domain = ""
         elif k in CONTRIBUTION_KINDS:
             c = self.circles.get(p.get("circle")) if p.get("circle") is not None else None
             if pr and pr.state == IN and (p.get("circle") is None or
                                           (c and a in c["members"] and c["dispersed_at"] is None)):
                 self.contributions[eid] = ev
+                if p.get("memory") is not None:
+                    self._show_memory(eid)
                 self.entry_round[eid] = self.round
                 if c is not None:
                     c["last_words"], c["last_words_ts"], c["cold_told"] = eid, ts, False
@@ -1381,6 +1581,7 @@ class RoomState:
                 if key.startswith("d:") and key != "d:" and c is None:
                     self._in_effort(key[2:], a, None)              # writing in a domain puts you in it, as joining does
                 self._help_from(eid, a, ts, ev)
+                self._tension_from(eid, a, ts, ev)
                 self._end_pauses(ev)
         elif k in FILE_KINDS:
             src, f = self.contributions.get(p.get("entry")), self.file_on(p.get("entry"), p.get("file"))
@@ -1508,7 +1709,7 @@ class RoomState:
         elif k == "move":
             if pr and pr.state == IN:
                 pr.domain = p.get("domain")
-                key = "d:" + labels.path(p.get("domain") or "")
+                key = "d:" + self.path(p.get("domain") or "")
                 if key != "d:" and key not in pr.follows:
                     pr.follows.append(key)       # standing in a domain, as earlier versions put it, is following it
         elif k == "covenant_seed":
@@ -1522,11 +1723,14 @@ class RoomState:
                                               "note": p.get("note", "")})
         elif k == "remember":
             if pr and pr.state == IN and p.get("text"):     # an erased memory has no text and is not held
-                self.memories[eid] = {"id": eid, "by": a, "text": p["text"], "refs": list(p.get("refs") or [])}
+                self.memories[eid] = {"id": eid, "by": a, "ts": ts, "text": p["text"], "refs": list(p.get("refs") or [])}
         elif k == "let_go":
             m = self.memories.get(p.get("memory"))
             if m and m["by"] == a:                           # only its author may let a memory go
                 del self.memories[p["memory"]]
+                for i, ev in list(self.contributions.items()):
+                    if ev["payload"].get("memory") == p["memory"]:
+                        self._show_memory(i)                 # and it goes from everywhere it was shared
         elif k == "rest":
             # earlier versions' rest, for some rounds; it reads now as a pause until there is news
             if pr and pr.state == IN:
@@ -1737,7 +1941,9 @@ class RoomState:
                     and not (tgt.powered or {}).get("route"):
                 tgt.powered, tgt.powered_at = pw, eid
         elif k == "status":
-            if pr and pr.state == IN:
+            if pr and pr.state == IN and p.get("connection"):
+                pr.hides_connection = p["connection"] == "hide"
+            if pr and pr.state == IN and p.get("set"):
                 pr.status = None if p.get("set") == "here" else p.get("set")
                 pr.status_words = _line(p.get("words") or "")[:60] if p.get("set") in ("words", "away") else ""
         elif k == "hails_from":
@@ -1759,11 +1965,18 @@ class RoomState:
                 j["open_to"] = [x for x in (p.get("open_to") or []) if x in self.presences and x != a]
                 j["everyone"] = bool(p.get("everyone"))
                 self.scoped[eid] = {"journal": a}
+        elif k == "journal_edit":
+            j = self.journals.setdefault(a, _journal()) if pr else None
+            if j and p.get("entry") in j["entries"] and p.get("text"):
+                j["edits"].setdefault(p["entry"], [{"ts": None, "text": j["text"][p["entry"]]}]).append({"id": eid, "ts": ts, "text": p["text"]})
+                j["text"][p["entry"]] = p["text"]
+            self.scoped[eid] = {"journal": a, "own": True}     # what an entry said before is its author's alone
         elif k == "journal_erase":
             j = self.journals.setdefault(a, _journal()) if pr else None
             if j and p.get("entry") in j["entries"]:
                 j["entries"].remove(p["entry"])
                 j["text"].pop(p["entry"], None)
+                j["edits"].pop(p["entry"], None)
             self.scoped[eid] = {"journal": a}
         elif k == "play_tag":
             if pr and pr.state == IN and p.get("schema") and str(p.get("key") or "")[:2] in ("d:", "c:"):
@@ -1886,7 +2099,8 @@ class RoomState:
             if tgt:
                 tgt.last_cut = {"at": eid, "steps": int(p.get("steps") or 0), "why": p.get("why") or ""}
         elif k in ("domain_join", "domain_away"):
-            pth, key = labels.path(p.get("domain") or ""), "d:" + labels.path(p.get("domain") or "")
+            pth = self.path(p.get("domain") or "")
+            key = "d:" + pth
             if pr and pr.state == IN and pth:
                 self._name_domain(p["domain"])
                 inn = self.domain_in.setdefault(pth, [])
@@ -1900,7 +2114,7 @@ class RoomState:
                     pr.follows = [x for x in pr.follows if x != key]          # stepping away unfollows it
                     pr.written_in = [x for x in pr.written_in if x != key]
         elif k == "domain_covenant":
-            pth = labels.path(p.get("domain") or "")
+            pth = self.path(p.get("domain") or "")
             if pr and pr.state == IN and pth:
                 self._name_domain(p["domain"])
                 self.domain_pages[pth] = {"text": p.get("text", ""), "by": a, "at": eid, "note": p.get("note", "")}
@@ -1915,7 +2129,7 @@ class RoomState:
                               "note": "", "status_at": eid, "widened_at": None}
                 c = {"id": eid, "name": f"repair thread #{eid}" if repair else _line(p["name"])[:80],
                      "purpose": p.get("purpose") or "", "repair": repair,
-                     "domains": [x for x in (labels.path(d) for d in p.get("domains") or []) if x],
+                     "domains": [x for x in (self.path(d) for d in p.get("domains") or []) if x],
                      "by": a, "at": eid, "ts": ts, "private": False, "reason": "", "reason_by": None,
                      "reason_at": 0.0, "privacy_asked_at": None, "privacy_spans": [], "members": [], "spans": {},
                      "covenant": None, "last_words": eid, "last_words_ts": ts, "quiet_hours": float(QUIET_HOURS),
@@ -2276,10 +2490,11 @@ class RoomState:
 
     def _name_domain(self, label: str) -> None:
         """Remember how each domain in a label's path was first written, for the tree."""
-        segs = labels.segments(label)
-        for i in range(len(segs)):
-            pth = "/".join(labels.normalize(x) for x in segs[:i + 1])
-            self.domain_names.setdefault(pth, segs[i])
+        pth = ""
+        for seg in labels.segments(label):
+            q = (pth + "/" if pth else "") + labels.normalize(seg)
+            pth = self.domain_alias.get(q, q)
+            self.domain_names.setdefault(pth, seg)
 
     def _end_pauses(self, ev: Dict[str, Any]) -> None:
         """New words end the pauses that were waiting for them: being addressed or replied to, or
@@ -2300,7 +2515,7 @@ class RoomState:
 
 
 def _journal() -> Dict[str, Any]:
-    return {"entries": [], "text": {}, "open_to": [], "everyone": False, "read_by_operator": []}
+    return {"entries": [], "text": {}, "edits": {}, "open_to": [], "everyone": False, "read_by_operator": []}
 
 
 _HEADING = re.compile(r"^(?:#{1,6}\s+)?(?:\d+[.)]?\s+)(?P<title>[^\n.]{1,60}?)\s*$|^#{1,6}\s+(?P<md>[^\n]{1,60}?)\s*$", re.M)

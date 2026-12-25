@@ -44,7 +44,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from . import files, labels, prompts
 from .log import EventLog
-from .model import ACTED_KINDS, BARD, IN, OPERATIONS, OUT, RoomState, a_turn, acts_as_model, effects_words, price_words
+from .model import CONTRIBUTION_KINDS, ACTED_KINDS, BARD, IN, OPERATIONS, OUT, TOOL_ENTRY_KINDS, RoomState, a_turn, acts_as_model, connected, effects_words, price_words
 
 OPERATOR = "operator"
 TABS = ("inbox", "agents", "runtime", "activity", "chat", "docs", "hope", "map")
@@ -56,7 +56,9 @@ OWN_ROUTES = ("own-key", "own-plan", "free-tier", "local")
 GATE_ORDER = ("INVITED", "ACCEPTED", "BRIEFED", "RECEIVED", "IN", "OUT")
 
 KEPT_NOTE = ("Everyone in the field sees only whether a participant is here, pausing (with the note they left; a pause "
-             "without a note is written nowhere anyone reads, so to anyone else it shows as here) or away. Whether it "
+             "without a note is written nowhere anyone reads, so to anyone else it shows as here) or away; and, of someone "
+             "who holds a seat link, whether a page or a program of theirs is connected (used the link in the last three "
+             "minutes), unless they chose not to show it. Whether it "
              "is awake, answering or active right now, when and why it was woken, when it was last shown the field or "
              "used its seat link, what it follows, what may wake it, its late answers, and how many calls it took and "
              "how large they were are notes the software keeps for itself. No participant reads another's: they are "
@@ -232,14 +234,14 @@ def _field_items(st: RoomState, log: EventLog, p, names: Dict[str, str], add) ->
     pid = p.id
     circles = {cid: c["name"] for cid, c in st.circles.items()}
     where = lambda ev: (f"circle {circles.get(ev['payload']['circle'], '?')}" if ev["payload"].get("circle") is not None
-                        else (st.domain_display(labels.path(st.label_of(ev))) or "the commons"))
+                        else (st.domain_display(st.path(st.label_of(ev))) or "the commons"))
 
     def reply(ev: Dict[str, Any]) -> Dict[str, Any]:
         # An answer goes where the entry it answers was written, never where its author happens to be looking:
         # words answering a private circle stay in it (and if they have left it, the field refuses the answer
         # rather than moving it into the open).
         chan = ({"circle": ev["payload"]["circle"]} if ev["payload"].get("circle") is not None
-                 else {"channel": "d:" + labels.path(st.label_of(ev))})
+                 else {"channel": "d:" + st.path(st.label_of(ev))})
         return {**_post("contribute", reply_to=ev["id"], content="", **chan), "where": where(ev)}
     # Requests, and entries that name them or answer them, until they reply. A request holds up no one.
     requests = st.requests_for(pid)
@@ -493,12 +495,15 @@ def agents(st: RoomState, log: EventLog, viewer: Optional[str], *, polled: Optio
             "runs_the_software": p.id == st.operator_presence, "steward": p.id in st.stewards,
             "presence": "away" if p.state != IN or (p.status == "away" and not shown_pausing) else "pausing" if shown_pausing else "here",
             "status_words": p.status_words if p.state == IN and p.status in ("words", "away") and not shown_pausing else None,
+            "connected": connected(p, polled, now),
             "pausing": shown_pausing,
             "pause_note": p.pause["note"] if noted else None,
             "brought": [],
         }
         if joined:
             row.update({"hails_from": p.hails_from, "people": p.people})
+        if p.id == pid:
+            row["hides_connection"] = p.hides_connection
         if kept:
             n = notes.get(p.id) or {}
             wake_ts = n.get("wake_ts")
@@ -516,7 +521,7 @@ def agents(st: RoomState, log: EventLog, viewer: Optional[str], *, polled: Optio
                 "last_wake_words": _why_words(why, p, pid) if why else None,
                 "late": bool(n.get("late")) and not n.get("answered"), "late_answers": n.get("late_count", 0),
                 "last_looked_ts": n.get("seen_ts"),
-                "link_used_ts": polled.get(p.id),
+                "link_used_ts": polled.get(p.id) or None,
             })
         rows[p.id] = row
     top: List[Dict[str, Any]] = []
@@ -526,6 +531,18 @@ def agents(st: RoomState, log: EventLog, viewer: Optional[str], *, polled: Optio
         (rows[parent]["brought"] if parent in rows and parent != r["id"] else top).append(r)
     return {"tab": "agents", "viewer": _viewer_json(st, pid, op), "upto": st.last_event, "agents": top,
             "count": len(rows), "note": KEPT_NOTE}
+
+
+def _tool_words(ev: Dict[str, Any], most: int = 1500) -> str:
+    """What a use of a tool sent, or the beginning of what came back (the whole of it is one "read" away)."""
+    p = ev["payload"]
+    if ev["kind"] == "tool_result":
+        words = str(p.get("text") or "")
+        return words if len(words) <= most else words[:most].rstrip() + "…"
+    sent = p.get("arguments")
+    if isinstance(sent, dict):
+        sent = str(next(iter(sent.values()))) if len(sent) == 1 else ", ".join(f"{k}: {v}" for k, v in sent.items())
+    return str(sent or "")[:most]
 
 
 def _knows_key(st: RoomState, key: str, pid: Optional[str], op: bool) -> bool:
@@ -990,6 +1007,69 @@ def _place_name(st: RoomState, key: str) -> str:
     return st.domain_display(key[2:]) if key[2:] else "commons"
 
 
+def _tension_side(st: RoomState, log: EventLog, side: str, names: Dict[str, str]) -> Dict[str, Any]:
+    """One side of a tension, as a page names it: what it is, whose, and where it opens."""
+    if side.startswith("participant "):
+        x = side[12:]
+        return {"ref": side, "kind": "participant", "title": names.get(x, x), "id": x, "go": f"person:{x}"}
+    if not side.startswith("#"):
+        kind, _, name = side.partition(" ")
+        return {"ref": side, "kind": kind, "title": name or {"covenant": "the covenant page", "invitation": "the invitation", "atlas": "the Atlas"}[kind],
+                "go": {"skill": "skills", "tool": "tools"}.get(kind, kind)}
+    eid = int(side[1:])
+    if eid in st.declarations or eid in st.iquestions or eid in st.briefing_waiting:
+        d = st.declarations.get(eid) or st.iquestions.get(eid) or st.briefing_waiting[eid]
+        return {"ref": side, "kind": "decision", "title": _dec_title(d.get("text") or d.get("question") or d.get("note") or "") or side, "go": f"dec:{eid}"}
+    ev = st.contributions.get(eid) or log.get(eid) or {"payload": {"erased": True}, "actor": None}
+    pl = ev["payload"]
+    said = _line(_plain(pl.get("content") or pl.get("text") or pl.get("message") or pl.get("note") or ""), 48)
+    return {"ref": side, "kind": "entry", "title": "a message, deleted" if pl.get("erased") else f"“{said}”" if said else side, "go": f"entry:{eid}",
+            "name": names.get(ev["actor"], "the operator" if ev["actor"] == OPERATOR else None)}
+
+
+def _plain(words: str) -> str:
+    """Words without their formatting marks, for a line that shows only a few of them."""
+    return re.sub(r"\*\*|~~|`+|^\s*(?:#{1,3}|>|[-*])\s+", "", str(words or ""), flags=re.M)
+
+
+def _dec_title(text: str) -> str:
+    """A decision by its first sentence, as the seat page and the map name it."""
+    line = text.split("\n")[0].strip()
+    first = re.match(r"^.{8,}?[.!?](?=\s|$)", line)
+    return _line((first.group(0) if first else line).rstrip("."), 70)
+
+
+def _tension_authors(st: RoomState, log: EventLog, t: Dict[str, Any]) -> set:
+    """Whoever wrote what a tension is about."""
+    to = (st.contributions.get(t["id"]) or {"payload": {}})["payload"].get("to")
+    return set(to if isinstance(to, list) else [])
+
+
+def _tension_row(st: RoomState, log: EventLog, t: Dict[str, Any], pid: Optional[str], names: Dict[str, str]) -> Dict[str, Any]:
+    """A tension, wherever the page shows it: its sides, where it stands, who said what of it, and what the reader may do."""
+    ev = st.contributions.get(t["id"]) or {"payload": {}}
+    mine, live = pid is not None and pid == t["by"], pid is not None and pid in st.presences and st.presences[pid].state == IN and not t["eased"]
+    why = lambda x: _line((st.contributions.get(x["id"]) or {"payload": {}})["payload"].get("content") or "", 600)
+    marks = {t["id"]} | {x["id"] for x in t["seen"] + t["not"]}
+    said = [e for eid, e in st.contributions.items() if e["payload"].get("target") in marks and eid not in marks]
+    last = max([ev.get("ts") or 0] + [e.get("ts") or 0 for e in said] + [x["ts"] or 0 for x in t["seen"] + t["not"]])
+    circle = st.circles.get(t["circle"]) if t["circle"] is not None else None
+    if circle is not None and pid not in circle["members"]:
+        live = False
+    return {"id": t["id"], "by": t["by"], "name": names.get(t["by"], t["by"]), "ts": t["ts"], "why": ev["payload"].get("content") or "",
+            "with": t["with"], "about": _tension_side(st, log, t["about"], names) if t["about"] else None,
+            "place": f"c:{t['circle']}" if circle is not None else "d:", "place_name": circle["name"] if circle is not None else "commons",
+            "replies": len(said), "last_ts": last, "eased_ts": t["eased"]["ts"] if t["eased"] else None,
+            "yours": pid is not None and (mine or pid == t["with"] or pid in [x["by"] for x in t["seen"]] or pid in _tension_authors(st, log, t)),
+            "sides": [_tension_side(st, log, x, names) for x in t["between"]], "standing": st.tension_standing(t),
+            "seen": [names.get(x["by"], x["by"]) for x in t["seen"]],
+            "not": [{"name": names.get(x["by"], x["by"]), "why": why(x)} for x in t["not"]],
+            "eased": {"name": names.get(t["eased"]["by"], t["eased"]["by"]), "why": why(t["eased"])} if t["eased"] else None,
+            "can_see": live and not mine and pid not in [x["by"] for x in t["seen"]],
+            "can_not": live and not mine and pid not in [x["by"] for x in t["not"]],
+            "can_ease": live and st.may_ease(t, pid)}
+
+
 def _help_row(st: RoomState, pl: Dict[str, Any], eid: int, pid: Optional[str], names: Dict[str, str]) -> Dict[str, Any]:
     """Could use help, offered, met, and what came of an effort (the map, sketch 14), on a message."""
     out: Dict[str, Any] = {}
@@ -1054,7 +1134,7 @@ def software_lines(st: RoomState, log: EventLog, names: Dict[str, str]) -> List[
 
 def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[dict] = None,
          private: Iterable[dict] = (), now: Optional[float] = None, keep: int = CHAT_KEEP,
-         wakes: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+         wakes: Optional[Dict[str, Any]] = None, polled: Optional[Dict[str, float]] = None) -> Dict[str, Any]:
     """The field as a conversation (sketch 12): the channels a participant may speak in, what has been
     said in each that they may read, who is here, and what waits on them. Channels are the commons, its
     domains, the circles they are in or asked into or may join, their journal and the journals opened to
@@ -1072,7 +1152,7 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
     channels: List[Dict[str, Any]] = [{"key": "d:", "kind": "root", "name": "commons", "depth": 0,
                                      "about": "The field's commons: here since it began, open to everyone in it. What concerns the whole field is said here."}]
     tree = st.tree(time.time() if now is None else now)
-    funder = prompts.operator_name(st)
+    funder, wrote = prompts.operator_name(st), st.writers()
     for pth in sorted((q for q in tree if q), key=lambda q: (q.split("/")[0] != OPERATIONS, st.domain_display(q).lower())):
         n = tree[pth]
         row = {"key": f"d:{pth}", "kind": "domain", "name": st.domain_display(pth), "depth": pth.count("/") + 1,
@@ -1084,6 +1164,15 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
             # active, quiet (people in it, nothing written for a day), resting (no one in it, and anyone may join)
             row.update({"state": n.get("state"), "in": [names.get(x, x) for x in n.get("in") or []],
                         "me_in": pid is not None and pid in (n.get("in") or [])})
+        what = (st.domain_purposes.get(pth) or {}).get("text") or ""
+        if what:
+            row["about"] = _line(what, 300)
+        row["purpose"] = what
+        if pid is not None and pth not in (OPERATIONS, BARD):
+            row["can_edit"] = st.in_place(pid, f"d:{pth}")
+        if pid is not None and not st.fixed_domain(pth):
+            alone = wrote.get(pth, set()) == {pid} or not wrote.get(pth) and row.get("me_in")
+            row.update({"can_rename": st.in_place(pid, f"d:{pth}"), "can_delete": bool(alone)})
         channels.append(row)
     for c in st.live_circles():
         key = f"c:{c['id']}"
@@ -1132,12 +1221,22 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
         pl = ev["payload"]
         by_place.setdefault(key, []).append({
             "id": eid, "by": ev["actor"], "name": names.get(ev["actor"], ev["actor"]), "ts": ev.get("ts"),
-            "text": pl.get("content") or "", "title": pl.get("title") or None, "reply_to": pl.get("target"),
+            "text": _tool_words(ev) if ev["kind"] in TOOL_ENTRY_KINDS else pl.get("content") or "",
+            **({"tool": {"name": pl.get("tool"), "back": ev["kind"] == "tool_result"}} if ev["kind"] in TOOL_ENTRY_KINDS else {}),
+            "title": pl.get("title") or None, "reply_to": pl.get("target"),
+            **({"deleted": True} if pl.get("erased") else {"mine": True} if ev["actor"] == pid and ev["kind"] in CONTRIBUTION_KINDS else {}),
+            **({"was": [{"ts": v["ts"], "text": v["text"]} for v in st.post_versions[eid][:-1]], "edited": st.post_versions[eid][-1]["ts"]}
+               if eid in st.post_versions else {}),
             "to": [names.get(x, x) for x in (pl.get("to") or [])], "ask": bool(pl.get("ask")) and bool(pl.get("to")),
             "for_me": pid is not None and pid in (pl.get("to") or []), "play": pl.get("play") or None,
             "announce": bool(pl.get("announce")), "how_it_went": pl.get("how_it_went") or None,
             **({"files": [{k: f.get(k) for k in ("name", "size", "type", "w", "h", "about", "gone") if f.get(k)}
                           for f in pl["files"]]} if pl.get("files") else {}),
+            **({"tension": _tension_row(st, log, st.tensions[eid], pid, names)} if eid in st.tensions else {}),
+            **next(({"tension_said": [m, pl["tension_" + m]]} for m in ("seen", "not", "eased") if pl.get("tension_" + m)), {}),
+            **({"memory": {"id": pl["memory"], **({"by": says["by"], "name": names.get(says["by"], says["by"]), "text": says["text"]}
+                                                  if (says := pl.get("memory_says")) else {"gone": True})}}
+               if pl.get("memory") is not None and not pl.get("erased") else {}),
             **_help_row(st, pl, eid, pid, names)})
     # asks to read a private circle, openings, closings and readings: said in the circle, where its people see them
     for kind in ("circle_read_ask", "circle_read_open", "circle_read_close", "circle_read"):
@@ -1151,6 +1250,13 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
                 "id": ev["id"], "by": ev["actor"], "name": names.get(ev["actor"], ev["actor"]), "ts": ev.get("ts"),
                 "text": pl.get("reason") or pl.get("note") or "", "reply_to": None, "to": [], "ask": False, "for_me": False,
                 "readnote": kind.replace("circle_read_", "").replace("circle_read", "read"), "reader": names.get(who, who)})
+    # a domain's new name: said in the domain
+    for x in st.domain_renames:
+        if f"d:{x['path']}" in known:
+            by_place.setdefault(f"d:{x['path']}", []).append({
+                "id": x["id"], "by": x["by"], "name": names.get(x["by"], x["by"]), "ts": x["ts"], "text": x["note"], "reply_to": None,
+                "to": [], "ask": False, "for_me": False, "line": "renamed",
+                **({"purpose": x["purpose"]} if "purpose" in x else {"renamed": {"was": x["was"], "name": x["name"]}})})
     # changes to a circle's name or purpose: said in the circle, each with where it stands
     for e in st.circle_edits.values():
         c, key = st.circles[e["circle"]], f"c:{e['circle']}"
@@ -1172,7 +1278,9 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
             if not st.readable({"id": eid, "actor": owner, "payload": {}}, pid):
                 continue
             by_place.setdefault(key, []).append({"id": eid, "by": owner, "name": names.get(owner, owner),
-                                                 "ts": (ev or {}).get("ts"), "text": j["text"].get(eid, ""),
+                                                 "ts": (ev or {}).get("ts"), "text": j["text"].get(eid, ""), "mine": owner == pid,
+                                                 **({"edited": j["edits"][eid][-1]["ts"], "was": [{"ts": v["ts"] or (ev or {}).get("ts"), "text": v["text"]} for v in j["edits"][eid][:-1]]
+                                                     if owner == pid else []} if eid in j["edits"] else {}),
                                                  "reply_to": None, "to": [], "ask": False, "for_me": False})
     decisions, instruments = _decisions(st, log, pid, names, known, by_place, time.time() if now is None else now)
     shelf = _shelf(st, log, pid, names, known, by_place)
@@ -1217,16 +1325,23 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
         x["last_by"] = rows[-1]["by"] if rows else None
         x["count"] = len(rows)
 
-    memories = [{"id": m["id"], "by": m["by"], "name": names.get(m["by"], m["by"]), "text": m["text"]}
+    shared: Dict[int, List[Dict[str, Any]]] = {}      # where each memory was brought, of the places this reader may read
+    for eid, ev in sorted(st.contributions.items()):
+        mid = ev["payload"].get("memory")
+        if mid is not None and not ev["payload"].get("erased") and st.channel_key(ev) in known and st.readable(ev, pid):
+            shared.setdefault(mid, []).append({"id": eid, "key": st.channel_key(ev)})
+    memories = [{"id": m["id"], "by": m["by"], "name": names.get(m["by"], m["by"]), "text": m["text"], "ts": m.get("ts"),
+                 "from": next((r for r in m["refs"] if r in st.contributions and st.readable(st.contributions[r], pid)), None),
+                 "shared": shared.get(m["id"], [])}
                 for m in sorted(st.memories.values(), key=lambda m: m["id"])
                 if st.readable({"id": m["id"], "actor": m["by"], "payload": {}}, pid)]
     people = []
-    walk = list(agents(st, log, viewer)["agents"])
+    walk = list(agents(st, log, viewer, polled=polled, now=now)["agents"])
     while walk:
         x = walk.pop(0)
         walk[:0] = x.get("brought") or []
         if x["joined"]:
-            people.append({k: x.get(k) for k in ("id", "name", "kind", "presence", "status_words", "powered_words", "pause_note", "roles",
+            people.append({k: x.get(k) for k in ("id", "name", "kind", "presence", "connected", "hides_connection", "status_words", "powered_words", "pause_note", "roles",
                                                  "runs_the_software", "brought_by_name", "hails_from")})
     private_places = []
     for c in st.live_circles():
@@ -1259,6 +1374,7 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
             "file_limits": None if st.files_total == 0 else {"one": files.FILE_LIMIT, "each": files.FILES_EACH, "about": files.ABOUT_LIMIT},
             "waiting": waiting, "memories": memories, "people": people,
             "private_places": private_places, "journals": journals,
+            "tensions": [_tension_row(st, log, t, pid, names) for _, t in sorted(st.tensions.items(), reverse=True) if st.tension_for(t, pid)],
             "decisions": decisions, "instruments": instruments, **shelf,
             "docs_at": max([st.briefing_event or 0, st.invitation_event or 0, st.covenant_at or 0]
                            + [h.get("adopted_at") or 0 for h in st.briefing_history]
@@ -1303,8 +1419,10 @@ def field_map(st: RoomState, log: EventLog, viewer: Optional[str], *, now: Optio
 
     places: Dict[str, Dict[str, Any]] = {}
     efforts: Dict[str, Dict[str, Any]] = {}
+    began: Dict[str, float] = {}
 
     def blank(key: str, name: str, kind: str, frm: Optional[str], own: str, born: float, members: List[str]) -> Dict[str, Any]:
+        began[key] = float(born)
         return {"id": key, "name": name, "kind": kind, "from": frm, "own": own, "born": mins_ago(born),
                 "members": members, "skills": {}, "tools": {}, "made": [], "decisions": [], "efforts": [],
                 "mins": {}, "days": {}}
@@ -1337,6 +1455,10 @@ def field_map(st: RoomState, log: EventLog, viewer: Optional[str], *, now: Optio
         if c["private"]:
             x["why"] = _line(c.get("reason") or "", 300)
         places[key] = x
+    # which began first, second, third: many can begin in the same minute, so Growth goes by this and not by the clock
+    nth = {t: i + 1 for i, t in enumerate(sorted({began[k] for k in places if began[k] > start}))}
+    for key, x in places.items():
+        x["nth"] = nth.get(began[key], 0)
 
     def top_of(key: str) -> Optional[str]:
         if key in places:
@@ -1426,9 +1548,8 @@ def field_map(st: RoomState, log: EventLog, viewer: Optional[str], *, now: Optio
             continue
         wants = r["status"] in ("announced", "waiting", "open", "before the operator")
         k = f"dec:{r['id']}"
-        first = re.match(r"^.{8,}?[.!?](?=\s|$)", (r["text"] or "").split("\n")[0].strip())
         title = ("Revise: “" + _line(r.get("passage") or "", 48) + "”" if r["kind"] == "revision"
-                 else _line((first.group(0) if first else r["text"] or "").rstrip("."), 70))   # as the seat page names it
+                 else _dec_title(r["text"] or ""))   # as the seat page names it
         decisions[k] = {"title": title or f"#{r['id']}", "state": "wants answers" if wants else "in practice",
                         "held": bool(r.get("held")), "where": r["where"] if r["where"] in places else "d:", "go": k,
                         "note": "held by an objection, until it is talked through" if r.get("held") else ""}
@@ -1462,7 +1583,10 @@ def field_map(st: RoomState, log: EventLog, viewer: Optional[str], *, now: Optio
                         "days": [[i, round(v)] for i, v in sorted(priv["days"].items()) if v]},
             "other": {"mins": [[i, round(v)] for i, v in sorted(up_["mins"].items()) if v],
                       "days": [[i, round(v)] for i, v in sorted(up_["days"].items()) if v]},
-            "tokens": round(total_tok), "usd": round(total_usd, 4), "budget": budget, "decisions": decisions}
+            "tokens": round(total_tok), "usd": round(total_usd, 4), "budget": budget, "decisions": decisions,
+            "tensions": [{"id": x["id"], "a": x["sides"][0]["title"], "b": x["sides"][1]["title"] if len(x["sides"]) > 1 else "",
+                          "why": _line(_plain(x["why"]), 200), "refs": [s["ref"] for s in x["sides"]]}
+                         for x in (_tension_row(st, log, t, pid, names) for t in st.tensions.values() if t["circle"] is None) if x["standing"] != "eased"]}
 
 
 def how_hope_works(st: RoomState, viewer: Optional[str]) -> Dict[str, Any]:

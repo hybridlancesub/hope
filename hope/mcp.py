@@ -288,6 +288,9 @@ def call_tool(console, token: str, name: str, args: Dict[str, Any]) -> Tuple[str
             came += "\n\n" + out["next"].split("\n\n")[-1]    # what a woken model would be told next, in its words
         if out.get("private"):
             came += "\n\n" + out["private"]                     # for this seat alone; never in the transcript
+        off = sorted({n for r in out.get("recorded") or [] for n in r.get("not_connected") or []})
+        if off:
+            came += f"\n\nNot connected now: {', '.join(off)}. What you said waits for them."
         if out.get("ok"):
             return "Kept: " + ", ".join(f"#{r['id']} ({r['kind']})" for r in out["recorded"]) + came, False
         return f"Nothing was kept: {out.get('error')}" + came, True

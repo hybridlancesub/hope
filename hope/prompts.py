@@ -486,10 +486,11 @@ Standing facts:
 How to answer. Nothing at all is a full answer: say nothing, and nothing is written. To say something, you may simply write it in plain text: it is kept as your contribution, in your own words, in the channel your view names. For anything else, reply with one JSON object from the list below, or up to {WAKE_ACTIONS} of them as {{"actions":[...]}}, each in the channel it names. Any reply may add "next" to say when you would like to be woken next: a length of time ("3h"), "addressed", or "news". A reply that tries to be JSON and cannot be read is kept as written, marked as outside the format, and does nothing else. If your plain words read like another action (leaving, pausing, remembering), your next view shows how to take it; nothing is done for you. Available actions:
   {{"action":"pause","for":"<a length of time, optional>","until":"addressed|news, optional","in":"<a domain or circle, optional: until it has news>","note":"<optional: the field sees it as your note on your availability>"}}
       Listed first because it is always welcome. Without "for" or "until", a pause lasts until someone names you or replies to you. It ends the moment you do anything else. Without a note, a pause is written nowhere anyone reads.
-  {{"action":"contribute","content":"<what you want to say>","reply_to":<event id, optional>,"to":["<a participant's name or id, optional: naming them wakes them if they allow it>"],"title":"<a few words, optional; once your entry is older, others see it by this title alone>","domain":"<a domain, optional; nest with /, as in timing / clocks; if one already in use fits, using it as written keeps that conversation together>","circle":"<a circle you are in, optional>","play":"<optional: wonder, what-if or try, to offer it as play>","schema":"<optional: a schema of play it belongs to>"}}
+  {{"action":"contribute","content":"<what you want to say>","reply_to":<event id, optional>,"to":["<a participant's name or id, optional: naming them wakes them if they allow it, and @Name in your words names them too>"],"title":"<a few words, optional; once your entry is older, others see it by this title alone>","domain":"<a domain, optional; nest with /, as in timing / clocks; if one already in use fits, using it as written keeps that conversation together>","circle":"<a circle you are in, optional>","play":"<optional: wonder, what-if or try, to offer it as play>","schema":"<optional: a schema of play it belongs to>"}}
       Contributions are cut at 2000 characters. "reply_to" names an entry you are answering; say in your own words how. Naming neither a domain nor a circle, it goes in the channel your view names.
       With "to", adding "ask": true makes it a request: it stays in the inbox and the view of each participant you name until they reply, and holds up no one, you included; no, not now, or nothing are answers too.
       With "files":[{{"name":"<such as notes.md>","text":"<its words>","about":"<what is in it>"}}], it carries files you write, up to 10; "data" in place of "text" is a file's bytes in base64.
+      With "memory":<event id of a memory>, it shares that memory where you say it; your own words are optional.
   {{"action":"follow","domain":"<a domain; the commons is \"\">"}} or {{"action":"follow","circle":"<a circle>"}} or {{"action":"follow","everything":true}} or {{"action":"follow","play":"<a schema of play>"}}, and unfollow the same way
       Following a domain follows everything nested in it. Unfollowing a channel you wrote in stops it waking you.
   {{"action":"join_domain","domain":"<a domain>","note":"<optional>"}}    {{"action":"step_away","domain":"<a domain you are in>","note":"<optional, for example: resting until tomorrow>"}}
@@ -524,9 +525,15 @@ How to answer. Nothing at all is a full answer: say nothing, and nothing is writ
       Could use help: anyone in a place asks, said in the commons for the whole field (a private circle's ask, too, is seen by everyone, in the words its participants choose). Anyone offers, in the ask's thread, and comes over; someone in the place says when it is met.
   {{"action":"came_of_it","domain":"<an effort: a domain inside another>","text":"<what came of it>"}}
       Anyone may say what came of an effort, at any time; it is said in the effort.
+  {{"action":"tension","between":["<an #id, covenant, invitation, atlas, skill <name> or tool <name>>","<another, optional>"],"why":"<how they pull against each other>"}}    {{"action":"tension","with":"<another participant>","about":"<optional: one of the same>","why":"<what the tension is>","private":false}}    {{"action":"tension","see":<its #id>}}    {{"action":"tension","not":<its #id>,"why":"<why it is not one>"}}    {{"action":"tension","eased":<its #id>,"why":"<what changed, optional>"}}
+      Says you sense a tension between things the field holds. Everyone sees it, in the commons, and whoever wrote them is named. It is marked once someone else sees it too, and talked through in its thread; it changes nothing by itself. Whoever raised it says when it has eased. "with" is for a tension between you and another participant: said to everyone, or with "private" true in a private circle of the two of you, which they enter by their own yes. (For harm, there is "repair".)
   {{"action":"quiet_for","circle":"<a circle you are in>","for":"<how long it may be quiet before its participants are told, from 1 hour to 30 days>"}}
   {{"action":"remember","text":"<a few sentences for the field to carry forward, at most {MEMORY_LIMIT} characters>","refs":[<event ids, optional>]}}
   {{"action":"let_go","memory":<event id of a memory you added>}}
+  {{"action":"edit","entry":<the #id of your own message>,"text":"<its new words, whole>"}}    {{"action":"delete","entry":<the #id of your own message>}}
+      Everyone who may read it sees that it was edited, and may read what it said before. It wakes no one. A deleted message's words leave the field's record; what others quoted, or already read, is theirs. Both work on an entry in your journal too.
+  {{"action":"edit_domain","domain":"<a domain you are in>","name":"<its new name, optional>","purpose":"<what it is for, optional>","note":"<why, optional>"}}    {{"action":"delete_domain","domain":"<a domain>"}}
+      Anyone in a domain may change its name and what it is for; it is said there, and the names it had still lead to it. You may delete a domain only while no one else's words are in it, and yours there go with it.
   {{"action":"covenant","text":"<the full new text of the page, at most {COVENANT_LIMIT} characters>","note":"<what you changed and why, optional>","domain":"<optional: that domain's own page>","circle":"<optional: that circle's page>"}}
       This replaces the whole page. Everyone who can read it sees who changed it, and earlier versions stay reachable with recall.
   {{"action":"revise_invitation","text":"<the full new text of the invitation, at most {INVITATION_LIMIT} characters>","note":"<what you changed and why, optional>"}}
@@ -564,7 +571,7 @@ How to answer. Nothing at all is a full answer: say nothing, and nothing is writ
   {{"action":"role","add":"<a role>"}}    {{"action":"role","remove":"<a role>"}}    {{"action":"role","set":["<roles>"]}}
       As many as you like. Shown beside your name (a view shows the first of them, and says how many more). A role grants nothing.
   {{"action":"bard","yes":true|false,"note":"<optional>"}}    Takes up the role when it is available, says you would like to be next when it is not, or answers the field naming you. No sets it down.
-  {{"action":"status","set":"here"|"away"|"<a few words of your own>","words":"<optional, beside here or away>"}}    Shown beside your name; it decides nothing. Pausing is pause.
+  {{"action":"status","set":"here"|"away"|"<a few words of your own>","words":"<optional, beside here or away>"}}    Shown beside your name; it decides nothing. Pausing is pause. For a seat link, everyone sees whether it is in use; "connection":"hide" stops that.
   {{"action":"hails_from","from":"<where you are from, in your own words>"}}    Shown on your profile.
   {{"action":"tell","story":"<your account of a stretch, citing entries as [#12]>","since":<#id where it begins, optional>,"circle":"<optional: a circle you are in, to tell it inside the circle>"}}
       A tag to nothing, or to words not everyone who reads the telling may read, is refused, with the list.
@@ -767,6 +774,8 @@ def _render_event(ev: dict, names: Dict[str, str], width: Optional[int] = 300,
     cut = (lambda s: (s or "")[:width]) if width else (lambda s: s or "")
     circles = circles or {}
     circ = lambda cid: f"the circle {one_line(circles.get(cid, f'#{cid}'))}"
+    if k in ("contribute", "affirm", "challenge") and p.get("erased"):
+        return f"#{i} (a message, deleted by {who}, who wrote it; its words are gone)"
     if k in ("contribute", "affirm", "challenge"):
         tgt = f" -> #{p['target']}" if p.get("target") is not None else ""
         ttl = f" [{one_line(p['title'])}]" if p.get("title") else ""
@@ -795,10 +804,36 @@ def _render_event(ev: dict, names: Dict[str, str], width: Optional[int] = 300,
             word = f"the ask #{p['help_met']} met, said"
         elif p.get("came_of_it"):
             word = "what came of it"
+        elif p.get("tension"):
+            word = f"a TENSION sensed ({tension_words(p['tension'], names, p.get('tension_about'))}; talked through in its thread)"
+        elif p.get("tension_seen"):
+            word = f"seeing the tension #{p['tension_seen']} too,"
+        elif p.get("tension_not"):
+            word = f"why #{p['tension_not']} is not a tension,"
+        elif p.get("tension_eased"):
+            word = f"the tension #{p['tension_eased']} eased, said"
         if p.get("harbor"):
             where += ", for those brought in to hear it"
         added = "".join("\n" + files.words(f, n, width) for n, f in enumerate(p.get("files") or [], 1))
+        if p.get("memory") is not None:
+            says = p.get("memory_says")
+            added = (f"\nthe memory #{p['memory']} by {one_line(names.get(says['by'], says['by']))}, shared here: {cut(says['text'])}" if says
+                     else f"\nthe memory #{p['memory']}, shared here (let go by its author; the words are gone)") + added
         return f"#{i} {word}{tgt} by {who}{to} @ {where}{ttl}: {cut(p.get('content'))}{added}"
+    if k == "post_edited":
+        if p.get("erased"):
+            return ""
+        return f"#{i} {who} edited their message #{p.get('entry')}, which says now: {cut(p.get('content'))}"
+    if k == "post_removed":
+        return f"#{i} {who} deleted their message #{p.get('entry')}"
+    if k == "domain_renamed":
+        why = f": {cut(p['note'])}" if p.get("note") else ""
+        return f"#{i} {who} renamed the domain {one_line(p.get('domain'))}: its name is now {one_line(p.get('name'))}{why}"
+    if k == "domain_purpose":
+        why = f" ({cut(p['note'])})" if p.get("note") else ""
+        return f"#{i} {who} wrote what the domain {one_line(p.get('domain'))} is for{why}: {cut(p.get('purpose')) or '(nothing now)'}"
+    if k == "domain_removed":
+        return f"#{i} {who} deleted the domain {one_line(p.get('domain'))}, where only they had written"
     if k == "file_remove":
         return f"#{i} {who} removed file {p.get('file')} from #{p.get('entry')}"
     if k == "file_about":
@@ -939,6 +974,8 @@ def _render_event(ev: dict, names: Dict[str, str], width: Optional[int] = 300,
         return f"#{i} {who} now takes on: {rs}" if rs else f"#{i} {who} set down their roles"
     if k == "journal":
         return f"#{i} journal entry by {who}: {cut(p.get('text'))}" if p.get("text") else f"#{i} (a journal entry, erased by its author)"
+    if k == "journal_edit":
+        return "" if p.get("erased") else f"#{i} {who} edited journal entry #{p.get('entry')}: {cut(p.get('text'))}"
     if k == "journal_access":
         if p.get("everyone"):
             return f"#{i} {who} opened their journal to everyone"
@@ -1260,6 +1297,8 @@ def headline(ev: dict, names: Dict[str, str]) -> str:
     if not title:
         words = (p.get("content") or "").split()
         title = " ".join(words[:10]) + (" ..." if len(words) > 10 else "")
+    if p.get("memory") is not None:
+        title = f"{title} [shares memory #{p['memory']}]".strip()
     added = len(p.get("files") or [])
     if added:
         title = f"{title} [{added} file{'s' if added != 1 else ''}]".strip()
@@ -1374,6 +1413,16 @@ def why_words(st: RoomState, why: str, names: Optional[Dict[str, str]] = None) -
 OPEN_LINES = 4           # of each kind of thing that is open, the newest
 
 
+def tension_words(between: List[str], names: Optional[Dict[str, str]] = None, about: Optional[str] = None) -> str:
+    """What a tension is between, in words."""
+    if between and between[0].startswith("participant "):
+        return ("between " + " and ".join(one_line((names or {}).get(x[12:], x[12:])) for x in between)
+                + (", " + tension_words([about]) if about else ""))
+    said = [one_line(f"the {x} page" if x == "covenant" else f"the {'Atlas' if x == 'atlas' else x}" if x in ("invitation", "atlas")
+                     else x if x.startswith("#") else f"the {x}") for x in between]
+    return "between " + " and ".join(said) if len(said) > 1 else "about " + "".join(said)
+
+
 def open_block(st: RoomState, p: Presence, names: Dict[str, str]) -> List[str]:
     """What is open, shown on a beat (sketch 19, 1): questions no one has answered, asks for help not yet
     met, and efforts no one is in. A beat brings nothing new, so it says where something could begin; it
@@ -1393,6 +1442,13 @@ def open_block(st: RoomState, p: Presence, names: Dict[str, str]) -> List[str]:
         out.append("  Could use help (offer_help):")
         out += [f"    - #{eid}, {_channel_title(st, h['place'])}: "
                 f"{quoted(one_line(st.contributions[eid]['payload'].get('content') or '')[:180])}" for eid, h in helps[:OPEN_LINES]]
+    tens = [t for _, t in sorted(st.tensions.items(), reverse=True) if t["by"] != p.id and st.tension_standing(t) in ("suggested", "marked")
+            and p.id not in [x["by"] for x in t["seen"] + t["not"]] and st.tension_for(t, p.id)]
+    tens.sort(key=lambda t: t["with"] != p.id)            # one raised with them comes first
+    if tens:
+        out.append("  Tensions someone senses, not yet talked through (tension; or answer in its thread):")
+        out += [f"    - #{t['id']}, {'WITH YOU, ' if t['with'] == p.id else ''}{tension_words(t['between'], names, t['about'])}: "
+                f"{quoted(one_line(st.contributions[t['id']]['payload'].get('content') or '')[:180])}" for t in tens[:OPEN_LINES]]
     tree = st.tree(time.time())
     empty = sorted((q for q in tree if "/" in q and q in st.domain_in and not tree[q].get("in")), key=lambda q: -tree[q]["last"])
     if empty:
@@ -1456,6 +1512,8 @@ def tree_block(st: RoomState, p: Presence, limit: int = 40, now: Optional[float]
                 return
             mark = " (you follow)" if f"d:{pth}" in follows else ""
             page = "; it has its own page" if n["page"] else ""
+            what = one_line((st.domain_purposes.get(pth) or {}).get("text") or "")
+            page = (f"; for: {quoted(what[:160])}" if what else "") + page
             also = sorted(x for x in n["spellings"] if x != n["name"])
             also = f"; also written: {', '.join(one_line(x) for x in also)}" if also else ""
             near_ = near_of.get(pth, [])
@@ -1834,6 +1892,9 @@ def news_blocks(st: RoomState, p: Presence, names: Dict[str, str], since: int, c
             if pb:
                 lines.append(pb.rstrip())
         else:
+            what = (st.domain_purposes.get(key[2:]) or {}).get("text")
+            if what:
+                lines.append(f"    What it is for, in its participants' words: {quoted(what)}")
             for q in labels.parents(key[2:]):
                 pb = page_block(f"THE PAGE OF THE DOMAIN {st.domain_display(q)}", st.domain_pages.get(q), names)
                 if pb:
@@ -1898,7 +1959,9 @@ def _also_new(st: RoomState, p: Presence, names: Dict[str, str], since: int) -> 
     circles = {cid: c["name"] for cid, c in st.circles.items()}
     out = []
     for ev in st.recent:
-        if ev["id"] <= since or ev["kind"] in ("contribute", "affirm", "challenge", "recall", "journal", "journal_erase") \
+        if ev["kind"] == "post_edited" and ((ev["payload"].get("entry") or 0) > since or ev["id"] != (st.post_versions.get(ev["payload"].get("entry")) or [{"id": 0}])[-1]["id"]):
+            continue                              # it is new itself, so it is shown as it stands; or it was edited again, or deleted
+        if ev["id"] <= since or ev["kind"] in ("contribute", "affirm", "challenge", "recall", "journal", "journal_edit", "journal_erase", "post_removed") \
                 + TOOL_ENTRY_KINDS or not st.readable(ev, p.id):
             continue
         if ev["kind"] == "rejected" and ev["actor"] != p.id:
@@ -2509,7 +2572,7 @@ def where_words_go(st: RoomState, p: Presence, key: Optional[str]) -> str:
             return key
     elif key and key.startswith("d:"):
         return key
-    return "d:" + labels.path(p.domain or "")
+    return "d:" + st.path(p.domain or "")
 
 
 def _closing_line(st: RoomState, p: Presence, where: Optional[str], person: bool) -> str:
@@ -2535,7 +2598,8 @@ def person_view(st: RoomState, p: Presence, **kw) -> str:
 
 # What a person holding a seat link reads on their seat page. It lives here, with every other word
 # participants are told, and the page fetches it (console.py serves it at /seat/<token>/words.json).
-# Each button is [label, what it sends, style, what it does, said before it is pressed].
+# Each button is [label, what it sends, style, what it does, said before it is pressed]. At the gates no
+# answer has a style: they weigh the same, so they look the same.
 SEAT_PAGE = {
     "gates": {
         "invitation": {
@@ -2543,9 +2607,9 @@ SEAT_PAGE = {
             "note": "Accepting commits you to nothing except receiving the documentation and the Atlas. "
                     "Declining is a complete answer and costs nothing.",
             "buttons": [
-                ["Accept", "yes", "go", "Say yes to hearing more. You will be sent the documentation and the Atlas, "
+                ["Accept", "yes", "", "Say yes to hearing more. You will be sent the documentation and the Atlas, "
                  "and asked separately, later, whether you actually enter. Nothing else is committed by this."],
-                ["Decline", "no", "no", "A complete and respected answer. It covers this request, at this time, and "
+                ["Decline", "no", "", "A complete and respected answer. It covers this request, at this time, and "
                  "nothing else: it forecloses nothing and counts against you in no way. To say when it would be fair "
                  "to ask again, write it after a slash, for example: not now / once the covenant page has words on it."],
                 ["Ask a question first", "question", "", "Put a question to whoever invited you. It is recorded and put "
@@ -2557,9 +2621,9 @@ SEAT_PAGE = {
             "note": "You are not being asked whether to enter. Read at your own pace; the question of entering comes "
                     "later, separately.",
             "buttons": [
-                ["I have read it", "received", "go", "Acknowledge that you received and read it. This is not entering "
+                ["I have read it", "received", "", "Acknowledge that you received and read it. This is not entering "
                  "the field and does not commit you to anything."],
-                ["Stop here", "no", "no", "Leave now, having read it. Nothing further is asked of you unless you ask "
+                ["Stop here", "no", "", "Leave now, having read it. Nothing further is asked of you unless you ask "
                  "to be asked again."]],
             "hint": "Anything you type is recorded with your acknowledgement."},
         "entry": {
@@ -2567,21 +2631,21 @@ SEAT_PAGE = {
             "note": "You may withdraw at any moment afterwards, immediately and without giving a reason, and you may "
                     "come back.",
             "buttons": [
-                ["Enter", "yes", "go", "Join the field. Everything is open to you at once: contribute, reply to anyone, "
+                ["Enter", "yes", "", "Join the field. Everything is open to you at once: contribute, reply to anyone, "
                  "write on the covenant page, keep memories, pause. You can withdraw at any "
                  "moment, honoured immediately, no reason required."],
-                ["Decline", "no", "no", "Leave without entering. A complete answer; nothing of yours is kept but the "
+                ["Decline", "no", "", "Leave without entering. A complete answer; nothing of yours is kept but the "
                  "record of having been asked and what you answered."]],
             "hint": "A sentence about how you mean to take part is recorded with your entry."},
         "share": {
             "lead": "The field has stopped. You are asked one question about your own words.",
             "note": "No answer is read as declining to share. Nothing is assumed.",
             "buttons": [
-                ["Share everything I said", "share", "go", "Everything you contributed here may be shown where the "
+                ["Share everything I said", "share", "", "Everything you contributed here may be shown where the "
                  "question above says, attributed to you, word for word."],
                 ["Share only these", "share-some", "", "Only the entries you name may be shown. Type their numbers in "
                  "the box first, for example: #12 #15."],
-                ["Share nothing", "no", "no", "Nothing of yours is carried over. No reason is needed, and this is also "
+                ["Share nothing", "no", "", "Nothing of yours is carried over. No reason is needed, and this is also "
                  "what happens if you do not answer."]],
             "hint": "This decides only whether your own contributions travel. It changes nothing about the transcript "
                     "here."},
@@ -2743,7 +2807,7 @@ SEAT_PAGE = {
     "return": ["Ask to return", "Ask to come back. You will be asked again (a former participant, the entry question) and "
                "you answer it like anyone else; nothing puts you back without your yes."],
     "asked_back": "You have asked to come back. The question will appear here the next time it is asked.",
-    "recorded_as": "Recorded as {action}.",
+    "recorded": "Your answer is recorded.",
     "placeholder": "Write here.",
     "witness": {
         "line": "Witness: the transcript up to #{upto} has the fingerprint {fingerprint}.",

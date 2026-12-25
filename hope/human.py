@@ -28,6 +28,8 @@ The format is plain text, translated to the same JSON actions models send:
                                     in it objects (no #12 <reason>); withdraw edit #12 takes yours back
     harvest <circle>: <text>        what a circle learned, for the field (every participant's yes sends it)
     remember <text>                 add a memory for the field to carry forward (#ids in it become refs)
+    share memory #123 in <domain>: <note>
+                                    bring a memory into a domain, or "in circle <name>"; the note is optional
     let go 123                      let go of a memory you added; its words are removed
     covenant <text>                 replace the covenant page with <text> (the whole page)
     relabel <label> -> <label>      move your own entries from one domain to another
@@ -65,6 +67,17 @@ The format is plain text, translated to the same JSON actions models send:
                                     re-read matching passages (shown the next time you look; briefing if unnamed)
     journal <text>                  an entry in your own journal (journal open to <names> | journal open to everyone |
                                     journal close | journal erase #12)
+    edit #12: <its new words> | delete #12
+                                    change or take back a message of yours, or an entry in your journal
+    tension <one> and <another>: <why>
+                                    say you sense a tension between two things the field holds: an #id, covenant,
+                                    invitation, atlas, skill <name> or tool <name>
+    tension with <name> [about <one>]: <what it is> | private tension with <name>: <what it is>
+                                    one between you and another participant: said to everyone, or only to the two of you,
+                                    in a private circle they enter by their own yes
+    see tension #12 | not a tension #12: <why> | tension #12 eased [: what changed]
+    rename domain <name> to <name> | domain <name> is for: <what it is for> | delete domain <name>
+                                    change a domain you are in, or delete one only you have written in
     role add <words> | role remove <words> | roles <a>, <b> | roles none
                                     words that say how you take part, shown beside your name; they grant nothing
     tell <story>                    tell the stretch since the last telling, citing entries as [#12]
@@ -268,10 +281,29 @@ def visible_text(text: str) -> str:
     return _CONTROLS.sub("", _ESCAPES.sub("", text or "")).strip()
 
 
+_YES, _NO = re.compile(r"yes\b"), re.compile(r"no\b(?!\s+(?:problem|objection|doubt))")
+
+
+def _object_in(s: str) -> Optional[dict]:
+    """The answer, when the words are a JSON answer and nothing else (code fences aside): {"action": ...}.
+    An answer quoted inside a sentence is not one: someone may be asking about it."""
+    m = re.fullmatch(r"(?:```\w*\s*)?(\{.*\})(?:\s*```)?", s, re.S)
+    try:
+        d = json.loads(m.group(1)) if m else None
+    except (ValueError, RecursionError):
+        return None
+    return {k: v for k, v in d.items() if k not in ("token", "turn_id")} \
+        if isinstance(d, dict) and isinstance(d.get("action"), str) else None
+
+
 def translate(line: str, *, gate: bool = False, entry: bool = False, delivery: bool = False,
               share: bool = False) -> dict:
     s = visible_text(line)
     low = s.lower()
+    if share or delivery or gate or entry:
+        given = _object_in(s)                    # an agent that sent its JSON answer as words meant that answer
+        if given:
+            return given
     if share:
         # The closing question: everything, only the entries named, or nothing. Anything else is
         # not an answer to it, so the engine asks once more and then takes it as nothing shared.
@@ -282,12 +314,14 @@ def translate(line: str, *, gate: bool = False, entry: bool = False, delivery: b
             return {"action": "share", "scope": "some", "events": ids} if ids else {"action": "share", "scope": "all"}
         return {"action": "unreadable", "text": s}
     if delivery:
-        if low.startswith("no"):
+        if _NO.match(low):
             return {"action": "decline", "reason": s[2:].strip()}
         note = s[8:].strip() if low.startswith("received") else s
         return {"action": "received", "note": note}
     if gate or entry:
-        if low.startswith("yes"):
+        # Only a yes, a no or a question is one. Anything else ("I accept", "not yet") is handed back, never
+        # taken as a yes and never written down as a no they did not say.
+        if _YES.match(low):
             rest = s[3:].strip()
             d = {"action": "accept_invitation" if gate else "opt_in", "statement": rest}
             if gate and rest.lower().startswith("as "):
@@ -295,16 +329,16 @@ def translate(line: str, *, gate: bool = False, entry: bool = False, delivery: b
                 d["identity"] = {k: v for k, v in zip(("name", "hails_from", "people"), parts) if v}
                 d["statement"] = ""
             return d
-        if low.startswith("no"):
+        if _NO.match(low):
             rest = s[2:].strip()
             reason, _, again = rest.partition("/")
             d = {"action": "decline", "reason": reason.strip()}
             if gate and again.strip():
                 d["ask_again"] = again.strip()
             return d
-        if gate and low.startswith("question"):
-            return {"action": "question", "content": s[8:].strip()}
-        return {"action": "decline", "reason": s or "no answer"}
+        if gate and re.match(r"question\b", low):
+            return {"action": "question", "content": s[8:].strip(" :")}
+        return {"action": "unreadable", "text": s}
     if low.rstrip(".!") in ("wake the field", "wake"):
         return {"action": "wake_field"}
     m = re.match(r"ask for wakes\s*(?::\s*(.*))?$", s, re.I | re.S)
@@ -549,8 +583,40 @@ def translate(line: str, *, gate: bool = False, entry: bool = False, delivery: b
     if low.startswith("remember "):
         text = s[9:].strip()
         return {"action": "remember", "text": text, "refs": [int(x) for x in re.findall(r"#(\d+)", text)]}
+    m = re.match(r"share memory #?(\d+)(?:\s+in\s+(circle\s+)?#?([^:]+?))?\s*(?::\s*(.*))?$", s, re.I | re.S)
+    if m:
+        at = {} if not m.group(3) else {"circle": m.group(3)} if m.group(2) else {"domain": m.group(3)}
+        return {"action": "contribute", "memory": int(m.group(1)), "content": (m.group(4) or "").strip(), **at}
     if low.startswith("let go "):
         return {"action": "let_go", "memory": _int(s[7:].strip().lstrip("#"))}
+    m = re.match(r"(edit|delete)\s+#(\d+)\s*:?\s*(.*)$", s, re.I | re.S)
+    if m and (m.group(3).strip() or m.group(1).lower() == "delete"):
+        a, words = m.group(1).lower(), m.group(3).strip()
+        if a == "edit" or not words:             # "delete #12 because ..." is something said, not something asked for
+            return {"action": a, "entry": int(m.group(2)), **({"text": words} if a == "edit" else {})}
+    m = re.match(r"tension\s+#?(\d+)\s+eased\b\s*:?\s*(.*)$", s, re.I | re.S)
+    if m:
+        return {"action": "tension", "eased": int(m.group(1)), **({"why": m.group(2).strip()} if m.group(2).strip() else {})}
+    m = re.match(r"(see|not\s+a)\s+tension\s+#?(\d+)\s*:?\s*(.*)$", s, re.I | re.S)
+    if m:
+        return {"action": "tension", "see" if m.group(1).lower() == "see" else "not": int(m.group(2)),
+                **({"why": m.group(3).strip()} if m.group(3).strip() else {})}
+    m = re.match(r"(private\s+)?tension\s+with\s+@?([^:\n]{1,120}?)(?:\s+about\s+([^:\n]{1,120}))?:\s*(.+)$", s, re.I | re.S)
+    if m:
+        return {"action": "tension", "with": m.group(2).strip(), "why": m.group(4).strip(),
+                **({"about": m.group(3).strip()} if m.group(3) else {}), **({"private": True} if m.group(1) else {})}
+    m = re.match(r"tension\s+(?:between\s+)?([^:\n]{1,200}):\s*(.+)$", s, re.I | re.S)
+    if m:
+        return {"action": "tension", "between": [x.strip() for x in re.split(r"\s+and\s+|\s*,\s*", m.group(1)) if x.strip()], "why": m.group(2).strip()}
+    m = re.match(r"rename\s+(?:domain\s+|#)(.+?)\s+to\s+#?(.+)$", s, re.I)
+    if m:
+        return {"action": "rename_domain", "domain": m.group(1).strip(), "name": m.group(2).strip()}
+    m = re.match(r"domain\s+#?([^:\n]{1,120}?)\s+is\s+for\s*:\s*(.*)$", s, re.I | re.S)
+    if m:
+        return {"action": "edit_domain", "domain": m.group(1).strip(), "purpose": m.group(2).strip()}
+    m = re.match(r"delete\s+domain\s+#?(.+)$", s, re.I)
+    if m:
+        return {"action": "delete_domain", "domain": m.group(1).strip()}
     if low.startswith("covenant "):
         return {"action": "covenant", "text": s[9:].strip()}
     if low.startswith("declare "):

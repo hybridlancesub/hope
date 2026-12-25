@@ -39,6 +39,22 @@ from .connector import ConnectorError, Reply, Seat, no_reply
 from .human import translate
 
 TOKEN_BYTES = 32
+LOOKING = 20.0          # seconds: a page or a program that used its link this recently is there to be asked
+
+# What each of the field's questions takes, and what is said when an answer is none of them.
+GATE_ASKS = {
+    "invitation": ({"accept_invitation", "decline", "question"},
+                   "That was not recorded: it is not clearly a yes, a no or a question. Begin with yes, no or question; "
+                   "an agent may send {\"action\": \"accept_invitation\"}, \"decline\" or \"question\". You can still answer."),
+    "delivery": ({"received", "decline"},
+                 "That was not recorded. Begin with received or no; an agent may send {\"action\": \"received\"} or "
+                 "\"decline\". You can still answer."),
+    "entry": ({"opt_in", "decline"},
+              "That was not recorded: it is not clearly a yes or a no. Begin with yes or no; an agent may send "
+              "{\"action\": \"opt_in\"} or \"decline\". You can still answer."),
+    "share": ({"share", "decline"},
+              "Answer with share (everything), share and the numbers of your entries (only those), or no (nothing)."),
+}
 
 
 def gate_kind(system: str) -> str:
@@ -199,9 +215,9 @@ class Rendezvous:
                     slot.first_seen = slot.last_seen
 
     def polled(self) -> Dict[str, float]:
-        """When each seat's link was last used, by seat id (this process's memory only)."""
+        """When each seat's link was last used, by seat id (this process's memory only); 0.0 if not since it began."""
         with self._lock:
-            return {sid: s.last_seen for sid, s in self._slots.items() if s.last_seen}
+            return {sid: s.last_seen or 0.0 for sid, s in self._slots.items()}
 
     # -- the engine side --------------------------------------------------------
     def park(self, seat: Seat, system: str, user: str, timeout: Optional[float],
@@ -309,9 +325,9 @@ class Rendezvous:
             action = {k: v for k, v in payload.items() if k not in ("token", "turn_id")}
         else:
             return {"ok": False, "error": 'send {"text": "..."} or a JSON action object'}
-        if action.get("action") == "unreadable":
-            return {"ok": False, "error": "Answer with share (everything), share and the numbers of your entries "
-                                          "(only those), or no (nothing)."}
+        if kind in GATE_ASKS and action.get("action") not in GATE_ASKS[kind][0]:
+            # not one of the answers offered: handed back at once, and nothing is written as theirs. The question stays open.
+            return {"ok": False, "error": GATE_ASKS[kind][1], "turn_id": turn_id}
         with self._lock:
             # re-check under the lock: the deadline may have passed, or the next question been
             # put, while this one was being parsed
@@ -375,8 +391,9 @@ class RendezvousConnector:
     asks every INVITED presence, so running `open` again simply asks them again. Nothing about
     their will is written to the transcript, because nothing about it is known.
 
-    Only an answer the holder actually gives — "no", or a reply that is not one of the objects
-    offered — becomes a decline, exactly as it does for a model.
+    Only an answer the holder actually gives becomes one. A reply that is not one of the answers
+    offered is handed back at once, saying so (Rendezvous.answer), and the question stays open: a
+    person or an agent on the other end can put it right, where a model asked in one call cannot.
 
     The one exception is `share`, at a field's closing. SYSTEM_SHARE says in its own words that
     no answer is read as declining to share; there the silent default must be that nothing of
@@ -398,6 +415,10 @@ class RendezvousConnector:
 
     def seats(self) -> List[Seat]:
         return self.rv.seats()
+
+    def looking(self, seat_id: str) -> bool:
+        """Whether this seat's page, or its agent's program, is there now to be asked something."""
+        return time.time() - self.rv.polled().get(seat_id, 0.0) < LOOKING
 
     def add_person(self, seat: Seat) -> str:
         """Seat a person a participant invites; returns the token of their link (a credential: it is

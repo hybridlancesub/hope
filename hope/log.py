@@ -60,6 +60,28 @@ create index if not exists events_kind on events(kind);
 # The `ledger` table records money, never words. Its name is kept only so that earlier versions'
 # files still open; nothing a participant sees calls it that.
 ERASED = {"erased": True}
+# What asks for words to be removed, each by whoever wrote them, and where it names the entry: a memory let go
+# of, a journal entry erased, a message deleted. "also" names that entry's edits; "left" is what stays in its
+# place besides "erased" (where a message stood, so that replies to it keep theirs).
+REMOVALS = {"let_go": "memory", "journal_erase": "entry", "post_removed": "entry"}
+
+
+def removed_by(kind: str, payload: Dict[str, Any]) -> Dict[int, Dict[str, Any]]:
+    """The entries whose words a removal asks to be gone, and what stays in place of each."""
+    if kind not in REMOVALS:
+        return {}
+    eid, left = payload.get(REMOVALS[kind]), payload.get("left")
+    if not isinstance(eid, int):
+        return {}
+    out = {eid: {**(left if isinstance(left, dict) else {}), **ERASED}}
+    for x in payload.get("also") or []:
+        if isinstance(x, int):
+            out[x] = {"entry": eid, **ERASED}
+    return out
+
+
+def is_erased(body: Any) -> bool:
+    return isinstance(body, dict) and body.get("erased") is True
 WITHHELD = "withheld"   # a row a steward's copy holds only by its leaf (and, for a stand-in, what members already see)
 
 
@@ -266,18 +288,17 @@ class EventLog:
 
     def verify(self) -> Dict[str, Any]:
         """Walk the whole transcript: every entry's words against their fingerprint, every leaf
-        against its entry, and the tree's root. A memory whose words were let go of passes only if
-        its own author's let_go names it; it is listed as an erasure, never hidden."""
+        against its entry, and the tree's root. An entry whose words are gone passes only if its own
+        author's removal of it names it (REMOVALS), and leaves only what that removal says; it is
+        listed as an erasure, never hidden."""
         with self.lock:
             rows = self.conn.execute(
                 "select id, ts, actor, kind, payload, payload_hash, leaf from events order by id").fetchall()
-        let_go = {}
+        asked: Dict[Tuple[int, str], List[Dict[str, Any]]] = {}
         for eid, ts, actor, kind, body, ph, leaf in rows:
-            if kind == "let_go":
-                try:
-                    let_go.setdefault(int(json.loads(body).get("memory")), set()).add(actor)
-                except (TypeError, ValueError):
-                    pass
+            if kind in REMOVALS:
+                for x, left in removed_by(kind, json.loads(body)).items():
+                    asked.setdefault((x, actor), []).append(left)
         frontier: List[Tuple[int, bytes]] = []
         erased, held, problem = [], [], None
         for eid, ts, actor, kind, body, ph, leaf in rows:
@@ -286,11 +307,12 @@ class EventLog:
                     held.append(eid)
                 _push(frontier, bytes.fromhex(leaf))
                 continue
-            if json.loads(body) == ERASED:
-                if actor not in let_go.get(eid, set()):
-                    problem = problem or f"the words of #{eid} are gone, and no let_go by its author names it"
+            whole = payload_hash(body) == ph
+            if not whole and is_erased(json.loads(body)):
+                if json.loads(body) not in asked.get((eid, actor), []):
+                    problem = problem or f"the words of #{eid} are gone, and no removal by its author names it"
                 erased.append(eid)
-            elif payload_hash(body) != ph:
+            elif not whole:
                 problem = problem or f"the words of #{eid} no longer match their fingerprint"
             if leaf_hash(eid, ts, actor, kind, ph).hex() != leaf:
                 problem = problem or f"entry #{eid} no longer matches its fingerprint"
@@ -359,9 +381,9 @@ class EventLog:
             return (self.rewrites, self.conn.execute("pragma data_version").fetchone()[0])
 
     def erase(self, event_id: int, leave: Optional[Dict[str, Any]] = None) -> None:
-        """Replace one event's words with `leave`. Used only when an author lets go of their own
-        memory: the words are removed from the file, not hidden, and the let_go event that asked
-        for it stays in the transcript."""
+        """Replace one event's words with `leave`. Used only when an author removes their own words
+        (REMOVALS): they are removed from the file, not hidden, and the event that asked for it stays
+        in the transcript."""
         body = json.dumps(leave or {"erased": True}, sort_keys=True, ensure_ascii=False)
         with self.lock:
             self.conn.execute("update events set payload = ? where id = ?", (body, event_id))
@@ -369,6 +391,24 @@ class EventLog:
             # Write the change through to the main file now, so the old page does not wait in the
             # write-ahead log. Copies made before this (backups) still hold the words.
             self.conn.execute("pragma wal_checkpoint(TRUNCATE)")
+
+    def honor_removals(self, since: int = 0) -> List[int]:
+        """Remove the words that the removals after `since` name, where they are still in this file: right after
+        someone asks, when a field starts again after stopping halfway through one, and in a steward's copy,
+        which held the words before their author removed them. Only an entry's own author removes it."""
+        done: List[int] = []
+        marks = ",".join("?" * len(REMOVALS))
+        with self.lock:
+            asked = self.conn.execute(f"select actor, kind, payload from events where id > ? and kind in ({marks}) order by id",
+                                      (since, *REMOVALS)).fetchall()
+        for actor, kind, body in asked:
+            for eid, left in removed_by(kind, json.loads(body)).items():
+                with self.lock:
+                    row = self.conn.execute("select actor, kind, payload from events where id = ?", (eid,)).fetchone()
+                if row and row[0] == actor and row[1] != WITHHELD and not is_erased(json.loads(row[2])):
+                    self.erase(eid, left)
+                    done.append(eid)
+        return done
 
     def last_id(self) -> int:
         with self.lock:

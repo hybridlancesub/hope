@@ -71,7 +71,8 @@ from . import files
 from .report import admission_json, record_text, spend_json, state_json
 
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
-COOKIE = "room_key"
+COOKIE = "room_key"          # and the port: a browser shares its cookies between every port of one machine, so two fields
+                             # open side by side would otherwise sign each other's operator out
 MAX_BODY = 1 << 20
 # The operator's link, when the field names no seat for them: the tools are a section of their own seat's page
 _NO_SEAT = ("<!doctype html><meta charset=utf-8><title>hope</title><body style=\"font:16px system-ui;max-width:40rem;margin:4rem auto;"
@@ -130,6 +131,8 @@ class Console:
                  public_url: Optional[str] = None):
         self.room = room
         self.rv = rv
+        if rv is not None:
+            room.link_use = rv.polled       # when each seat link was last used, so words to someone not connected can say so
         # The field's public address, if the operator gave one (--public-url): then a participant who brings
         # an agent of their own is given its seat link whole. Without it, they are told where it comes from.
         self.public_url = public_url
@@ -264,7 +267,7 @@ class Console:
             if not text:
                 return {"ok": False, "error": "an answer needs words"}
             self.room.answer(pres, text)
-            return {"ok": True, "note": "recorded; they are re-asked on the next open"}
+            return {"ok": True, "note": "recorded; they are asked again " + ("now" if self.room.waking else "on the next open")}
 
         if action == "seat":
             if self.rv is None:
@@ -279,6 +282,8 @@ class Console:
                         pricing={"prompt": 0.0, "completion": 0.0},
                         turn_allowance=int(payload.get("turn_allowance") or 0))
             token = self.rv.add_seat(seat)
+            if self.room.waking:
+                self.room.invite_all()           # the field runs: they are asked as soon as they open their link
             return {"ok": True, "seat": sid, "path": f"/seat/{token}/",
                     "note": "send this link to them; it is their invitation and their seat"}
 
@@ -435,9 +440,47 @@ class Console:
             p = self.room.state().presences.get(seat.id) if seat else None
             if p is not None:
                 out["member"] = {"state": p.state, "joined": p.joined_at is not None, "returning": p.returning}
+                if p.state == "RECEIVED" and self.room.waking:
+                    out["member"]["asks_at"] = self.room.asks_at(p)      # when the question of entering comes to them
                 if p.state == "IN":
                     out["state"] = "in_field"
         return out
+
+    def door_page(self, turn: Dict[str, Any], have: str = "") -> Dict[str, Any]:
+        """A gate's question as the seat page draws it. The question a page already has is not sent again. The texts
+        in it come as parts of their own: at the entry question a person has read the Atlas and DESIGN already (a
+        model is given them again, since it remembers nothing between questions), so the page can fold them away."""
+        if turn.get("state") != "your_turn":
+            return turn
+        out = {k: v for k, v in turn.items() if k not in ("system", "view")}
+        if have and have == turn.get("turn_id"):
+            return {**out, "same": True}
+        from .prompts import FAQ_HEADING
+        st, view, entry = self.room.state(), turn.get("view") or "", turn.get("kind") == "entry"
+        spans = []
+        said = (st.invitation or "").rstrip()
+        i = view.find(f"\n{said}\n") if said and turn.get("kind") == "invitation" else -1
+        if i >= 0:
+            spans.append((i + 1, i + 1 + len(said), said, "The invitation"))
+        i = view.find(f"{FAQ_HEADING}\n-----\n") if turn.get("kind") == "invitation" else -1
+        if i >= 0:                               # the inviter's standing answers, folded: the invitation is what is asked
+            answers = st.faq.strip()
+            spans.append((i, i + len(FAQ_HEADING) + len(answers) + 13, answers, "Questions often asked"))
+        for body, label in ((st.documentation, "How hope works (DESIGN)"), (st.briefing_page, "The short guide"),
+                            (st.briefing, st.briefing_title or "The Atlas of Coordination")):
+            i = view.find(f"\n-----\n{body}\n-----") if body else -1
+            if i >= 0:
+                spans.append((view.rfind("\n", 0, i) + 1, i + len(body) + 13, body, label))
+        parts, at = [], 0
+        for start, end, body, label in sorted(spans):
+            parts += [{"text": view[at:start].strip()}, {"text": body, "label": label, "read": entry,
+                                                         **({"folded": True} if label == "Questions often asked" else {})}]
+            at = end
+        parts.append({"text": view[at:].strip()})
+        if entry:                                # what a model is told with this question, a person may read too
+            facts = turn.get("system", "").partition("Facts about the field:\n")[2].partition("\n\nReply with")[0]
+            parts.insert(0, {"text": facts, "label": "What is true of every field", "read": False, "folded": True})
+        return {**out, "parts": [x for x in parts if x["text"]]}
 
     def seat_tree(self, token: str) -> Dict[str, Any]:
         """The field's branches as this seat's participant may read them (hope/spiral.py): only what they
@@ -590,8 +633,9 @@ class Console:
             return portal.field_map(st, log, viewer)
         if tab == "chat":
             if seat is None:
-                return portal.chat(st, log, viewer, wakes=self.room.wakes_now(st, None, dollars=True))
-            return portal.chat(st, log, viewer, gate=self.rv.pending(seat.id),
+                return portal.chat(st, log, viewer, wakes=self.room.wakes_now(st, None, dollars=True),
+                                   polled=self.rv.polled() if self.rv is not None else None)
+            return portal.chat(st, log, viewer, gate=self.rv.pending(seat.id), polled=self.rv.polled(),
                                private=self.room.private_words(seat.id),
                                wakes=self.room.wakes_now(st, seat.id, dollars=seat.id == st.operator_presence))
         return portal.activity(log, st, viewer, days=days)
@@ -731,7 +775,7 @@ def make_console_handler(console: Console):
             if not os.path.isfile(path):
                 return self._json({"error": f"{name} is missing"}, 404)
             with open(path, "rb") as f:
-                self._send(200, f.read(), "text/html; charset=utf-8", headers)
+                self._send(200, f.read(), "font/woff2" if name.endswith(".woff2") else "text/html; charset=utf-8", headers)
 
         def _query_key(self) -> str:
             from urllib.parse import parse_qs, urlparse
@@ -748,7 +792,10 @@ def make_console_handler(console: Console):
                 jar.load(self.headers.get("Cookie") or "")
             except Exception:
                 return ""
-            return jar[COOKIE].value.strip() if COOKIE in jar else ""
+            return jar[self._cookie()].value.strip() if self._cookie() in jar else ""
+
+        def _cookie(self) -> str:
+            return f"{COOKIE}_{self.server.server_address[1]}"
 
         def _body(self) -> dict:
             n = _int(self.headers.get("Content-Length")) or 0
@@ -879,6 +926,8 @@ def make_console_handler(console: Console):
                 if tail in ("", "/"):
                     # the field as a conversation (sketch 12): channels, what is said in each, one box to speak
                     return self._static("chat.html")
+                if tail == "/icons.woff2":
+                    return self._static("icons.woff2", {"Cache-Control": "private, max-age=86400"})
                 if tail == "/map":
                     # the map (sketch 14), shown inside the conversation's Map page
                     return self._static("map.html")
@@ -889,6 +938,10 @@ def make_console_handler(console: Console):
                     turn = console.seat_turn(token)
                     if console.operator_seat_path() == f"/seat/{token}/":
                         turn = {**turn, "runs_field": True}      # they open the field from here, before they are in it
+                    from urllib.parse import parse_qs
+                    q = parse_qs(urlparse(self.path).query)
+                    if q.get("page"):
+                        turn = console.door_page(turn, (q.get("have") or [""])[0])
                     return self._json(turn)
                 if tail.startswith("/file/"):
                     return self._file(rv.seat_for_token(token).id, tail[len("/file/"):])
@@ -937,7 +990,7 @@ def make_console_handler(console: Console):
                 # one app: the operator is a participant, so their tools are a section of their own seat's page.
                 # The key travels once in the link, then as a cookie only this server reads.
                 given = self._query_key()
-                cookie = ({"Set-Cookie": f"{COOKIE}={given}; HttpOnly; SameSite=Strict; Path=/"}
+                cookie = ({"Set-Cookie": f"{self._cookie()}={given}; HttpOnly; SameSite=Strict; Path=/"}
                           if given and console.authorized(given) else None)
                 mine = console.operator_seat_path()
                 if mine:

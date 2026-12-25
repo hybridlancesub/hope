@@ -22,14 +22,14 @@ def consented(log: EventLog, room_name: str) -> Dict:
         permits[ev["actor"]] = ev
     entries: List[dict] = []
     for ev in log.iter():
-        if ev["kind"] not in CONTRIBUTION_KINDS:
+        if ev["kind"] not in CONTRIBUTION_KINDS or st.current(ev)["payload"].get("erased"):
             continue
         p = permits.get(ev["actor"])
         if not p:
             continue
         scope = p["payload"].get("scope")
         if scope == "all" or (scope == "some" and ev["id"] in set(p["payload"].get("events") or [])):
-            pl = ev["payload"]
+            pl = st.current(ev)["payload"]
             entries.append({"id": ev["id"], "ts": ev["ts"], "kind": ev["kind"], "who": names.get(ev["actor"], ev["actor"]),
                             "lineage": lineage.get(ev["actor"], ""), "domain": pl.get("domain"), "target": pl.get("target"),
                             "title": pl.get("title", ""), "content": pl.get("content", ""), "permitted_by": p["id"]})

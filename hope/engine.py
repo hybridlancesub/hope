@@ -56,16 +56,17 @@ from .human import visible_text
 from .log import EventLog
 from .map import digest
 from .narrator import mechanical_story
-from .model import (ACCEPTED, BRIEFED, RECEIVED, IN, INVITED, OUT, CONTRIBUTION_KINDS,
+from .model import (connected, ACCEPTED, BRIEFED, RECEIVED, IN, INVITED, OUT, CONTRIBUTION_KINDS,
                     COVENANT_LIMIT, INVITATION_LIMIT, DECISIONS, MEMORY_LIMIT, STATEMENT_LIMIT, RoomState, replay)
 from .model import FLOOR, PRIVACY_EVERY, WAKE_ACTIONS
 from .model import FIRM_DEFAULT, ROLE_LENGTH, firm_ranges, touches_firm
 from .model import INVITE_PAUSE, REPAIR_STATUSES, VISIBLE_KINDS, JOURNAL_KINDS
 from .model import INSTRUMENT_PURPOSES, RESPONSES
 from .model import LONGEST
+from .model import BARD, OPERATIONS
 from .model import BARDS, BEAT_SHARE, EDIT_WAITS, EFFECTS, EVERYONE, FRICTION_FOR, RHYTHM_MIN, WAKE_AGAIN, duration, effects_words, friction_words
 from .model import STEWARD_RECORD
-from .model import acts_as_model, powered_problem
+from .model import acts_as_model, place_of, powered_problem
 from . import steward as stewardship
 
 OPERATOR = "operator"       # whoever runs the software, writing as its operator; they are a participant too, by their own seat
@@ -82,6 +83,8 @@ PARTICIPANT_ACTIONS = {"contribute", "remember", "let_go", "covenant", "revise_i
                        "ask_to_read", "open_to", "close_to", "read_circle",   # reading a private place, opened by its people
                        "edit_circle", "withdraw_edit",       # changing a circle (sketch 19)
                        "remove_file", "describe_file",       # a file its author added (hope/files.py)
+                       "edit", "delete",                     # one's own message or journal entry, changed or taken back
+                       "rename_domain", "edit_domain", "delete_domain", "tension",
                        "ask_help", "offer_help", "help_met", "came_of_it",   # the map (sketch 14)
                        # tools and skills (sketch 4)
                        "use_tool", "read", "offer_tool", "flag_tool", "unflag_tool", "remove_tool", "skill",
@@ -139,6 +142,7 @@ class Room:
         # and where they say it is published. Declared at entry before anyone is asked (announce_witnessing).
         self.publish_checkpoints = publish_checkpoints or ""
         self.published_at = (published_at or ("a file the operator publishes" if publish_checkpoints else "")).strip()
+        self.link_use: Optional[Callable[[], Dict[str, float]]] = None   # when each seat link was last used, if the console holds them
         self.window = float(window)             # how long a woken model has to answer; a later answer still counts
         # No model is woken more often than this: a floor the software holds, so models answering
         # each other cannot loop at machine speed. Tests lower it; nothing a member does can.
@@ -180,6 +184,8 @@ class Room:
         self._late: Dict[str, Any] = {}          # presence id -> a model's answer still on its way
         self._busy: set = set()                  # models being woken now
         self._asking_back: set = set()           # former members being asked the entry question now
+        self._gating: set = set()                # those at a gate beside the running field now
+        self._gate_tried: Dict[str, float] = {}  # who was asked which gate, and when
         self._listening: set = set()             # people at a terminal whose lines are being read
         self._wake_costs: List[float] = []       # what recent wakes cost, for the runway
         self._ceiling_log: List[float] = []      # when recent wakes began, for the wake ceiling
@@ -192,6 +198,7 @@ class Room:
         self._ctx: Dict[str, Dict[str, Any]] = {}   # presence id -> this wake's (or post's) actions, steps, what came back
         # The stewards' links, in a file beside the transcript and never in it (hope/steward.py).
         self.links = stewardship.Links(log.path + ".stewards.json")
+        log.honor_removals()                     # one that stopped halfway, when the program did, is finished
         self.files = files.Store(log.path)       # what people add to their words, in a folder beside the transcript
         # The person who runs the field enters it as a participant, through the same gates, before
         # it goes live (the author, 2026-09-28). Tests of the engine alone turn this off.
@@ -764,7 +771,7 @@ class Room:
         return self._gate(pending, prompts.SYSTEM_DELIVERY,
                           lambda p: prompts.delivery_user(st.briefing, p, st.documentation or "", st.briefing_page or "",
                                                           revisions=len(st.briefing_history), title=st.briefing_title or "",
-                                                          beside=bool(p.invited_by or p.returning)),
+                                                          beside=only is not None or bool(p.invited_by)),
                           DELIVERY_ACTIONS, "received", "delivery", "no acknowledgement of the briefing received",
                           yes_field="note")
 
@@ -1153,7 +1160,7 @@ class Room:
                 tools.append(q["tool"])
             if ev["kind"] in VISIBLE_KINDS and ev["kind"] not in JOURNAL_KINDS:
                 p = ev["payload"]
-                key = f"c:{p['circle']}" if p.get("circle") is not None else "d:" + labels.path(st.label_of(ev))
+                key = f"c:{p['circle']}" if p.get("circle") is not None else "d:" + st.path(st.label_of(ev))
                 if key not in places:
                     places.append(key)
         self.emit(ROOM, "energy", {"presence": pid, "usd": round(ctx["usd"], 6), "tokens": ctx["tokens"],
@@ -1280,6 +1287,9 @@ class Room:
             said = payload.get("text") or ""
             bare = re.sub(r"\s+/\s*to everyone\s*$", "", said, flags=re.I)
             act = translate(said) if said.strip() or not payload.get("files") else {"action": "contribute", "content": ""}
+            if said.lstrip().startswith("@") and _at_names(st, said.lstrip().splitlines()[0]) \
+                    and isinstance(act, dict) and act.get("plain") and act.get("domain") and st.path(act["domain"]) not in {st.path(d) for d in st.domains()}:
+                act = {"action": "contribute", "domain": None, "content": said.strip(), "plain": True}   # a participant, not a domain
             if isinstance(act, dict) and act.get("action") in ("declare", "raise"):
                 # "/ to everyone": they mean it for everyone, though they write it in a private circle
                 if bare != said:
@@ -1321,6 +1331,14 @@ class Room:
         done = [{"id": e["id"], "kind": e["kind"],
                  **{k: e["payload"][k] for k in ("to", "ask", "to_unknown") if k in e["payload"]}}
                 for e in mine if e["kind"] != "rejected"]
+        st, links, now = self.state(), self.link_use() if self.link_use else None, time.time()
+        away = [q for q in st.members() if q.id != pid and connected(q, links, now) is False]
+        for r, e in zip(done, [e for e in mine if e["kind"] != "rejected"]):
+            # named or replied to, with nothing on their link now: the words wait, and whoever wrote them is told so
+            off = [q.name for q in away if e["kind"] in CONTRIBUTION_KINDS and st.readable(e, q.id)
+                   and (st.naming([e], q.id) or st.replying([e], q.id))]
+            if off:
+                r["not_connected"] = off
         res = {"ok": bool(done) and not why, "recorded": done,
                "error": why[0] if why else (None if done else "nothing to record")}
         needs = next((e["payload"]["needs"] for e in mine if e["kind"] == "rejected" and e["payload"].get("needs")), None)
@@ -1575,6 +1593,11 @@ class Room:
                 act = {**act, "circle": about["circle"]}            # a comment on an edit is said in its circle
             payload = {"domain": labels.display(_label(act.get("domain"), DOMAIN_LIMIT)),
                        "content": _clean(act.get("content"), CONTRIBUTION_LIMIT)}
+            if act.get("memory") not in (None, ""):             # a memory shared here: pointed to, never copied
+                mid = _int(str(act["memory"]).strip().lstrip("#"))
+                if mid not in st.memories:
+                    return reject(f"no memory #{act['memory']} is held" if mid is None else f"no memory #{mid} is held")
+                payload["memory"] = mid
             if not payload["domain"] and act.get("circle") in (None, ""):
                 payload.update(self._where(st, pid, where))     # no channel named: where it was woken, or is looking
             said = _clean(act.get("said"), CONTRIBUTION_LIMIT) if act.get("plain") else ""
@@ -1614,6 +1637,9 @@ class Room:
                     payload["to"] = to
                 if unknown:
                     payload["to_unknown"] = unknown[:10]    # kept, so the author can see who was not found
+            at = [x for x in _at_names(st, act.get("content")) if x != pid and x not in payload.get("to", [])]
+            if at:
+                payload["to"] = payload.get("to", []) + at      # "@Name" in one's words names them, as "to" does
             if act.get("ask") is True and payload.get("to"):
                 # A request: it stays in the inbox and the view of each participant named until they reply. It holds up no one,
                 # the one who asked least of all; no, not now, or nothing are answers too, and a reply wakes
@@ -1642,13 +1668,27 @@ class Room:
                     for ref in made:
                         self.files.drop(pid, ref)
                     return reject(why)
-            if not payload["content"] and not picked:
+            if not payload["content"] and not picked and "memory" not in payload:
                 return reject("empty content")
+            if payload["domain"]:
+                payload["domain"] = st.named(payload["domain"])       # by its name now, if it was called something else
             if picked:
                 payload["files"] = self.files.keep(picked)
             self.emit(pid, "contribute", payload)
         elif a in FILE_ACTIONS:
             why = self._file_action(pid, a, act)
+            if why:
+                return reject(why)
+        elif a in ("edit", "delete"):
+            why = self._own_words(pid, a, act)
+            if why:
+                return reject(why)
+        elif a == "tension":
+            why = self._tension_action(self.state(), pid, act)
+            if why:
+                return reject(why)
+        elif a in ("rename_domain", "edit_domain", "delete_domain"):
+            why = self._domain_action(pid, a, act)
             if why:
                 return reject(why)
         elif a == "remember":
@@ -1658,6 +1698,10 @@ class Room:
             if len(body) > MEMORY_LIMIT:
                 return reject(f"a memory holds at most {MEMORY_LIMIT} characters; this one has {len(body)}. Nothing was kept.")
             refs = [i for i in (_int(x) for x in _as_list(act.get("refs"))) if i is not None][:12]
+            st = self.state()
+            shut = [i for i in refs if i in st.scoped and (st.contributions.get(i) or {}).get("actor") != pid]
+            if shut:       # everyone reads a memory
+                return reject(f"#{shut[0]} was said in private by someone else, and everyone reads a memory. Nothing was kept.")
             self.emit(pid, "remember", {"text": body, "refs": refs})
         elif a == "let_go":
             mid = _int(act.get("memory", act.get("target")))
@@ -1666,8 +1710,7 @@ class Room:
                 return reject(f"no memory #{mid} is held")
             if m["by"] != pid:
                 return reject("only the participant who added a memory may let it go")
-            self.log.erase(mid)                # the words leave the file, not just the view
-            self.emit(pid, "let_go", {"memory": mid})
+            self._remove(pid, "let_go", {"memory": mid})      # the words leave the file, not just the view
         elif a == "covenant":
             body = act.get("text")
             if not isinstance(body, str):
@@ -1807,6 +1850,143 @@ class Room:
             self.emit(pid, "recall", {"query": q, "from": where, "chars": len(passage), "found": bool(passage)})
             self.recalled[pid] = (f"From {label}:\n{passage}" if passage else f"(nothing in {label} matched {q!r})")
 
+    # -- tensions: two things the field holds that pull against each other --------------
+    def _tension_action(self, st: RoomState, pid: str, act: dict) -> Optional[str]:
+        """Raising a tension, seeing it too, saying it is not one, and saying it has eased. It is said in #commons,
+        naming whoever wrote what it is about; the rest is said in its thread. It changes nothing by itself.
+        Between participants, only one of the two raises it: for everyone, or in a private circle of theirs."""
+        text = _clean(act.get("why", act.get("text", act.get("note"))), CONTRIBUTION_LIMIT)
+        for verb, mark, words in (("see", "seen", "I see it too."), ("not", "not", ""), ("eased", "eased", "It has eased.")):
+            if act.get(verb) in (None, "", False):
+                continue
+            t = st.tensions.get(_int(str(act[verb]).lstrip("#")) or -1)
+            if t is None or not st.tension_for(t, pid):
+                return "there is no tension with that number"
+            c = st.circles.get(t["circle"]) if t["circle"] is not None else None
+            if c is not None and (pid not in c["members"] or c["dispersed_at"] is not None):
+                return "it was raised in a circle you are not in now"
+            if t["eased"]:
+                return f"the tension #{t['id']} has eased already; if it is back, raise it again"
+            if verb == "eased":
+                if not st.may_ease(t, pid):
+                    return ("whoever raised a tension says when it has eased (once they have left, anyone who saw it too). "
+                            "You may say why it is not one, or answer in its thread")
+            elif t["by"] == pid:
+                return "you raised it; others say whether they see it too. You may say it has \"eased\""
+            elif any(x["by"] == pid for x in t[mark]):
+                return "you have said so already"
+            if not (text or words):
+                return "say why it is not a tension, as \"why\"; everyone sees it beside the mark"
+            self.emit(pid, "contribute", {"domain": "", **({"circle": t["circle"]} if t["circle"] is not None else {}),
+                                          "content": text or words, "target": t["id"], f"tension_{mark}": t["id"]})
+            return None
+        given, people = [], _as_list(act.get("with"))
+        for v in _as_list(act.get("between")) + _as_list(act.get("about")):
+            x = str(v if v is not None else "").strip()
+            who, _ = _presences_ref(st, x[12:] if x.lower().startswith("participant ") else x) if x.lower() not in ("me", "i") else ([pid], [])
+            held = x.lower() in {n.lower() for n in [*st.skills, *st.tools, *st.tool_drafts]} | {"covenant", "invitation", "atlas", "the atlas"}
+            (people if who and (x.startswith("@") or not held) else given).append(v)
+        if people:
+            return self._tension_with(st, pid, act, people, given, text)
+        sides, to = [], []
+        for v in given:
+            side, by, why = self._tension_side(st, v)
+            if why:
+                return why
+            if side not in sides:
+                sides.append(side)
+                if by and by != pid and by not in to and st.presences.get(by) and st.presences[by].state == IN:
+                    to.append(by)
+        if not 1 <= len(sides) <= 2:
+            return ("a tension is \"between\" two things (or one, with what it pulls against in \"why\"): an entry's #id, "
+                    "covenant, invitation, atlas, skill <name> or tool <name>; or it is \"with\" another participant")
+        if not text:
+            return "say how they pull against each other, as \"why\""
+        same = next((t for t in st.tensions.values() if len(sides) == 2 and not t["eased"] and set(t["between"]) == set(sides)), None)
+        if same:
+            return f"that tension is raised already, as #{same['id']}: say you \"see\" it too, or answer in its thread"
+        self.emit(pid, "contribute", {"domain": "", "content": text, "tension": sides, **({"to": to} if to else {})})
+        return None
+
+    def _tension_with(self, st: RoomState, pid: str, act: dict, people: list, given: list, text: str) -> Optional[str]:
+        """A tension between two participants, raised by one of them: no one says it of two others. Said for everyone,
+        in #commons, or ("private") in a private circle of the two, which the other enters by their own yes."""
+        ids, unknown = _presences_ref(st, [str(x)[12:] if str(x).lower().startswith("participant ") else x for x in people
+                                           if str(x).strip().lower() not in ("me", "i")])
+        if unknown:
+            return f"there is no participant called {unknown[0]!r} here"
+        others = [x for x in ids if x != pid]
+        if len(others) != 1:
+            return ("a tension \"with\" another participant is between you and one other" if not others or pid in ids or len(ids) == 1
+                    else "a tension between participants is raised by one of the two; what is between two others is theirs to say")
+        other = others[0]
+        if st.presences[other].state != IN:
+            return f"{st.presences[other].name} is not in the field now"
+        if len(given) > 1:
+            return "a tension with a participant is \"about\" one thing at most"
+        if not text:
+            return "say what the tension is, as \"why\", in your own words"
+        about = None
+        if given:
+            about, _, why = self._tension_side(st, given[0])
+            if why:
+                return why
+        private, both = bool(act.get("private")), {pid, other}
+        same = about and next((t for t in st.tensions.values() if t["with"] and {t["by"], t["with"]} == both and not t["eased"]
+                     and t["about"] == about and (t["circle"] is not None) == private and st.tension_for(t, pid)), None)
+        if same:
+            return f"that tension is raised already, as #{same['id']}: answer in its thread"
+        cid = None
+        if private:
+            own = [c for c in st.live_circles() if c["private"] and not c.get("repair") and pid in c["members"]
+                   and set(c["members"]) <= both and any(t["circle"] == c["id"] and t["with"] and {t["by"], t["with"]} == both
+                                                         for t in st.tensions.values())]
+            if own:
+                cid = own[-1]["id"]
+            else:
+                base, n = f"{st.presences[pid].name} and {st.presences[other].name}", 1
+                taken = {labels.normalize(c["name"]) for c in st.circles.values()}
+                name = base
+                while labels.normalize(name) in taken:
+                    n += 1
+                    name = f"{base} {n}"
+                cid = self.emit(pid, "circle_form", {"name": name[:80], "purpose": "", "domains": [], "private": True,
+                                                     "reason": "It is between the two of them."})["id"]
+                self.emit(pid, "circle_ask", {"circle": cid, "presence": other,
+                                              "note": f"{st.presences[pid].name} would like to talk something through with you, just the two of you."})
+        self.emit(pid, "contribute", {"domain": "", **({"circle": cid} if cid is not None else {}), "content": text,
+                                      "tension": [f"participant {pid}", f"participant {other}"], "tension_with": other,
+                                      **({"tension_about": about} if about else {}), **({} if private else {"to": [other]})})
+        return None
+
+    def _tension_side(self, st: RoomState, v: Any):
+        """One side of a tension: (what it is, who wrote it, or why it cannot be named). Everyone reads a tension, so
+        what everyone may not read is never named in one."""
+        s = " ".join(str(v if v is not None else "").split())
+        low = s.lower()
+        page = {"covenant": "covenant", "covenant page": "covenant", "invitation": "invitation", "atlas": "atlas",
+                "atlas of coordination": "atlas"}.get(low[4:] if low.startswith("the ") else low)
+        if page:
+            return page, None, None
+        eid = _int(s.lstrip("#"))
+        if eid is not None:
+            ev = self.log.get(eid)
+            said = ev and (ev["actor"] in st.presences and ev["kind"] in VISIBLE_KINDS and ev["kind"] not in ("rejected", "recall", "unparsed")
+                           or ev["actor"] == OPERATOR and ev["kind"] in ("operator_note", "tool_attach"))
+            if not said or ev["payload"].get("erased") or eid in st.scoped:
+                return None, None, (f"#{eid} is not an entry everyone may read, and everyone reads a tension. A tension inside a "
+                                    "private circle can be talked through there")
+            return f"#{eid}", ev["actor"] if ev["actor"] in st.presences else st.operator_presence, None
+        kind, _, name = s.partition(" ")
+        held = {"skill": st.skills, "tool": {**st.tools, **st.tool_drafts}}
+        for k in ([kind.lower()] if kind.lower() in held and name else list(held)):
+            want = (name if kind.lower() in held and name else s).lower()
+            hit = next((n for n in held[k] if n.lower() == want), None)
+            if hit:
+                return f"{k} {hit}", (held[k][hit] or {}).get("by") or (held[k][hit] or {}).get("source"), None
+        return None, None, (f"{s[:80]!r} is not something the field holds by that name: name an entry's #id, covenant, invitation, "
+                            "atlas, skill <name> or tool <name>")
+
     # -- channels: domains and circles ------------------------------------------------
     def _help_action(self, st: RoomState, pid: str, a: str, act: dict) -> Optional[str]:
         """Could use help (the map, sketch 14): anyone in a place asks, in #commons for the whole field; anyone
@@ -1872,7 +2052,7 @@ class Room:
             # saying you are in a domain, or no longer: shown in it and in the domains above it.
             # Joining follows it, stepping away unfollows it; following alone stays quiet.
             d = _label(act.get("domain"), DOMAIN_LIMIT)
-            pth = labels.path(d.lstrip("#"))
+            pth = st.path(d.lstrip("#"))
             if not pth or d.lower().lstrip("#").strip() in ("the field", "field", "root"):
                 return "everyone is in the commons: it cannot be joined or stepped away from. Name a domain."
             inside = pid in st.in_domain(pth)
@@ -2401,9 +2581,7 @@ class Room:
                 j = st.journals.get(pid)
                 if not j or eid not in j["entries"]:
                     return "that is not an entry in your journal"
-                self.log.erase(eid)                  # the words leave the file, as a memory's do
-                self.emit(pid, "journal_erase", {"entry": eid})
-                return None
+                return self._own_words(pid, "delete", {"entry": eid})
             if act.get("close") is True or act.get("open_to") in ("no one", "nobody", "none", []) and "open_to" in act:
                 self.emit(pid, "journal_access", {"open_to": [], "everyone": False})
                 return None
@@ -2454,6 +2632,15 @@ class Room:
             # here, away, or a few words of one's own ("📖 Reading"), shown beside one's name; it decides nothing,
             # and wakes no one. Pausing is its own action (pause), with its note as its status.
             # "set" may carry its own words beside here or away: away, "back after dinner"
+            shows = act.get("connection")
+            if shows not in (None, "show", "hide"):
+                return "\"connection\" is \"show\" or \"hide\": whether others see that nothing of yours is on your seat link"
+            if shows and (shows == "hide") != st.presences[pid].hides_connection:
+                self.emit(pid, "status", {"connection": shows})
+            elif shows and not any(k in act for k in ("set", "status", "words")):
+                return "that is already so"
+            if shows and not any(k in act for k in ("set", "status", "words")):
+                return None
             v = act.get("set", act.get("status", act.get("words")))
             word = " ".join(str(v or "").split())[:STATUS_LENGTH]
             extra = " ".join(str(act.get("words") or "").split())[:STATUS_LENGTH] if "set" in act or "status" in act else ""
@@ -3088,48 +3275,55 @@ class Room:
 
     # -- the gates, beside the field ----------------------------------------------------------------------
     def _gates_beside(self) -> None:
-        """After genesis, anyone a participant invited, or anyone asked back, goes through the gates while
-        the field runs: the invitation, the briefing, the pause they chose, then the entry question."""
-        if getattr(self, "_gating", False):
-            return
-        st = self.state()
-        now = time.time()
-        tried = getattr(self, "_gate_tried", {})
-        self._gate_tried = tried
-        todo = {"invite": set(), "deliver": set(), "enter": set()}
+        """After genesis, anyone not yet in the field goes through the gates while it runs, whoever invited them:
+        the invitation, the briefing, the pause they chose, then the entry question. Each is asked by themselves,
+        so someone reading for an hour holds up no one else. Whoever holds a seat link is asked once, and again
+        each time their page (or their agent's program) is there to be asked; anyone else again after GATE_RETRY."""
+        st, now, tried = self.state(), time.time(), self._gate_tried
+        alone, together = [], {}
         for p in st.presences.values():
-            if p.id not in self.seat_of or not (p.invited_by or p.returning):
+            if p.id not in self.seat_of or p.id in self._gating:
                 continue
-            if now - tried.get(f"{p.id}:{p.state}", 0) < GATE_RETRY:
-                continue                              # this gate was tried for them a moment ago
             if p.state == INVITED and not any(ans is None for _, ans in p.questions):
-                todo["invite"].add(p.id)
-            elif p.state in (ACCEPTED, BRIEFED):
-                todo["deliver"].add(p.id)
-            elif p.state == RECEIVED and not p.returning and                     now - p.received_ts >= (INVITE_PAUSE if p.pause_wanted is None else p.pause_wanted):
-                todo["enter"].add(p.id)                # after the pause they chose, or an hour
-        if not any(todo.values()):
-            return
-        self._gating = True
-        st_now = self.state()
-        for ids in todo.values():
-            for x in ids:
-                tried[f"{x}:{st_now.presences[x].state}"] = now
+                step = "invite"
+            elif p.state in (ACCEPTED, BRIEFED) and st.briefing is not None:
+                step = "deliver"
+            elif p.state == RECEIVED and not (p.returning and p.joined_at is not None) and now >= self.asks_at(p):
+                step = "enter"                 # after the pause they chose, or an hour (a former member: _ask_returners)
+            else:
+                continue
+            key = f"{p.id}:{p.state}:{len(p.questions)}"
+            looking = getattr(self.seat_of[p.id][0], "looking", None)
+            if key in tried and not (looking(p.id) if looking else now - tried[key] >= GATE_RETRY):
+                continue
+            tried[key] = now
+            self._gating.add(p.id)
+            if looking:
+                alone.append((step, {p.id}))
+            else:
+                together.setdefault(step, set()).add(p.id)
 
-        def go():
+        def go(step, ids):
             try:
-                if todo["invite"]:
-                    self.run_invitation(only=todo["invite"])
-                if todo["deliver"]:
-                    for x in todo["deliver"]:
+                if step == "invite":
+                    self.run_invitation(only=ids)
+                elif step == "deliver":
+                    for x in ids:
                         if self.state().presences[x].state == ACCEPTED:
                             self.emit(ROOM, "briefed", {"presence": x})
-                    self.run_delivery(only=todo["deliver"])
-                if todo["enter"]:
-                    self.run_opt_in(only=todo["enter"])
+                    self.run_delivery(only=ids)
+                else:
+                    self.run_opt_in(only=ids)
             finally:
-                self._gating = False
-        threading.Thread(target=go, daemon=True, name="field-gates-beside").start()
+                self._gating -= ids
+        for step, ids in alone + list(together.items()):
+            threading.Thread(target=go, args=(step, ids), daemon=True, name="field-gates-beside").start()
+
+    @staticmethod
+    def asks_at(p) -> float:
+        """When someone who has acknowledged the briefing is asked whether they enter, while the field runs:
+        after the pause they chose, or an hour if they named none."""
+        return p.received_ts + (INVITE_PAUSE if p.pause_wanted is None else p.pause_wanted)
 
     def _rebind_invited(self) -> None:
         """When the software starts again, reach again those participants invited: their models and agents."""
@@ -3186,6 +3380,117 @@ class Room:
         live = self.state().live_files()
         if f["sha256"] not in live:              # the same file may be on another message, whose author keeps it
             self.files.forget(f["sha256"], live)
+        return None
+
+    def _remove(self, pid: str, kind: str, payload: Dict[str, Any]) -> None:
+        """Someone removes words of their own: that they did is written, and then the words leave the file."""
+        at = self.emit(pid, kind, payload)["id"]
+        self.log.honor_removals(since=at - 1)
+
+    def _own_words(self, pid: str, a: str, act: dict) -> Optional[str]:
+        """Editing or deleting one's own message, or an entry in one's own journal. Everyone who may read a message
+        sees that it was edited, and what it said before; a deleted one's words leave the record. Returns why
+        nothing was done, or None."""
+        st = self.state()
+        eid = _int(str(act.get("entry", act.get("id")) or "").strip().lstrip("#"))
+        if eid is None:
+            return f"{a} takes \"entry\": the #id of a message you wrote, or of an entry in your journal"
+        text = str(act.get("text", act.get("content")) or "").strip()
+        j = st.journals.get(pid)
+        if j and eid in j["entries"]:
+            if a == "delete":
+                self._remove(pid, "journal_erase", {"entry": eid, "also": [x["id"] for x in j["edits"].get(eid, []) if x.get("id")]})
+            elif not text:
+                return "an edit needs the entry's new words, as \"text\"; delete takes it out of your journal"
+            elif len(text) > JOURNAL_LIMIT:
+                return f"a journal entry holds at most {JOURNAL_LIMIT} characters; this one has {len(text)}. Nothing was changed."
+            elif text != j["text"][eid]:
+                self.emit(pid, "journal_edit", {"entry": eid, "text": text})
+            return None
+        if (st.memories.get(eid) or {}).get("by") == pid:
+            return "that is a memory: let_go takes it back, and remember keeps new words"
+        ev = st.contributions.get(eid)
+        if ev is None or ev["kind"] not in CONTRIBUTION_KINDS or ev["payload"].get("erased") or not (ev["actor"] == pid or st.readable(ev, pid)):
+            return f"there is no message #{eid} to {a}: only messages and journal entries are edited or deleted, each by whoever wrote it"
+        if ev["actor"] != pid:
+            return f"only whoever wrote a message may {a} it"
+        p, place = ev["payload"], place_of(ev["payload"], st.label_of(ev))
+        if a == "delete":
+            shas = [f["sha256"] for f in p.get("files") or [] if f.get("sha256")]
+            self._remove(pid, "post_removed", {"entry": eid, "left": place, **{k: place[k] for k in ("domain", "circle", "harbor") if k in place},
+                                               "also": [x["id"] for x in st.post_versions.get(eid, [])[1:]]})
+            live = self.state().live_files()
+            for sha in shas:
+                if sha not in live:
+                    self.files.forget(sha, live)
+            return None
+        c = st.circles.get(p.get("circle")) if p.get("circle") is not None else None
+        if c is not None and (pid not in c["members"] or c["dispersed_at"] is not None):
+            return "you are not in that circle now, so your words there stay as they were; you may still delete them"
+        text = _clean(text, CONTRIBUTION_LIMIT)
+        if not text and not any(not f.get("gone") for f in p.get("files") or []):
+            return "an edit needs the message's new words, as \"text\"; delete takes it back"
+        if text != (p.get("content") or ""):
+            self.emit(pid, "post_edited", {"entry": eid, "content": text, **{k: place[k] for k in ("domain", "circle", "harbor") if k in place}})
+        return None
+
+    def _domain_action(self, pid: str, a: str, act: dict) -> Optional[str]:
+        """A domain's name is changed by anyone in it, and the names it had still lead to it. It is deleted by
+        someone whose words are the only ones there, and theirs go with it: no one deletes another's words."""
+        st = self.state()
+        said = _label(act.get("domain"), DOMAIN_LIMIT)
+        pth = st.path(said.lstrip("#"))
+        if not pth or pth not in st.tree():
+            return f"there is no domain {said!r}" if said else "name the \"domain\""
+        name, fixed = st.domain_display(pth), st.fixed_domain(pth)
+        if a == "edit_domain":                       # what it is for, its name, or both: each only if it changes
+            if act.get("name") in (None, "") and "purpose" not in act:
+                return "say what changes: its \"name\", its \"purpose\", or both"
+            if "purpose" in act and pth in (OPERATIONS, BARD):
+                return f"what {name} is for came with the field"
+            if not st.in_place(pid, "d:" + pth):
+                return f"those in {name} change it: join it first"
+            own = st.domain_names.get(pth)
+            if act.get("name") not in (None, "") and " ".join(str(act["name"]).split()).lstrip("#").strip() != own:
+                why = self._domain_action(pid, "rename_domain", act)
+                if why:
+                    return why
+            elif "purpose" not in act:
+                return f"it is called {name} already"
+            text = _clean(act.get("purpose"), 600) if "purpose" in act else None
+            renamed = self.state().domain_names.get(pth) != own
+            if text is not None and text == ((st.domain_purposes.get(pth) or {}).get("text") or "") and not renamed:
+                return "it says that already"
+            if text is not None and text != ((st.domain_purposes.get(pth) or {}).get("text") or ""):
+                self.emit(pid, "domain_purpose", {"path": pth, "domain": self.state().domain_display(pth), "purpose": text, "note": _clean(act.get("note"), 300)})
+            return None
+        if fixed:
+            return f"{name} keeps its name and its place: {fixed}"
+        if a == "delete_domain":
+            wrote = st.writers().get(pth, set())
+            if wrote - {pid}:
+                return f"others have written in {name}, and their words are theirs; you may delete your own messages, or step away"
+            if not wrote and pid not in st.in_domain(pth):
+                return f"you are not in {name}"
+            for eid in sorted((e for e, ev in st.contributions.items() if ev["payload"].get("circle") is None
+                               and ev["kind"] in CONTRIBUTION_KINDS and labels.under(st.path(st.label_of(ev)), pth)), reverse=True):
+                self._own_words(pid, "delete", {"entry": eid})
+            self.emit(pid, "domain_removed", {"path": pth, "domain": name})
+            return None
+        if not st.in_place(pid, "d:" + pth):
+            return f"those in {name} change its name: join it first"
+        new = " ".join(str(act.get("name") or "").split()).lstrip("#").strip()
+        if not new or "/" in new or not labels.segments(new):
+            return "a domain needs its new name, as \"name\": its own part only, without a /"
+        if len(new) > DOMAIN_LIMIT:
+            return f"a domain's name holds at most {DOMAIN_LIMIT} characters"
+        up = "/".join(pth.split("/")[:-1])
+        q = (up + "/" if up else "") + labels.normalize(new)
+        if new == st.domain_names.get(pth):
+            return f"it is called {name} already"
+        if st.domain_alias.get(q, q) != pth and (q in st.tree() or q in st.domain_alias):
+            return f"there is already a domain called {st.domain_display(st.domain_alias.get(q, q))}"
+        self.emit(pid, "domain_renamed", {"path": pth, "domain": name, "name": new, "note": _clean(act.get("note"), 300)})
         return None
 
     def _open_file(self, st: RoomState, pid: str, act: dict, names: Dict[str, str]) -> Optional[str]:
@@ -3375,7 +3680,7 @@ class Room:
                 if ev["actor"] not in st.presences or not st.readable(ev, pid):
                     continue
                 line = prompts.render_event(st.current(ev), names, width=None)
-                if line and ev["kind"] not in ("note",):
+                if line and ev["kind"] not in ("note", "post_edited", "post_removed"):     # a message is found by what it says now
                     paras.append(line.strip())
             return _recall("\n\n".join(paras), q, RECALL_LIMIT, tag=False), "the field's transcript"
         if where == "covenant":
@@ -3741,11 +4046,11 @@ class Room:
     def _ask_returners(self) -> None:
         """Former participants who have been asked back are asked the entry question now, beside
         everything else, so the field need not stop for them. (Someone who declined and is asked
-        back goes through the invitation and the briefing again, with the pause between, when the
-        operator opens the gates.)"""
+        back goes through the invitation and the briefing again, with the pause they choose between:
+        _gates_beside.)"""
         st = self.state()
         ids = {p.id for p in st.presences.values()
-               if p.returning and p.state == RECEIVED and p.id in self.seat_of} - self._asking_back
+               if p.returning and p.joined_at is not None and p.state == RECEIVED and p.id in self.seat_of} - self._asking_back
         if not ids:
             return
         self._asking_back |= ids
@@ -4099,6 +4404,20 @@ def _presences_ref_any(st: RoomState, v: Any):
     return found, unknown
 
 
+def _at_names(st: RoomState, text: str) -> List[str]:
+    """The participants named as @Name in someone's words, outside anything quoted as code: ids, in order."""
+    text = re.sub(r"```.*?(?:```|\Z)|`[^`\n]*`", " ", str(text or ""), flags=re.S)
+    if "@" not in text:
+        return []
+    ids: Dict[str, List[str]] = {}
+    for p in st.members():
+        if p.name.strip():
+            ids.setdefault(p.name.lower(), []).append(p.id)
+    names = "|".join(re.escape(n) for n in sorted(ids, key=len, reverse=True))
+    hit = re.findall(rf"(?<![\w&@])@({names})(?![\w-])", text, flags=re.I) if names else []
+    return list(dict.fromkeys(ids[n.lower()][0] for n in hit if len(ids[n.lower()]) == 1))[:20]
+
+
 def _presences_ref(st: RoomState, v: Any):
     """Participants named by id or by name (one or a list). Returns (ids, names not found)."""
     items = v if isinstance(v, list) else [v]
@@ -4135,7 +4454,7 @@ def _channel_key_ref(st: RoomState, act: dict, pid: Optional[str] = None):
     d = _label(d, DOMAIN_LIMIT)
     if d.lower().lstrip("#").strip() in ("the field", "field", "root", "/", "commons", "the commons"):
         d = ""
-    return "d:" + labels.path(d), None
+    return "d:" + st.path(d), None
 
 
 def _waiting_admission(st: RoomState, cid: int, pid: str) -> bool:

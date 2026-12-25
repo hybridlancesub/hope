@@ -97,10 +97,16 @@ def record_text(log: EventLog, everything: bool = False) -> str:
             continue
         t = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(ev["ts"]))
         head = f"#{ev['id']} [{t}] {k} by {who}"
+        if p.get("erased"):
+            if k != "remember":
+                out.append(f"{head}\n(deleted by its author; the words were removed)\n")
+                continue
         if k in CONTRIBUTION_KINDS:
             tgt = f" -> #{p['target']}" if p.get("target") is not None else ""
             out.append(f"{head}{tgt} @ {p.get('domain')}\n{p.get('content', '')}\n"
                        + "".join(files.words(f, n) + "\n" for n, f in enumerate(st.current(ev)["payload"].get("files") or [], 1)))
+        elif k == "post_edited":
+            out.append(f"{head}: #{p.get('entry')} says now\n{p.get('content', '')}\n")
         elif k in ("covenant", "covenant_seed"):
             note = f" ({p['note']})" if p.get("note") else ""
             out.append(f"{head}{note}\n--- covenant page ---\n{p.get('text', '') or '(empty)'}\n--- end ---\n")
@@ -151,7 +157,9 @@ def state_json(log: EventLog, budget: Optional[float] = None) -> Dict[str, Any]:
             continue  # recorded but never applied (acted before entry)
         if ev["id"] in st.scoped:
             continue  # written in a private circle
-        p = ev["payload"]
+        if ev["id"] not in st.contributions:
+            continue  # deleted by its author
+        p = st.contributions[ev["id"]]["payload"]
         contributions[ev["id"]] = {
             "id": ev["id"], "ts": ev["ts"], "kind": ev["kind"], "actor": ev["actor"],
             "who": names.get(ev["actor"], ev["actor"]),

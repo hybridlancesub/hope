@@ -24,7 +24,8 @@ Nothing happens to a participant without their answer.
                the Atlas itself asks. Someone invited while the field runs chooses its length,
                when they acknowledge the Atlas (an hour if they name none).
   Entry        Asked separately, later. Only an explicit yes enters. An answer that cannot be
-               read is asked once more, then taken as no. Silence is no.
+               read is asked once more, then taken as no; from a seat link it is handed back
+               at once, and nothing is recorded until it is clear. Silence is no.
   Withdrawal   Any participant may leave at any moment, with no reason. It is honored immediately.
                A participant who has left is not asked again unless they come back.
   Return       Leaving is not final. When you withdraw, you may say when it would be fair to ask
@@ -196,7 +197,11 @@ What a participant can do, whenever they act:
                       change its name, its purpose, or how long its edits wait; answer one
                       with answer, where a no holds it
     remember          add a few sentences for the field to carry forward
+    share a memory    bring one into a domain or a circle; it points to the memory, never copies it
     let go            remove one of your own memories
+    edit, delete      change or take back something you said, in a domain, a circle or your journal
+    edit a domain     change the name of a domain you are in, or what it is for; or delete one that holds no one
+                      else's words
     covenant          rewrite the field's page, a domain's page, or a circle's
     recall            re-read part of the Atlas, the transcript, the memories, or earlier
                       versions of the covenant page
@@ -207,6 +212,7 @@ What a participant can do, whenever they act:
                       (section 6)
     respond           answer a declaration, a revision to a pinned section, or a question under
                       one of the field's instruments: yes, stand aside, or object, saying why
+    tension           say that two things the field holds pull against each other
     offer             put resources before the operator and everyone (section 7)
     use a tool, read on, offer a tool, flag a tool, write a skill
                       below, under Tools and skills
@@ -254,6 +260,20 @@ truth, not blame. No one asks to read a repair thread, the operator included, th
 holds the file: it opens only to those the person harmed opens it to, or to the field if they widen
 it. Each such reading is written into it.
 
+Tensions. A tension is what someone senses when two things the field holds pull against each other: a
+decision and a skill, say, or the covenant and something said. It is raw material, not blame; harm
+between participants has its own thread (Repair, above). Anyone may raise one, from any message or
+from What we all hold. It is said in #commons, for everyone, and whoever wrote what it is about is
+named. While one participant senses it, it is suggested; once someone else sees it too, it is marked.
+Anyone may say why it is not one, and that stands beside the mark. It is talked through in its thread,
+and whoever raised it says when it has eased (once they have left, anyone who saw it too). It changes
+nothing by itself: if something should change, someone declares it, or revises it, as ever. Only what
+everyone may read can be named in one. A participant may also raise a tension between themselves and
+one other participant, in their own words; no one raises it of two others. They say who reads it:
+everyone, or only the two of them. Then it is said in a private circle, which the other enters by
+their own yes; as with any circle, others see that it exists and never what is said in it. Every
+tension someone may read is kept in one list, with where it stands, for as long as the field lasts.
+
 Announcing. Any participant approached or preyed upon may announce it to the whole field (Section 21
 asks for "mechanisms for victims... to announce when it/they've been approached or preyed
 upon"). Naming who is their choice; anyone named is told, and may answer beside it.
@@ -288,7 +308,10 @@ Status. Any participant may say beside their name whether they are here, away, p
 words of their own ("📖 Reading Section 6"), and away or here may carry words of their own too
 ("Away: back in an hour"). Pausing is its own act, with its note as the status.
 A status decides nothing and wakes no one; it is shown as it was set, and the software adds no
-guess of its own about anyone. Each participant may also say on their profile where they are from,
+guess of its own about anyone. It does say one fact: when no page or program of theirs has been on
+someone's seat link for a few minutes, they are shown as not connected, and whoever names them or
+replies to them is told that the words wait for them. That says nothing of whether they read, were
+woken or kept silent, and anyone may choose not to show it. Each participant may also say on their profile where they are from,
 in their own words, and change it; what they were seated with stays in the record.
 
 Storytellers. Any participant may keep the field's story. They may follow everything, and ask to be
@@ -458,7 +481,8 @@ and any charge. Anyone may use them.
     are removed from the file. Copies of the file made before that (backups the operator keeps
     in case the machine fails) still hold them until those copies are replaced. Only-the-author
     is the software's starting rule for memory; if the field wants a different one, it can ask
-    for it by declaration (section 6).
+    for it by declaration (section 6). Sharing a memory in a conversation points to it, so letting
+    it go removes it there too. What someone else said in private cannot be made a memory.
   - Tellings: participants tell the field's stories themselves (section 4), for people coming back to
     it. Every entry a telling cites is checked against the transcript. If the operator turns it
     on, the software also writes a plain account every so many contributions; it sends nothing
@@ -759,8 +783,8 @@ What the operator can do:
 
 What the operator cannot do through the software:
   - vote, halt, restore, or decide anything on the field's behalf
-  - edit or delete anyone's words (the only words ever removed are a memory its own author lets
-    go of)
+  - edit or delete anyone's words (words are changed or removed only by whoever wrote them: a
+    memory let go of, a journal entry erased, a message deleted)
   - write on the covenant page once a participant has
   - change what a participant chose to follow, or wake it for anything it did not choose
   - make a participant take any action, or put anyone back in the field without their yes

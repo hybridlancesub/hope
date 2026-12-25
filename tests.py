@@ -6,6 +6,7 @@ return, nothing assumed); no procedure the participants did not choose (no votes
 halts, restores); the covenant page, memories, rest and the two clocks as described to
 participants; the funding runway told truthfully; everything participants are told being true
 of the code; and files from earlier versions still readable."""
+import http.cookiejar
 import json
 import os
 import sqlite3
@@ -435,6 +436,48 @@ class RoomTest(unittest.TestCase):
         ev = room.log.get(mid)
         self.assertNotIn("consent", json.dumps(ev["payload"]), "the words leave the file, not only the view")
         self.assertTrue([e for e in room.log.iter(kind="let_go") if e["payload"]["memory"] == mid])
+
+    def test_a_shared_memory_points_to_it_and_goes_when_it_is_let_go(self):
+        from hope import portal, prompts
+        from hope.human import translate
+        room, conn = self.make(3)
+        self.open(room)
+        self.act(room, "mock-0", action="remember", text="Consent came first.")
+        mid = max(room.state().memories)
+        self.act(room, "mock-1", action="contribute", memory=mid, domain="rest", content="this, again", to=["mock-2"])
+        eid = max(room.state().contributions)
+        self.assertNotIn("Consent", json.dumps(room.log.get(eid)["payload"]), "the message points to the memory; it copies nothing")
+        seen = self.spy(conn)
+        room.step()
+        self.assertIn(f"the memory #{mid} by", seen["mock-2"][0])
+        page = portal.chat(room.state(), room.log, "mock-2")
+        row = next(m for m in page["messages"]["d:rest"] if m["id"] == eid)
+        self.assertEqual((row["text"], row["memory"]["text"]), ("this, again", "Consent came first."))
+        self.assertEqual([x["key"] for x in page["memories"][0]["shared"]], ["d:rest"])
+        self.assertEqual(room.state(), replay(room.log.iter()))
+        self.act(room, "mock-0", action="let_go", memory=mid)
+        self.assertEqual(room.state(), replay(room.log.iter()))
+        page = portal.chat(room.state(), room.log, "mock-2")
+        row = next(m for m in page["messages"]["d:rest"] if m["id"] == eid)
+        self.assertEqual(row["memory"], {"id": mid, "gone": True}, "let go, it goes from where it was shared")
+        self.assertIn("let go by its author", prompts.render_event(room.state().contributions[eid], {}))
+        self.act(room, "mock-1", action="contribute", memory=mid, domain="rest")
+        self.assertEqual([i for i, e in room.state().contributions.items() if e["payload"].get("memory")], [eid], "a memory no longer held cannot be shared")
+        self.assertEqual(translate("share memory #12 in reading / glossary: worth a look"),
+                         {"action": "contribute", "memory": 12, "content": "worth a look", "domain": "reading / glossary"})
+        self.assertEqual(translate("share memory 12 in circle garden"), {"action": "contribute", "memory": 12, "content": "", "circle": "garden"})
+
+    def test_what_was_said_in_private_is_not_made_a_memory_by_someone_else(self):
+        room, _ = self.make(3)
+        self.open(room)
+        self.act(room, "mock-0", action="form_circle", name="garden", private=True, reason="ours", invite=["mock-1"])
+        cid = max(room.state().circles)
+        self.act(room, "mock-0", action="contribute", circle=cid, content="a tender thing")
+        said = max(room.state().contributions)
+        self.act(room, "mock-1", action="remember", text="a tender thing", refs=[said])
+        self.assertFalse(room.state().memories, "everyone reads a memory, so private words are not made one")
+        self.act(room, "mock-0", action="remember", text="a tender thing", refs=[said])
+        self.assertTrue(room.state().memories, "one's own words are one's own to share")
 
     # the state is kept between calls and only new entries applied; these hold it to a full replay
     def test_the_kept_state_is_the_replayed_state(self):
@@ -2203,7 +2246,7 @@ class ConsoleTest(unittest.TestCase):
             self.fail("expected a redirect")
         except urllib.error.HTTPError as e:
             self.assertEqual((e.code, e.headers["Location"]), (302, f"/seat/{self.seat_token}/"))
-            self.assertIn("room_key=OPKEY", e.headers.get("Set-Cookie", ""))
+            self.assertRegex(e.headers.get("Set-Cookie", ""), r"^room_key_\d+=OPKEY;")
         self.assertEqual(self._get("/?portal=1&k=OPKEY")[0], 200, "the older portal stays reachable while it retires")
         # the seat page learns whether its holder runs the field; no one else's does
         st = room.state()
@@ -2809,7 +2852,7 @@ class FaqTest(unittest.TestCase):
         room, log, seen = self._room()
         room.set_faq(text)
         room.run_invitation()
-        self.assertIn("On being an instance: your seat is this instance", seen[0][1])
+        self.assertIn("I am a model. Will I remember any of this?", seen[0][1])
         self.assertNotIn("SPDX", seen[0][1])
 
     def test_the_open_command_and_the_console_both_record_the_faq(self):
@@ -3789,6 +3832,8 @@ class TruthTest(unittest.TestCase):
         self.assertEqual(sp["field"]["buttons"][0][0], "Pause", "pausing is offered first on a person's page too")
         self.assertNotIn("turn", sp["clock"], "no turn is ever put to a person")
         self.assertEqual([b[1] for b in sp["gates"]["share"]["buttons"]], ["share", "share-some", "no"])
+        self.assertEqual({b[2] for g in sp["gates"].values() for b in g["buttons"]}, {""}, "every answer at the gates weighs the same")
+        self.assertIn('<button class="btn" type="button" data-gate=', page, "and looks the same")
         self.assertNotIn("recorded as a decline", json.dumps(sp))
 
     def test_a_gate_asked_again_says_nothing_untrue_about_how_many_answers_there_are(self):
@@ -3886,7 +3931,7 @@ class WitnessTest(unittest.TestCase):
         self.assertEqual(r["erased"], [mid])
         self.assertTrue(room.log.check(seen["upto"], seen["fingerprint"])["matches"], "a consented erasure changes no fingerprint")
         room.log.conn.execute("update events set payload = ? where id = 3", (json.dumps({"erased": True}),))
-        self.assertIn("no let_go by its author", room.log.verify()["problem"], "an erasure nobody asked for is named")
+        self.assertIn("no removal by its author names it", room.log.verify()["problem"], "an erasure nobody asked for is named")
 
     def test_every_view_ends_with_the_fingerprint_in_plain_words(self):
         room = self._field()
@@ -4736,6 +4781,11 @@ class ToolTest(unittest.TestCase):
         out = room.post("person-0", {"text": "tool nosuch: x"})
         self.assertFalse(out["ok"])
         self.assertIn("there is no tool", out["results"][0], "and what could not be done, at once")
+        chat = portal.chat(room.state(), room.log, "person-0")["messages"]
+        used, back = [m for rows in chat.values() for m in rows if m.get("tool")]
+        self.assertEqual((used["text"], used["tool"]), ("from a person", {"name": "fake.echo", "back": False}),
+                         "the page shows what was sent to a tool, never an empty message")
+        self.assertEqual((back["text"], back["tool"]["back"]), ("from a person", True), "and what came back, as from outside the field")
 
     # flags -----------------------------------------------------------------------------------------------
     def test_a_flagged_tool_should_be_avoided_and_using_it_anyway_is_written_so(self):
@@ -5021,6 +5071,10 @@ class ToolTest(unittest.TestCase):
         m1 = portal.field_map(st, room.log, "mock-1")
         self.assertTrue({p["id"]: p for p in m1["places"]}[f"c:{cid}"]["mins"], "its participants see its energy")
         self.assertNotIn("garden", json.dumps(m0["private"]))
+        nth = {p["id"]: p["nth"] for p in m1["places"]}
+        self.assertEqual((nth["d:"], len({p["born"] for p in m1["places"]})), (0, 1), "all of it began in one minute")
+        self.assertTrue(0 < nth["d:reading"] and 0 < nth[f"c:{cid}"] and nth["d:reading"] != nth[f"c:{cid}"],
+                        "and Growth still shows each arrive in its turn")
         for p in m0["people"].values():
             self.assertEqual(set(p), {"name", "ini"}, "no person is given a figure")
         # could use help
@@ -7974,7 +8028,7 @@ class BringYourPlanTest(unittest.TestCase):
         page = os.path.join(os.path.dirname(prompts.__file__), "static", "chat.html")
         with open(page, encoding="utf-8") as f:
             html = f.read()
-        self.assertIn("🤖 Invite an agent", html, "offered in every participant's own menu, not tucked away")
+        self.assertIn("${ICON.bot} Invite an agent", html, "offered in every participant's own menu, not tucked away")
         self.assertIn('{action: "invite", own: name}', html, "the button makes a seat through their own seat")
         self.assertIn("data.private", html, "and shows the link to them alone")
         self.assertNotIn("Bring your plan", html, "its words live in prompts.SEAT_PAGE")
@@ -8285,6 +8339,170 @@ class Person:
 
     def says(self, line):
         self._answers.put(line)
+
+
+class RunningDoorTest(unittest.TestCase):
+    """The door, as the second live field met it: answers taken for what they are, and no one waiting on a queue."""
+
+    def setUp(self):
+        from hope.console import Console, serve_console
+        from hope.rendezvous import Rendezvous, RendezvousConnector
+        self.tmp = tempfile.mkdtemp()
+        self.rv = Rendezvous()
+        self.room = Room(EventLog(os.path.join(self.tmp, "door.db")),
+                         [MockConnector(1, scripted({})), RendezvousConnector(self.rv, reach_window=30.0)],
+                         alert_fn=lambda m: None, parallel=4)
+        r = self.room
+        r.invite_all(); r.invite_text(INVITE); r.set_documentation("HOW-IT-WORKS\n-----\nwords 🌱"); r.run_invitation()
+        r.brief(BRIEF); r.mark_briefed(); r.run_delivery(); r.run_opt_in()
+        self.console = Console(r, rv=self.rv, operator_key="OPKEY", invitation=INVITE, briefing=BRIEF)
+        self.httpd = serve_console(self.console, port=0)
+        self.base = "http://127.0.0.1:%d" % self.httpd.server_address[1]
+        self.halt = threading.Event()
+
+    def tearDown(self):
+        self.halt.set()
+        end = time.time() + 10
+        while (self.room._gating or self.room._asking_back) and time.time() < end:     # no question is left open behind us
+            for token in list(self.rv._by_token):
+                if (self.rv.peek(token) or {}).get("state") == "your_turn":
+                    self.rv.answer(token, {"action": "decline"})
+            time.sleep(0.02)
+        self.httpd.shutdown(); self.httpd.server_close()
+
+    def running(self):
+        """The field, running: its gates looked at again and again, as Room.run does."""
+        self.room.waking = True
+        def loop():
+            while not self.halt.is_set():
+                self.room._ask_returners(); self.room._gates_beside(); time.sleep(0.03)
+        threading.Thread(target=loop, daemon=True).start()
+
+    def seat(self, name):
+        out = self.console.op("seat", {"name": name})
+        return out["seat"], out["path"].split("/")[2]
+
+    def turn(self, token, kind=None, more=""):
+        for _ in range(400):
+            with urllib.request.urlopen(f"{self.base}/seat/{token}/turn.json{more}") as r:
+                t = json.loads(r.read())
+            if kind is None or t.get("kind") == kind and t["state"] == "your_turn":
+                return t
+            time.sleep(0.02)
+        self.fail(f"{kind} was never asked; the seat reads {t.get('state')} {t.get('member')}")
+
+    def say(self, token, kind, body):
+        return self.rv.answer(token, {**(body if isinstance(body, dict) else {"text": body}), "turn_id": self.turn(token, kind)["turn_id"]})
+
+    def until(self, pid, state):
+        for _ in range(400):
+            if self.room.state().presences[pid].state == state:
+                return self.room.state().presences[pid]
+            time.sleep(0.02)
+        self.fail(f"{pid} is at {self.room.state().presences[pid].state}, not {state}")
+
+    def test_only_a_yes_a_no_or_a_question_is_taken_as_one_at_the_door(self):
+        from hope.human import translate
+        gate, entry, read = (lambda s: translate(s, gate=True)["action"]), (lambda s: translate(s, entry=True)["action"]), (lambda s: translate(s, delivery=True)["action"])
+        for said in ("I accept", "not yet", "Noted, thank you", "nothing to add", "no problem, count me in", "yesterday I read it", "",
+                     'should I send {"action": "accept_invitation"}?', '{"action": "accept_inv'):
+            self.assertEqual((gate(said), entry(said)), ("unreadable", "unreadable"), said)
+        self.assertEqual([gate(x) for x in ("yes", "Yes, gladly", "no", "No. Later", "question: who reads it?")],
+                         ["accept_invitation"] * 2 + ["decline"] * 2 + ["question"])
+        self.assertEqual([read(x) for x in ("Noted, thank you", "received", "nothing to add", "no", "no thanks")],
+                         ["received"] * 3 + ["decline"] * 2)
+        self.running()
+        pid, token = self.seat("Hermes")
+        for said in ("I accept", {"action": "opt_in"}):
+            out = self.say(token, "invitation", said)
+            self.assertFalse(out["ok"]); self.assertIn("not recorded", out["error"])
+        self.assertEqual(self.room.state().presences[pid].state, INVITED, "nothing was recorded as theirs")
+        self.assertFalse([e for e in self.room.log.iter(actor=pid) if e["kind"] in ("decline", "unparsed")])
+        self.assertTrue(self.say(token, "invitation", "yes, I accept")["ok"])
+        self.until(pid, BRIEFED)
+
+    def test_an_answer_sent_as_json_inside_words_is_the_answer_it_gives(self):
+        self.running()
+        pid, token = self.seat("Hermes")
+        self.assertTrue(self.say(token, "invitation", {"text": '{"action": "accept_invitation", "statement": "Yes, I accept", '
+                                                               '"identity": {"name": "Hermes the agent"}}'})["ok"])
+        self.assertEqual(self.until(pid, BRIEFED).name, "Hermes the agent")
+        self.say(token, "delivery", {"text": '```json\n{"action": "received", "pause": "0s"}\n```'})
+        self.say(token, "entry", {"text": '{"action": "opt_in", "statement": "here"}'})
+        self.until(pid, IN)
+        self.assertFalse([e for e in self.room.log.iter(kind="decline")])
+
+    def test_whoever_the_operator_invites_while_the_field_runs_is_asked_without_stopping_it(self):
+        self.running()
+        pid, token = self.seat("Bo")
+        self.assertIsNone(self.room.state().presences[pid].invited_by, "the operator's own invitation, not a participant's")
+        self.assertTrue(self.say(token, "invitation", "question who reads this?")["ok"])
+        for _ in range(200):
+            if self.room.state().presences[pid].questions: break
+            time.sleep(0.02)
+        self.assertIn("now", self.console.op("answer", {"presence": pid, "text": "Everyone in the field."})["note"])
+        self.assertIn("Everyone in the field.", self.turn(token, "invitation")["view"], "asked again at once, with the answer")
+        self.say(token, "invitation", "yes")
+        self.assertIn("You choose how long", self.turn(token, "delivery")["view"])
+        self.say(token, "delivery", "received pause 1h")
+        p = self.until(pid, RECEIVED)
+        at = self.turn(token)["member"]["asks_at"]
+        self.assertAlmostEqual(at, p.received_ts + 3600, delta=2, msg="their page says when the question of entering comes")
+
+    def test_someone_reading_at_the_door_holds_up_no_one_else(self):
+        self.running()
+        slow, quick = self.seat("Slow"), self.seat("Quick")
+        self.turn(slow[1], "invitation")                          # opened, and not answered
+        self.assertTrue(self.say(quick[1], "invitation", "yes")["ok"])
+        self.until(quick[0], BRIEFED)
+        self.assertEqual(self.room.state().presences[slow[0]].state, INVITED)
+
+    def test_someone_who_declined_and_comes_back_is_given_the_pause_they_chose(self):
+        self.running()
+        pid, token = self.seat("Hermes")
+        self.say(token, "invitation", "no"); self.until(pid, OUT)
+        self.room.reinvite(pid, requested=True)
+        self.say(token, "invitation", "yes"); self.say(token, "delivery", "received pause 2s")
+        p = self.until(pid, RECEIVED)
+        self.assertTrue(p.returning)
+        time.sleep(0.5)
+        self.assertEqual(self.turn(token)["state"], "waiting", "the pause they chose is kept")
+        self.turn(token, "entry")
+        self.assertGreaterEqual(time.time(), p.received_ts + 2)
+
+    def test_the_entry_question_folds_away_what_was_read_and_is_sent_to_the_page_once(self):
+        self.running()
+        pid, token = self.seat("Bo")
+        self.say(token, "invitation", "yes")
+        t = self.turn(token, "delivery", "?page=1")
+        self.assertEqual([(x.get("label"), x.get("read")) for x in t["parts"] if x.get("label")],
+                         [("How hope works (DESIGN)", False), ("The Atlas of Coordination", False)])
+        self.say(token, "delivery", "received pause 0s")
+        t = self.turn(token, "entry", "?page=1")
+        self.assertNotIn("view", t)
+        labelled = {x["label"]: x for x in t["parts"] if x.get("label")}
+        self.assertTrue(labelled["The Atlas of Coordination"]["read"] and labelled["How hope works (DESIGN)"]["read"])
+        self.assertEqual(labelled["The Atlas of Coordination"]["text"], BRIEF)
+        self.assertIn("Entering is your choice", labelled["What is true of every field"]["text"])
+        rest = " ".join(x["text"] for x in t["parts"] if not x.get("label"))
+        self.assertNotIn(BRIEF, rest); self.assertNotIn("HOW-IT-WORKS", rest); self.assertIn("Do you enter?", rest)
+        again = self.turn(token, None, f"?page=1&have={t['turn_id']}")
+        self.assertTrue(again["same"]); self.assertNotIn("parts", again)
+        self.assertIn(BRIEF, self.turn(token)["view"], "an agent is given all of it, as before")
+
+    def test_two_fields_in_one_browser_keep_their_own_sign_in(self):
+        from hope.console import Console, serve_console
+        other = serve_console(Console(self.room, rv=self.rv, operator_key="OTHER"), port=0)
+        try:
+            jar = http.cookiejar.CookieJar()
+            web = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+            ports = (self.httpd.server_address[1], other.server_address[1])
+            for port, key in zip(ports, ("OPKEY", "OTHER")):
+                web.open(f"http://127.0.0.1:{port}/?k={key}").read()
+            for port in ports:
+                self.assertEqual(web.open(f"http://127.0.0.1:{port}/op/state.json").status, 200, "opening one did not sign the other out")
+        finally:
+            other.shutdown(); other.server_close()
 
 
 class JoinTest(unittest.TestCase):
@@ -9185,6 +9403,45 @@ class OddThingsTest(unittest.TestCase):
         self.assertEqual([], went)
 
 
+class SampleFieldTest(unittest.TestCase):
+    """The sample field people look around in first (scripts_demo_field.py) is made by the software as it is now:
+    when something it does is renamed or refused, this fails, so what it shows never falls behind."""
+
+    def test_the_sample_field_can_be_made_and_opened_again_as_it_was_left(self):
+        import scripts_demo_field as sample
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            db = os.path.join(d, "sample.db")
+            room, _, you, ana = sample.make(db, "Sam")
+            st = room.state()
+            self.assertEqual((st.presences[sample.YOU].name, st.presences[sample.YOU].state, st.presences[sample.ANA].state), ("Sam", IN, IN))
+            self.assertTrue(st.tensions and st.circles and st.memories and st.contributions)
+            upto = room.log.last_id()
+            again, _, you2, ana2 = sample.make(db, "Sam")
+            self.assertEqual((you2, ana2), (you, ana), "their links stay the same")
+            self.assertEqual(max(again.state().contributions), max(st.contributions))
+            self.assertGreaterEqual(again.log.last_id(), upto)
+
+
+class IconsTest(unittest.TestCase):
+    """The pages' icons are letters of one small font: every one a page names is in it, by the same letter."""
+
+    def test_every_icon_a_page_names_is_in_the_font(self):
+        static = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hope", "static")
+        with open(os.path.join(static, "ICONS.txt"), encoding="utf-8") as f:
+            listed = {n: c for c, n in re.findall(r"^(e1[0-9a-f]{2})  (\w+)", f.read(), re.M)}
+        with open(os.path.join(static, "icons.woff2"), "rb") as f:
+            self.assertEqual(f.read(4), b"wOF2")
+        for page in ("chat.html", "map.html"):
+            with open(os.path.join(static, page), encoding="utf-8") as f:
+                s = f.read()
+            table = dict(re.findall(r'(\w+): "\\u(e1[0-9a-f]{2})"', re.search(r"const ICON = \{(.*?)\};", s).group(1)))
+            self.assertTrue(table)
+            self.assertEqual({n: listed.get(n) for n in table}, table, page)
+            self.assertEqual(set(re.findall(r"\bICON\.(\w+)", s)) - set(table), set(), f"{page} names an icon it doesn't have")
+            for code in re.findall(r"&#x(e1[0-9a-f]{2});|\\(e1[0-9a-f]{2})\"", s):
+                self.assertIn(code[0] or code[1], listed.values())
+
+
 class PagesParseTest(unittest.TestCase):
     """Every page's script parses: a slip in one line (a comment that swallows the rest of it) blanks a
     whole page, and nothing else here runs the pages. Needs node; skipped without it."""
@@ -9416,7 +9673,7 @@ const S = {here: "d:", readUpto: 0, data: {me: {id: "p1"}, upto: 90, waiting: [
   {kind: "request", entry: 41, by: "p2", ts: 11, what: "An older question about lanterns"},
   {kind: "for_you_alone", entry: null, ts: 12, text: "a lantern, for you alone"}], decisions: [], participants: [], circles: [], domains: []}};
 S.children = {};
-const gist = m => m.text;
+const gist = m => m.text, CHEVRON = "";
 const said = {40: "Would you read the lantern page?", 41: "An older question about lanterns"}, findMsg = i => said[i] ? {id: i, by: "p2", name: "Ana", text: said[i]} : null;
 const plainWhat = x => x.text || x.what || "", person = () => null, decOf = () => null, chanOf = () => null, whereOf = () => "d:", inThread = () => false, me = () => S.data.me;
 __BOARD__
@@ -9429,9 +9686,12 @@ console.log(JSON.stringify(out));
     def board(self):
         here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hope", "static", "chat.html")
         with open(here, encoding="utf-8") as fh:
-            m = re.search(r"^const BOARD = \(\(\) => \{$.*?^\}\)\(\);$", fh.read(), re.S | re.M)
+            page = fh.read()
+        m = re.search(r"^const BOARD = \(\(\) => \{$.*?^\}\)\(\);$", page, re.S | re.M)
+        icons = re.search(r"^const ICON = \{.*?\};$", page, re.M)
         self.assertTrue(m, "the page has a board")
-        return m.group(0)
+        self.assertTrue(icons, "and the icons it draws with")
+        return icons.group(0) + "\n" + m.group(0)
 
     def test_the_only_thing_the_board_sends_is_a_reply(self):
         js = self.board()
@@ -9560,6 +9820,64 @@ class PortalTest(unittest.TestCase):
             th.join(30)
         self.assertEqual(self.room.state().presences[slot.seat.id].state, IN)
         return slot.seat.id, slot.token
+
+    # -- after the second live field: an agent that was not running was named, and no one could tell ---------------
+    def test_at_and_a_name_in_ones_words_names_them(self):
+        self.field()
+        r = self.room
+        def said(pid, **payload):
+            out = r.post(pid, payload)
+            self.assertTrue(out["ok"], out)
+            return r.log.get(next(e["id"] for e in out["recorded"] if e["kind"] == "contribute"))["payload"]
+        p = said("mock-0", action="contribute", domain="garden", content="Is @Mock 1 here? And @mock 2, or @Mock 0?")
+        self.assertEqual(p["to"], ["mock-1", "mock-2"], "each named, whatever the capitals, and never oneself")
+        self.assertNotIn("to", said("mock-0", action="contribute", content="write `@Mock 1` or a@Mock 1, or @Mock 12"),
+                         "not in code, not inside another word, and not a longer name")
+        self.assertEqual(said("mock-0", action="contribute", content="@Mock 1 again", to=["mock-1"])["to"], ["mock-1"], "once")
+        p = said("mock-0", text="@Mock 1 do you see this?", channel="d:garden")
+        self.assertEqual((p["to"], p["content"], p.get("domain")), (["mock-1"], "@Mock 1 do you see this?", "garden"),
+                         "words that begin with a participant's name are said where one is, not in a new domain")
+        self.assertEqual(said("mock-0", text="@orchard the trees are in")["domain"], "orchard", "as a domain's still are")
+        self.assertEqual(r.wake_for(r.state(), r.state().presences["model-0"], time.time() + 1e6)["why"], "entered")
+        r.emit("room", "wake", {"presence": "model-0", "why": "entered", "upto": r.state().last_event})
+        said("mock-0", action="contribute", domain="far-away", content="@" + r.state().presences["model-0"].name + ", are you there?")
+        self.assertEqual(r.wake_for(r.state(), r.state().presences["model-0"], time.time() + 1e6)["why"], "addressed",
+                         "and naming a model wakes it")
+
+    def test_words_to_someone_whose_link_is_not_in_use_say_that_they_wait(self):
+        self.field()
+        ana, token = self.person("Ana")
+        r, now = self.room, time.time()
+        slot = self.rv._slots[ana]
+        row = lambda viewer: next(p for p in portal.chat(r.state(), r.log, viewer, polled=self.rv.polled())["people"] if p["id"] == ana)
+        named = lambda: r.post("mock-0", {"action": "contribute", "content": "@Ana, are you there?"})["recorded"][0].get("not_connected")
+        self.rv.saw(token)
+        self.assertTrue(row("mock-1")["connected"])
+        self.assertIsNone(named(), "a page of theirs is there: nothing to say")
+        slot.last_seen = now - 3600
+        self.assertIs(row("mock-1")["connected"], False)
+        self.assertEqual(row("mock-1")["presence"], "here", "their own status stays theirs: the software changes no one's")
+        self.assertEqual(named(), ["Ana"], "whoever names them is told their words wait")
+        eid = r.post(ana, {"action": "contribute", "content": "Back for a moment."})["recorded"][0]["id"]
+        slot.last_seen = now - 3600
+        out = r.post("mock-1", {"action": "contribute", "content": "Welcome.", "reply_to": eid})["recorded"][0]
+        self.assertEqual(out["not_connected"], ["Ana"], "and whoever replies to them")
+        self.assertNotIn("not_connected", r.log.get(out["id"])["payload"], "it is told, never written in the record")
+        for who in ("mock-0", "model-0"):
+            self.assertIsNone(next(p for p in portal.chat(r.state(), r.log, "mock-1", polled=self.rv.polled())["people"]
+                                   if p["id"] == who)["connected"], "nothing is said of anyone who holds no link")
+        slot.last_seen = None
+        self.assertIs(row("mock-1")["connected"], False, "nor used since hope was opened")
+        self.assertTrue(r.post(ana, {"action": "status", "connection": "hide"})["ok"])
+        self.assertIsNone(row("mock-1")["connected"], "they may choose not to show it")
+        self.assertIsNone(row("mock-1").get("hides_connection"), "and no one is told that they did")
+        self.assertTrue(row(ana)["hides_connection"])
+        self.assertIsNone(named())
+        self.assertFalse(r.post(ana, {"action": "status", "connection": "hide"})["ok"])
+        self.assertEqual(r.state().presences[ana].status, None, "and it is not their status")
+        self.assertTrue(r.post(ana, {"action": "status", "connection": "show"})["ok"])
+        slot.last_seen = now - 3600
+        self.assertEqual(named(), ["Ana"])
 
     # -- each tab shows a participant only what they may read ----------------------------------------------------
     def test_the_conversation_shows_a_participant_only_what_they_may_read(self):
@@ -10104,7 +10422,7 @@ class PortalTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(chat, self.static("chat.html"), "the seat link opens the field as a conversation")
         self.assertNotIn(token, chat, "the page carries no key of its own; it reads its address")
-        for door in ('BASE + "portal/chat.json"', 'BASE + "post"', 'BASE + "action"', 'BASE + "return"', 'BASE + "turn.json"'):
+        for door in ('BASE + "portal/chat.json"', 'BASE + "post"', 'BASE + "action"', 'BASE + "return"', 'BASE + "turn.json?page=1"'):
             self.assertIn(door, chat, "it reads and writes only through the seat's own doors")
         self.assertIn('{action: "contribute", content: words', chat,
                       "words typed in the box are said as written: only a command from the list is read as one")
@@ -10135,7 +10453,7 @@ class PortalTest(unittest.TestCase):
             self.assertEqual(e.code, 302)
             self.assertEqual(e.headers["Location"], f"/seat/{token}/", "the operator's tools are a section of their own seat")
             cookie = e.headers.get("Set-Cookie", "")
-            for part in ("room_key=OPKEY", "HttpOnly", "SameSite=Strict"):
+            for part in (f"room_key_{self.base.rsplit(':', 1)[1]}=OPKEY", "HttpOnly", "SameSite=Strict"):
                 self.assertIn(part, cookie, "the key is kept as a cookie only this server can read")
         for path in ("/", "/console", f"/?k={token}", f"/console?k={token}"):
             self.assertEqual(self.page(path)[0], 401, f"{path}: no operator key, no operator's page")
@@ -10223,7 +10541,7 @@ class PortalTest(unittest.TestCase):
         self.assertFalse([x for x in box["items"] if x["kind"] == "gate"], "nothing is asked of them once in")
         # the page sends exactly that, with the words and buttons of prompts.SEAT_PAGE
         page = self.static("chat.html")
-        for said in ('BASE + "words.json"', 'BASE + "turn.json"', "W.gates[d.kind]", "g.buttons.map",
+        for said in ('BASE + "words.json"', 'BASE + "turn.json?page=1"', "W.gates[d.kind]", "g.buttons.map",
                      'postJSON(BASE + "action", {text, turn_id: d.turn_id})', '["yes", "no", "received", "question"].includes(prefix)'):
             self.assertIn(said, page)
         for said in ("Ask a question first", "Share everything I said", "I have read it"):
@@ -10460,6 +10778,414 @@ def _jpeg(turn=1, after=b""):
             + seg(0xE2, b"ICC_PROFILE\0\1\1colours") + seg(0xE2, b"MPF\0second") + seg(0xED, b"Photoshop 3.0\0CITY") + seg(0xFE, b"a comment")
             + seg(0xDB, bytes(65)) + seg(0xC0, b"\x08" + struct.pack(">HH", 30, 40) + b"\x01\x01\x11\0") + seg(0xDA, b"\x01\x01\0\0\x3f\0")
             + b"\x12\xff\x00\x34\xff\xd0\x56" + b"\xff\xd9" + after)
+
+
+from hope import human, model, report
+
+
+class OwnWordsTest(unittest.TestCase):
+    """Changing or taking back one's own words, and a domain's name (after the second live field): an edit
+    is seen as one and keeps what was said before; a deleted message's words leave the record, and the record
+    still checks; no one edits or deletes another's words."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.maxDiff = None
+        self.room = r = Room(EventLog(os.path.join(self.tmp, "own.db")), [PeopleMock(4)], alert_fn=lambda m: None, parallel=2)
+        r.invite_all(); r.invite_text(INVITE); r.run_invitation(); r.brief(BRIEF); r.run_delivery(); r.run_opt_in()
+        r.name_operator("mock-0")
+        self.a, self.b, self.c, self.d = "mock-0", "mock-1", "mock-2", "mock-3"
+
+    def st(self):
+        return self.room.state()
+
+    def do(self, pid, **action):
+        return self.room.post(pid, action)
+
+    def why(self, pid, **action):
+        out = self.do(pid, **action)
+        self.assertFalse(out["ok"], out)
+        return [e for e in self.room.log.iter(kind="rejected")][-1]["payload"]["why"]
+
+    def say(self, pid, text, **kw):
+        out = self.do(pid, action="contribute", content=text, **kw)
+        self.assertTrue(out["ok"], out)
+        return next(e["id"] for e in out["recorded"] if e["kind"] == "contribute")
+
+    def page(self, pid, key="d:garden"):
+        return {m["id"]: m for m in portal.chat(self.st(), self.room.log, pid)["messages"].get(key, [])}
+
+    def on_disk(self, words):
+        self.room.log.conn.execute("pragma wal_checkpoint(TRUNCATE)")
+        self.room.log.conn.execute("vacuum")
+        return any(words.encode() in open(os.path.join(self.tmp, f), "rb").read() for f in os.listdir(self.tmp)
+                   if os.path.isfile(os.path.join(self.tmp, f)))
+
+    def checks(self):
+        v = self.room.log.verify()
+        self.assertTrue(v["ok"], v["problem"])
+        return v
+
+    def test_an_edit_is_seen_as_one_and_keeps_what_was_said_before(self):
+        self.do(self.c, action="follow", domain="garden")
+        eid = self.say(self.a, "We plant on Mondy.", domain="garden")
+        before = self.room.log.last_id()
+        self.assertTrue(self.do(self.a, action="edit", entry=eid, text="We plant on Monday.")["ok"])
+        self.do(self.a, action="edit", entry=f"#{eid}", text="We plant on Tuesday.")
+        m = self.page(self.b)[eid]
+        self.assertEqual(m["text"], "We plant on Tuesday.")
+        self.assertEqual([w["text"] for w in m["was"]], ["We plant on Mondy.", "We plant on Monday."])
+        self.assertTrue(m["edited"])
+        self.assertEqual(self.do(self.b, action="read", entry=eid)["ok"], True)
+        found, _ = self.room._recall_from(self.st(), "transcript", "plant Mondy Monday Tuesday", self.b)
+        self.assertIn("Tuesday", found)
+        self.assertNotIn("Mondy", found)                 # found by what it says now
+        view = prompts.field_view(self.st(), self.st().presences[self.c], "news")
+        self.assertIn("We plant on Tuesday.", view)
+        # someone who had read it already is told once what it says now, not each edit
+        told = "\n".join(prompts._also_new(self.st(), self.st().presences[self.c], prompts.names_of(self.st()), before))
+        self.assertEqual(told.count("edited their message"), 1, told)
+        self.assertIn("which says now: We plant on Tuesday.", told)
+        self.checks()
+
+    def test_only_its_author_edits_or_deletes_and_only_messages(self):
+        eid = self.say(self.a, "Mine.", domain="garden")
+        self.assertIn("only whoever wrote a message", self.why(self.b, action="edit", entry=eid, text="Theirs."))
+        self.assertIn("only whoever wrote a message", self.why(self.b, action="delete", entry=eid))
+        self.assertIn("needs the message's new words", self.why(self.a, action="edit", entry=eid, text="  "))
+        self.assertIn("there is no message #1 ", self.why(self.a, action="delete", entry=1))
+        self.do(self.a, action="remember", text="Rest matters.")
+        mem = max(self.st().memories)
+        self.assertIn("let_go takes it back", self.why(self.a, action="delete", entry=mem))
+        self.assertEqual(self.page(self.c)[eid]["text"], "Mine.")
+        n = self.room.log.last_id()
+        self.do(self.a, action="edit", entry=eid, text="Mine.")
+        self.assertEqual(self.room.log.last_id(), n)      # the same words again are no edit
+
+    def test_a_deleted_message_leaves_the_record_with_its_edits_and_files_and_the_record_still_checks(self):
+        up = self.room.files.add(self.a, "plan.png", _png(), self.room.files_total(self.st()))
+        eid = self.say(self.a, "marmalade-one", domain="garden", files=[{"ref": up["ref"], "about": "a plan"}])
+        self.do(self.a, action="edit", entry=eid, text="marmalade-two")
+        self.assertTrue(self.on_disk("marmalade-one") and self.on_disk("marmalade-two"))
+        self.assertTrue(self.do(self.a, action="delete", entry=eid)["ok"])
+        self.assertFalse(self.on_disk("marmalade"))
+        self.assertEqual([f for f in os.listdir(self.room.files.folder) if f != "waiting"], [])
+        self.assertNotIn(eid, self.page(self.b))
+        self.assertNotIn(eid, self.st().contributions)
+        self.assertEqual(len(self.checks()["erased"]), 2)
+        self.assertNotIn("marmalade", report.record_text(self.room.log, everything=True))
+        self.assertIn("there is no message", self.why(self.a, action="delete", entry=eid))
+
+    def test_replies_to_a_deleted_message_keep_their_place(self):
+        eid = self.say(self.a, "A question about plums?", domain="garden")
+        reply = self.say(self.b, "Yes, in autumn.", domain="garden", reply_to=eid)
+        self.do(self.a, action="delete", entry=eid)
+        rows = self.page(self.c)
+        self.assertEqual((rows[eid]["deleted"], rows[eid]["text"]), (True, ""))
+        self.assertEqual((rows[reply]["text"], rows[reply]["reply_to"]), ("Yes, in autumn.", eid))
+        self.assertNotIn("plums", prompts.field_view(self.st(), self.st().presences[self.c], "news"))
+        self.do(self.b, action="delete", entry=reply)     # the last reply gone, the place kept for it goes too
+        self.assertEqual(self.page(self.c), {})
+        self.checks()
+
+    def test_words_that_vanish_without_their_author_asking_are_still_found(self):
+        eid = self.say(self.a, "Kept.", domain="garden")
+        other = self.say(self.b, "Also kept.", domain="garden")
+        self.room.log.erase(eid)
+        self.assertIn(f"the words of #{eid} are gone", self.room.log.verify()["problem"])
+        self.room.emit(self.a, "post_removed", {"entry": other, "left": {"domain": "garden"}})      # another's words: named, not honoured
+        self.assertNotIn(other, self.room.log.honor_removals())
+        self.assertEqual(self.page(self.c)[other]["text"], "Also kept.")
+        # and a removal leaves only what it said it would
+        mine = self.say(self.a, "Gone.", domain="garden")
+        self.do(self.a, action="delete", entry=mine)
+        self.room.log.erase(mine, {"erased": True, "domain": "elsewhere"})
+        self.assertIn(f"the words of #{eid} are gone", self.room.log.verify()["problem"])
+
+    def test_a_removal_the_program_stopped_halfway_through_is_finished_when_the_field_starts_again(self):
+        eid = self.say(self.a, "half-gone", domain="garden")
+        self.room.emit(self.a, "post_removed", {"entry": eid, "left": {"domain": "garden"}})
+        self.assertNotIn(eid, self.page(self.b))
+        self.assertTrue(self.on_disk("half-gone"))
+        Room(self.room.log, [PeopleMock(4)], alert_fn=lambda m: None)
+        self.assertFalse(self.on_disk("half-gone"))
+        self.checks()
+
+    def test_a_journal_entry_is_edited_and_erased_and_the_record_still_checks(self):
+        self.do(self.a, action="journal", text="quince-first")
+        eid = self.st().journals[self.a]["entries"][-1]
+        self.do(self.a, action="edit", entry=eid, text="quince-second")
+        self.do(self.a, action="journal", open_to=["Mock 1"])
+        key = f"j:{self.a}"
+        self.assertEqual(self.page(self.a, key)[eid]["was"][0]["text"], "quince-first")
+        theirs = self.page(self.b, key)[eid]
+        self.assertEqual((theirs["text"], theirs["was"]), ("quince-second", []))      # what it said before is its author's alone
+        edit = max(e["id"] for e in self.room.log.iter(kind="journal_edit"))
+        self.assertFalse(self.st().readable({"id": edit, "payload": {}}, self.b))
+        self.assertNotIn("quince", report.record_text(self.room.log, everything=True))
+        self.assertIn("there is no message", self.why(self.b, action="delete", entry=eid))
+        self.do(self.a, action="delete", entry=eid)
+        self.assertFalse(self.on_disk("quince"))
+        self.assertEqual(self.st().journals[self.a]["entries"], [])
+        self.checks()
+
+    def test_words_in_a_private_circle_are_edited_and_deleted_without_leaving_it(self):
+        self.do(self.a, action="form_circle", name="Hearth", purpose="to rest")
+        cid = max(self.st().circles)
+        self.do(self.a, action="privacy", circle=str(cid), private=True, reason="to rest")
+        eid = self.say(self.a, "damson-one", circle=str(cid))
+        self.do(self.a, action="edit", entry=eid, text="damson-two")
+        for pid in (self.b, None):
+            for ev in self.room.log.iter(kind="post_edited"):
+                self.assertFalse(self.st().readable(ev, pid))
+        self.assertIn("there is no message", self.why(self.b, action="edit", entry=eid, text="x"))
+        self.assertNotIn("damson", report.record_text(self.room.log, everything=True))
+        self.do(self.a, action="delete", entry=eid)
+        self.assertFalse(self.st().readable({"id": eid, "payload": {}}, self.b))
+        for ev in self.room.log.iter(kind="post_removed"):
+            self.assertFalse(self.st().readable(ev, self.b))
+        self.checks()
+
+    def test_a_stewards_copy_lets_go_of_words_their_author_deleted(self):
+        from hope import steward
+        gone = self.say(self.a, "medlar", domain="garden")
+        self.do(self.b, action="declare", text="Mock 1 keeps a copy.", steward=["Mock 1"])
+        import time
+        self.room._timers(self.st(), time.time() + 181)
+        self.do(self.b, action="steward", yes=True)
+        token = self.room.steward_link(self.st(), self.b).split("/")[2]
+        copy = EventLog(os.path.join(self.tmp, "copy.db"))
+        pull = lambda: steward.sync("http://x/" + token, copy, fetch=lambda link, body: self.room.serve_copy(token, body["since"], body["held"]),
+                                    get=lambda link, body: None)
+        self.assertTrue(pull()["ok"])
+        self.assertIn("medlar", copy.get(gone)["payload"]["content"])
+        self.do(self.a, action="delete", entry=gone)
+        self.assertTrue(pull()["ok"])
+        self.assertEqual(copy.get(gone)["payload"], {"erased": True, "domain": "garden"})
+        self.assertTrue(copy.verify()["ok"], copy.verify()["problem"])
+
+    def test_those_in_a_domain_say_what_it_is_for_and_change_it_later(self):
+        self.say(self.a, "First.", domain="garden")
+        row = lambda pid: {x["key"]: x for x in portal.chat(self.st(), self.room.log, pid)["channels"]}["d:garden"]
+        self.assertTrue(row(self.a)["can_edit"] and not row(self.b)["can_edit"])
+        self.assertIn("join it first", self.why(self.b, action="edit_domain", domain="garden", purpose="Growing."))
+        self.assertTrue(self.do(self.a, action="edit_domain", domain="garden", purpose="Growing things, slowly.")["ok"])
+        self.assertEqual((row(self.b)["about"], row(self.b)["purpose"]), ("Growing things, slowly.",) * 2)
+        self.assertTrue(self.do(self.a, action="edit_domain", domain="garden", name="Orchard", purpose="Fruit.", note="It grew.")["ok"])
+        self.assertEqual((row(self.b)["name"], row(self.b)["purpose"]), ("Orchard", "Fruit."))
+        said = [m for m in portal.chat(self.st(), self.room.log, self.b)["messages"]["d:garden"] if m.get("line") == "renamed"]
+        self.assertEqual([m.get("purpose") or m["renamed"]["name"] for m in said], ["Growing things, slowly.", "Orchard", "Fruit."])
+        last = max(self.st().contributions)
+        self.assertIn("says that already", self.why(self.a, action="edit_domain", domain="orchard", name="Orchard", purpose="Fruit."))
+        self.assertEqual(max(self.st().contributions), last)
+        self.assertIn("say what changes", self.why(self.a, action="edit_domain", domain="orchard"))
+        self.assertIn("came with the field", self.why(self.a, action="edit_domain", domain="operations", purpose="x"))
+        self.assertTrue(self.do(self.a, action="join_domain", domain="operations / night watch")["ok"])
+        self.assertTrue(self.do(self.a, action="edit_domain", domain="operations / night watch", purpose="Who is awake.")["ok"], "one started inside it is theirs")
+        self.assertIn("; for: Fruit.", "\n".join(prompts.tree_block(self.st(), self.st().presences[self.b], now=time.time())))
+        self.assertTrue(self.room.post(self.a, {"text": "domain orchard is for: plums and pears", "channel": "d:"})["ok"])
+        self.assertEqual(row(self.b)["purpose"], "plums and pears")
+        self.assertTrue(self.do(self.a, action="edit_domain", domain="orchard", purpose="")["ok"])
+        self.assertEqual((row(self.b)["purpose"], row(self.b)["about"][:14]), ("", "An open domain"))
+        self.checks()
+
+    def test_anyone_in_a_domain_renames_it_and_its_old_names_still_lead_there(self):
+        eid = self.say(self.a, "First.", domain="garden")
+        sub = self.say(self.b, "Inside.", domain="garden / plums")
+        self.assertIn("join it first", self.why(self.c, action="rename_domain", domain="garden", name="Orchard"))
+        self.do(self.c, action="join_domain", domain="garden")
+        self.assertTrue(self.do(self.c, action="rename_domain", domain="garden", name="The Orchard", note="It grew.")["ok"])
+        rows = {x["key"]: x for x in portal.chat(self.st(), self.room.log, self.a)["channels"]}
+        self.assertEqual(rows["d:garden"]["name"], "The Orchard")
+        self.assertEqual(rows["d:garden/plum"]["name"], "The Orchard / plums")
+        old, new = self.say(self.a, "By its old name.", domain="garden"), self.say(self.b, "By its new one.", domain="the orchard")
+        deep = self.say(self.b, "Deeper.", domain="The Orchard / plums")
+        page = self.page(self.d)
+        self.assertTrue({eid, old, new} <= set(page))
+        self.assertIn(deep, self.page(self.d, "d:garden/plum"))
+        self.assertIn(sub, self.page(self.d, "d:garden/plum"))
+        self.assertEqual(next(m["renamed"] for m in page.values() if m.get("renamed")), {"was": "garden", "name": "The Orchard"})
+        self.do(self.d, action="follow", domain="the orchard")
+        self.assertIn("d:garden", self.st().presences[self.d].follows)
+        self.assertIn("@ The Orchard: By its old name.", prompts.field_view(self.st(), self.st().presences[self.d], "news"))
+        self.say(self.a, "Elsewhere.", domain="kitchen")
+        self.assertIn("already a domain called", self.why(self.a, action="rename_domain", domain="kitchen", name="orchard"))
+        self.assertIn("already a domain called", self.why(self.a, action="rename_domain", domain="kitchen", name="Garden"))
+        for fixed in ("operations", "commons"):
+            self.assertFalse(self.do(self.a, action="rename_domain", domain=fixed, name="x")["ok"])
+        self.do(self.a, action="rename_domain", domain="orchard", name="garden")       # and back again
+        self.assertEqual(self.st().domain_display("garden"), "garden")
+        self.assertEqual(self.room.state().domain_alias, model.replay(self.room.log.iter()).domain_alias)
+
+    def test_a_domain_is_deleted_only_while_no_one_elses_words_are_in_it(self):
+        self.say(self.a, "Alone here.", domain="sandbox")
+        self.say(self.a, "And here.", domain="sandbox / corner")
+        other = self.say(self.b, "Me too.", domain="sandbox / corner")
+        rows = {x["key"]: x for x in portal.chat(self.st(), self.room.log, self.a)["channels"]}
+        self.assertFalse(rows["d:sandbox"]["can_delete"])
+        self.assertIn("others have written", self.why(self.a, action="delete_domain", domain="sandbox"))
+        self.assertIn("others have written", self.why(self.c, action="delete_domain", domain="sandbox"))
+        self.do(self.b, action="delete", entry=other)
+        self.assertTrue(self.do(self.a, action="delete_domain", domain="sandbox")["ok"])
+        self.assertFalse([k for k in self.st().tree() if k.startswith("sandbox")])
+        self.assertFalse(self.on_disk("Alone here."))
+        self.say(self.c, "It may begin again.", domain="sandbox")
+        self.assertEqual(self.st().writers()["sandbox"], {self.c})
+        self.checks()
+
+    def test_the_plain_words_for_ones_own_words_do_what_they_say(self):
+        t = lambda s: human.translate(s)
+        self.assertEqual(t("edit #12: new words"), {"action": "edit", "entry": 12, "text": "new words"})
+        self.assertEqual(t("delete #12"), {"action": "delete", "entry": 12})
+        self.assertNotEqual(t("delete #12 because it is wrong").get("action"), "delete")
+        self.assertEqual(t("rename domain garden to The Orchard"), {"action": "rename_domain", "domain": "garden", "name": "The Orchard"})
+        self.assertEqual(t("delete domain sandbox"), {"action": "delete_domain", "domain": "sandbox"})
+
+
+class TensionTest(unittest.TestCase):
+    """A tension (sketch 13; built after the second live field): someone senses that two things the field holds
+    pull against each other, says so to everyone, and it is talked through. It decides nothing."""
+
+    setUp, st, do, why, say, checks = (getattr(OwnWordsTest, x) for x in ("setUp", "st", "do", "why", "say", "checks"))
+
+    def tens(self, pid="mock-3"):
+        return {t["id"]: t for t in portal.chat(self.st(), self.room.log, pid)["tensions"]}
+
+    def raised(self, pid, between, why="They pull."):
+        out = self.do(pid, action="tension", between=between, why=why)
+        self.assertTrue(out["ok"], out)
+        return out["recorded"][0]["id"]
+
+    def test_a_tension_is_raised_seen_talked_through_and_eased_by_whoever_raised_it(self):
+        self.assertTrue(self.do(self.a, action="declare", text="We rest on Sundays. No one is woken.", when="2h")["ok"])
+        dec = max(self.st().declarations)
+        self.do(self.b, action="skill", name="reading-slowly", description="One section every day.", text="Read one section every day.")
+        t = self.raised(self.c, [f"#{dec}", "skill reading-slowly"], "One says every day, the other stops on Sundays.")
+        row = self.tens()[t]
+        self.assertEqual((row["standing"], [s["title"] for s in row["sides"]], row["sides"][0]["go"]),
+                         ("suggested", ["We rest on Sundays", "reading-slowly"], f"dec:{dec}"))
+        self.assertEqual(self.room.log.get(t)["payload"]["to"], ["mock-0", "mock-1"], "whoever wrote what it is about is named")
+        self.assertIn(t, [m["id"] for m in portal.chat(self.st(), self.room.log, "mock-3")["messages"]["d:"]], "said in the commons, to everyone")
+        self.assertIn("raised already", self.why(self.d, action="tension", between=["reading-slowly", dec], why="again"), "in either order")
+        self.assertIn("you raised it", self.why(self.c, action="tension", see=t))
+        self.assertTrue(row["can_see"] and not row["can_ease"])
+        self.assertTrue(self.do(self.d, action="tension", see=t)["ok"])
+        self.assertEqual((self.tens()[t]["standing"], self.tens()[t]["seen"]), ("marked", ["Mock 3"]), "marked once someone else sees it too")
+        self.assertIn("said so already", self.why(self.d, action="tension", see=t))
+        self.assertIn("say why", self.why(self.b, action="tension", **{"not": t}))
+        self.assertTrue(self.do(self.b, action="tension", why="A section can be read on Monday.", **{"not": t})["ok"])
+        self.assertEqual(self.tens()[t]["not"], [{"name": "Mock 1", "why": "A section can be read on Monday."}])
+        self.assertEqual(self.tens()[t]["standing"], "marked", "a no beside it is not its end")
+        self.say(self.a, "What if Sundays are for re-reading?", reply_to=t)
+        self.assertEqual(self.tens()[t]["standing"], "talking")
+        before = dict(self.st().declarations[dec])
+        self.assertIn("whoever raised a tension says when it has eased", self.why(self.a, action="tension", eased=t))
+        self.assertTrue(self.do(self.c, action="tension", eased=t, why="Sundays are for re-reading.")["ok"])
+        self.assertEqual((self.tens()[t]["standing"], self.tens()[t]["eased"]["why"]), ("eased", "Sundays are for re-reading."))
+        self.assertEqual(self.st().declarations[dec]["status"], before["status"], "it changed nothing by itself")
+        self.assertIn("eased already", self.why(self.d, action="tension", see=t))
+        self.raised(self.d, [dec, "reading-slowly"], "It is back.")
+        self.checks()
+
+    def test_a_tension_names_only_what_everyone_may_read(self):
+        self.do(self.a, action="form_circle", name="quiet", private=True, reason="to rest")
+        cid = max(self.st().circles)
+        inside = self.say(self.a, "INSIDE-WORDS", circle=cid)
+        journal = self.do(self.a, action="journal", text="MY-WORDS")["recorded"][0]["id"]
+        for eid in (inside, journal, 99999):
+            why = self.why(self.a, action="tension", between=[eid, "covenant"], why="x")
+            self.assertIn("not an entry everyone may read", why)
+            self.assertNotIn("WORDS", why)
+        self.assertIn("not something the field holds", self.why(self.a, action="tension", between=["the weather"], why="x"))
+        self.assertIn("between", self.why(self.a, action="tension", why="x"))
+        self.assertIn("say how", self.why(self.a, action="tension", between=["covenant", "the Atlas"]))
+        t = self.raised(self.a, ["the invitation"], "It says no one is woken, and beats do.")
+        self.assertEqual([s["title"] for s in self.tens()[t]["sides"]], ["the invitation"], "one side, and the other in words")
+
+    def test_whoever_saw_it_too_may_ease_it_once_its_raiser_has_left_and_its_author_may_delete_it(self):
+        t = self.raised(self.a, ["covenant", "atlas"])
+        self.do(self.b, action="tension", see=t)
+        self.assertFalse(self.tens(self.b)[t]["can_ease"])
+        self.do(self.a, action="withdraw")
+        self.assertTrue(self.tens(self.b)[t]["can_ease"] and not self.tens(self.c)[t]["can_ease"])
+        self.assertTrue(self.do(self.b, action="tension", eased=t)["ok"])
+        t = self.raised(self.c, ["covenant", "invitation"])
+        self.assertTrue(self.do(self.c, action="delete", entry=t)["ok"])
+        self.assertNotIn(t, self.tens())
+        self.checks()
+
+    def test_models_are_told_of_it_and_the_map_links_its_two_sides(self):
+        self.do(self.a, action="declare", text="We rest on Sundays.", when="2h")
+        dec = max(self.st().declarations)
+        self.do(self.b, action="skill", name="reading-slowly", description="One section every day.", text="Every day.")
+        t = self.raised(self.c, [dec, "reading-slowly"], "Every day, or six days?")
+        view = "\n".join(prompts.open_block(self.st(), self.st().presences[self.d], prompts.names_of(self.st())))
+        self.assertIn(f"#{t}, between #{dec} and the skill reading-slowly: ", view)
+        self.do(self.d, action="tension", see=t)
+        self.assertNotIn("Tensions someone senses", "\n".join(prompts.open_block(self.st(), self.st().presences[self.d], prompts.names_of(self.st()))),
+                         "no one is asked twice")
+        self.assertIn("a TENSION sensed (between", prompts.render_event(self.room.log.get(t), prompts.names_of(self.st())))
+        on_map = portal.field_map(self.st(), self.room.log, self.d)["tensions"]
+        self.assertEqual([(x["id"], x["refs"]) for x in on_map], [(t, [f"#{dec}", "skill reading-slowly"])])
+        self.do(self.c, action="tension", eased=t)
+        self.assertEqual(portal.field_map(self.st(), self.room.log, self.d)["tensions"], [])
+
+    def test_a_tension_between_two_participants_is_raised_by_one_of_them_for_everyone_or_just_the_two(self):
+        t = self.raised(self.a, ["@Mock 1", "covenant"], "We read the page differently.")
+        row = self.tens(self.b)[t]
+        self.assertEqual(([s["title"] for s in row["sides"]], row["about"]["title"], row["with"], row["place"]),
+                         (["Mock 0", "Mock 1"], "the covenant page", "mock-1", "d:"))
+        self.assertEqual(self.room.log.get(t)["payload"]["to"], ["mock-1"])
+        self.assertTrue(row["yours"] and not self.tens(self.c)[t]["yours"])
+        self.assertIn("raised already", self.why(self.b, action="tension", **{"with": "Mock 0"}, about="covenant", why="x"))
+        self.assertIn("theirs to say", self.why(self.c, action="tension", between=["Mock 0", "Mock 1"], why="They argue."))
+        self.assertIn("one other", self.why(self.a, action="tension", **{"with": "Mock 0"}, why="x"))
+        self.assertIn("no participant called", self.why(self.a, action="tension", **{"with": "Nobody"}, why="x"))
+        self.assertIn("WITH YOU", "\n".join(prompts.open_block(self.st(), self.st().presences[self.b], prompts.names_of(self.st()))))
+        self.assertTrue(self.do(self.b, action="tension", see=t)["ok"])
+        self.assertEqual(self.tens()[t]["standing"], "marked")
+        self.assertIn("whoever raised a tension", self.why(self.b, action="tension", eased=t))
+        self.do(self.a, action="withdraw")
+        self.assertTrue(self.do(self.b, action="tension", eased=t)["ok"], "the other of the two may, once its raiser has left")
+        self.checks()
+
+    def test_a_private_tension_is_read_only_by_the_two_and_the_other_enters_by_their_own_yes(self):
+        out = self.do(self.a, action="tension", **{"with": "Mock 1"}, why="HUSH-WORDS", private=True)
+        self.assertTrue(out["ok"], out)
+        t = max(self.st().tensions)
+        cid = self.st().tensions[t]["circle"]
+        self.assertTrue(self.st().circles[cid]["private"])
+        self.assertIn(t, self.tens(self.a))
+        for pid in (self.b, self.c, self.d):       # not even the other of the two, before their yes
+            self.assertNotIn(t, self.tens(pid))
+            seen = json.dumps(portal.chat(self.st(), self.room.log, pid), default=str) + prompts.field_view(self.st(), self.st().presences[pid], "news")
+            self.assertNotIn("HUSH-WORDS", seen)
+            self.assertNotIn("HUSH-WORDS", "\n".join(prompts.open_block(self.st(), self.st().presences[pid], prompts.names_of(self.st()))))
+        self.assertEqual(portal.field_map(self.st(), self.room.log, self.a)["tensions"], [], "and it is not on the map")
+        self.assertIn("no tension with that number", self.why(self.c, action="tension", see=t))
+        self.assertTrue(self.do(self.b, action="answer", to=max(e["id"] for e in self.room.log.iter(kind="circle_ask")), yes=True)["ok"])
+        self.assertTrue(self.do(self.b, action="tension", see=t)["ok"])
+        said = max(self.st().contributions)
+        self.assertEqual(self.st().contributions[said]["payload"].get("circle"), cid, "what is said of it stays there")
+        self.assertNotIn(said, [m["id"] for v in portal.chat(self.st(), self.room.log, self.c)["messages"].values() for m in v])
+        self.assertTrue(self.do(self.b, action="tension", **{"with": "Mock 0"}, why="Another.", private=True)["ok"])
+        self.assertEqual(self.st().tensions[max(self.st().tensions)]["circle"], cid, "the same circle holds the next one")
+        self.assertTrue(self.do(self.a, action="tension", eased=t)["ok"])
+        self.checks()
+
+    def test_the_plain_words_for_a_tension_do_what_they_say(self):
+        out = self.room.post(self.a, {"text": "tension covenant and the atlas: one is short, one is long", "channel": "d:"})
+        t = out["recorded"][0]["id"]
+        self.assertEqual(self.st().tensions[t]["between"], ["covenant", "atlas"])
+        self.assertTrue(self.room.post(self.b, {"text": f"see tension #{t}", "channel": "d:"})["ok"])
+        self.assertTrue(self.room.post(self.c, {"text": f"not a tension #{t}: both can be true", "channel": "d:"})["ok"])
+        self.assertTrue(self.room.post(self.a, {"text": f"tension #{t} eased: both can be true", "channel": "d:"})["ok"])
+        self.assertEqual(self.tens()[t]["standing"], "eased")
+        out = self.room.post(self.a, {"text": "tension with Mock 1 about covenant: we read it differently", "channel": "d:"})
+        t = self.st().tensions[out["recorded"][0]["id"]]
+        self.assertEqual((t["with"], t["about"], t["circle"]), (self.b, "covenant", None))
+        self.assertTrue(self.room.post(self.a, {"text": "private tension with Mock 2: something small", "channel": "d:"})["ok"])
+        self.assertIsNotNone(self.st().tensions[max(self.st().tensions)]["circle"])
 
 
 class FilesTest(unittest.TestCase):
