@@ -3832,6 +3832,8 @@ class TruthTest(unittest.TestCase):
         self.assertEqual(sp["field"]["buttons"][0][0], "Pause", "pausing is offered first on a person's page too")
         self.assertNotIn("turn", sp["clock"], "no turn is ever put to a person")
         self.assertEqual([b[1] for b in sp["gates"]["share"]["buttons"]], ["share", "share-some", "no"])
+        self.assertEqual({b[2] for g in sp["gates"].values() for b in g["buttons"]}, {""}, "every answer at the gates weighs the same")
+        self.assertIn('<button class="btn" type="button" data-gate=', page, "and looks the same")
         self.assertNotIn("recorded as a decline", json.dumps(sp))
 
     def test_a_gate_asked_again_says_nothing_untrue_about_how_many_answers_there_are(self):

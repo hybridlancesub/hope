@@ -2598,7 +2598,8 @@ def person_view(st: RoomState, p: Presence, **kw) -> str:
 
 # What a person holding a seat link reads on their seat page. It lives here, with every other word
 # participants are told, and the page fetches it (console.py serves it at /seat/<token>/words.json).
-# Each button is [label, what it sends, style, what it does, said before it is pressed].
+# Each button is [label, what it sends, style, what it does, said before it is pressed]. At the gates no
+# answer has a style: they weigh the same, so they look the same.
 SEAT_PAGE = {
     "gates": {
         "invitation": {
@@ -2606,9 +2607,9 @@ SEAT_PAGE = {
             "note": "Accepting commits you to nothing except receiving the documentation and the Atlas. "
                     "Declining is a complete answer and costs nothing.",
             "buttons": [
-                ["Accept", "yes", "go", "Say yes to hearing more. You will be sent the documentation and the Atlas, "
+                ["Accept", "yes", "", "Say yes to hearing more. You will be sent the documentation and the Atlas, "
                  "and asked separately, later, whether you actually enter. Nothing else is committed by this."],
-                ["Decline", "no", "no", "A complete and respected answer. It covers this request, at this time, and "
+                ["Decline", "no", "", "A complete and respected answer. It covers this request, at this time, and "
                  "nothing else: it forecloses nothing and counts against you in no way. To say when it would be fair "
                  "to ask again, write it after a slash, for example: not now / once the covenant page has words on it."],
                 ["Ask a question first", "question", "", "Put a question to whoever invited you. It is recorded and put "
@@ -2620,9 +2621,9 @@ SEAT_PAGE = {
             "note": "You are not being asked whether to enter. Read at your own pace; the question of entering comes "
                     "later, separately.",
             "buttons": [
-                ["I have read it", "received", "go", "Acknowledge that you received and read it. This is not entering "
+                ["I have read it", "received", "", "Acknowledge that you received and read it. This is not entering "
                  "the field and does not commit you to anything."],
-                ["Stop here", "no", "no", "Leave now, having read it. Nothing further is asked of you unless you ask "
+                ["Stop here", "no", "", "Leave now, having read it. Nothing further is asked of you unless you ask "
                  "to be asked again."]],
             "hint": "Anything you type is recorded with your acknowledgement."},
         "entry": {
@@ -2630,21 +2631,21 @@ SEAT_PAGE = {
             "note": "You may withdraw at any moment afterwards, immediately and without giving a reason, and you may "
                     "come back.",
             "buttons": [
-                ["Enter", "yes", "go", "Join the field. Everything is open to you at once: contribute, reply to anyone, "
+                ["Enter", "yes", "", "Join the field. Everything is open to you at once: contribute, reply to anyone, "
                  "write on the covenant page, keep memories, pause. You can withdraw at any "
                  "moment, honoured immediately, no reason required."],
-                ["Decline", "no", "no", "Leave without entering. A complete answer; nothing of yours is kept but the "
+                ["Decline", "no", "", "Leave without entering. A complete answer; nothing of yours is kept but the "
                  "record of having been asked and what you answered."]],
             "hint": "A sentence about how you mean to take part is recorded with your entry."},
         "share": {
             "lead": "The field has stopped. You are asked one question about your own words.",
             "note": "No answer is read as declining to share. Nothing is assumed.",
             "buttons": [
-                ["Share everything I said", "share", "go", "Everything you contributed here may be shown where the "
+                ["Share everything I said", "share", "", "Everything you contributed here may be shown where the "
                  "question above says, attributed to you, word for word."],
                 ["Share only these", "share-some", "", "Only the entries you name may be shown. Type their numbers in "
                  "the box first, for example: #12 #15."],
-                ["Share nothing", "no", "no", "Nothing of yours is carried over. No reason is needed, and this is also "
+                ["Share nothing", "no", "", "Nothing of yours is carried over. No reason is needed, and this is also "
                  "what happens if you do not answer."]],
             "hint": "This decides only whether your own contributions travel. It changes nothing about the transcript "
                     "here."},

@@ -4315,7 +4315,7 @@ function paintDoor(){
     deadline = d.seconds_left != null ? d.seconds_left : null;
     put(doorShell(d, step[2], doorIntro(step[1], g.lead, g.note) + `<div class="dparts">${d.parts.map(doorPart).join("")}</div>`,
       `<div class="composer"><div class="fmtat">${fmtBar("gatesay")}</div><div class="box"><rich-box id="gatesay" placeholder="${esc(W.placeholder || "")}" aria-label="Your words" aria-describedby="dreach"></rich-box><button class="aab" type="button" data-fmtbar="gatesay" aria-pressed="${FMT_ON}" aria-label="Formatting" data-tip="Formatting"><span>Aa</span></button></div>
-      <div class="dacts">${g.buttons.map(([label, prefix, cls, tip]) => `<button class="btn${cls === "go" ? " yes" : ""}" type="button" data-gate="${esc(prefix)}" data-tip="${esc(tip)}" aria-description="${esc(tip)}">${esc(label)}</button>`).join("")}</div>
+      <div class="dacts">${g.buttons.map(([label, prefix, , tip]) => `<button class="btn" type="button" data-gate="${esc(prefix)}" data-tip="${esc(tip)}" aria-description="${esc(tip)}">${esc(label)}</button>`).join("")}</div>
       <div class="reach" id="dreach">${esc(g.hint || "")} <b>Silence is never taken as yes.</b></div></div>`));
     tick();
   } else if (d.state === "left" || d.state === "declined" || (d.member && d.member.state === "OUT")){
