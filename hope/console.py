@@ -455,8 +455,17 @@ class Console:
         out = {k: v for k, v in turn.items() if k not in ("system", "view")}
         if have and have == turn.get("turn_id"):
             return {**out, "same": True}
+        from .prompts import FAQ_HEADING
         st, view, entry = self.room.state(), turn.get("view") or "", turn.get("kind") == "entry"
         spans = []
+        said = (st.invitation or "").rstrip()
+        i = view.find(f"\n{said}\n") if said and turn.get("kind") == "invitation" else -1
+        if i >= 0:
+            spans.append((i + 1, i + 1 + len(said), said, "The invitation"))
+        i = view.find(f"{FAQ_HEADING}\n-----\n") if turn.get("kind") == "invitation" else -1
+        if i >= 0:                               # the inviter's standing answers, folded: the invitation is what is asked
+            answers = st.faq.strip()
+            spans.append((i, i + len(FAQ_HEADING) + len(answers) + 13, answers, "Questions often asked"))
         for body, label in ((st.documentation, "How hope works (DESIGN)"), (st.briefing_page, "The short guide"),
                             (st.briefing, st.briefing_title or "The Atlas of Coordination")):
             i = view.find(f"\n-----\n{body}\n-----") if body else -1
@@ -464,7 +473,8 @@ class Console:
                 spans.append((view.rfind("\n", 0, i) + 1, i + len(body) + 13, body, label))
         parts, at = [], 0
         for start, end, body, label in sorted(spans):
-            parts += [{"text": view[at:start].strip()}, {"text": body, "label": label, "read": entry}]
+            parts += [{"text": view[at:start].strip()}, {"text": body, "label": label, "read": entry,
+                                                         **({"folded": True} if label == "Questions often asked" else {})}]
             at = end
         parts.append({"text": view[at:].strip()})
         if entry:                                # what a model is told with this question, a person may read too

@@ -68,6 +68,9 @@
   .doortop { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin: 12px 0; } .doortop .btools { margin-left: auto; } .doortop .btn { line-height: 20px; } .doortop .crumb { margin: 0; }
   .doorpage .info { margin: 0 0 12px; } .doorpage > .list { margin-bottom: 12px; }
   .doorpage .gh { position: static; } .doorpage .li-confirm { padding-left: 58px; }
+  .tenpage .chips { margin: 0; } .tenmeta { display: block; color: var(--faint); font-size: 13px; margin-top: 2px; } .tenmeta > span + span::before { content: " "; } .tenmeta > span { display: block; }
+  .tenkind { display: flex; margin-bottom: 4px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; } .tenkind button { flex: 1; padding: 6px 8px; font-size: 13px; color: var(--soft); } .tenkind button + button { border-left: 1px solid var(--line); } .tenkind button[aria-pressed="true"] { background: var(--hover); color: var(--text); font-weight: 600; } .tenwho { border: 0; padding: 0; margin: 4px 0 0; display: grid; gap: 8px; } .tenwho legend { color: var(--soft); font-size: 13px; padding: 0 0 6px; }
+  .fbform .tenwho label { display: flex; gap: 8px; align-items: flex-start; color: var(--text); font-size: 14px; } .tenwho input { margin: 3px 0 0; flex: none; } .tenwho small { display: block; color: var(--faint); font-size: 12px; }
   .doorpage .asks { color: var(--op); font-weight: 600; }
   .doorcols { overflow-x: auto; padding-bottom: 12px; } .doorcols .btree.cols { height: auto; align-items: stretch; } .doorcols .bgrp { min-height: 200px; } .doorcols .gh { cursor: default; } .doorcols .gh:hover { background: var(--side); }
   .doorcols .li, .doorcols .li:first-child { border: 1px solid var(--line); border-radius: 8px; background: #1b1e25; padding: 10px; gap: 8px 10px; } .doorcols .li-acts { margin-left: 0; flex: 1 0 100%; }
@@ -98,7 +101,17 @@
   .sidefind input:focus, .search:focus { outline: none; border-color: var(--accent); }
   .sidenone { color: var(--faint); font-size: 13px; padding: 6px 8px; }
   .chrow { position: relative; }
-  .chrow .item { padding-right: 30px; }
+  .chrow.folds .item { padding-right: 30px; }
+  .chrow .more { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; display: grid; place-items: center; border-radius: 4px; color: var(--soft); opacity: 0; }
+  .chrow.folds .more { right: 28px; } .chrow .more:hover, .chrow .more[aria-expanded="true"] { background: var(--raise); color: var(--text); }
+  /* the state or the number a row ends with makes room for its menu, and comes back when the pointer leaves */
+  .chrow:hover .more, .chrow .more:focus-visible, .chrow .more[aria-expanded="true"] { opacity: 1; }
+  .chrow:hover .item, .chrow:has(.more:focus-visible, .more[aria-expanded="true"]) .item { padding-right: 32px; } .chrow.folds:hover .item, .chrow.folds:has(.more:focus-visible, .more[aria-expanded="true"]) .item { padding-right: 56px; }
+  .chrow:hover .item .sub, .chrow:hover .item .badge, .chrow:has(.more:focus-visible, .more[aria-expanded="true"]) .item :is(.sub, .badge) { display: none; }
+  @media (hover: none) { .chrow .more { opacity: 1; } .chrow .item { padding-right: 32px; } .chrow.folds .item { padding-right: 56px; } }
+  .item.muted { color: var(--faint); font-weight: 400; }
+  .menu.at { position: fixed; min-width: 220px; max-width: 300px; } .menu.at button { display: flex; align-items: center; gap: 10px; } .menu.at button:disabled { opacity: .45; cursor: default; background: none; }
+  .menu.at .mi { width: 18px; flex: none; text-align: center; color: var(--soft); font-size: 14px; } .menu.at .ml { color: inherit; font-size: 14px; min-width: 0; } .menu.at .ml small { display: block; color: var(--faint); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .chrow .fold { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 22px; height: 22px; border-radius: 4px; color: var(--faint); font-size: 12px; }
   .chrow .fold:hover { background: var(--raise); color: var(--text); }
   .kids { margin-left: 17px; padding-left: 4px; border-left: 1px solid var(--line); }
@@ -333,7 +346,10 @@
   .plus { width: 32px; height: 32px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: #343846; color: var(--soft); flex: none; }
   .plus svg, .sendb svg { width: 16px; height: 16px; display: block; }
   .plus:hover { color: var(--text); background: #3d4252; }
-  .box textarea { flex: 1; min-width: 0; background: none; border: 0; outline: none; resize: none; padding: 5px 4px; line-height: 22px; max-height: 40vh; height: 32px; min-height: 32px; }
+  rich-box { display: block; flex: 1; min-width: 0; outline: none; padding: 5px 4px; line-height: 22px; max-height: 40vh; min-height: 32px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
+  rich-box.none::before { content: attr(data-ph); float: left; height: 0; color: var(--faint); pointer-events: none; white-space: nowrap; }
+  rich-box a { color: var(--link, #8fb0ff); } rich-box code { font: 13px/20px var(--mono, ui-monospace, Consolas, monospace); background: var(--deep); border: 1px solid var(--line); border-radius: 4px; padding: 1px 4px; }
+  .fmtbar button[aria-pressed="true"] { background: var(--hover); color: var(--text); } .fmtlink { display: flex; gap: 6px; margin-left: 6px; } .fmtlink[hidden] { display: none; } .fmtlink input { width: 220px; background: var(--deep); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; font-size: 13px; outline: none; } .fmtlink input:focus { border-color: var(--soft); } .fmtbar .fmtlink .btn { width: auto; height: 28px; padding: 0 10px; font-size: 13px; }
   .sendb { color: var(--faint); width: 32px; height: 32px; padding: 0; display: grid; place-items: center; border-radius: 6px; flex: none; }
   .sendb.ready { color: var(--accent); }
   .reach { color: var(--faint); font-size: 12px; margin: 6px 2px 0; }
@@ -621,22 +637,14 @@
   .dot.pausing { background: var(--faint); } .dot.away, .dot.off { background: transparent; box-shadow: inset 0 0 0 2px var(--soft); }
 
   /* ---------- the doorway: the gates, before entering ---------- */
-  #door { height: 100%; overflow-y: auto; display: flex; justify-content: center; padding: 48px 20px; }
-  #door .wrap { width: 100%; max-width: 760px; }
-  #door .who { color: var(--faint); font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
-  #door h1 { font-size: 26px; margin: 6px 0 8px; }
-  #door .note { color: var(--soft); }
-  #door .view { white-space: pre-wrap; background: var(--side); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; margin: 18px 0; max-height: 55vh; overflow-y: auto; line-height: 1.6; }
-  #door details { border: 1px solid var(--line); border-radius: 10px; margin: 10px 0; overflow: hidden; }
-  #door summary { cursor: pointer; padding: 10px 14px; background: var(--side); font-weight: 600; } #door summary:hover { background: var(--hover); }
-  #door summary span { float: right; color: var(--faint); font-weight: 400; font-size: 13px; }
-  #door details .view { margin: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
-  #door textarea { width: 100%; background: var(--raise); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-height: 60px; }
-  #door label { display: block; color: var(--faint); font-size: 13px; margin: 12px 0 4px; }
-  #door .buttons { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
-  #door .tipline { color: var(--faint); font-size: 13px; min-height: 1.4em; margin-top: 8px; }
-  #door .silence { color: var(--faint); font-size: 12px; margin-top: 18px; }
-  #door .clock { color: var(--warm); font-size: 13px; }
+  /* the way in: the app's own sidebar, bar, documents and message box, before there is a field to show in them */
+  #door { height: 100%; display: grid; grid-template-columns: 260px minmax(0, 1fr); } #door[hidden] { display: none; }
+  #door aside { grid-template-rows: auto 1fr auto; } #door div.item { cursor: default; } #door div.item:not(.on):hover { background: none; color: var(--soft); } #door div.item.dim:hover { color: var(--faint); }
+  #door .dparts { padding: 8px 16px 0; } #door .dwords { max-width: 720px; margin: 14px 0; white-space: pre-wrap; } #door .frame { scroll-margin-top: 0; }
+  #door summary { cursor: pointer; list-style: none; } #door summary::-webkit-details-marker { display: none; } #door summary:hover { background: var(--hover); }
+  #door .frame:not([open]) .fbar { border-bottom: 0; } #door summary .chev { color: var(--faint); font-size: 12px; width: 12px; } #door .frame:not([open]) .chev { transform: rotate(-90deg); }
+  #door .dacts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } #door .composer { padding-top: 10px; border-top: 1px solid var(--line); }
+  @media (max-width: 720px) { #door { grid-template-columns: minmax(0, 1fr); } #door aside { display: none; } }
 
   .toast { position: fixed; left: 50%; bottom: 118px; pointer-events: none; transform: translateX(-50%); background: var(--raise); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; font-size: 14px; z-index: 50; max-width: 80vw; box-shadow: 0 10px 30px #0008; }
   .toast.bad { border-color: #6b3a3a; color: var(--bad); }
@@ -695,7 +703,7 @@
       <div class="box">
         <button class="plus" id="plus" type="button" data-tip="Add a file, and everything else you can do here (or type /)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v11M2.5 8h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg></button>
         <label class="sr" for="text">Your words</label>
-        <textarea id="text" rows="1"></textarea>
+        <rich-box id="text" aria-label="Your words"></rich-box>
         <button class="aab" type="button" data-fmtbar="text" aria-pressed="false" aria-label="Formatting" data-tip="Formatting"><span>Aa</span></button>
         <button class="sendb" id="sendb" type="button" data-tip="Send (Enter)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2.6 14 8 2 13.4 4.2 8.7 9.5 8 4.2 7.3Z" fill="currentColor"/></svg></button>
       </div>
@@ -925,10 +933,7 @@ function rich(text){
       .replace(/`([^`\n]+)`/g, (m, c) => hold(`<code>${esc(c)}</code>`))
       .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s()<>"]+)\)/g, (m, w, u) => hold(webLink(u, w)))
       .replace(/https?:\/\/[^\s<>"\uE002]+/g, u => { const end = (u.match(/[.,;:!?'’”)\]*_~]+$/) || [""])[0], a = u.slice(0, u.length - end.length); return hold(webLink(a, a)) + end; }),
-    h => h.replace(/\*\*(?!\s)([^\n]+?)(?<!\s)\*\*/g, "<b>$1</b>")
-      .replace(/(?<![\p{L}\p{N}*])\*(?![\s*])([^*\n]+?)(?<!\s)\*(?![\p{L}\p{N}*])/gu, "<i>$1</i>")
-      .replace(/(?<![\p{L}\p{N}_])_(?![\s_])([^_\n]+?)(?<!\s)_(?![\p{L}\p{N}_])/gu, "<i>$1</i>")
-      .replace(/~~(?!\s)([^\n]+?)(?<!\s)~~/g, "<s>$1</s>")));
+    inlineMarks));
   const block = src => {                                            // lines, gathered into quotes, lists, headings, and plain words
     const ls = src.split("\n"), out = []; let i = 0, plain = [];
     const flush = () => { while (plain.length && !plain[plain.length - 1].trim() && i < ls.length) plain.pop(); if (plain.length) out.push(["p", plain.map(line).join("\n")]); plain = []; };
@@ -950,45 +955,165 @@ function rich(text){
 const webLink = (u, w) => `<a class="web" href="${esc(u)}" target="_blank" rel="noopener noreferrer"${w === u ? "" : ` data-tip="${esc(u)}"`}>${esc(w)}</a>`;
 const unmark = s => String(s || "").replace(/```[\w+#.-]*\n?/g, "").replace(/\*\*|~~|`/g, "").replace(/(^|\s)[*_](\S[^*_\n]*?)[*_](?=\s|[.,;:!?]|$)/g, "$1$2").replace(/^\s*(?:>|[-*•]|#{1,3})\s+/gm, "").replace(/\[([^\]\n]+)\]\(https?:[^\s)]+\)/g, "$1");
 
-/* the buttons above a message box, and their keys: they wrap what is selected, or unwrap it */
-const FMTS = {bold: ["<b>B</b>", "Bold", "Ctrl B", "**"], italic: ["<i>I</i>", "Italic", "Ctrl I", "*"], strike: ["<s>S</s>", "Strikethrough", "Ctrl Shift X", "~~"], code: ["&lt;/&gt;", "Code", "Ctrl E", "`"],
+/* ---------- the message box: words look as they will be read while they are written. What it holds, and what is kept and
+   sent, are the same few marks as everywhere (**bold**, *italic*, [words](address)): .value gives them, and takes them */
+const inlineMarks = h => h.replace(/\*\*(?!\s)([^\n]+?)(?<!\s)\*\*/g, "<b>$1</b>")
+  .replace(/(?<![\p{N}*])\*(?![\s*])([^*\n]+?)(?<!\s)\*(?![\p{N}*])/gu, "<i>$1</i>")
+  .replace(/(?<![\p{L}\p{N}_])_(?![\s_])([^_\n]+?)(?<!\s)_(?![\p{L}\p{N}_])/gu, "<i>$1</i>")
+  .replace(/~~(?!\s)([^\n]+?)(?<!\s)~~/g, "<s>$1</s>");
+const LEAD = /^\s*(?:(?:[-*•]|\d{1,3}[.)]|#{1,3})\s+|>\s?)/;       // the mark a line begins with: a list's, a quote's, a heading's
+const WEB = /^https?:\/\/[^\s()<>"]+$/;
+function toBox(v){                // marks -> what the box shows
+  return String(v || "").replace(/[\uE000-\uE003]/g, "").split(/(```[\s\S]*?(?:```|$))/).map(x => {
+    if (x.startsWith("```")) return esc(x);
+    const kept = [], hold = h => HELD + (kept.push(h) - 1) + HELD2;
+    const h = esc(x.replace(/`([^`\n]+)`/g, (m, c) => hold(`<code>${esc(c)}</code>`)).replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s()<>"]+)\)/g, (m, w, u) => hold(`<a href="${esc(u)}">${esc(w)}</a>`)));
+    return inlineMarks(h).replace(/\uE002(\d+)\uE003/g, (m, i) => kept[+i] || ""); }).join("") + (/\n$/.test(v || "") ? "<br>" : "");
+}
+const BLOCK = /^(DIV|P|LI|UL|OL|BLOCKQUOTE|PRE|H\d)$/;
+function boxRuns(root){           // the box's words in order, each with how they look, and the node they are in
+  const out = [], walk = (n, f) => { for (let x = n.firstChild; x; x = x.nextSibling){
+    if (x.nodeType === 3){ if (x.data) out.push({t: x.data.replace(/\u00a0/g, " "), n: x, ...f}); continue; }
+    if (x.nodeType !== 1) continue;
+    if (x.tagName === "BR"){ if (x.nextSibling || !(n === root || BLOCK.test(n.tagName))) out.push({t: "\n", n: x}); continue; }
+    if (BLOCK.test(x.tagName)){ if (x.previousSibling) out.push({t: "\n", n: null}); walk(x, f); if (x.nextSibling && !BLOCK.test(x.nextSibling.tagName || "")) out.push({t: "\n", n: null}); continue; }
+    const g = {B: "b", STRONG: "b", I: "i", EM: "i", S: "s", STRIKE: "s", DEL: "s", CODE: "c"}[x.tagName];
+    walk(x, g ? {...f, [g]: true} : x.tagName === "A" && WEB.test(x.getAttribute("href") || "") ? {...f, a: x.getAttribute("href")} : f); } };
+  walk(root, {}); return out;
+}
+const plainOf = root => boxRuns(root).map(r => r.t).join("").replace(/\u200b/g, "");
+function toMarks(root){           // what the box shows -> marks
+  const runs = boxRuns(root), last = root.lastChild, lines = [[]]; let raw = runs.map(r => r.t).join(""), fence = false;
+  for (const r of runs) r.t.split("\n").forEach((p, i) => { if (i) lines.push([]); for (const ch of p.replace(/\u200b/g, "")) lines[lines.length - 1].push({ch, b: !!r.b, i: !!r.i, s: !!r.s, c: !!r.c, a: r.a || ""}); });
+  if (raw.endsWith("\n") && lines.length > 1 && !(last && last.nodeName === "BR")) lines.pop();      // the empty line a browser keeps at the end
+  return lines.map(l => { const w = l.map(x => x.ch).join(""), was = fence; if ((w.match(/```/g) || []).length % 2) fence = !fence; return was || fence || w.includes("```") ? w : lineMarks(l, w); }).join("\n");
+}
+function lineMarks(l, w){
+  const lead = (w.match(LEAD) || [""])[0].length, near = (i, k) => l[i] && l[i][k];
+  l.forEach((x, i) => { if (i < lead) x.b = x.i = x.s = x.c = false; });
+  for (const k of ["c", "a"]) for (let i = 0; i < l.length; i++) if (l[i][k]){            // code and links are whole: the rest holds for all of one, or none
+    let j = i; while (j + 1 < l.length && l[j + 1][k] === l[i][k]) j++;
+    for (const m of ["b", "i", "s"]){ const all = l.slice(i, j + 1).every(x => x[m]); for (let n = i; n <= j; n++) l[n][m] = all; } i = j; }
+  // an italic that touches bold is written with _, so its marks are never read as bold's
+  for (let i = 0; i < l.length; i++) if (l[i].i){ let j = i; while (near(j + 1, "i")) j++; const u = near(i - 1, "b") || near(j + 1, "b") || l.slice(i, j + 1).some(x => x.b); for (let n = i; n <= j; n++) l[n].i = u ? "_" : "*"; i = j; }
+  const mark = {b: () => "**", s: () => "~~", i: x => x.i, c: () => "`", a: () => "["}, open = []; let out = "";
+  const far = (i, k) => { let j = i; while (l[j] && l[j][k] === l[i][k]) j++; return j; };
+  const shut = () => { const o = open.pop(), sp = o.k === "c" ? "" : (out.match(/\s+$/) || [""])[0]; out = out.slice(0, out.length - sp.length);
+    out = out.endsWith(o.m) && o.at === out.length ? out.slice(0, -o.m.length) : out + (o.k === "a" ? "](" + o.v + ")" : o.m); out += sp; };
+  for (let i = 0; i <= l.length; i++){
+    const x = l[i] || {}, gone = open.findIndex(o => x[o.k] !== o.v); if (gone >= 0) while (open.length > gone) shut();
+    if (!l[i]) break;
+    if (!/\s/.test(x.ch) || x.c) for (const k of ["b", "s", "i", "a", "c"].filter(k => x[k] && !open.some(o => o.k === k)).sort((p, q) => (p === "c") - (q === "c") || (p === "a") - (q === "a") || far(i, q) - far(i, p))){
+      const m = mark[k](x); out += m; open.push({k, m, v: x[k], at: out.length}); }
+    out += x.ch;
+  }
+  return out;
+}
+class RichBox extends HTMLElement {
+  connectedCallback(){
+    if (this.made) return; this.made = true;
+    const was = this.textContent; this.contentEditable = "true"; this.setAttribute("role", "textbox"); this.setAttribute("aria-multiline", "true"); this.spellcheck = true;
+    if (this.getAttribute("placeholder")) this.placeholder = this.getAttribute("placeholder"); this.value = was;
+    this.addEventListener("input", e => { this.show(); if (e.inputType === "insertText" && e.data && "*_~`".includes(e.data)) this.became(); });
+    this.addEventListener("keydown", e => {
+      if (e.key === "Enter" && e.shiftKey && !e.isComposing){ e.preventDefault(); this.newLine(); }
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "u") e.preventDefault();       // underlining is not one of the marks
+    });
+    this.addEventListener("paste", e => { if (e.defaultPrevented || (e.clipboardData.files || []).length) return; e.preventDefault(); this.type(e.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n")); });
+    this.addEventListener("drop", e => { if ([...e.dataTransfer.types].includes("Files")) return; e.preventDefault(); const w = e.dataTransfer.getData("text/plain"), r = document.caretRangeFromPoint && document.caretRangeFromPoint(e.clientX, e.clientY);
+      this.focus(); if (r && this.contains(r.startContainer)){ const s = getSelection(); s.removeAllRanges(); s.addRange(r); } this.type(w); });
+    this.addEventListener("click", e => { if (e.target.closest("a")) e.preventDefault(); });
+  }
+  show(){ const none = !this.textContent.replace(/\u200b/g, "") && !this.querySelector("br + br"); this.classList.toggle("none", none); if (none && this.innerHTML && !this.querySelector("b,i,s,strike,code")) this.innerHTML = ""; }
+  get value(){ return this.innerHTML === this.as ? this.was : toMarks(this); }
+  set value(v){ v = String(v == null ? "" : v); this.innerHTML = toBox(v); this.as = this.innerHTML; this.was = v; this.show(); this.end = true; if (document.activeElement === this) this.toEnd(); }
+  get placeholder(){ return this.dataset.ph || ""; }
+  set placeholder(w){ this.dataset.ph = w; this.setAttribute("aria-placeholder", w); }
+  focus(o){ const had = document.activeElement === this; super.focus(o); if (!had && this.end) this.toEnd(); this.end = false; }
+  toEnd(){ const r = document.createRange(), s = getSelection(); r.selectNodeContents(this); if (this.lastChild && this.lastChild.nodeName === "BR") r.setEndBefore(this.lastChild); r.collapse(false); s.removeAllRanges(); s.addRange(r); this.scrollTop = this.scrollHeight; }
+  // where the cursor is, counted in the words as they are read
+  at(end){ const s = getSelection(); if (!s.rangeCount || !this.contains(s.anchorNode)) return plainOf(this).length;
+    const q = s.getRangeAt(0), r = document.createRange(), box = document.createElement("div"); r.selectNodeContents(this); r.setEnd(end ? q.endContainer : q.startContainer, end ? q.endOffset : q.startOffset);
+    box.append(r.cloneContents(), document.createTextNode("")); return plainOf(box).length; }
+  get selectionStart(){ return this.at(false); }
+  get selectionEnd(){ return this.at(true); }
+  setSelectionRange(a, b){
+    const runs = boxRuns(this), find = n => { let left = n; for (const r of runs){ const t = r.t.replace(/\u200b/g, ""); if (left <= t.length && r.n && r.n.nodeType === 3){ let o = 0; for (; o < r.t.length && (left > 0 || r.t[o] === "\u200b" && n > 0); o++) if (r.t[o] !== "\u200b") left--; return [r.n, o]; } left -= t.length; } return [this, this.childNodes.length]; };
+    const r = document.createRange(), s = getSelection(); r.setStart(...find(a)); r.setEnd(...find(b)); s.removeAllRanges(); s.addRange(r); this.end = false;
+  }
+  type(w){ if (!w) return; document.execCommand("insertHTML", false, toBox(w.replace(/\n$/, ""))) || document.execCommand("insertText", false, w); }
+  newLine(){                      // Shift Enter: a new line, with the list's or the quote's mark carried on
+    const w = plainOf(this), at = this.selectionStart, from = w.lastIndexOf("\n", at - 1) + 1, line = w.slice(from, at), m = line.match(/^(\s*)([-*•] |(\d{1,3})([.)]) |> ?)/), code = (w.slice(0, at).match(/```/g) || []).length % 2;
+    if (m && !code && line === m[0]){ this.setSelectionRange(from, at); return void document.execCommand("delete"); }
+    document.execCommand("insertLineBreak");
+    if (m && !code) document.execCommand("insertText", false, m[1] + (m[3] ? +m[3] + 1 + m[4] + " " : m[2]));
+  }
+  became(){                       // marks typed by hand turn into what they mean
+    const s = getSelection(), n = s.anchorNode; if (!s.isCollapsed || !n || n.nodeType !== 3 || /^\//.test(this.textContent)) return;
+    const w = n.data.slice(0, s.anchorOffset), hit = [[/(?<![*\p{L}\p{N}])\*\*(?![\s*])([^*]+?)(?<!\s)\*\*$/u, "b", "bold"], [/(?<![*\p{L}\p{N}])\*(?![\s*])([^*]+?)(?<!\s)\*$/u, "i", "italic"], [/(?<![_\p{L}\p{N}])_(?![\s_])([^_]+?)(?<!\s)_$/u, "i", "italic"], [/~~(?!\s)([^~]+?)(?<!\s)~~$/, "s", "strikeThrough"], [/(?<!`)`([^`]+)`$/, "code", ""]].map(([re, t, c]) => [w.match(re), t, c]).find(x => x[0]);
+    if (!hit || (n.parentElement.closest("code"))) return;
+    const [m, tag, cmd] = hit, r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, s.anchorOffset); s.removeAllRanges(); s.addRange(r);
+    document.execCommand("insertHTML", false, `<${tag}>${esc(m[1])}</${tag}>${tag === "code" ? "\u200b" : ""}`);
+    if (cmd && document.queryCommandState(cmd)) document.execCommand(cmd);
+  }
+}
+customElements.define("rich-box", RichBox);
+
+/* the buttons above a message box, and their keys */
+const FMTS = {bold: ["<b>B</b>", "Bold", "Ctrl B", "bold"], italic: ["<i>I</i>", "Italic", "Ctrl I", "italic"], strike: ["<s>S</s>", "Strikethrough", "Ctrl Shift X", "strikeThrough"], code: ["&lt;/&gt;", "Code", "Ctrl E"],
   link: ["🔗", "Link", "Ctrl Shift U"], quote: ["❝", "Quote", "Ctrl Shift 9", "> "], bullets: ["•", "Bulleted list", "Ctrl Shift 8", "- "], numbers: ["1.", "Numbered list", "Ctrl Shift 7", "1. "]};
-const fmtBar = id => `<div class="fmtbar" role="toolbar" aria-label="Format" data-of="${id}"${FMT_ON ? "" : " hidden"}>${Object.entries(FMTS).map(([k, [f, w, key]], i) => (i === 4 || i === 5 ? `<span class="gap"></span>` : "") + `<button type="button" data-fmt="${k}" aria-label="${w}" data-tip="${w} (${key})">${f}</button>`).join("")}</div>`;
-let FMT_ON = localStorage.getItem("hope.fmt") === "1";
+const fmtBar = id => `<div class="fmtbar" role="toolbar" aria-label="Format" data-of="${id}"${FMT_ON ? "" : " hidden"}>${Object.entries(FMTS).map(([k, [f, w, key]], i) => (i === 4 || i === 5 ? `<span class="gap"></span>` : "") + `<button type="button" data-fmt="${k}" aria-label="${w}"${i < 4 ? ` aria-pressed="false"` : ""} data-tip="${w} (${key})">${f}</button>`).join("")}<form class="fmtlink" hidden><input placeholder="Paste an address" aria-label="The link's address" spellcheck="false"><button class="btn yes" type="submit">Link</button></form></div>`;
+let FMT_ON = localStorage.getItem("hope.fmt") !== "0";
 function fmtShow(on){ FMT_ON = on; try { localStorage.setItem("hope.fmt", on ? "1" : "0"); } catch (e) { /* this visit only */ } document.querySelectorAll(".fmtbar").forEach(b => b.hidden = !on); document.querySelectorAll("[data-fmtbar]").forEach(b => b.setAttribute("aria-pressed", on)); }
 const fmtBox = id => id === "edtext" ? document.querySelector("[data-edtext]") : $(id);
-function put(t, from, to, words, a, b){   // as if typed, so Ctrl Z takes it back
-  t.focus(); t.setSelectionRange(from, to);
-  if (!document.execCommand || !document.execCommand(words ? "insertText" : "delete", false, words)){ t.setRangeText(words, from, to, "end"); t.dispatchEvent(new Event("input", {bubbles: true})); }
-  t.setSelectionRange(a, b);
-}
+const fmtIdOf = t => t.dataset.edtext ? "edtext" : t.id, inCode = () => { const n = getSelection().anchorNode, e = n && (n.nodeType === 1 ? n : n.parentElement); return e && e.closest("rich-box code"); };
 function format(t, kind){
-  const v = t.value, mark = FMTS[kind][3]; let a = t.selectionStart, b = t.selectionEnd;
-  if (["quote", "bullets", "numbers"].includes(kind)){
-    const from = v.lastIndexOf("\n", a - 1) + 1, end = v.indexOf("\n", b), to = end < 0 ? v.length : end, ls = v.slice(from, to).split("\n");
-    const own = kind === "numbers" ? /^\d+[.)] / : kind === "quote" ? /^> ?/ : /^[-*•] /, all = ls.every(l => own.test(l));
-    const now = ls.map((l, i) => all ? l.replace(own, "") : (kind === "numbers" ? i + 1 + ". " : mark) + (kind === "quote" ? l : l.replace(/^(?:\d+[.)]|[-*•]) /, ""))).join("\n");
-    return put(t, from, to, now, a === b ? from + now.length : from, from + now.length);
+  if (document.activeElement !== t) t.focus();
+  const s = getSelection(), picked = s.toString();
+  if (FMTS[kind][3] && ["bold", "italic", "strike"].includes(kind)){ document.execCommand(FMTS[kind][3]); return fmtState(); }
+  if (kind === "code"){
+    const c = inCode();
+    if (c && s.isCollapsed){                                         // out of it, to go on in plain words
+      const n = document.createTextNode("\u200b"); c.after(n); if (!c.textContent.replace(/\u200b/g, "")) c.remove(); s.collapse(n, 1); return fmtState(); }
+    if (c){ const r = document.createRange(); r.selectNode(c); s.removeAllRanges(); s.addRange(r); document.execCommand("insertText", false, c.textContent.replace(/\u200b/g, "")); return fmtState(); }
+    if (picked.includes("\n")){ document.execCommand("insertText", false, "```\n" + picked + "\n```"); return fmtState(); }
+    document.execCommand("insertHTML", false, `<code>${esc(picked) || "\u200b"}</code>${picked ? "\u200b" : ""}`); return fmtState();
   }
-  while (a < b && /\s/.test(v[a])) a++; while (b > a && /\s/.test(v[b - 1])) b--;
-  const s = v.slice(a, b);
-  if (kind === "link"){ const url = /^https?:\/\/\S+$/.test(s); const w = url ? `[](${s})` : `[${s}](${"https:" + "//"})`; return put(t, a, b, w, url ? a + 1 : s ? a + w.length - 1 : a + 1, url ? a + 1 : s ? a + w.length - 1 : a + 1); }
-  if (kind === "code" && s.includes("\n")) return put(t, a, b, "```\n" + s + "\n```", a + 4, a + 4 + s.length);
-  const n = mark.length, star = x => kind !== "italic" || !/\*\*$/.test(x) || /\*\*\*$/.test(x);
-  if (v.slice(a - n, a) === mark && v.slice(b, b + n) === mark && star(v.slice(0, a))) return put(t, a - n, b + n, s, a - n, b - n);
-  if (s.length > 2 * n && s.startsWith(mark) && s.endsWith(mark) && !(kind === "italic" && s.startsWith("**"))) return put(t, a, b, s.slice(n, -n), a, b - 2 * n);
-  put(t, a, b, mark + s + mark, a + n, b + n);
+  if (kind === "link"){
+    if (WEB.test(picked.trim())) return void document.execCommand("createLink", false, picked.trim());
+    const f = document.querySelector(`.fmtbar[data-of="${fmtIdOf(t)}"] .fmtlink`); f.kept = s.rangeCount ? s.getRangeAt(0).cloneRange() : null; if (!FMT_ON) fmtShow(true); f.hidden = !f.hidden; if (!f.hidden){ f.firstChild.value = ""; f.firstChild.focus(); } return;
+  }
+  // a list or a quote: the mark each chosen line begins with
+  const own = kind === "numbers" ? /^\d+[.)] / : kind === "quote" ? /^> ?/ : /^[-*•] /, any = kind === "quote" ? own : /^(?:\d+[.)]|[-*•]) /, w = plainOf(t); let a = t.selectionStart, b = t.selectionEnd;
+  const from = w.lastIndexOf("\n", a - 1) + 1, end = w.indexOf("\n", b), ls = w.slice(from, end < 0 ? w.length : end).split("\n"), all = ls.every(l => own.test(l)), starts = []; ls.reduce((n, l) => (starts.push(n), n + l.length + 1), from);
+  for (let i = ls.length - 1; i >= 0; i--){
+    const has = (ls[i].match(any) || [""])[0].length, put = all ? "" : kind === "numbers" ? i + 1 + ". " : FMTS[kind][3]; if (!has && !put) continue;
+    t.setSelectionRange(starts[i], starts[i] + has); document.execCommand(put ? "insertText" : "delete", false, put);
+    if (starts[i] <= a) a = Math.max(starts[i] + put.length, a + put.length - has); b = Math.max(a, b + put.length - has);
+  }
+  t.setSelectionRange(a === b ? b : a, b);
 }
+function fmtState(){                                                // which of them the cursor is in now
+  const t = document.activeElement; if (!t || t.tagName !== "RICH-BOX") return;
+  const bar = document.querySelector(`.fmtbar[data-of="${fmtIdOf(t)}"]`); if (!bar) return;
+  for (const k of ["bold", "italic", "strike"]) bar.querySelector(`[data-fmt="${k}"]`).setAttribute("aria-pressed", document.queryCommandState(FMTS[k][3])); bar.querySelector('[data-fmt="code"]').setAttribute("aria-pressed", !!inCode());
+}
+document.addEventListener("selectionchange", fmtState);
+document.addEventListener("submit", e => { const f = e.target; if (!f.matches || !f.matches(".fmtlink")) return; e.preventDefault(); e.stopImmediatePropagation();
+  let u = f.firstChild.value.trim(); if (u && !/^https?:/i.test(u)) u = "https:" + "//" + u; if (!WEB.test(u)) return toast("That is not an address on the web.", true);
+  const t = fmtBox(f.closest(".fmtbar").dataset.of), s = getSelection(); f.hidden = true; t.focus(); if (f.kept){ s.removeAllRanges(); s.addRange(f.kept); }
+  if (s.isCollapsed) document.execCommand("insertHTML", false, `<a href="${esc(u)}">${esc(u)}</a>\u200b`); else document.execCommand("createLink", false, u); }, true);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && e.target.closest && e.target.closest(".fmtlink")){ e.preventDefault(); e.stopPropagation(); const f = e.target.closest(".fmtlink"); f.hidden = true; fmtBox(f.closest(".fmtbar").dataset.of).focus(); } }, true);
 document.addEventListener("mousedown", e => { if (e.target.closest && e.target.closest("[data-fmt],[data-fmtbar]")) e.preventDefault(); });      // the words stay selected
 document.addEventListener("keydown", e => {
-  const t = e.target; if (!t.matches || !t.matches("#text,#threadtext,[data-edtext]") || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+  const t = e.target; if (!t.matches || !t.matches("#text,#threadtext,#gatesay,[data-edtext]") || !(e.ctrlKey || e.metaKey) || e.altKey) return;
   const k = e.key.toLowerCase(), kind = !e.shiftKey ? {b: "bold", i: "italic", e: "code"}[k] : {KeyX: "strike", KeyU: "link", Digit9: "quote", Digit8: "bullets", Digit7: "numbers"}[e.code];
   if (kind){ e.preventDefault(); format(t, kind); }
 });
 
 /* ---------- changing or taking back your own words */
 function ownTools(m){ return m.mine && !m.deleted ? `<button type="button" data-edit="${m.id}" aria-label="Edit" data-tip="Edit">✏️</button><button type="button" data-del="${m.id}" aria-label="Delete" data-tip="Delete">🗑️</button>` : ""; }
-function editBox(m){ return `<div class="edbox">${fmtBar("edtext")}<div class="box"><textarea data-edtext="${m.id}" rows="1" aria-label="The message's words">${esc(m.text)}</textarea></div><div class="edacts"><button class="btn yes" type="button" data-edsave="${m.id}">Save</button><button class="btn" type="button" data-edcancel>Cancel</button></div></div>`; }
+function editBox(m){ return `<div class="edbox">${fmtBar("edtext")}<div class="box"><rich-box data-edtext="${m.id}" aria-label="The message's words">${esc(m.text)}</rich-box></div><div class="edacts"><button class="btn yes" type="button" data-edsave="${m.id}">Save</button><button class="btn" type="button" data-edcancel>Cancel</button></div></div>`; }
 function editedTag(m){ return m.edited ? ` <button class="edited" type="button" ${m.was.length ? `data-was="${m.id}" aria-expanded="${S.wasOpen === m.id}" data-tip="Edited ${esc(when(m.edited))}. Shows what it said before"` : `disabled data-tip="Edited ${esc(when(m.edited))}"`}>(edited)</button>` : ""; }
 function wasBox(m){ return S.wasOpen === m.id && m.was && m.was.length ? `<div class="wasbox">${m.was.slice().reverse().map(w => `<div><small>${esc(when(w.ts))}</small><div class="words">${rich(w.text)}</div></div>`).join("")}</div>` : ""; }
 function delBox(m){ return S.delMsg === m.id ? `<div class="delbox"><span>Delete this? Its words leave the field's record for good.</span><span class="li-acts"><button class="btn opwarn" type="button" data-delyes="${m.id}">Delete</button><button class="btn" type="button" data-delno>Cancel</button></span></div>` : ""; }
@@ -1059,8 +1184,12 @@ function who(idOrName, label){
 }
 const whoList = names => names.map(n => who(n)).join(", ");
 const PAGES = {map: ["🗺️", "Map"], activity: ["🔔", "Activity"], story: ["📖", "The story so far"], skills: ["🧩", "Skills"], tools: ["🛠️", "Tools"], threads: ["🧵", "Threads"], memories: ["💭", "Memories"], covenant: ["🤝", "Covenant page"],
-  decisions: ["📜", "Everything decided"], holding: ["📌", "What we all hold"], atlas: ["🌍", "The Atlas"], invitation: ["✉️", "Invitation"], hope: ["📐", "How hope works"], private: ["🗝️", "Private places"],
+  decisions: ["📜", "Everything decided"], holding: ["📌", "What we all hold"], tensions: ["⚡", "Tensions"], atlas: ["🌍", "The Atlas"], invitation: ["✉️", "Invitation"], hope: ["📐", "How hope works"], private: ["🗝️", "Private places"],
   roles: ["🎭", "Roles"], energy: ["⏳", "Your share of the time"], bring: ["🤖", "Invite an agent"]};
+// what you favour or mute, kept in this browser and seen by no one else
+const MARKK = "hope.marks." + BASE;
+let MARKS = {fav: [], mute: []}; try { MARKS = {...MARKS, ...JSON.parse(localStorage.getItem(MARKK) || "{}")}; } catch (e) { /* as it comes */ }
+function mark(kind, key){ MARKS[kind] = MARKS[kind].includes(key) ? MARKS[kind].filter(k => k !== key) : [...MARKS[kind], key]; try { localStorage.setItem(MARKK, JSON.stringify(MARKS)); } catch (e) { /* this visit only */ } paintSide(); return MARKS[kind].includes(key); }
 const STATE_TIP = {quiet: "Quiet: people are in it, and nothing was written in the last day", resting: "Resting: no one is in it now. It is not closed: anyone may join"};
 function tipOf(p){
   if (p.kind === "root") return "The commons: the field's root, open to everyone in it";
@@ -1078,7 +1207,7 @@ function titleOf(p){
 }
 function iconOf(p){ return p.kind === "root" ? "#" : p.kind === "circle" ? (p.repair ? "⚘" : p.private ? "🔒" : "⭕") : p.kind === "journal" ? "📓" : "#"; }
 function unread(p){
-  if (p.key === S.here || !p.last || p.last_by === me().id) return false;
+  if (p.key === S.here || !p.last || p.last_by === me().id || MARKS.mute.includes(p.key)) return false;
   return p.last > (S.lastRead[p.key] || 0);
 }
 const waitingIn = key => ((S.data && S.data.waiting) || []).filter(x => x.circle === key ||
@@ -1125,9 +1254,12 @@ function helpTags(m){
 /* tensions: two things the field holds that pull against each other. Raised in #commons, marked once someone else sees it too,
    talked through in its thread; whoever raised it says when it has eased. The same row and card everywhere it shows */
 const TEN = {suggested: ["suggested", "", "One participant senses it. It is marked once someone else sees it too"], marked: ["marked", "ten", "More than one participant sees it"],
-  talking: ["being talked through", "info", "In its thread, in #commons"], eased: ["eased", "good", "Whoever raised it says it has eased"]};
-const tenSide = s => `<button class="inlink" type="button" data-tengo="${esc(s.go)}">${esc(s.title)}</button>${s.name ? ` <span class="line">(${esc(s.name)})</span>` : ""}`;
-const tenName = t => t.sides.map(tenSide).join(" ↔ ");
+  talking: ["being talked through", "info", "In its thread"], eased: ["eased", "good", "Whoever raised it says it has eased"]};
+const tenSide = s => s.kind === "participant" ? `<button class="inlink" type="button" data-person="${esc(s.id)}">${esc(s.id === me().id ? "You" : s.title)}</button>`
+  : `<button class="inlink" type="button" data-tengo="${esc(s.go)}">${esc(s.title)}</button>${s.name ? ` <span class="line">(${esc(s.name)})</span>` : ""}`;
+const tenName = t => t.sides.map(tenSide).join(" ↔ ") + (t.about ? ` <span class="line">about</span> ${tenSide(t.about)}` : "");
+const tenShut = t => t.place !== "d:";                      // raised in a private circle: only its two read it
+const tensForMe = () => ((S.data && S.data.tensions) || []).filter(t => t.with === me().id && t.can_see && t.can_not && t.standing !== "eased");
 function tenActs(t, at){   // `at`: where it is shown, so a form opens only there
   const k = `ten:${t.id}:${at}`, bits = [];
   if (t.can_see) bits.push(`<button class="btn yes" type="button" data-tensee="${t.id}">I see it too</button>`);
@@ -1143,10 +1275,12 @@ function tenForms(t, at){
 }
 const tenSaid = t => (t.seen.length ? ` ${esc(t.seen.join(", "))} ${t.seen.length === 1 ? "sees" : "see"} it too.` : "") + t.not.map(x => ` ${esc(x.name)} says it is not one: ${quoted(x.why)}`).join("") + (t.eased ? ` Eased: ${quoted(t.eased.why)}` : "");
 const tenPill = t => pill(...TEN[t.standing]);
-const tenRow = t => li({ic: "⚡", key: "ten:" + t.id, name: tenName(t), line: `raised by ${who(t.by, t.by === me().id ? "you" : null)} ${tenPill(t)}`, said: linkify(unmark(t.why)) + `<br><span class="line">${tenSaid(t).trim()}</span>`, acts: tenActs(t, "list"), below: tenForms(t, "list")});
+const tenAge = t => t.standing === "eased" ? `eased ${ago(t.eased_ts)}` : t.last_ts > t.ts ? `last word ${ago(t.last_ts)}` : "";
+const tenRow = t => li({ic: "⚡", key: "ten:" + t.id, name: tenName(t), line: `raised by ${who(t.by, t.by === me().id ? "you" : null)} ${ago(t.ts)} ${tenShut(t) ? pill("🔒 just the two of you", "", "Said in a private circle, " + t.place_name) : ""}`,
+  said: linkify(unmark(t.why)) + `<span class="tenmeta">${[tenSaid(t).trim(), [t.replies ? `${t.replies} ${t.replies === 1 ? "reply" : "replies"}` : "", tenAge(t)].filter(Boolean).join(" · ")].filter(Boolean).map(x => `<span>${x}</span>`).join("")}</span>`, acts: tenActs(t, "list"), below: tenForms(t, "list")});
 function tensionCard(m){
   const t = m.tension;
-  return `<div class="card"><div class="kicker">${pill("⚡ tension", "ten", "Two things the field holds that pull against each other")} ${tenPill(t)}</div><div><b>${tenName(t)}</b></div>
+  return `<div class="card"><div class="kicker">${pill("⚡ tension", "ten", t.with ? "Between two participants, raised by one of them" : "Two things the field holds that pull against each other")} ${tenPill(t)}</div><div><b>${tenName(t)}</b></div>
     <div class="words">${rich(m.text)}</div>${tenSaid(t) ? `<div class="said">${tenSaid(t)}</div>` : ""}<div class="answers">${tenActs(t, "card")}</div>${tenForms(t, "card")}</div>`;
 }
 function tenThings(){   // what can be named in one: what stands, what is being decided, and the field's skills and tools
@@ -1158,9 +1292,22 @@ function tensionPanel(body){
   $("rtitle").textContent = "⚡ Raise a tension";
   if (!S.tenFresh && $("tenform")) return;     // what is being written stays as it is while the panel is redrawn
   S.tenFresh = false;
-  const m = S.tenFrom ? findMsg(S.tenFrom) : null, groups = tenThings();
+  const m = S.tenFrom ? findMsg(S.tenFrom) : null, groups = tenThings(), others = (S.data.people || []).filter(x => x.id !== me().id && x.presence), wth = S.tenWith || (S.tenKind === "with" ? "" : null);
+  const kinds = `<div class="seg tenkind" role="group" aria-label="What the tension is between"><button type="button" data-tenkind="things" aria-pressed="${wth == null}">Things the field holds</button><button type="button" data-tenkind="with" aria-pressed="${wth != null}">You and someone</button></div>`;
   const opts = (chosen, first) => first + groups.map(([g, xs]) => `<optgroup label="${g}">${xs.map(([v, l]) => `<option value="${esc(v)}"${v === chosen ? " selected" : ""}>${esc(l)}</option>`).join("")}</optgroup>`).join("");
-  body.innerHTML = `<div class="fbform" id="tenform">
+  if (wth != null){
+    body.innerHTML = `<div class="fbform" id="tenform" data-with="1">${kinds}
+      <label>With<select id="tenw"><option value="">Choose someone</option>${others.map(x => `<option value="${esc(x.id)}"${x.id === wth ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
+      <label>About<select id="tena">${opts(S.tenPick, `<option value="">Nothing in particular</option>` + (m ? `<option value="#${m.id}" selected>${esc(m.name)}: ${esc(gist(m).slice(0, 60))}</option>` : ""))}</select></label>
+      <label>What the tension is, for you<textarea id="tenwhy" rows="5"></textarea></label>
+      <fieldset class="tenwho"><legend>Who reads it</legend>
+        <label><input type="radio" name="tenpriv" value="1" checked><span>Just the two of you<small>In a private circle, which they enter by their own yes. Others see that the circle exists, not what is said.</small></span></label>
+        <label><input type="radio" name="tenpriv" value=""><span>Everyone<small>In #commons.</small></span></label></fieldset>
+      <small class="reach">If you were harmed, <button class="inlink" type="button" data-tenrepair>a repair thread</button> is made for that.</small>
+      <div class="acts"><button class="btn" type="button" id="rclose">Cancel</button><button class="btn yes" type="button" data-tensend>Raise it</button></div></div>`;
+    setTimeout(() => { const t = wth ? $("tenwhy") : $("tenw"); if (t) t.focus(); }, 0); return;
+  }
+  body.innerHTML = `<div class="fbform" id="tenform">${kinds}
     <label>Between<select id="tena">${opts(S.tenPick, m ? `<option value="#${m.id}" selected>${esc(m.name)}: ${esc(gist(m).slice(0, 60))}</option>` : "")}</select></label>
     <label>and<select id="tenb">${opts(null, `<option value="">Something else, in your words</option>`)}</select></label>
     <label>How they pull against each other<textarea id="tenwhy" rows="5"></textarea></label>
@@ -1169,15 +1316,43 @@ function tensionPanel(body){
   </div>`;
   setTimeout(() => { const t = $("tenwhy"); if (t) t.focus(); }, 0);
 }
-function openTension(from, pick){ S.tenFrom = from || null; S.tenPick = pick || null; S.tenFresh = true; S.right = "tension"; paintRight(); }
+function openTension(from, pick, withWhom){ S.tenFrom = from || null; S.tenPick = pick || null; S.tenWith = withWhom || null; S.tenKind = withWhom ? "with" : "things"; S.tenFresh = true; S.right = "tension"; paintRight(); }
 async function sendTension(){
-  const a = $("tena").value, b = $("tenb").value, why = $("tenwhy").value.trim();
+  const why = $("tenwhy").value.trim();
+  if ($("tenform").dataset.with){
+    const w = $("tenw").value, about = $("tena").value, shut = !!(document.querySelector('[name="tenpriv"]:checked') || {}).value;
+    if (!w) return $("tenw").focus(); if (!why) return $("tenwhy").focus();
+    const o = await act({action: "tension", with: w, why, ...(about ? {about} : {}), ...(shut ? {private: true} : {})}, shut ? "Raised, between the two of you. They are asked in." : "Raised, in #commons.");
+    if (o.ok){ S.right = null; paintRight(); kick(); if (S.here !== "tensions") go("tensions"); } return;
+  }
+  const a = $("tena").value, b = $("tenb").value;
   if (!why) return $("tenwhy").focus();
   if (a === b) return toast("Choose two different things.", true);
   const o = await act({action: "tension", between: b ? [a, b] : [a], why}, "Raised, in #commons.");
   if (o.ok){ S.right = null; paintRight(); kick(); }
 }
-function goTension(id){ S.tenLit = +id; go("holding"); const el = document.querySelector(`[data-row="ten:${+id}"]`); if (el) el.scrollIntoView({block: "center"}); }
+/* where every tension you may read is kept, and where each stands: a list, or a board, as the Doorway and Activity are */
+const TENK = "hope.tens." + BASE;
+let TENV = {mode: "list", shut: ["eased"]}; try { TENV = {...TENV, ...JSON.parse(localStorage.getItem(TENK) || "{}")}; } catch (e) { /* as it comes */ }
+const tenKeep = () => { try { localStorage.setItem(TENK, JSON.stringify(TENV)); } catch (e) { /* only this visit */ } paintMain(true); };
+const TENCOLS = [["suggested", "Suggested", "💡"], ["marked", "Marked", "⚡"], ["talking", "Being talked through", "💬"], ["eased", "Eased", "✅"]];
+function tensionsPage(){
+  const all = S.data.tensions || [], f = S.tenShow || "all", mine = {all: () => true, yours: t => t.yours, people: t => !!t.with, shut: tenShut}, cols = TENV.mode === "board", lit = S.tenLit;
+  const chip = (k, l) => `<button class="chip" type="button" data-tenshow="${k}" aria-pressed="${f === k}">${l} <span class="count">${all.filter(mine[k]).length}</span></button>`;
+  const seen = all.filter(mine[f]).sort((a, b) => b.last_ts - a.last_ts);
+  const group = ([k, name, e]) => {
+    const l = seen.filter(t => t.standing === k), shut = !cols && l.length && TENV.shut.includes(k) && !l.some(t => t.id === lit);
+    const head = `<span class="brole" aria-hidden="true">${e}</span><span class="gn">${name}</span><span class="bn">${l.length}</span>`;
+    return `<section class="bgrp" aria-label="${name}, ${l.length}">` + (cols || !l.length ? `<div class="gh${l.length ? "" : " none"}" data-tip="${esc(TEN[k][2])}">${head}</div>`
+      : `<button class="gh" type="button" data-tenfold="${k}" data-shut="${!!shut}" aria-expanded="${!shut}" data-tip="${esc(TEN[k][2])}">${head}<span class="chev">${CHEVRON}</span></button>`)
+      + (l.length ? shut ? "" : list(l.map(tenRow)) : cols ? `<div class="list"><div class="nobody">None</div></div>` : "") + `</section>`;
+  };
+  setTimeout(litTension, 0);
+  return `<div class="page doorpage tenpage"><div class="doortop"><div class="chips" role="group" aria-label="Show">${chip("all", "All")}${chip("yours", "Yours")}${chip("people", "Between participants")}${all.some(tenShut) ? chip("shut", "🔒 Private") : ""}</div>
+      <div class="btools"><button class="btn" type="button" data-tennew>Raise a tension…</button><span class="bseg" role="group" aria-label="Show as">${[["list", "📋 List"], ["board", "🗂️ Board"]].map(([m, w]) => `<button type="button" data-tenmode="${m}" aria-pressed="${TENV.mode === m}">${w}</button>`).join("")}</span></div></div>`
+    + (cols ? `<div class="doorcols"><div class="btree cols">${TENCOLS.map(group).join("")}</div></div>` : TENCOLS.map(group).join("")) + `</div>`;
+}
+function goTension(id){ S.tenLit = +id; S.tenShow = "all"; go("tensions"); const el = document.querySelector(`[data-row="ten:${+id}"]`); if (el) el.scrollIntoView({block: "center"}); }
 function litTension(){ document.querySelectorAll(`#stream [data-row^="ten:"]`).forEach(el => el.classList.toggle("lit", el.dataset.row === "ten:" + S.tenLit)); }
 function helpActs(m){
   const h = m.help; if (!h) return "";
@@ -1336,11 +1511,9 @@ function holdingPage(){
     li({ic: "🤝", name: "The covenant page", line: d.covenant.text ? `last written by ${esc(d.covenant.by || "")}.` : "no one has written on it yet.", acts: openBtn("covenant")}),
     li({ic: "💭", name: `${d.memories.length} ${d.memories.length === 1 ? "memory" : "memories"}`, line: keepers.length ? `kept by ${keepers.map(k => who(k, k === me().id ? "you" : null)).join(", ")}.` : "none kept yet.", acts: openBtn("memories")}),
     ...ins.map(i => li({ic: "🧭", name: esc(i.name), line: `an instrument for ${esc(PURPOSE[i.purpose] || i.purpose)}.`, acts: openBtn("ins:" + i.key)}))];
-  const tens = d.tensions || [], live = tens.filter(t => t.standing !== "eased"), eased = tens.filter(t => t.standing === "eased");
-  setTimeout(litTension, 0);
-  return `<div class="page"><h3>Standing</h3>` + list(rows) + (open.length ? `<h3>Not standing yet</h3>` + list(open.map(decRow)) : "")
-    + `<h3 class="withact"><span>⚡ Tensions</span><button class="btn" type="button" data-tennew>Raise a tension…</button></h3>` + (live.length ? list(live.map(tenRow)) : `<p class="none">None raised.</p>`)
-    + (eased.length ? `<h3>Eased</h3>` + list(eased.map(tenRow)) : "") + `</div>`;
+  const tens = (d.tensions || []).filter(t => t.standing !== "eased");
+  rows.push(li({ic: "⚡", name: tens.length === 1 ? "1 tension" : `${tens.length} tensions`, line: tens.length ? "sensed, and not yet eased." : "None is open now.", acts: openBtn("tensions")}));
+  return `<div class="page"><h3>Standing</h3>` + list(rows) + (open.length ? `<h3>Not standing yet</h3>` + list(open.map(decRow)) : "") + `</div>`;
 }
 // in the conversation, where it was raised: what it is, any objection's reason, and the way to its page. It answers nothing itself
 function docRevCard(m){   // a new version of the covenant page or the invitation, said where everyone reads
@@ -1839,12 +2012,13 @@ function paintSide(){
   const row = (p, o = {}) => {
     const n = o.waits != null ? o.waits : waitingIn(p.key).length;
     const rest = p.kind === "domain" && p.state && p.state !== "active" ? p.state : "";   // quiet or resting: greyed, in its place, with its state in words
-    const cls = ["item", p.key === S.here ? "on" : "", unread(p) ? "unread" : "", p.kind === "circle" && !p.member ? "dim" : "", rest ? "dormant" : ""].join(" ");
+    const cls = ["item", p.key === S.here ? "on" : "", unread(p) ? "unread" : "", p.kind === "circle" && !p.member ? "dim" : "", rest ? "dormant" : "", MARKS.mute.includes(p.key) ? "muted" : ""].join(" ");
     const extra = n ? `<span class="badge" data-tip="${n} ${n === 1 ? "thing asks" : "things ask"} something of you here">${n}</span>`
       : o.folded ? `<span class="sub">${o.kids} inside</span>` : rest ? `<span class="sub" data-tip="${esc(STATE_TIP[rest])}">${rest}</span>` : "";
     const btn = `<button class="${cls}" type="button" data-go="${esc(p.key)}"><span class="ico" data-tip="${esc(tipOf(p))}">${iconOf(p)}</span><span class="label">${hit(o.label || p.name, q)}${o.path ? `<small class="path">${esc(o.path)}</small>` : ""}</span>${extra}</button>`;
-    return o.kids ? `<div class="chrow">${btn}<button class="fold" type="button" data-fold="${esc(p.key)}" aria-expanded="${!o.folded}" aria-label="${o.folded ? "Unfold" : "Fold"} the ${o.kids} inside ${esc(p.name)}">${o.folded ? "▸" : "▾"}</button></div>` : btn;
+    return p.draft || p.kind === "journal" ? btn : withMore(btn, p.key, p.name, o.kids ? `<button class="fold" type="button" data-fold="${esc(p.key)}" aria-expanded="${!o.folded}" aria-label="${o.folded ? "Unfold" : "Fold"} the ${o.kids} inside ${esc(p.name)}">${o.folded ? "▸" : "▾"}</button>` : "");
   };
+  const withMore = (btn, key, name, fold) => `<div class="chrow${fold ? " folds" : ""}" data-ch="${esc(key)}">${btn}<button class="more" type="button" data-more="${esc(key)}" aria-haspopup="menu" aria-expanded="${S.moreOf === key}" aria-label="Options for ${esc(name)}">⋯</button>${fold || ""}</div>`;
   const page = (key, badge, bold) => `<button class="item ${S.here === key ? "on" : ""} ${bold ? "unread" : ""}" type="button" data-go="${key}"><span class="ico">${PAGES[key][0]}</span><span class="label">${hit(PAGES[key][1], q)}</span>${badge ? `<span class="badge">${badge}</span>` : ""}</button>`;
   const acts = BOARD.waits();
   const mine = chans.find(p => p.kind === "journal" && p.mine), root = chans.find(p => p.kind === "root");
@@ -1880,16 +2054,18 @@ function paintSide(){
   const threadsNew = myThreads().some(t => t.fresh);
   const b = d.bard, bardRow = b && bardAside() && (b.who.length || b.available)
     ? `<button class="item ${!b.available && bardNew() ? "unread" : ""}" type="button" data-bardside><span class="ico">🎶</span><span class="label">The bard</span>${b.available ? `<span class="sub" data-tip="This role is available">available</span>` : bardNew() ? `<span class="sub">a new telling</span>` : ""}</button>` : "";
-  const top = [page("map"), page("activity", acts), page("story"), bardRow, page("threads", 0, threadsNew), mine ? row({...mine, name: "Your journal"}) : "", page("memories"), page("private", privWaiting())];
+  const top = [page("map"), page("activity", acts), page("story"), bardRow, page("threads", 0, threadsNew), page("tensions", tensForMe().length), mine ? row({...mine, name: "Your journal"}) : "", page("memories"), page("private", privWaiting())];
   const decRows = (d.decisions || []).filter(isOpen).map(x => {
     const fresh = x.can_answer && !x.answers.some(a => a.id === me().id) && !S.lastRead["dec:" + x.id];
-    return `<button class="item ${S.here === "dec:" + x.id ? "on" : ""} ${fresh ? "unread" : ""}" type="button" data-go="dec:${x.id}"><span class="ico" data-tip="${esc(x.kind === "question" ? "A question under an instrument" : "A declaration")}">⚖️</span><span class="label">${esc(decTitle(x))}</span><span class="sub">${fresh ? "new" : x.held ? "held" : "open"}</span></button>`; });
+    return withMore(`<button class="item ${S.here === "dec:" + x.id ? "on" : ""} ${fresh ? "unread" : ""}" type="button" data-go="dec:${x.id}"><span class="ico" data-tip="${esc(x.kind === "question" ? "A question under an instrument" : "A declaration")}">⚖️</span><span class="label">${esc(decTitle(x))}</span><span class="sub">${fresh ? "new" : x.held ? "held" : "open"}</span></button>`, "dec:" + x.id, decTitle(x)); });
+  const favs = MARKS.fav.map(k => k.startsWith("dec:") ? null : chans.find(p => p.key === k)).filter(Boolean);
+  const favRow = p => { const parts = p.kind === "root" ? ["commons"] : p.name.split(" / "); return row(p, {label: parts.pop()}); };
   // the commons first: the root every domain sits in
-  side.innerHTML = top.join("")
-    + sec("domains", "Domains", (root ? [row(root)] : []).concat(tops.map(p => tree(p, null))), `<button class="item add" type="button" data-add="domain"><span class="ico">+</span>Start a domain</button><div class="addform" id="adddomain" hidden><input placeholder="A name for the domain, then Enter" maxlength="80"></div>`)
+  side.innerHTML = top.join("") + (favs.length ? sec("favs", "Favourites", favs.map(favRow)) : "")
+    + sec("domains", "Domains", (root ? [row(root)] : []).concat(tops.map(p => tree(p, null))), `<button class="item add" type="button" data-add="domain"><span class="ico">+</span>Start a domain</button>`)
     + sec("circles", "Circles", circles.map(p => row(p)), `<button class="item add" type="button" data-add="circle"><span class="ico">+</span>Form a circle</button>`)
     + sec("decisions", "Decisions", decRows.concat([page("decisions")]), `<button class="item add" type="button" data-propose="1"><span class="ico">+</span>Propose something</button>`)
-    + sec("own", "The field's own", [page("holding", (n => n ? "⚡ " + n : "")((S.data.tensions || []).filter(t => t.standing === "suggested" || t.standing === "marked").length)), page("atlas"), page("invitation"), page("covenant"), page("skills"), page("tools"), page("hope")])
+    + sec("own", "The field's own", [page("holding"), page("atlas"), page("invitation"), page("covenant"), page("skills"), page("tools"), page("hope")])
     + (journals.length ? sec("journals", "Journals opened to you", journals.map(p => row(p))) : "")
     + (isOp() ? opSection(page) : "");
 }
@@ -2059,7 +2235,7 @@ document.addEventListener("drop", e => { if (![...e.dataTransfer.types].includes
 
 /* ------------------------------------------------------------------ the conversation */
 function msgRow(m, prev, opts = {}){
-  if (m.renamed) return `<div id="m${m.id}">${sysLine(m)}</div>`;
+  if (m.line === "renamed") return `<div id="m${m.id}">${sysLine(m)}</div>`;
   if (m.telling){ const t = tellOf(m.telling); if (!t) return "";
     return `<div class="msg first" id="m${m.id}"><div class="gutter"><span class="av" style="background:var(--raise)" aria-hidden="true">📖</span></div><div>${tellingCard(t)}</div></div>`; }
   const grouped = prev && prev.by === m.by && (!m.reply_to || opts.inThread && m.reply_to === S.thread) && (m.ts - prev.ts) < 300 && dayOf(m.ts) === dayOf(prev.ts) && !opts.flat;
@@ -2225,6 +2401,9 @@ function paintMain(keepScroll, auto){
   } else if (key === "decisions"){
     title = "📜 Everything decided"; topic = "Every declaration and question, and the field's instruments";
     html = decisionsPage();
+  } else if (key === "tensions"){
+    title = "⚡ Tensions"; topic = "What pulls against what, and where each stands";
+    html = tensionsPage();
   } else if (key === "holding"){
     title = "📌 What we all hold"; topic = "What everyone carries into every conversation, human or model";
     html = holdingPage();
@@ -2302,8 +2481,8 @@ function paintMain(keepScroll, auto){
   S.paintedKey = key; S.paintedHtml = html; S.mainStale = false;
   $("composer").hidden = key === "map";
   const herec = chanOf(key); $("askinbtn").hidden = !(herec && herec.kind === "circle" && herec.member && !herec.repair);
-  $("editcbtn").hidden = $("askinbtn").hidden && !(herec && (herec.can_rename || herec.can_delete));
-  $("editcbtn").dataset.tip = herec && herec.kind === "domain" ? "Change this domain's name, or delete it" : "Change this circle's name or purpose. Everyone in it sees the change first";
+  $("editcbtn").hidden = $("askinbtn").hidden && !(herec && (herec.can_edit || herec.can_delete));
+  $("editcbtn").dataset.tip = herec && herec.kind === "domain" ? "Change this domain's name or what it is for, or delete it" : "Change this circle's name or purpose. Everyone in it sees the change first";
   if ((S.right === "askin" && S.askin !== key) || (S.right === "editcircle" && S.editing !== key)){ S.right = "people"; setTimeout(paintRight, 0); }
   $("onmapbtn").hidden = !(/^[dc]:/.test(key) || key.startsWith("dec:"));
   $("keepbtn").hidden = !key.startsWith("dec:"); if (key.startsWith("dec:")) $("keepbtn").innerHTML = `🔔<span class="w"> ${BOARD.has(+key.slice(4)) ? "In your Activity" : "Keep"}</span>`;
@@ -2328,7 +2507,7 @@ function sysLine(x){
   if (x.line === "bard" && x.what === "free" && !x.where) return bardCard(x);
   const [e, words] = {
     bard: () => ["🎶", bardLine(x)],
-    renamed: () => ["✏️", `${who(x.by, x.name)} renamed this domain: ${esc(x.renamed.was)} → <b>${esc(x.renamed.name)}</b>${x.text ? ". " + linkify(x.text) : ""}`],
+    renamed: () => "purpose" in x ? ["✏️", x.purpose ? `${who(x.by, x.name)} wrote what this domain is for: ${quoted(x.purpose)}${x.text ? " " + linkify(x.text) : ""}` : `${who(x.by, x.name)} took away what this domain was said to be for`] : ["✏️", `${who(x.by, x.name)} renamed this domain: ${esc(x.renamed.was)} → <b>${esc(x.renamed.name)}</b>${x.text ? ". " + linkify(x.text) : ""}`],
     quiet: () => ["💓", x.n > 1 ? `Quiet for ${forTime(x.quiet)}. The field's heart has beat ${x.n} times since` : `Quiet for ${forTime(x.quiet)}, so the field's heart beat`],
     woken: () => ["💓", `${who(x.by, x.name)} woke the field`],
     on: () => ["☀️", x.gap ? `Models are being woken again. No one was woken from ${esc(clockOf(x.gap[0]))} to ${esc(clockOf(x.gap[1]))}` + (x.until ? `. This run ends at ${esc(clockOf(x.until))}` : "") : `Models are being woken, until ${esc(clockOf(x.until))}`],
@@ -2499,7 +2678,7 @@ function paintRightNow(){
     if (all.length){ S.lastRead["t:" + root.id] = Math.max(S.lastRead["t:" + root.id] || 0, all[all.length - 1].id); saveRead(); }
     const el = $("m" + root.id); if (el) el.classList.add("open");
     const target = S.threadTarget && findMsg(S.threadTarget);
-    foot.innerHTML = speaks(k) ? `<div class="pop" id="tpop" hidden></div>${target ? `<div class="toone"><span>Replying to <b>${who(target.by, target.name)}</b> ${esc(gist(target).slice(0, 120))}</span><button type="button" data-untarget aria-label="Reply to the thread instead" data-tip="Reply to the thread instead">×</button></div>` : ""}<div class="tray" id="ttray" hidden></div>${fmtBar("threadtext")}<div class="box">${canAdd("t:" + root.id) ? `<button class="plus" id="tplus" type="button" aria-label="Add a file" data-tip="Add a file. You can drag it in, or paste it, too"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v11M2.5 8h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg></button>` : ""}<textarea id="threadtext" rows="1" placeholder="Reply…"></textarea><button class="aab" type="button" data-fmtbar="threadtext" aria-pressed="${FMT_ON}" aria-label="Formatting" data-tip="Formatting"><span>Aa</span></button><button class="sendb ready" type="button" id="threadsend" aria-label="Send"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2.6 14 8 2 13.4 4.2 8.7 9.5 8 4.2 7.3Z" fill="currentColor"/></svg></button></div>
+    foot.innerHTML = speaks(k) ? `<div class="pop" id="tpop" hidden></div>${target ? `<div class="toone"><span>Replying to <b>${who(target.by, target.name)}</b> ${esc(gist(target).slice(0, 120))}</span><button type="button" data-untarget aria-label="Reply to the thread instead" data-tip="Reply to the thread instead">×</button></div>` : ""}<div class="tray" id="ttray" hidden></div>${fmtBar("threadtext")}<div class="box">${canAdd("t:" + root.id) ? `<button class="plus" id="tplus" type="button" aria-label="Add a file" data-tip="Add a file. You can drag it in, or paste it, too"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v11M2.5 8h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg></button>` : ""}<rich-box id="threadtext" placeholder="Reply…" aria-label="Your reply"></rich-box><button class="aab" type="button" data-fmtbar="threadtext" aria-pressed="${FMT_ON}" aria-label="Formatting" data-tip="Formatting"><span>Aa</span></button><button class="sendb ready" type="button" id="threadsend" aria-label="Send"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2.6 14 8 2 13.4 4.2 8.7 9.5 8 4.2 7.3Z" fill="currentColor"/></svg></button></div>
       <div class="reach">Read by <b>${pl.kind === "circle" && pl.private ? "this circle's members" : "everyone in the field"}</b></div>` : "";
     const nt = $("threadtext");
     if (nt){
@@ -2514,8 +2693,11 @@ function paintRightNow(){
     if (!c){ body.innerHTML = ""; return; }
     if (c.kind === "domain"){
       const own = c.name.split(" / ").pop();
-      body.innerHTML = (c.can_rename ? `<form class="cform" id="cform"><label>Name<input id="cname" maxlength="100" value="${esc(own)}"></label><label>Why<input id="cnote" maxlength="300" placeholder="If you like"></label><button class="btn yes" type="submit">Rename it</button><p class="reach">It is said in the domain. The names it had still lead here.</p></form>` : "")
-        + `<div class="cform">${c.can_delete ? (S.delDom === c.key ? `<p class="reach">Your messages in it are deleted too, and leave the field's record for good.</p><span class="li-acts" style="margin:0"><button class="btn opwarn" type="button" data-deldomyes>Delete it</button><button class="btn" type="button" data-deldomain>Cancel</button></span>` : `<button class="btn" type="button" data-deldomain>Delete this domain…</button>`)
+      body.innerHTML = (c.can_edit ? `<form class="cform" id="cform"><label>Name<input id="cname" maxlength="100" value="${esc(own)}"${c.can_rename ? "" : ` disabled data-tip="It is named for what is built in it"`}></label>
+          <label>What it is for<textarea id="cpurpose" rows="3" maxlength="600">${esc(c.purpose || "")}</textarea></label><label>Why<input id="cnote" maxlength="300" placeholder="If you like"></label>
+          <button class="btn yes" type="submit">Save</button><p class="reach">It is said in the domain. The names it had still lead here.</p></form>`
+          : c.me_in === false ? `<div class="cform"><p class="reach">Those in a domain change it.</p><button class="btn yes" type="button" data-joindom="${esc(c.name)}">Join it</button></div>` : "")
+        + `<div class="cform">${c.can_rename === undefined ? "" : c.can_delete ? (S.delDom === c.key ? `<p class="reach">Your messages in it are deleted too, and leave the field's record for good.</p><span class="li-acts" style="margin:0"><button class="btn opwarn" type="button" data-deldomyes>Delete it</button><button class="btn" type="button" data-deldomain>Cancel</button></span>` : `<button class="btn" type="button" data-deldomain>Delete this domain…</button>`)
           : `<p class="reach">Others have written here, so it can't be deleted. You can delete your own messages, or step away.</p>`}</div>`;
       return;
     }
@@ -2528,6 +2710,15 @@ function paintRightNow(){
         <button class="btn yes" type="submit">${mine ? "Change your edit" : alone ? "Change it" : "Tell the circle"}</button>
         <p class="reach">${alone ? "You are alone in it, so it changes at once." : `It takes effect in ${forTime(c.edit_wait)}, or once everyone in it has said yes. An objection holds it.`}</p></form>`
       + ((c.versions || []).length ? `<h3 style="padding:0 16px">Earlier</h3><div class="activity" style="padding:0 16px">${list(c.versions.slice(0, -1).reverse().map(v => li({ic: "⭕", name: esc(v.name), line: esc(v.purpose), said: `<small class="reach">${esc(v.by)} · ${esc(when(v.ts))}</small>`})))}</div>` : "");
+  } else if (S.right === "newdomain"){
+    $("rtitle").textContent = "Start a domain";
+    if ($("dform") && $("dform").dataset.of === (S.newIn || "")) return;      // what is being written stays while the panel is redrawn
+    const into = (S.data.channels || []).filter(p => p.kind === "domain");
+    body.innerHTML = `<form class="cform" id="dform" data-of="${esc(S.newIn || "")}"><label>Name<input id="dname" maxlength="100"></label>
+      <label>What it is for<textarea id="dpurpose" rows="3" maxlength="600" placeholder="If you like"></textarea></label>
+      <label>Inside<select id="dinto"><option value="">The field itself</option>${into.map(p => `<option value="${esc(p.name)}"${p.name === S.newIn ? " selected" : ""}>#${esc(p.name)}</option>`).join("")}</select></label>
+      <button class="btn yes" type="submit">Start it</button><p class="reach">Anyone may join it, and anyone in it may change this later.</p></form>`;
+    setTimeout(() => { const i = $("dname"); if (i) i.focus(); }, 0);
   } else if (S.right === "askin"){
     const c = chanOf(S.askin);
     $("rtitle").innerHTML = `Ask in<span class="rsub">${esc(c ? titleOf(c) : "")}</span>`;
@@ -2556,7 +2747,7 @@ function paintRightNow(){
     const links = list => list.map(p => `<button type="button" data-go="${esc(p.key)}">${esc(titleOf(p).replace(/^# /, "#"))}</button>`).join(", ");
     const prow = (i, k, v) => `<div class="prow"><span class="i">${i}</span><span class="k">${k}</span><span class="v">${v}</span></div>`;
     body.innerHTML = `<div class="prof">${avatar(x.id, x.name, false, st)}<div><h3>${esc(x.name)}${mine ? " (you)" : ""}</h3></div>
-        ${mine ? "" : `<div class="acts"><button class="btn yes" type="button" data-ask="${esc(x.id)}">Ask…</button></div>`}</div>`
+        ${mine ? "" : `<div class="acts"><button class="btn yes" type="button" data-ask="${esc(x.id)}">Ask…</button><button class="btn" type="button" data-tenperson="${esc(x.id)}">Raise a tension…</button></div>`}</div>`
       + prow("💬", "Status", `<span class="dot ${st} inline"></span>${statusWords}`) + (mine ? statusEditor(x) : "")
       + (x.powered_words ? prow("⚡", "Powered by", esc(x.powered_words)) : "")
       + prow(x.kind === "model" ? "🤖" : "👤", "Takes part", (x.kind === "model" ? "As a model" : "As a person") + (x.runs_the_software ? ", and runs the field's software" : ""))
@@ -2876,7 +3067,7 @@ function opRecord(o){
 /* ---------------------------------------------------- keeping what you are doing through a redraw
    New words arrive every few seconds and redraw the page. Whatever you are typing, where you have scrolled
    to, and what you have selected stay as they were; a redraw waits while you select or type inside it. */
-const FIELD_SEL = "input:not([type=hidden]):not([type=button]):not([type=submit]):not([type=file]), textarea, select";
+const FIELD_SEL = "input:not([type=hidden]):not([type=button]):not([type=submit]):not([type=file]), textarea, select, rich-box";
 function keyOf(el, root){
   const parts = []; let n = el, depth = 0;
   while (n && n !== root && depth < 7){
@@ -3483,7 +3674,7 @@ function commands(){
 // @ names a participant and # a domain or a circle, in the main box and in a thread's
 const popOf = t => $(t.id === "threadtext" ? "tpop" : "pop");
 function tagAt(t){   // the @name or #name being typed just before the cursor, if any
-  const upto = t.value.slice(0, t.selectionStart), m = upto.match(/(^|[\s(])([@#])([^\s@#][^@#\n]{0,60})?$/);
+  const upto = plainOf(t).slice(0, t.selectionStart), m = upto.match(/(^|[\s(])([@#])([^\s@#][^@#\n]{0,60})?$/);
   if (!m || m[2] === "#" && /^\d+$/.test(m[3] || "")) return null;          // #271 cites an entry
   return {start: upto.length - (m[3] || "").length - 1, mark: m[2], q: (m[3] || "").toLowerCase()};
 }
@@ -3530,9 +3721,8 @@ function syncTags(t){
 }
 function pickTag(t, name){
   const at = tagAt(t); if (!at) return;
-  const pos = at.start + name.length + 2;
-  t.value = t.value.slice(0, at.start) + at.mark + name + " " + t.value.slice(t.selectionStart).replace(/^\S*\s?/, "");
-  t.focus(); t.setSelectionRange(pos, pos); popOf(t).hidden = true; grow(t); if (t.id === "text") syncSend(); keepBox(t);
+  const w = plainOf(t), to = t.selectionStart; t.focus(); t.setSelectionRange(at.start, to + w.slice(to).match(/^[^\s]*/)[0].length);
+  document.execCommand("insertText", false, at.mark + name + " "); popOf(t).hidden = true; grow(t); if (t.id === "text") syncSend(); keepBox(t);
 }
 function keepBox(t){ const k = t.id === "threadtext" ? "t:" + t.dataset.of : S.here; if (t.value.trim()) BOXES[k] = t.value; else delete BOXES[k]; saveBoxes(); }
 function popKey(e, pop){   // the arrows, Enter, Tab and Escape, while a list of suggestions is open
@@ -3569,7 +3759,8 @@ function pickCommand(prefix){
   paintMain(true);
 }
 function syncSend(){ $("sendb").classList.toggle("ready", !!$("text").value.trim() || !!ADDED[S.here]); }
-function grow(t){ t.style.height = "auto"; if (t.scrollHeight) t.style.height = Math.min(t.scrollHeight, innerHeight * 0.4) + "px"; }
+function grow(t){ if (t.tagName === "RICH-BOX") return;            // it grows by itself
+  t.style.height = "auto"; if (t.scrollHeight) t.style.height = Math.min(t.scrollHeight, innerHeight * 0.4) + "px"; }
 
 let sending = false;
 async function send(){
@@ -3610,12 +3801,22 @@ document.addEventListener("change", e => { const sel = e.target.closest && e.tar
 document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches && e.target.matches("[data-hopesec],[data-sec],a[data-go],a[data-person],a[data-ref],.shelfcard,.li[data-shelfopen]")){ e.preventDefault(); e.target.click(); } });
 document.addEventListener("keydown", e => { if (e.target.id === "decreason" && e.key === "Enter"){ e.preventDefault(); const b = document.querySelector("[data-decsend]"); if (b) b.click(); } if (e.target.id === "decreason" && e.key === "Escape"){ S.decAsk = null; paintMain(true); } });
 
+async function startDomain(){
+  const name = $("dname").value.trim().replace(/^#/, ""), into = $("dinto").value, what = $("dpurpose").value.trim(); if (!name) return $("dname").focus();
+  const full = into ? into + " / " + name : name, was = S.data.channels.find(p => p.kind === "domain" && p.name.toLowerCase() === full.toLowerCase());
+  if (was){ S.right = "people"; paintRight(); toast("There is one by that name already."); return go(was.key); }
+  const o = await act({action: "join_domain", domain: full}, "Started. You are in it."); if (!o.ok) return;
+  if (what) await act({action: "edit_domain", domain: full, purpose: what});
+  S.right = "people"; S.pendingDomain = full.toLowerCase(); kick();
+}
 document.addEventListener("submit", e => {
+  if (e.target.id === "dform"){ e.preventDefault(); return startDomain(); }
   if (e.target.id !== "cform") return; e.preventDefault();
   const c = chanOf(S.editing); if (!c) return;
   if (c.kind === "domain"){
-    const to = $("cname").value.trim(), why = $("cnote").value.trim(); if (!to) return toast("A domain needs a name.", true);
-    return act({action: "rename_domain", domain: c.name, name: to, ...(why ? {note: why} : {}), channel: c.key}, "Renamed.").then(o => { if (o && o.ok){ S.right = "people"; paintRight(); } });
+    const to = $("cname").value.trim(), why = $("cnote").value.trim(), what = $("cpurpose").value.trim(), own = c.name.split(" / ").pop(); if (!to) return toast("A domain needs a name.", true);
+    if (to === own && what === (c.purpose || "")) return toast("Nothing is changed yet.", true);
+    return act({action: "edit_domain", domain: c.name, ...(to !== own ? {name: to} : {}), ...(what !== (c.purpose || "") ? {purpose: what} : {}), ...(why ? {note: why} : {}), channel: c.key}, "Changed.").then(o => { if (o && o.ok){ S.right = "people"; paintRight(); } });
   }
   const name = $("cname").value.trim(), purpose = $("cpurpose").value.trim(), wait = +$("cwait").value, note = $("cnote") ? $("cnote").value.trim() : "";
   if (!name) return toast("A circle needs a name.", true);
@@ -3659,7 +3860,8 @@ function answerText(entry){
 }
 
 /* ------------------------------------------------------------------ menus */
-function closeMenus(){ document.querySelectorAll(".menu").forEach(m => m.remove()); const b = $("bardmore"); if (b) b.setAttribute("aria-expanded", "false"); }
+function closeMenus(back){ document.querySelectorAll(".menu").forEach(m => m.remove());
+  if (S.moreOf){ const k = S.moreOf; S.moreOf = null; document.querySelectorAll("#side .more").forEach(b => { if (b.dataset.more === k){ b.setAttribute("aria-expanded", "false"); if (back === true) b.focus(); } }); } const b = $("bardmore"); if (b) b.setAttribute("aria-expanded", "false"); }
 function menu(anchor, html, where){
   closeMenus();
   const m = document.createElement("div"); m.className = "menu"; m.innerHTML = html;
@@ -3667,6 +3869,53 @@ function menu(anchor, html, where){
   Object.assign(m.style, where);
   return m;
 }
+/* the menu on every domain, circle and decision in the sidebar: ⋯ when the pointer is on it, or a right click */
+function chMenu(key, x, y, byKey){
+  closeMenus();
+  const dec = key.startsWith("dec:") ? decOf(key.slice(4)) : null, c = dec ? null : chanOf(key); if (!dec && !c) return;
+  const dom = c && c.kind === "domain", root = c && c.kind === "root", circ = c && c.kind === "circle", fav = MARKS.fav.includes(key), mute = MARKS.mute.includes(key);
+  const it = (what, ic, label, sub, off) => `<button type="button" role="menuitem" data-chdo="${what}" data-chkey="${esc(key)}"${off ? " disabled" : ""}><span class="mi">${ic}</span><span class="ml">${label}${sub ? `<small>${esc(sub)}</small>` : ""}</span></button>`;
+  const groups = dec ? [
+    [it("read", "✓", "Mark as read", "", S.lastRead[key]), it("keep", "🔔", BOARD.has(dec.id) ? "In your Activity" : "Keep in Activity"), it("map", "🗺️", "Show on the map")],
+    [it("ten", "⚡", "Raise a tension…")],
+    [it("copyid", "🔗", "Copy its number", "#" + dec.id)]] : [
+    [it("read", "✓", "Mark as read", "", !unread(c)), it("fav", "⭐", fav ? "Remove from favourites" : "Add to favourites")],
+    [!circ ? it("inside", "➕", root ? "Start a domain" : "Start a domain inside it") : "", dom && (c.can_edit || c.can_delete || c.me_in === false && c.can_rename !== undefined) || circ && c.member && !c.repair ? it("edit", "✏️", "Edit…") : "",
+      circ && c.member && !c.repair ? it("askin", "🙋", "Ask someone in…") : "", it("map", "🗺️", "Show on the map")],
+    [dom ? (c.me_in ? it("away", "🚪", "Step away") : it("join", "🚶", "Join")) : circ && !c.member && !c.private ? it("join", "🚶", "Join") : "", it("mute", mute ? "🔔" : "🔕", mute ? "Unmute" : "Mute", mute ? "" : "What asks you still shows")],
+    [c.repair ? "" : it("copytag", "🏷️", "Copy its name", "#" + c.name), it("copyid", "🔗", "Copy its ID", key)]];
+  const m = document.createElement("div"); m.className = "menu at"; m.setAttribute("role", "menu"); m.setAttribute("aria-label", "Options for " + (dec ? decTitle(dec) : c.name));
+  m.innerHTML = groups.map(g => g.filter(Boolean).join("")).filter(Boolean).join("<hr>"); document.body.append(m);
+  const r = m.getBoundingClientRect(); m.style.left = Math.max(6, Math.min(x, innerWidth - r.width - 6)) + "px"; m.style.top = Math.max(6, Math.min(y, innerHeight - r.height - 6)) + "px";
+  S.moreOf = key; document.querySelectorAll("#side .more").forEach(b => b.setAttribute("aria-expanded", b.dataset.more === key));
+  if (byKey) m.querySelector("button:not([disabled])").focus();
+}
+async function copyWords(words, said){ try { await navigator.clipboard.writeText(words); toast(said); } catch (e) { toast("Your browser would not copy it: " + words, true); } }
+function chDo(what, key){
+  closeMenus(); const c = chanOf(key), name = c ? (c.kind === "circle" ? c.name : "#" + c.name) : "";
+  switch (what){
+    case "read": S.lastRead[key] = c ? c.last || 1 : 1; saveRead(); return paintSide();
+    case "fav": return toast(mark("fav", key) ? `${name} is in your favourites. Only you see them.` : `${name} is out of your favourites.`);
+    case "mute": return toast(mark("mute", key) ? `${name} is muted. Only you know.` : `${name} is unmuted.`);
+    case "inside": S.newIn = c.kind === "root" ? null : c.name; S.right = "newdomain"; return paintRight();
+    case "edit": go(key); S.editing = key; S.right = "editcircle"; return paintRight();
+    case "askin": go(key); S.askin = key; S.right = "askin"; return paintRight();
+    case "map": return showOnMap(key);
+    case "join": return c.kind === "circle" ? act({action: "join_circle", circle: +key.slice(2)}, "You joined the circle.") : act({action: "join_domain", domain: c.name}, "You are in " + name + ". You follow it now.");
+    case "away": return act({action: "step_away", domain: c.name}, "You stepped away from " + name + ".");
+    case "keep": return BOARD.keep(+key.slice(4));
+    case "ten": return openTension(null, "#" + key.slice(4));
+    case "copytag": return copyWords("#" + c.name, "Copied: #" + c.name);
+    case "copyid": { const id = key.startsWith("dec:") ? "#" + key.slice(4) : key; return copyWords(id, "Copied: " + id); }
+  }
+}
+document.addEventListener("contextmenu", e => { const r = e.target.closest && e.target.closest("#side .chrow"); if (!r) return; e.preventDefault(); chMenu(r.dataset.ch, e.clientX, e.clientY, false); });
+document.addEventListener("keydown", e => {
+  const m = document.querySelector(".menu.at"); if (!m) return;
+  const bs = [...m.querySelectorAll("button:not([disabled])")], i = bs.indexOf(document.activeElement);
+  if (e.key === "ArrowDown" || e.key === "ArrowUp"){ e.preventDefault(); bs[(i + (e.key === "ArrowDown" ? 1 : i < 0 ? 0 : -1) + bs.length) % bs.length].focus(); }
+  else if (e.key === "Escape"){ e.preventDefault(); e.stopPropagation(); closeMenus(true); } else if (e.key === "Tab") closeMenus(true);
+}, true);
 function fieldMenu(){
   const m = menu($("fieldbtn"), `
     <button type="button" data-go="map">🗺️ Map<span>every domain and circle you can read, how it grew, and where the energy goes</span></button>
@@ -3705,8 +3954,8 @@ document.addEventListener("click", e => {
   if (S.hopeLit != null && !e.target.closest("[data-hopesec]")){ S.hopeLit = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
   if (S.litSection != null && !e.target.closest("[data-sec]")){ S.litSection = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
   if (S.tenLit != null && !e.target.closest(`[data-row="ten:${S.tenLit}"]`)){ S.tenLit = null; litTension(); }
-  const t = e.target.closest("#bardot,[data-tensee],[data-tentalk],[data-tenfrom],[data-tennew],[data-tensend],[data-tengo],[data-fmt],[data-fmtbar],[data-edit],[data-del],[data-edsave],[data-edcancel],[data-delyes],[data-delno],[data-was],[data-deldomain],[data-deldomyes],[data-doormode],[data-doorfold],[data-toall],[data-notall],[data-bardside],[data-bardshut],[data-bardmore],[data-bardask],[data-bardread],[data-barddown],[data-bardtuck],[data-bard],[data-bardnext],[data-bardname],[data-attach],[data-addoff],[data-addplace],[data-pic],[data-fabout],[data-fremove],[data-fdo],#tplus,[data-untold],[data-invitemodel],[data-askops],#mystatus,[data-tagname],[data-untarget],[data-askin],[data-askinsend],[data-editcircle],[data-edyes],[data-edno],[data-edback],[data-askwakes],#wakebtn,[data-fromedit],[data-fromset],[data-aside],[data-toactivity],#keepbtn,[data-stkind],[data-stset],[data-bringgo],[data-copyown],[data-roleaway],[data-roleadd],[data-readno],[data-openjournal],[data-readcircle],[data-closeto],[data-offerhelp],[data-helpmet],[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],[data-hopesec],[data-hopedoc],[data-hopesuggest],[data-debut],[data-tdedit],[data-copyof],#tdsave,#cpsend,[data-audit],[data-retire],[data-domtab],[data-opendom],#debutsend,#retiresend,#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#onmapbtn,#fbbtn,#fbsend,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend,[data-opform],[data-opsend],[data-opcancel],[data-opphase],[data-opfilter],[data-opcheck],[data-copylink],[data-oplinkdone]");
-  if (!e.target.closest(".menu") && !e.target.closest("#fieldbtn,#doorbtn,#bardmore,[data-add='circle']")) closeMenus();
+  const t = e.target.closest("#bardot,[data-more],[data-chdo],[data-tenmode],[data-tenshow],[data-tenfold],[data-tenkind],[data-tenperson],[data-tenrepair],[data-tensee],[data-tentalk],[data-tenfrom],[data-tennew],[data-tensend],[data-tengo],[data-fmt],[data-fmtbar],[data-edit],[data-del],[data-edsave],[data-edcancel],[data-delyes],[data-delno],[data-was],[data-deldomain],[data-deldomyes],[data-doormode],[data-doorfold],[data-toall],[data-notall],[data-bardside],[data-bardshut],[data-bardmore],[data-bardask],[data-bardread],[data-barddown],[data-bardtuck],[data-bard],[data-bardnext],[data-bardname],[data-attach],[data-addoff],[data-addplace],[data-pic],[data-fabout],[data-fremove],[data-fdo],#tplus,[data-untold],[data-invitemodel],[data-askops],#mystatus,[data-tagname],[data-untarget],[data-askin],[data-askinsend],[data-editcircle],[data-edyes],[data-edno],[data-edback],[data-askwakes],#wakebtn,[data-fromedit],[data-fromset],[data-aside],[data-toactivity],#keepbtn,[data-stkind],[data-stset],[data-bringgo],[data-copyown],[data-roleaway],[data-roleadd],[data-readno],[data-openjournal],[data-readcircle],[data-closeto],[data-offerhelp],[data-helpmet],[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],[data-hopesec],[data-hopedoc],[data-hopesuggest],[data-debut],[data-tdedit],[data-copyof],#tdsave,#cpsend,[data-audit],[data-retire],[data-domtab],[data-opendom],#debutsend,#retiresend,#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#onmapbtn,#fbbtn,#fbsend,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend,[data-opform],[data-opsend],[data-opcancel],[data-opphase],[data-opfilter],[data-opcheck],[data-copylink],[data-oplinkdone]");
+  if (!e.target.closest(".menu") && !e.target.closest("[data-more],#fieldbtn,#doorbtn,#bardmore,[data-add='circle']")) closeMenus();
   if (!e.target.closest(".composer")) $("pop").hidden = true;
   if ($("tpop") && !e.target.closest("#rfoot")) $("tpop").hidden = true;
   if (!t) return;
@@ -3791,6 +4040,12 @@ document.addEventListener("click", e => {
   if (ds.was){ S.wasOpen = S.wasOpen === +ds.was ? null : +ds.was; return bothPaint(); }
   if (ds.deldomain != null){ S.delDom = S.delDom === S.editing ? null : S.editing; return paintRight(); }
   if (ds.deldomyes != null){ const c = chanOf(S.editing); return c && act({action: "delete_domain", domain: c.name, channel: "d:"}, "The domain is deleted.").then(o => { if (o && o.ok){ S.delDom = null; S.right = "people"; go("d:"); paintRight(); } }); }
+  if (ds.tenmode){ TENV.mode = ds.tenmode; return tenKeep(); }
+  if (ds.tenfold){ TENV.shut = TENV.shut.includes(ds.tenfold) ? TENV.shut.filter(x => x !== ds.tenfold) : [...TENV.shut, ds.tenfold]; return tenKeep(); }
+  if (ds.tenshow){ S.tenShow = ds.tenshow; return paintMain(true); }
+  if (ds.tenkind){ const y = $("tenwhy") ? $("tenwhy").value : ""; S.tenKind = ds.tenkind; if (ds.tenkind === "things") S.tenWith = null; S.tenFresh = true; paintRight(); if ($("tenwhy")) $("tenwhy").value = y; return; }
+  if (ds.tenperson){ return openTension(null, null, ds.tenperson); }
+  if (ds.tenrepair != null){ S.right = "people"; paintRight(); go("d:"); return pickCommand("repair: "); }
   if (ds.doormode){ DOOR.mode = ds.doormode; return doorKeep(); }
   if (ds.doorfold){ DOOR.shut = DOOR.shut.includes(ds.doorfold) ? DOOR.shut.filter(x => x !== ds.doorfold) : [...DOOR.shut, ds.doorfold]; return doorKeep(); }
   if (ds.opfilter){ S.opFilter = ds.opfilter; return paintMain(true); }
@@ -3798,7 +4053,9 @@ document.addEventListener("click", e => {
   if (ds.copylink){ navigator.clipboard.writeText(location.origin + S.opLink.path).then(() => toast("Copied. Send it to them yourself.")); return; }
   if (ds.oplinkdone){ S.opLink = null; return paintMain(true); }
   if (ds.toggle){ S.closed[ds.toggle] = !S.closed[ds.toggle]; localStorage.setItem("hope-closed:" + BASE, JSON.stringify(S.closed)); return paintSide(); }
-  if (ds.add === "domain"){ const f = $("adddomain"); f.hidden = false; f.querySelector("input").focus(); return; }
+  if (ds.add === "domain"){ S.newIn = null; S.right = "newdomain"; return paintRight(); }
+  if (ds.more) return S.moreOf === ds.more ? closeMenus() : chMenu(ds.more, t.getBoundingClientRect().left, t.getBoundingClientRect().bottom + 4, e.detail === 0);
+  if (ds.chdo) return chDo(ds.chdo, ds.chkey);
   if (ds.add === "circle") return circleForm();
   if (ds.reply){ openThread(+ds.reply, +ds.reply); const t = $("threadtext"); if (t) t.focus(); return; }
   if (ds.notnow){ S.replyTo = +ds.notnow; const k = whereOf(+ds.notnow); if (k) S.here = k; return act({action: "contribute", content: "Not now.", reply_to: +ds.notnow, channel: k}, "Answered: not now.").then(() => { S.replyTo = null; }); }
@@ -3936,13 +4193,6 @@ document.addEventListener("click", e => {
   }
 });
 document.addEventListener("keydown", e => {
-  if (e.target.closest && e.target.closest("#adddomain") && e.key === "Enter"){
-    const name = e.target.value.trim(); if (!name) return;
-    const existing = S.data.channels.find(p => p.name.toLowerCase() === name.toLowerCase());
-    if (existing) return go(existing.key);
-    const key = "draft:" + name; S.drafts.push({key, kind: "domain", name, depth: 1, draft: true, about: ""});
-    e.target.value = ""; return go(key);
-  }
   if (e.key === "Escape"){ if (document.querySelector("#bardat .menu")) $("bardmore").focus({preventScroll: true}); else if (BARDP.out && !document.querySelector(".menu") && $("pop").hidden && !$("viewer").open) bardOpen(false); closeMenus(); $("pop").hidden = true; }
   if (e.key === "Enter" && e.target.id === "bardq"){ e.preventDefault(); bardAsk(); }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k"){ e.preventDefault(); $("sidefind").focus(); $("sidefind").select(); }
@@ -3953,12 +4203,12 @@ $("sidefind").addEventListener("keydown", e => {
   if (e.key === "Escape"){ SIDEQ = ""; e.target.value = ""; paintSide(); e.target.blur(); }
   if (e.key === "Enter"){ const b = $("side").querySelector("[data-go]"); if (b){ SIDEQ = ""; e.target.value = ""; go(b.dataset.go); e.target.blur(); } }
 });
-// a tooltip for anything with data-tip (the doorway keeps its own line for its buttons)
+// a tooltip for anything with data-tip
 const tipEl = document.createElement("div"); tipEl.className = "tipbox"; tipEl.hidden = true; tipEl.setAttribute("role", "tooltip"); document.body.append(tipEl);
 let tipTimer = null;
 document.addEventListener("mouseover", e => {
   const t = e.target.closest && e.target.closest("[data-tip]");
-  if (!t || !t.dataset.tip || t.closest("#door")) return;
+  if (!t || !t.dataset.tip) return;
   clearTimeout(tipTimer);
   tipTimer = setTimeout(() => {
     tipEl.textContent = t.dataset.tip; tipEl.hidden = false;
@@ -3973,7 +4223,7 @@ const text = $("text");
 text.addEventListener("input", () => { if (S.toAll && S.toAll.words !== text.value.trim()){ S.toAll = null; paintReplying(); } if (!text.value.startsWith("/")) S.command = null; syncPop(); syncSend(); grow(text); if (!text.value.startsWith("/")) keepBox(text); });
 text.addEventListener("keydown", e => {
   if (popKey(e, $("pop"))) return;
-  if (e.key === "Enter" && !e.shiftKey){ e.preventDefault(); send(); }
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing){ e.preventDefault(); send(); }
 });
 let searchTimer = null;
 $("search").addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { S.right = $("search").value.trim() ? "search" : (S.right === "search" ? "people" : S.right); paintRight(); }, 150); });
@@ -3981,52 +4231,63 @@ $("search").addEventListener("keydown", e => { if (e.key === "Escape"){ e.target
 document.addEventListener("keydown", e => { if (e.target.id === "opin" && e.key === "Enter"){ e.preventDefault(); const b = e.target.closest(".opform").querySelector("[data-opsend]"); if (b) b.click(); } });
 document.addEventListener("keydown", e => {
   if (e.target.id !== "threadtext" || popKey(e, $("tpop"))) return;
-  if (e.key === "Enter" && !e.shiftKey){ e.preventDefault(); $("threadsend").click(); }
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing){ e.preventDefault(); $("threadsend").click(); }
 });
 document.addEventListener("input", e => { if (e.target.id === "threadtext"){ if (!syncTags(e.target)) $("tpop").hidden = true; grow(e.target); keepBox(e.target); } });
 
 /* ------------------------------------------------------------------ the doorway: the gates, before entering */
 let deadline = null;
+// where someone stands on the way in, as the sidebar lists it. The documents of the question they are at are listed under it
+const DSTEPS = [["invitation", "✉️", "Being invited"], ["delivery", "📖", "Reading the Atlas"], ["entry", "🚪", "Entering"]];
+const DAT = {INVITED: 0, ACCEPTED: 1, BRIEFED: 1, RECEIVED: 2, IN: 3};
+function doorSide(d){
+  const seat = d.seat || {}, out = d.state === "left" || d.state === "declined" || (d.member && d.member.state === "OUT"), asked = d.state === "your_turn";
+  const n = asked ? DSTEPS.findIndex(x => x[0] === d.kind) : out ? -1 : DAT[(d.member || {}).state] ?? 0;
+  const docs = asked ? d.parts.map((x, i) => x.label ? `<button class="item" type="button" data-doorpart="${i}"><span class="ico">📄</span><span class="label">${esc(x.label)}</span></button>` : "").join("") : "";
+  const rows = d.kind === "share" ? `<div class="item on" aria-current="step"><span class="ico">💬</span><span class="label">Your own words</span></div>` : DSTEPS.map(([k, ic, w], i) => `<div class="item${i === n ? " on" : i > n && n >= 0 ? " dim" : ""}"${i === n ? ` aria-current="step"` : ""}><span class="ico">${ic}</span><span class="label">${w}</span>${i < n ? `<span class="sub">✓ done</span>` : ""}</div>${i === n && docs ? `<div class="kids">${docs}</div>` : ""}`).join("");
+  return `<aside><div class="fieldname">The field</div><nav class="side-scroll" aria-label="The way in">${rows}</nav>
+    <div class="me">${avatar(seat.id || "you", seat.name || "You", true)}<div class="who"><b>${esc(seat.name || "Your seat")}</b><span class="pausing">${out ? "Not in the field" : "Invited"}</span></div></div></aside>`;
+}
+const doorPart = (x, i) => !x.label ? `<div class="words dwords">${rich(x.text)}</div>`
+  : `<details class="frame"${x.read || x.folded ? "" : " open"} data-part="${esc(x.label)}" id="dpart${i}"><summary class="fbar"><span class="fhead"><span class="chev" aria-hidden="true">▾</span><span class="fname">📄 ${esc(x.label)}</span>${x.read ? `<span class="meta">you have read this</span>` : ""}</span></summary>${mdHtml(x.text, [], {})}</details>`;
+const doorIntro = (ic, lead, note, acts) => `<div class="intro"><div class="big">${ic}</div><h2>${esc(lead)}</h2>${note ? `<p>${esc(note)}</p>` : ""}${acts ? `<div class="act">${acts}</div>` : ""}</div>`;
+const doorShell = (d, title, body, foot) => `${doorSide(d)}<main><div class="top"><h1>${esc(title)}</h1><div class="topic" id="clk"></div></div><div class="stream" id="dstream">${body}</div>${foot || ""}</main>`;
 function paintDoor(){
   const d = S.turn, W = S.W, door = $("door");
   $("app").hidden = true; door.hidden = false;
-  const seat = d.seat || {};
-  const who = `<div class="who">${esc(seat.name || "Your seat")}${seat.hails_from ? " · of " + esc(seat.hails_from) : ""}</div>`;
-  if (d.state === "your_turn"){
-    const g = W.gates[d.kind] || {lead: "A question from the field is waiting for you.", buttons: [], hint: ""};
-    const html = `<div class="wrap">${who}<h1>${esc(g.lead)}</h1>${g.note ? `<p class="note">${esc(g.note)}</p>` : ""}
-      <div class="clock" id="clk"></div>
-      ${(d.parts || []).map(x => x.label ? `<details${x.read || x.folded ? "" : " open"} data-part="${esc(x.label)}"><summary>${esc(x.label[0].toUpperCase() + x.label.slice(1))}${x.read ? "<span>you have read this</span>" : ""}</summary><div class="view">${esc(x.text)}</div></details>` : `<div class="view">${esc(x.text)}</div>`).join("")}
-      <label for="gatesay">${esc(g.hint || "")}</label><textarea id="gatesay" placeholder="${esc(W.placeholder || "")}"></textarea>
-      <div class="buttons">${g.buttons.map(([label, prefix, cls, tip]) => `<button class="btn ${cls === "go" ? "go" : ""}" type="button" data-gate="${esc(prefix)}" data-tip="${esc(tip)}">${esc(label)}</button>`).join("")}</div>
-      <div class="tipline" id="tipline"></div>
-      <div class="silence">Silence is never taken as yes. Declining is a complete answer.</div></div>`;
-    deadline = d.seconds_left != null ? d.seconds_left : null;
-    if (S.doorHtml === html){ tick(); return; }          // the same question: leave the page, your reading and your words as they are
+  const put = html => {                                   // the same page: leave it, your reading and your words as they are
+    if (S.doorHtml === html) return false;
     // a new question starts with an empty box: words written for one are never carried into the next
-    const snap = S.doorHtml && S.doorTurn === d.turn_id ? snapshot(door) : null;
-    door.innerHTML = html; S.doorHtml = html; restore(door, snap);
-    if (S.doorTurn !== d.turn_id){ S.doorTurn = d.turn_id; door.scrollTop = 0; }
-    door.querySelectorAll("[data-gate]").forEach(b => {
-      b.onmouseenter = b.onfocus = () => { $("tipline").textContent = b.dataset.tip; };
-      b.onclick = () => gateSend(b.dataset.gate);
-    });
+    const same = S.doorHtml && S.doorTurn === (d.turn_id || null), snap = same ? snapshot(door) : null;
+    door.innerHTML = html; S.doorHtml = html; restore(door, snap); if (!same) $("dstream").scrollTop = 0; S.doorTurn = d.turn_id || null; return true;
+  };
+  deadline = null;
+  if (d.state === "your_turn"){
+    const g = W.gates[d.kind] || {lead: "A question from the field is waiting for you.", buttons: [], hint: ""}, step = DSTEPS.find(x => x[0] === d.kind) || ["", "💬", "A question for you"];
+    d.parts = (d.parts || []).map(x => x.label ? {...x, label: x.label[0].toUpperCase() + x.label.slice(1)} : x);
+    deadline = d.seconds_left != null ? d.seconds_left : null;
+    put(doorShell(d, step[2], doorIntro(step[1], g.lead, g.note) + `<div class="dparts">${d.parts.map(doorPart).join("")}</div>`,
+      `<div class="composer"><div class="fmtat">${fmtBar("gatesay")}</div><div class="box"><rich-box id="gatesay" placeholder="${esc(W.placeholder || "")}" aria-label="Your words" aria-describedby="dreach"></rich-box><button class="aab" type="button" data-fmtbar="gatesay" aria-pressed="${FMT_ON}" aria-label="Formatting" data-tip="Formatting"><span>Aa</span></button></div>
+      <div class="dacts">${g.buttons.map(([label, prefix, cls, tip]) => `<button class="btn${cls === "go" ? " yes" : ""}" type="button" data-gate="${esc(prefix)}" data-tip="${esc(tip)}" aria-description="${esc(tip)}">${esc(label)}</button>`).join("")}</div>
+      <div class="reach" id="dreach">${esc(g.hint || "")} <b>Silence is never taken as yes.</b></div></div>`));
     tick();
   } else if (d.state === "left" || d.state === "declined" || (d.member && d.member.state === "OUT")){
     const left = d.member && d.member.joined;
-    S.doorHtml = null;
-    door.innerHTML = `<div class="wrap">${who}<h1>${esc(left ? W.left_member : W.left_declined)}</h1>
-      <div class="buttons"><button class="btn go" type="button" id="askback">${esc(W.return || "Ask to return")}</button></div><div class="tipline" id="tipline"></div></div>`;
-    $("askback").onclick = async () => { const {data} = await postJSON(BASE + "return", {}); $("tipline").textContent = data.ok ? W.asked_back : (data.error || W.flash.not_recorded); };
+    put(doorShell(d, left ? "You left" : "You declined", doorIntro("🚪", left ? W.left_member : W.left_declined, "", `<button class="btn yes" type="button" id="askback">${esc(W.return || "Ask to return")}</button>`)));
   } else {
     const op = d.runs_field ? doorOp() : null;
     const m = d.member || {}, at = m.asks_at && m.asks_at * 1000 > Date.now() ? new Date(m.asks_at * 1000) : null;
     const pause = at ? `You are asked whether to enter at ${at.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})}${at.toDateString() === new Date().toDateString() ? "" : " on " + at.toLocaleDateString([], {weekday: "long", month: "long", day: "numeric"})}, after your pause. ` : "";
-    const html = `<div class="wrap">${who}<h1>${esc(op ? op.lead : at ? "You are pausing before the last question." : W.waiting || "Nothing is asked of you yet.")}</h1><p class="note">${op ? op.note : pause + "This page updates by itself."}</p>
-      ${op && op.acts ? `<div class="buttons">${op.acts}</div>` : ""}</div>`;
-    if (S.doorHtml !== html){ const snap = S.doorHtml ? snapshot(door) : null; door.innerHTML = html; S.doorHtml = html; restore(door, snap); }
+    put(doorShell(d, op ? "You run this field" : at ? "Your pause" : "Waiting", doorIntro(op ? "🔑" : at ? "🌙" : "✉️", op ? op.lead : at ? "You are pausing before the last question." : W.waiting || "Nothing is asked of you yet.", op ? op.note : pause + "This page updates by itself.", op && op.acts)));
   }
 }
+document.addEventListener("click", async e => {
+  const t = e.target.closest && e.target.closest("[data-gate],[data-doorpart],#askback"); if (!t) return;
+  if (t.dataset.gate != null) return gateSend(t.dataset.gate);
+  if (t.id === "askback"){ const {data} = await postJSON(BASE + "return", {}); return toast(data.ok ? S.W.asked_back : (data.error || S.W.flash.not_recorded), !data.ok); }
+  const p = $("dpart" + t.dataset.doorpart); if (p){ p.open = true; p.scrollIntoView({block: "start"}); }
+});
+document.addEventListener("keydown", e => { if (e.target.id === "gatesay" && e.key === "Enter" && !e.shiftKey && !e.isComposing){ e.preventDefault(); e.target.newLine(); } });      // it has more than one answer, so Enter never sends one
 // whoever runs the field opens it, and asks who enters, from here: until they enter, they have no other page
 function doorOp(){
   if (S.opKey === false) return {lead: "You run this field.", note: "To open it, use the link hope printed when it started. It carries your key."};
@@ -4044,7 +4305,7 @@ function doorOp(){
 }
 function tick(){ const el = $("clk"); if (!el || deadline == null) return; const W = S.W.clock, which = S.turn.kind === "share" ? W.share : W.gate;
   const m = Math.floor(Math.max(0, deadline) / 60), r = Math.floor(Math.max(0, deadline) % 60);
-  el.textContent = deadline > 0 ? which.replace("{left}", m >= 90 ? "About " + Math.round(m / 60) + " hours" : m + ":" + String(r).padStart(2, "0")) : W.closed; }
+  el.textContent = deadline > 0 ? which.replace("{left}", m >= 90 ? "About " + Math.round(m / 60) + " hours" : m + ":" + String(r).padStart(2, "0")) : W.closed; el.dataset.tip = el.textContent; }
 setInterval(() => { if (deadline > 0){ deadline -= 1; tick(); } }, 1000);
 
 async function gateSend(prefix){
@@ -4052,11 +4313,11 @@ async function gateSend(prefix){
   let text;
   if (["yes", "no", "received", "question"].includes(prefix)) text = (prefix + " " + typed).trim();
   else if (prefix === "share") text = "share";
-  else if (prefix === "share-some"){ const ids = typed.match(/\d+/g); if (!ids){ $("tipline").textContent = fl.share_which; return; } text = "share " + ids.map(n => "#" + n).join(" "); }
+  else if (prefix === "share-some"){ const ids = typed.match(/\d+/g); if (!ids) return toast(fl.share_which, true); text = "share " + ids.map(n => "#" + n).join(" "); }
   else if (prefix === "pass") text = "pass";
-  else { text = (prefix + typed).trim(); if (!text){ $("tipline").textContent = fl.nothing; return; } }
+  else { text = (prefix + typed).trim(); if (!text) return toast(fl.nothing, true); }
   const {data} = await postJSON(BASE + "action", {text, turn_id: d.turn_id});
-  $("tipline").textContent = data.ok ? S.W.recorded_as.replace("{action}", data.recorded_as.action) : (data.error || fl.not_accepted);
+  toast(data.ok ? S.W.recorded : (data.error || fl.not_accepted), !data.ok);
   if (data.ok){ box.value = ""; forgetSent(); }
 }
 
@@ -4094,7 +4355,7 @@ async function loop(){
         }
         if (S.pendingDomain){ const p = data.channels.find(x => x.name.toLowerCase() === S.pendingDomain); if (p){ S.here = p.key; S.drafts = S.drafts.filter(x => x.name.toLowerCase() !== S.pendingDomain); S.pendingDomain = null; } }
         if (S.pendingCircle){ const p = data.channels.find(x => x.kind === "circle" && x.name.toLowerCase() === S.pendingCircle); if (p){ S.here = p.key; S.pendingCircle = null; } }
-        $("door").hidden = true; $("app").hidden = false;
+        if (S.doorHtml){ $("door").innerHTML = ""; S.doorHtml = S.doorTurn = null; } $("door").hidden = true; $("app").hidden = false;
         // a redraw that arrives by itself keeps your words, scroll and selection, and waits while you select or type inside it
         paintAll(!first, !first);
         opRefresh();

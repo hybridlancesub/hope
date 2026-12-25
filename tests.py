@@ -10890,6 +10890,8 @@ class OwnWordsTest(unittest.TestCase):
         self.assertEqual(max(self.st().contributions), last)
         self.assertIn("say what changes", self.why(self.a, action="edit_domain", domain="orchard"))
         self.assertIn("came with the field", self.why(self.a, action="edit_domain", domain="operations", purpose="x"))
+        self.assertTrue(self.do(self.a, action="join_domain", domain="operations / night watch")["ok"])
+        self.assertTrue(self.do(self.a, action="edit_domain", domain="operations / night watch", purpose="Who is awake.")["ok"], "one started inside it is theirs")
         self.assertIn("; for: Fruit.", "\n".join(prompts.tree_block(self.st(), self.st().presences[self.b], now=time.time())))
         self.assertTrue(self.room.post(self.a, {"text": "domain orchard is for: plums and pears", "channel": "d:"})["ok"])
         self.assertEqual(row(self.b)["purpose"], "plums and pears")

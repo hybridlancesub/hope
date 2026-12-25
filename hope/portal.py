@@ -1168,7 +1168,7 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
         if what:
             row["about"] = _line(what, 300)
         row["purpose"] = what
-        if pid is not None and pth.split("/")[0] not in (OPERATIONS, BARD):
+        if pid is not None and pth not in (OPERATIONS, BARD):
             row["can_edit"] = st.in_place(pid, f"d:{pth}")
         if pid is not None and not st.fixed_domain(pth):
             alone = wrote.get(pth, set()) == {pid} or not wrote.get(pth) and row.get("me_in")

@@ -2799,7 +2799,7 @@ SEAT_PAGE = {
     "return": ["Ask to return", "Ask to come back. You will be asked again (a former participant, the entry question) and "
                "you answer it like anyone else; nothing puts you back without your yes."],
     "asked_back": "You have asked to come back. The question will appear here the next time it is asked.",
-    "recorded_as": "Recorded as {action}.",
+    "recorded": "Your answer is recorded.",
     "placeholder": "Write here.",
     "witness": {
         "line": "Witness: the transcript up to #{upto} has the fingerprint {fingerprint}.",

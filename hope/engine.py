@@ -3437,7 +3437,7 @@ class Room:
         if a == "edit_domain":                       # what it is for, its name, or both: each only if it changes
             if act.get("name") in (None, "") and "purpose" not in act:
                 return "say what changes: its \"name\", its \"purpose\", or both"
-            if "purpose" in act and pth.split("/")[0] in (OPERATIONS, BARD):
+            if "purpose" in act and pth in (OPERATIONS, BARD):
                 return f"what {name} is for came with the field"
             if not st.in_place(pid, "d:" + pth):
                 return f"those in {name} change it: join it first"
