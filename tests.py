@@ -3834,6 +3834,9 @@ class TruthTest(unittest.TestCase):
         self.assertEqual([b[1] for b in sp["gates"]["share"]["buttons"]], ["share", "share-some", "no"])
         self.assertEqual({b[2] for g in sp["gates"].values() for b in g["buttons"]}, {""}, "every answer at the gates weighs the same")
         self.assertIn('<button class="btn" type="button" data-gate=', page, "and looks the same")
+        for asked in ("data-decyes", "data-edyes", "data-yes", "data-openjournal", "data-respond"):   # and so inside the field
+            self.assertIn(f'<button class="btn" type="button" {asked}=', page)
+            self.assertNotIn(f'<button class="btn yes" type="button" {asked}=', page, "no answer to a request for consent stands out")
         self.assertNotIn("recorded as a decline", json.dumps(sp))
 
     def test_a_gate_asked_again_says_nothing_untrue_about_how_many_answers_there_are(self):

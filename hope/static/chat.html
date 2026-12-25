@@ -259,6 +259,8 @@
   .card .answers { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
   .btn { border: 1px solid var(--line); border-radius: 6px; padding: 4px 14px; background: var(--raise); font-size: 14px; }
   .btn:hover { border-color: var(--soft); }
+  /* CONSENT RULE: .yes marks the one thing a form does (Save, Send). It is never on an answer someone is asked for:
+     yes, no, stand aside and object weigh the same, so they look the same. */
   .btn.yes { background: var(--warm); color: #1b1608; border-color: var(--warm); font-weight: 650; }
   .btn.go { background: var(--accent); color: #0f1117; border-color: var(--accent); font-weight: 650; }
   .card input { flex: 1; min-width: 180px; background: var(--deep); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font-size: 14px; }
@@ -1423,7 +1425,7 @@ function fundActs(id, needs, k, primary){   // whoever funds the field, wherever
   const send = p => p.then(o => { if (o.ok && !S.here.startsWith("op:")){ S.opForm = null; paintMain(true); kick(); } return o; });
   if (needs.kind === "budget") return [opBtn(k + ":budget", "Set the budget…", primary), opForm(k + ":budget", "The field sees the change as time: how much longer it lasts.", "budget, in dollars", "Set it",
     t => send(opDo("budget", {usd: +String(t).replace(/[$,\s]/g, "")})), {required: true, kind: "number", value: S.op && S.op.spend && S.op.spend.budget_usd != null ? S.op.spend.budget_usd : ""})];
-  return [opBtn(k + ":can", "I can fund it…", primary) + opBtn(k + ":not", "Not now…"),
+  return [opBtn(k + ":can", "I can fund it…") + opBtn(k + ":not", "Not now…"),
     opForm(k + ":can", "Its turns are paid from the field's budget. Anyone may still object until its notice passes.", "a note for the field (optional)", "I can fund it", t => send(opDo("invite_answer", {id, outcome: "can", note: t}, "The field is told.")))
     + opForm(k + ":not", "The field reads why. The invitation stays open.", "why not now", "Tell the field", t => send(opDo("invite_answer", {id, outcome: "not_now", note: t}, "The field is told.")), {required: true})];
 }
@@ -1491,7 +1493,7 @@ function standHtml(d){
   if (!d.can_answer) return `<h3>Where you stand</h3>` + list([li({av: you, avName: me().name, name: who(you, "You"), line: "Nothing is asked of you."})]);
   const again = S.decAgain === d.id;
   const acts = !mine || again
-    ? `<button class="btn yes" type="button" data-decyes="${d.id}">Yes, go ahead</button><button class="btn" type="button" data-decask="${d.id}:stand aside" aria-expanded="${asking === "stand aside"}">Stand aside…</button><button class="btn" type="button" data-decask="${d.id}:object" aria-expanded="${asking === "object"}">Object…</button>`
+    ? `<button class="btn" type="button" data-decyes="${d.id}">Yes, go ahead</button><button class="btn" type="button" data-decask="${d.id}:stand aside" aria-expanded="${asking === "stand aside"}">Stand aside…</button><button class="btn" type="button" data-decask="${d.id}:object" aria-expanded="${asking === "object"}">Object…</button>`
     : `<button class="btn" type="button" data-decagain="${d.id}">Answer again</button>`;
   const line = !mine ? "Nothing yet." : again ? "Your earlier answer stays in the record; a new one is where you stand now." : stanceTag(mine.answer, true, true) + (mine.reason ? " " + quoted(mine.reason) : "");
   return `<h3>Where you stand</h3>` + list([li({av: you, avName: me().name, name: who(you, "You"), line, acts, below: asking && asking !== "withdraw" ? confirmRow(d, asking) : ""})]);
@@ -1584,7 +1586,7 @@ function editCard(m){
   if (live && inIt){
     b = own ? `<button class="btn" type="button" data-editcircle="${m.id}">Change it…</button><button class="btn" type="button" data-edback="${m.id}">Take it back</button>`
       : e.mine === "no" ? `<button class="btn" type="button" data-edyes="${m.id}">Take back your objection</button>`
-      : (e.mine === "yes" ? "" : `<button class="btn yes" type="button" data-edyes="${m.id}">${held ? "Yes" : "Yes, now"}</button>`) + `<button class="btn" type="button" data-edno="${m.id}">Object…</button>`;
+      : (e.mine === "yes" ? "" : `<button class="btn" type="button" data-edyes="${m.id}">${held ? "Yes" : "Yes, now"}</button>`) + `<button class="btn" type="button" data-edno="${m.id}">Object…</button>`;
     b += `<button class="btn" type="button" data-thread="${m.id}">Comment</button>`;
   }
   return `<div class="card"><div class="kicker">${pill("changes the " + editTitle(e), "info")} ${stands}${yes}</div>${changeHtml(e)}${m.text ? `<div class="said">${quoted(m.text)}</div>` : ""}`
@@ -2356,21 +2358,21 @@ function askButtons(x){   // what answers it, wherever it is shown
   const t = (x.answer || {}).template || {};
   let buttons = "";
   if (x.kind === "circle_edit")
-    buttons = `<button class="btn yes" type="button" data-edyes="${x.entry}">Yes, now</button><button class="btn" type="button" data-edno="${x.entry}">Object…</button><button class="btn" type="button" data-goto="${x.entry}">Show it</button>`;
+    buttons = `<button class="btn" type="button" data-edyes="${x.entry}">Yes, now</button><button class="btn" type="button" data-edno="${x.entry}">Object…</button><button class="btn" type="button" data-goto="${x.entry}">Show it</button>`;
   else if (x.kind === "edit_held")
     buttons = `<button class="btn yes" type="button" data-goto="${x.entry}">Show it</button><button class="btn" type="button" data-edback="${x.entry}">Take it back</button>`;
   else if (x.kind === "read_ask")
-    buttons = `<button class="btn yes" type="button" data-yes="${x.entry}">Yes, open it</button><button class="btn" type="button" data-readno="${x.entry}">No</button>`;
+    buttons = `<button class="btn" type="button" data-yes="${x.entry}">Yes, open it</button><button class="btn" type="button" data-readno="${x.entry}">No</button>`;
   else if (x.kind === "journal_ask")
-    buttons = `<button class="btn yes" type="button" data-openjournal="${x.entry}">Open my journal to them</button>`;
+    buttons = `<button class="btn" type="button" data-openjournal="${x.entry}">Open my journal to them</button>`;
   else if (x.kind === "bard_next") buttons = bardActs() + (x.declaration ? `<button class="btn" type="button" data-go="dec:${x.declaration}">Show the declaration</button>` : "");
   else if (x.kind === "bard_tell") buttons = `<button class="btn yes" type="button" data-go="story">Tell it…</button>`;
   else if (t.action === "answer" || ["steward", "host", "travel"].includes(t.action))
-    buttons = `<button class="btn yes" type="button" data-yes="${x.entry}">Yes</button><button class="btn" type="button" data-no="${x.entry}">No…</button>`;
+    buttons = `<button class="btn" type="button" data-yes="${x.entry}">Yes</button><button class="btn" type="button" data-no="${x.entry}">No…</button>`;
   else if (t.action === "respond" && decOf(x.entry))
     buttons = openBtn("dec:" + x.entry, "Read it and say where you stand", true);
   else if (t.action === "respond")
-    buttons = `<button class="btn yes" type="button" data-respond="${x.entry}" data-answer="yes">Yes</button><button class="btn" type="button" data-respond="${x.entry}" data-answer="stand aside">Stand aside</button><button class="btn" type="button" data-object="${x.entry}">Object…</button>`;
+    buttons = `<button class="btn" type="button" data-respond="${x.entry}" data-answer="yes">Yes</button><button class="btn" type="button" data-respond="${x.entry}" data-answer="stand aside">Stand aside</button><button class="btn" type="button" data-object="${x.entry}">Object…</button>`;
   else if (t.action === "reply_circle" || t.action === "answer_question")
     buttons = `<button class="btn yes" type="button" data-textanswer="${x.entry}">Answer…</button>`;
   else if (t.action === "contribute")
@@ -2583,7 +2585,7 @@ function bardCard(x){   // in #commons, while no one holds the role
 const bardDomain = () => S.data.bard.key && S.here !== S.data.bard.key ? `<button class="btn" type="button" data-go="${esc(S.data.bard.key)}">Open #bard</button>` : "";
 function bardActs(){   // what you can say about who is next, wherever it is offered
   const b = S.data.bard, mine = me().id, asked = b.next.some(x => x.id === mine), would = b.would.some(x => x.id === mine);
-  return asked ? `<button class="btn yes" type="button" data-bard="yes">Yes</button><button class="btn" type="button" data-bard="no">Reply: not now</button>`
+  return asked ? `<button class="btn" type="button" data-bard="yes">Yes</button><button class="btn" type="button" data-bard="no">Reply: not now</button>`
     : b.available ? `<button class="btn yes" type="button" data-bard="yes">Take it up</button>`
     : isBard(mine) ? "" : would ? `<button class="btn" type="button" data-bard="no" data-tip="You said you would like to. This takes it back">Not after all</button>` : `<button class="btn" type="button" data-bard="yes">I would like to</button>`;
 }
@@ -3057,7 +3059,7 @@ function opNeeds(o){
       forms = opForm(k + ":done", "The field is told it's done.", "what you did (optional)", "It's done", t => opDo("bridge", {id: x.entry, outcome: "done", note: t}))
         + opForm(k + ":not", "The field reads what stops you. It stays open.", "what stops you for now", "Tell the field", t => opDo("bridge", {id: x.entry, outcome: "not_yet", note: t}), {required: true});
     } else if (x.kind === "offer"){
-      acts = opBtn(k + ":yes", "Accept…", true) + opBtn(k + ":no", "Decline…");
+      acts = opBtn(k + ":yes", "Accept…") + opBtn(k + ":no", "Decline…");
       forms = opForm(k + ":yes", "Accepting moves no money; the note says what happens next.", "a note for the field (optional)", "Accept", t => opDo("offer", {id: x.entry, outcome: "accept", note: t}))
         + opForm(k + ":no", "The field reads your note.", "a note for the field (optional)", "Decline", t => opDo("offer", {id: x.entry, outcome: "decline", note: t}));
     } else if (x.kind === "invite"){ [acts, forms] = fundActs(x.entry, {kind: x.needs}, k, true);
