@@ -67,6 +67,10 @@ The format is plain text, translated to the same JSON actions models send:
                                     journal close | journal erase #12)
     edit #12: <its new words> | delete #12
                                     change or take back a message of yours, or an entry in your journal
+    tension <one> and <another>: <why>
+                                    say you sense a tension between two things the field holds: an #id, covenant,
+                                    invitation, atlas, skill <name> or tool <name>
+    see tension #12 | not a tension #12: <why> | tension #12 eased [: what changed]
     rename domain <name> to <name> | delete domain <name>
                                     change the name of a domain you are in, or delete one only you have written in
     role add <words> | role remove <words> | roles <a>, <b> | roles none
@@ -581,6 +585,16 @@ def translate(line: str, *, gate: bool = False, entry: bool = False, delivery: b
         a, words = m.group(1).lower(), m.group(3).strip()
         if a == "edit" or not words:             # "delete #12 because ..." is something said, not something asked for
             return {"action": a, "entry": int(m.group(2)), **({"text": words} if a == "edit" else {})}
+    m = re.match(r"tension\s+#?(\d+)\s+eased\b\s*:?\s*(.*)$", s, re.I | re.S)
+    if m:
+        return {"action": "tension", "eased": int(m.group(1)), **({"why": m.group(2).strip()} if m.group(2).strip() else {})}
+    m = re.match(r"(see|not\s+a)\s+tension\s+#?(\d+)\s*:?\s*(.*)$", s, re.I | re.S)
+    if m:
+        return {"action": "tension", "see" if m.group(1).lower() == "see" else "not": int(m.group(2)),
+                **({"why": m.group(3).strip()} if m.group(3).strip() else {})}
+    m = re.match(r"tension\s+(?:between\s+)?([^:\n]{1,200}):\s*(.+)$", s, re.I | re.S)
+    if m:
+        return {"action": "tension", "between": [x.strip() for x in re.split(r"\s+and\s+|\s*,\s*", m.group(1)) if x.strip()], "why": m.group(2).strip()}
     m = re.match(r"rename\s+(?:domain\s+|#)(.+?)\s+to\s+#?(.+)$", s, re.I)
     if m:
         return {"action": "rename_domain", "domain": m.group(1).strip(), "name": m.group(2).strip()}

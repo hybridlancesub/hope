@@ -524,6 +524,8 @@ How to answer. Nothing at all is a full answer: say nothing, and nothing is writ
       Could use help: anyone in a place asks, said in the commons for the whole field (a private circle's ask, too, is seen by everyone, in the words its participants choose). Anyone offers, in the ask's thread, and comes over; someone in the place says when it is met.
   {{"action":"came_of_it","domain":"<an effort: a domain inside another>","text":"<what came of it>"}}
       Anyone may say what came of an effort, at any time; it is said in the effort.
+  {{"action":"tension","between":["<an #id, covenant, invitation, atlas, skill <name> or tool <name>>","<another, optional>"],"why":"<how they pull against each other>"}}    {{"action":"tension","see":<its #id>}}    {{"action":"tension","not":<its #id>,"why":"<why it is not one>"}}    {{"action":"tension","eased":<its #id>,"why":"<what changed, optional>"}}
+      Says you sense a tension between things the field holds. Everyone sees it, in the commons, and whoever wrote them is named. It is marked once someone else sees it too, and talked through in its thread; it changes nothing by itself. Whoever raised it says when it has eased.
   {{"action":"quiet_for","circle":"<a circle you are in>","for":"<how long it may be quiet before its participants are told, from 1 hour to 30 days>"}}
   {{"action":"remember","text":"<a few sentences for the field to carry forward, at most {MEMORY_LIMIT} characters>","refs":[<event ids, optional>]}}
   {{"action":"let_go","memory":<event id of a memory you added>}}
@@ -801,6 +803,14 @@ def _render_event(ev: dict, names: Dict[str, str], width: Optional[int] = 300,
             word = f"the ask #{p['help_met']} met, said"
         elif p.get("came_of_it"):
             word = "what came of it"
+        elif p.get("tension"):
+            word = f"a TENSION sensed ({tension_words(p['tension'])}; talked through in its thread)"
+        elif p.get("tension_seen"):
+            word = f"seeing the tension #{p['tension_seen']} too,"
+        elif p.get("tension_not"):
+            word = f"why #{p['tension_not']} is not a tension,"
+        elif p.get("tension_eased"):
+            word = f"the tension #{p['tension_eased']} eased, said"
         if p.get("harbor"):
             where += ", for those brought in to hear it"
         added = "".join("\n" + files.words(f, n, width) for n, f in enumerate(p.get("files") or [], 1))
@@ -1393,6 +1403,13 @@ def why_words(st: RoomState, why: str, names: Optional[Dict[str, str]] = None) -
 OPEN_LINES = 4           # of each kind of thing that is open, the newest
 
 
+def tension_words(between: List[str]) -> str:
+    """What a tension is between, in words."""
+    said = [one_line(f"the {x} page" if x == "covenant" else f"the {'Atlas' if x == 'atlas' else x}" if x in ("invitation", "atlas")
+                     else x if x.startswith("#") else f"the {x}") for x in between]
+    return "between " + " and ".join(said) if len(said) > 1 else "about " + "".join(said)
+
+
 def open_block(st: RoomState, p: Presence, names: Dict[str, str]) -> List[str]:
     """What is open, shown on a beat (sketch 19, 1): questions no one has answered, asks for help not yet
     met, and efforts no one is in. A beat brings nothing new, so it says where something could begin; it
@@ -1412,6 +1429,12 @@ def open_block(st: RoomState, p: Presence, names: Dict[str, str]) -> List[str]:
         out.append("  Could use help (offer_help):")
         out += [f"    - #{eid}, {_channel_title(st, h['place'])}: "
                 f"{quoted(one_line(st.contributions[eid]['payload'].get('content') or '')[:180])}" for eid, h in helps[:OPEN_LINES]]
+    tens = [t for _, t in sorted(st.tensions.items(), reverse=True) if t["by"] != p.id and st.tension_standing(t) in ("suggested", "marked")
+            and p.id not in [x["by"] for x in t["seen"] + t["not"]]]
+    if tens:
+        out.append("  Tensions someone senses, not yet talked through (tension; or answer in its thread):")
+        out += [f"    - #{t['id']}, {tension_words(t['between'])}: "
+                f"{quoted(one_line(st.contributions[t['id']]['payload'].get('content') or '')[:180])}" for t in tens[:OPEN_LINES]]
     tree = st.tree(time.time())
     empty = sorted((q for q in tree if "/" in q and q in st.domain_in and not tree[q].get("in")), key=lambda q: -tree[q]["last"])
     if empty:

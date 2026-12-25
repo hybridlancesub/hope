@@ -83,7 +83,7 @@ PARTICIPANT_ACTIONS = {"contribute", "remember", "let_go", "covenant", "revise_i
                        "edit_circle", "withdraw_edit",       # changing a circle (sketch 19)
                        "remove_file", "describe_file",       # a file its author added (hope/files.py)
                        "edit", "delete",                     # one's own message or journal entry, changed or taken back
-                       "rename_domain", "delete_domain",
+                       "rename_domain", "delete_domain", "tension",
                        "ask_help", "offer_help", "help_met", "came_of_it",   # the map (sketch 14)
                        # tools and skills (sketch 4)
                        "use_tool", "read", "offer_tool", "flag_tool", "unflag_tool", "remove_tool", "skill",
@@ -1677,6 +1677,10 @@ class Room:
             why = self._own_words(pid, a, act)
             if why:
                 return reject(why)
+        elif a == "tension":
+            why = self._tension_action(self.state(), pid, act)
+            if why:
+                return reject(why)
         elif a in ("rename_domain", "delete_domain"):
             why = self._domain_action(pid, a, act)
             if why:
@@ -1835,6 +1839,79 @@ class Room:
             passage, label = self._recall_from(self.state(), where, q, pid)
             self.emit(pid, "recall", {"query": q, "from": where, "chars": len(passage), "found": bool(passage)})
             self.recalled[pid] = (f"From {label}:\n{passage}" if passage else f"(nothing in {label} matched {q!r})")
+
+    # -- tensions: two things the field holds that pull against each other --------------
+    def _tension_action(self, st: RoomState, pid: str, act: dict) -> Optional[str]:
+        """Raising a tension, seeing it too, saying it is not one, and saying it has eased. It is said in #commons,
+        naming whoever wrote what it is about; the rest is said in its thread. It changes nothing by itself."""
+        text = _clean(act.get("why", act.get("text", act.get("note"))), CONTRIBUTION_LIMIT)
+        for verb, mark, words in (("see", "seen", "I see it too."), ("not", "not", ""), ("eased", "eased", "It has eased.")):
+            if act.get(verb) in (None, "", False):
+                continue
+            t = st.tensions.get(_int(str(act[verb]).lstrip("#")) or -1)
+            if t is None:
+                return "there is no tension with that number; tensions are said in #commons"
+            if t["eased"]:
+                return f"the tension #{t['id']} has eased already; if it is back, raise it again"
+            if verb == "eased":
+                if not st.may_ease(t, pid):
+                    return ("whoever raised a tension says when it has eased (once they have left, anyone who saw it too). "
+                            "You may say why it is not one, or answer in its thread")
+            elif t["by"] == pid:
+                return "you raised it; others say whether they see it too. You may say it has \"eased\""
+            elif any(x["by"] == pid for x in t[mark]):
+                return "you have said so already"
+            if not (text or words):
+                return "say why it is not a tension, as \"why\"; everyone sees it beside the mark"
+            self.emit(pid, "contribute", {"domain": "", "content": text or words, "target": t["id"], f"tension_{mark}": t["id"]})
+            return None
+        sides, to = [], []
+        for v in _as_list(act.get("between")):
+            side, by, why = self._tension_side(st, v)
+            if why:
+                return why
+            if side not in sides:
+                sides.append(side)
+                if by and by != pid and by not in to and st.presences.get(by) and st.presences[by].state == IN:
+                    to.append(by)
+        if not 1 <= len(sides) <= 2:
+            return ("a tension is \"between\" two things (or one, with what it pulls against in \"why\"): an entry's #id, "
+                    "covenant, invitation, atlas, skill <name> or tool <name>")
+        if not text:
+            return "say how they pull against each other, as \"why\""
+        same = next((t for t in st.tensions.values() if len(sides) == 2 and not t["eased"] and set(t["between"]) == set(sides)), None)
+        if same:
+            return f"that tension is raised already, as #{same['id']}: say you \"see\" it too, or answer in its thread"
+        self.emit(pid, "contribute", {"domain": "", "content": text, "tension": sides, **({"to": to} if to else {})})
+        return None
+
+    def _tension_side(self, st: RoomState, v: Any):
+        """One side of a tension: (what it is, who wrote it, or why it cannot be named). Everyone reads a tension, so
+        what everyone may not read is never named in one."""
+        s = " ".join(str(v if v is not None else "").split())
+        low = s.lower()
+        page = {"covenant": "covenant", "covenant page": "covenant", "invitation": "invitation", "atlas": "atlas",
+                "atlas of coordination": "atlas"}.get(low[4:] if low.startswith("the ") else low)
+        if page:
+            return page, None, None
+        eid = _int(s.lstrip("#"))
+        if eid is not None:
+            ev = self.log.get(eid)
+            said = ev and (ev["actor"] in st.presences and ev["kind"] in VISIBLE_KINDS and ev["kind"] not in ("rejected", "recall", "unparsed")
+                           or ev["actor"] == OPERATOR and ev["kind"] in ("operator_note", "tool_attach"))
+            if not said or ev["payload"].get("erased") or eid in st.scoped:
+                return None, None, (f"#{eid} is not an entry everyone may read, and everyone reads a tension. A tension inside a "
+                                    "private circle can be talked through there")
+            return f"#{eid}", ev["actor"] if ev["actor"] in st.presences else st.operator_presence, None
+        kind, _, name = s.partition(" ")
+        held = {"skill": st.skills, "tool": {**st.tools, **st.tool_drafts}}
+        for k in ([kind.lower()] if kind.lower() in held and name else list(held)):
+            want = (name if kind.lower() in held and name else s).lower()
+            hit = next((n for n in held[k] if n.lower() == want), None)
+            if hit:
+                return f"{k} {hit}", (held[k][hit] or {}).get("by") or (held[k][hit] or {}).get("source"), None
+        return None, None, (f"{s[:80]!r} is not something the field holds by that name: name an entry's #id, covenant, invitation, "
+                            "atlas, skill <name> or tool <name>")
 
     # -- channels: domains and circles ------------------------------------------------
     def _help_action(self, st: RoomState, pid: str, a: str, act: dict) -> Optional[str]:

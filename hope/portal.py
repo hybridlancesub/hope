@@ -44,7 +44,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from . import files, labels, prompts
 from .log import EventLog
-from .model import CONTRIBUTION_KINDS, ACTED_KINDS, BARD, IN, OPERATIONS, OUT, RoomState, a_turn, acts_as_model, connected, effects_words, price_words
+from .model import CONTRIBUTION_KINDS, ACTED_KINDS, BARD, IN, OPERATIONS, OUT, TOOL_ENTRY_KINDS, RoomState, a_turn, acts_as_model, connected, effects_words, price_words
 
 OPERATOR = "operator"
 TABS = ("inbox", "agents", "runtime", "activity", "chat", "docs", "hope", "map")
@@ -533,6 +533,18 @@ def agents(st: RoomState, log: EventLog, viewer: Optional[str], *, polled: Optio
             "count": len(rows), "note": KEPT_NOTE}
 
 
+def _tool_words(ev: Dict[str, Any], most: int = 1500) -> str:
+    """What a use of a tool sent, or the beginning of what came back (the whole of it is one "read" away)."""
+    p = ev["payload"]
+    if ev["kind"] == "tool_result":
+        words = str(p.get("text") or "")
+        return words if len(words) <= most else words[:most].rstrip() + "…"
+    sent = p.get("arguments")
+    if isinstance(sent, dict):
+        sent = str(next(iter(sent.values()))) if len(sent) == 1 else ", ".join(f"{k}: {v}" for k, v in sent.items())
+    return str(sent or "")[:most]
+
+
 def _knows_key(st: RoomState, key: str, pid: Optional[str], op: bool) -> bool:
     """A followed channel the viewer may know of: every domain and circle, except a repair thread."""
     if not key.startswith("c:"):
@@ -995,6 +1007,50 @@ def _place_name(st: RoomState, key: str) -> str:
     return st.domain_display(key[2:]) if key[2:] else "commons"
 
 
+def _tension_side(st: RoomState, log: EventLog, side: str, names: Dict[str, str]) -> Dict[str, Any]:
+    """One side of a tension, as a page names it: what it is, whose, and where it opens."""
+    if not side.startswith("#"):
+        kind, _, name = side.partition(" ")
+        return {"ref": side, "kind": kind, "title": name or {"covenant": "the covenant page", "invitation": "the invitation", "atlas": "the Atlas"}[kind],
+                "go": {"skill": "skills", "tool": "tools"}.get(kind, kind)}
+    eid = int(side[1:])
+    if eid in st.declarations or eid in st.iquestions or eid in st.briefing_waiting:
+        d = st.declarations.get(eid) or st.iquestions.get(eid) or st.briefing_waiting[eid]
+        return {"ref": side, "kind": "decision", "title": _dec_title(d.get("text") or d.get("question") or d.get("note") or "") or side, "go": f"dec:{eid}"}
+    ev = st.contributions.get(eid) or log.get(eid) or {"payload": {"erased": True}, "actor": None}
+    pl = ev["payload"]
+    said = _line(_plain(pl.get("content") or pl.get("text") or pl.get("message") or pl.get("note") or ""), 48)
+    return {"ref": side, "kind": "entry", "title": "a message, deleted" if pl.get("erased") else f"“{said}”" if said else side, "go": f"entry:{eid}",
+            "name": names.get(ev["actor"], "the operator" if ev["actor"] == OPERATOR else None)}
+
+
+def _plain(words: str) -> str:
+    """Words without their formatting marks, for a line that shows only a few of them."""
+    return re.sub(r"\*\*|~~|`+|^\s*(?:#{1,3}|>|[-*])\s+", "", str(words or ""), flags=re.M)
+
+
+def _dec_title(text: str) -> str:
+    """A decision by its first sentence, as the seat page and the map name it."""
+    line = text.split("\n")[0].strip()
+    first = re.match(r"^.{8,}?[.!?](?=\s|$)", line)
+    return _line((first.group(0) if first else line).rstrip("."), 70)
+
+
+def _tension_row(st: RoomState, log: EventLog, t: Dict[str, Any], pid: Optional[str], names: Dict[str, str]) -> Dict[str, Any]:
+    """A tension, wherever the page shows it: its sides, where it stands, who said what of it, and what the reader may do."""
+    ev = st.contributions.get(t["id"]) or {"payload": {}}
+    mine, live = pid is not None and pid == t["by"], pid is not None and pid in st.presences and st.presences[pid].state == IN and not t["eased"]
+    why = lambda x: _line((st.contributions.get(x["id"]) or {"payload": {}})["payload"].get("content") or "", 600)
+    return {"id": t["id"], "by": t["by"], "name": names.get(t["by"], t["by"]), "ts": t["ts"], "why": ev["payload"].get("content") or "",
+            "sides": [_tension_side(st, log, x, names) for x in t["between"]], "standing": st.tension_standing(t),
+            "seen": [names.get(x["by"], x["by"]) for x in t["seen"]],
+            "not": [{"name": names.get(x["by"], x["by"]), "why": why(x)} for x in t["not"]],
+            "eased": {"name": names.get(t["eased"]["by"], t["eased"]["by"]), "why": why(t["eased"])} if t["eased"] else None,
+            "can_see": live and not mine and pid not in [x["by"] for x in t["seen"]],
+            "can_not": live and not mine and pid not in [x["by"] for x in t["not"]],
+            "can_ease": live and st.may_ease(t, pid)}
+
+
 def _help_row(st: RoomState, pl: Dict[str, Any], eid: int, pid: Optional[str], names: Dict[str, str]) -> Dict[str, Any]:
     """Could use help, offered, met, and what came of an effort (the map, sketch 14), on a message."""
     out: Dict[str, Any] = {}
@@ -1140,7 +1196,9 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
         pl = ev["payload"]
         by_place.setdefault(key, []).append({
             "id": eid, "by": ev["actor"], "name": names.get(ev["actor"], ev["actor"]), "ts": ev.get("ts"),
-            "text": pl.get("content") or "", "title": pl.get("title") or None, "reply_to": pl.get("target"),
+            "text": _tool_words(ev) if ev["kind"] in TOOL_ENTRY_KINDS else pl.get("content") or "",
+            **({"tool": {"name": pl.get("tool"), "back": ev["kind"] == "tool_result"}} if ev["kind"] in TOOL_ENTRY_KINDS else {}),
+            "title": pl.get("title") or None, "reply_to": pl.get("target"),
             **({"deleted": True} if pl.get("erased") else {"mine": True} if ev["actor"] == pid and ev["kind"] in CONTRIBUTION_KINDS else {}),
             **({"was": [{"ts": v["ts"], "text": v["text"]} for v in st.post_versions[eid][:-1]], "edited": st.post_versions[eid][-1]["ts"]}
                if eid in st.post_versions else {}),
@@ -1149,6 +1207,8 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
             "announce": bool(pl.get("announce")), "how_it_went": pl.get("how_it_went") or None,
             **({"files": [{k: f.get(k) for k in ("name", "size", "type", "w", "h", "about", "gone") if f.get(k)}
                           for f in pl["files"]]} if pl.get("files") else {}),
+            **({"tension": _tension_row(st, log, st.tensions[eid], pid, names)} if eid in st.tensions else {}),
+            **next(({"tension_said": [m, pl["tension_" + m]]} for m in ("seen", "not", "eased") if pl.get("tension_" + m)), {}),
             **_help_row(st, pl, eid, pid, names)})
     # asks to read a private circle, openings, closings and readings: said in the circle, where its people see them
     for kind in ("circle_read_ask", "circle_read_open", "circle_read_close", "circle_read"):
@@ -1278,6 +1338,7 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
             "file_limits": None if st.files_total == 0 else {"one": files.FILE_LIMIT, "each": files.FILES_EACH, "about": files.ABOUT_LIMIT},
             "waiting": waiting, "memories": memories, "people": people,
             "private_places": private_places, "journals": journals,
+            "tensions": [_tension_row(st, log, t, pid, names) for _, t in sorted(st.tensions.items(), reverse=True)],
             "decisions": decisions, "instruments": instruments, **shelf,
             "docs_at": max([st.briefing_event or 0, st.invitation_event or 0, st.covenant_at or 0]
                            + [h.get("adopted_at") or 0 for h in st.briefing_history]
@@ -1445,9 +1506,8 @@ def field_map(st: RoomState, log: EventLog, viewer: Optional[str], *, now: Optio
             continue
         wants = r["status"] in ("announced", "waiting", "open", "before the operator")
         k = f"dec:{r['id']}"
-        first = re.match(r"^.{8,}?[.!?](?=\s|$)", (r["text"] or "").split("\n")[0].strip())
         title = ("Revise: “" + _line(r.get("passage") or "", 48) + "”" if r["kind"] == "revision"
-                 else _line((first.group(0) if first else r["text"] or "").rstrip("."), 70))   # as the seat page names it
+                 else _dec_title(r["text"] or ""))   # as the seat page names it
         decisions[k] = {"title": title or f"#{r['id']}", "state": "wants answers" if wants else "in practice",
                         "held": bool(r.get("held")), "where": r["where"] if r["where"] in places else "d:", "go": k,
                         "note": "held by an objection, until it is talked through" if r.get("held") else ""}
@@ -1481,7 +1541,10 @@ def field_map(st: RoomState, log: EventLog, viewer: Optional[str], *, now: Optio
                         "days": [[i, round(v)] for i, v in sorted(priv["days"].items()) if v]},
             "other": {"mins": [[i, round(v)] for i, v in sorted(up_["mins"].items()) if v],
                       "days": [[i, round(v)] for i, v in sorted(up_["days"].items()) if v]},
-            "tokens": round(total_tok), "usd": round(total_usd, 4), "budget": budget, "decisions": decisions}
+            "tokens": round(total_tok), "usd": round(total_usd, 4), "budget": budget, "decisions": decisions,
+            "tensions": [{"id": x["id"], "a": x["sides"][0]["title"], "b": x["sides"][1]["title"] if len(x["sides"]) > 1 else "",
+                          "why": _line(_plain(x["why"]), 200), "refs": [s["ref"] for s in x["sides"]]}
+                         for x in (_tension_row(st, log, t, pid, names) for t in st.tensions.values()) if x["standing"] != "eased"]}
 
 
 def how_hope_works(st: RoomState, viewer: Optional[str]) -> Dict[str, Any]:

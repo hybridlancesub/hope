@@ -4737,6 +4737,11 @@ class ToolTest(unittest.TestCase):
         out = room.post("person-0", {"text": "tool nosuch: x"})
         self.assertFalse(out["ok"])
         self.assertIn("there is no tool", out["results"][0], "and what could not be done, at once")
+        chat = portal.chat(room.state(), room.log, "person-0")["messages"]
+        used, back = [m for rows in chat.values() for m in rows if m.get("tool")]
+        self.assertEqual((used["text"], used["tool"]), ("from a person", {"name": "fake.echo", "back": False}),
+                         "the page shows what was sent to a tool, never an empty message")
+        self.assertEqual((back["text"], back["tool"]["back"]), ("from a person", True), "and what came back, as from outside the field")
 
     # flags -----------------------------------------------------------------------------------------------
     def test_a_flagged_tool_should_be_avoided_and_using_it_anyway_is_written_so(self):
@@ -10920,6 +10925,104 @@ class OwnWordsTest(unittest.TestCase):
         self.assertNotEqual(t("delete #12 because it is wrong").get("action"), "delete")
         self.assertEqual(t("rename domain garden to The Orchard"), {"action": "rename_domain", "domain": "garden", "name": "The Orchard"})
         self.assertEqual(t("delete domain sandbox"), {"action": "delete_domain", "domain": "sandbox"})
+
+
+class TensionTest(unittest.TestCase):
+    """A tension (sketch 13; built after the second live field): someone senses that two things the field holds
+    pull against each other, says so to everyone, and it is talked through. It decides nothing."""
+
+    setUp, st, do, why, say, checks = (getattr(OwnWordsTest, x) for x in ("setUp", "st", "do", "why", "say", "checks"))
+
+    def tens(self, pid="mock-3"):
+        return {t["id"]: t for t in portal.chat(self.st(), self.room.log, pid)["tensions"]}
+
+    def raised(self, pid, between, why="They pull."):
+        out = self.do(pid, action="tension", between=between, why=why)
+        self.assertTrue(out["ok"], out)
+        return out["recorded"][0]["id"]
+
+    def test_a_tension_is_raised_seen_talked_through_and_eased_by_whoever_raised_it(self):
+        self.assertTrue(self.do(self.a, action="declare", text="We rest on Sundays. No one is woken.", when="2h")["ok"])
+        dec = max(self.st().declarations)
+        self.do(self.b, action="skill", name="reading-slowly", description="One section every day.", text="Read one section every day.")
+        t = self.raised(self.c, [f"#{dec}", "skill reading-slowly"], "One says every day, the other stops on Sundays.")
+        row = self.tens()[t]
+        self.assertEqual((row["standing"], [s["title"] for s in row["sides"]], row["sides"][0]["go"]),
+                         ("suggested", ["We rest on Sundays", "reading-slowly"], f"dec:{dec}"))
+        self.assertEqual(self.room.log.get(t)["payload"]["to"], ["mock-0", "mock-1"], "whoever wrote what it is about is named")
+        self.assertIn(t, [m["id"] for m in portal.chat(self.st(), self.room.log, "mock-3")["messages"]["d:"]], "said in the commons, to everyone")
+        self.assertIn("raised already", self.why(self.d, action="tension", between=["reading-slowly", dec], why="again"), "in either order")
+        self.assertIn("you raised it", self.why(self.c, action="tension", see=t))
+        self.assertTrue(row["can_see"] and not row["can_ease"])
+        self.assertTrue(self.do(self.d, action="tension", see=t)["ok"])
+        self.assertEqual((self.tens()[t]["standing"], self.tens()[t]["seen"]), ("marked", ["Mock 3"]), "marked once someone else sees it too")
+        self.assertIn("said so already", self.why(self.d, action="tension", see=t))
+        self.assertIn("say why", self.why(self.b, action="tension", **{"not": t}))
+        self.assertTrue(self.do(self.b, action="tension", why="A section can be read on Monday.", **{"not": t})["ok"])
+        self.assertEqual(self.tens()[t]["not"], [{"name": "Mock 1", "why": "A section can be read on Monday."}])
+        self.assertEqual(self.tens()[t]["standing"], "marked", "a no beside it is not its end")
+        self.say(self.a, "What if Sundays are for re-reading?", reply_to=t)
+        self.assertEqual(self.tens()[t]["standing"], "talking")
+        before = dict(self.st().declarations[dec])
+        self.assertIn("whoever raised a tension says when it has eased", self.why(self.a, action="tension", eased=t))
+        self.assertTrue(self.do(self.c, action="tension", eased=t, why="Sundays are for re-reading.")["ok"])
+        self.assertEqual((self.tens()[t]["standing"], self.tens()[t]["eased"]["why"]), ("eased", "Sundays are for re-reading."))
+        self.assertEqual(self.st().declarations[dec]["status"], before["status"], "it changed nothing by itself")
+        self.assertIn("eased already", self.why(self.d, action="tension", see=t))
+        self.raised(self.d, [dec, "reading-slowly"], "It is back.")
+        self.checks()
+
+    def test_a_tension_names_only_what_everyone_may_read(self):
+        self.do(self.a, action="form_circle", name="quiet", private=True, reason="to rest")
+        cid = max(self.st().circles)
+        inside = self.say(self.a, "INSIDE-WORDS", circle=cid)
+        journal = self.do(self.a, action="journal", text="MY-WORDS")["recorded"][0]["id"]
+        for eid in (inside, journal, 99999):
+            why = self.why(self.a, action="tension", between=[eid, "covenant"], why="x")
+            self.assertIn("not an entry everyone may read", why)
+            self.assertNotIn("WORDS", why)
+        self.assertIn("not something the field holds", self.why(self.a, action="tension", between=["the weather"], why="x"))
+        self.assertIn("between", self.why(self.a, action="tension", why="x"))
+        self.assertIn("say how", self.why(self.a, action="tension", between=["covenant", "the Atlas"]))
+        t = self.raised(self.a, ["the invitation"], "It says no one is woken, and beats do.")
+        self.assertEqual([s["title"] for s in self.tens()[t]["sides"]], ["the invitation"], "one side, and the other in words")
+
+    def test_whoever_saw_it_too_may_ease_it_once_its_raiser_has_left_and_its_author_may_delete_it(self):
+        t = self.raised(self.a, ["covenant", "atlas"])
+        self.do(self.b, action="tension", see=t)
+        self.assertFalse(self.tens(self.b)[t]["can_ease"])
+        self.do(self.a, action="withdraw")
+        self.assertTrue(self.tens(self.b)[t]["can_ease"] and not self.tens(self.c)[t]["can_ease"])
+        self.assertTrue(self.do(self.b, action="tension", eased=t)["ok"])
+        t = self.raised(self.c, ["covenant", "invitation"])
+        self.assertTrue(self.do(self.c, action="delete", entry=t)["ok"])
+        self.assertNotIn(t, self.tens())
+        self.checks()
+
+    def test_models_are_told_of_it_and_the_map_links_its_two_sides(self):
+        self.do(self.a, action="declare", text="We rest on Sundays.", when="2h")
+        dec = max(self.st().declarations)
+        self.do(self.b, action="skill", name="reading-slowly", description="One section every day.", text="Every day.")
+        t = self.raised(self.c, [dec, "reading-slowly"], "Every day, or six days?")
+        view = "\n".join(prompts.open_block(self.st(), self.st().presences[self.d], prompts.names_of(self.st())))
+        self.assertIn(f"#{t}, between #{dec} and the skill reading-slowly: ", view)
+        self.do(self.d, action="tension", see=t)
+        self.assertNotIn("Tensions someone senses", "\n".join(prompts.open_block(self.st(), self.st().presences[self.d], prompts.names_of(self.st()))),
+                         "no one is asked twice")
+        self.assertIn("a TENSION sensed (between", prompts.render_event(self.room.log.get(t), prompts.names_of(self.st())))
+        on_map = portal.field_map(self.st(), self.room.log, self.d)["tensions"]
+        self.assertEqual([(x["id"], x["refs"]) for x in on_map], [(t, [f"#{dec}", "skill reading-slowly"])])
+        self.do(self.c, action="tension", eased=t)
+        self.assertEqual(portal.field_map(self.st(), self.room.log, self.d)["tensions"], [])
+
+    def test_the_plain_words_for_a_tension_do_what_they_say(self):
+        out = self.room.post(self.a, {"text": "tension covenant and the atlas: one is short, one is long", "channel": "d:"})
+        t = out["recorded"][0]["id"]
+        self.assertEqual(self.st().tensions[t]["between"], ["covenant", "atlas"])
+        self.assertTrue(self.room.post(self.b, {"text": f"see tension #{t}", "channel": "d:"})["ok"])
+        self.assertTrue(self.room.post(self.c, {"text": f"not a tension #{t}: both can be true", "channel": "d:"})["ok"])
+        self.assertTrue(self.room.post(self.a, {"text": f"tension #{t} eased: both can be true", "channel": "d:"})["ok"])
+        self.assertEqual(self.tens()[t]["standing"], "eased")
 
 
 class FilesTest(unittest.TestCase):

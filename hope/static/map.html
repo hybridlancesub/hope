@@ -315,10 +315,13 @@ function fromLive(d) {
   const nd = Math.max(0, (d.age_days || 1) - 1);
   const daysOf = pairs => { const a = new Array(nd).fill(0); for (const [i, v] of pairs || []) { const j = nd - 1 - i; if (j >= 0) a[j] = v; } return a; };   // oldest first
   const keep = S ? { sel: SEL } : null;
-  S = { live: true, ageDays: d.age_days || 1, ageMin: d.age_min || 1, decisions: d.decisions || {}, ten: {}, needs: [], lately: [], ops: [], circles: [] };
+  // a tension's two sides, named as holdings() names them; a side that is not a held thing on the map has no line, only its mark on #commons
+  const side = r => hid("", r.startsWith("#") ? "d:dec:" + r.slice(1) : r.startsWith("skill ") ? "s:" + r.slice(6) : r.startsWith("tool ") ? "t:" + r.slice(5) : "x:" + r);
+  const ten = Object.fromEntries((d.tensions || []).map(x => ["t" + x.id, { a: x.a, b: x.b, why: x.why, ha: side(x.refs[0]), hb: side(x.refs[1] || ""), app: "tension:" + x.id }]));
+  S = { live: true, ageDays: d.age_days || 1, ageMin: d.age_min || 1, decisions: d.decisions || {}, ten, needs: [], lately: [], ops: [], circles: [] };
   for (const p of d.places || []) S.circles.push({ id: p.id, from: p.from || undefined, kind: p.kind === "domain" ? undefined : p.kind, name: p.name,
     own: p.own || "", why: p.why || "", members: p.members || [], born: p.born || 0, skills: p.skills || [], tools: p.tools || [],
-    made: p.made || [], decisions: p.decisions || [], efforts: p.efforts || [], ask: p.ask || "", askId: p.ask_id || null,
+    ten: p.id === "d:" ? Object.keys(ten) : [], made: p.made || [], decisions: p.decisions || [], efforts: p.efforts || [], ask: p.ask || "", askId: p.ask_id || null,
     helpers: p.helpers || [], shut: !!p.shut, mins: expand(p.mins, DAY), days: daysOf(p.days) });
   S.privMins = expand((d.private || {}).mins, DAY); S.privDays = daysOf((d.private || {}).days);
   S.upMins = expand((d.other || {}).mins, DAY); S.upDays = daysOf((d.other || {}).days);
@@ -392,7 +395,7 @@ function marks(c) {
   for (const d of c.decisions || []) if (S.decisions[d] && S.decisions[d].state === "wants answers")
   { const D = S.decisions[d], w = D.where && D.where !== c.id && S.circles.find(x => x.id === D.where);
     out.push({ ic: "⚖️", col: "var(--decide)", what: D.title + (D.held ? " is held by an objection" : " wants answers"), line: (w ? `It reaches here too; it is talked through in ${nm(w)}, where it was proposed. ` : "") + (D.note ? D.note[0].toUpperCase() + D.note.slice(1) + "." : ""), act: "Answer", app: D.go || "decisions" }); }
-  for (const d of c.ten || []) out.push({ ic: "⚡", col: "var(--ten)", what: S.ten[d].a + " is in tension with " + S.ten[d].b, line: S.ten[d].why, act: "Look", held: S.ten[d].ha });
+  for (const d of c.ten || []) out.push({ ic: "⚡", col: "var(--ten)", what: S.ten[d].b ? S.ten[d].a + " is in tension with " + S.ten[d].b : "A tension about " + S.ten[d].a, line: S.ten[d].why, act: "Look", ...(S.ten[d].app ? { app: S.ten[d].app } : { held: S.ten[d].ha }) });
   if (c.care) out.push({ ic: "🫶", col: "var(--soft)", what: "Care is being given here", line: "shown because everyone in it chose to show it" });
   return out;
 }

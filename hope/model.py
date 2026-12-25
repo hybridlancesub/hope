@@ -538,6 +538,7 @@ class RoomState:
     skills: Dict[str, Dict[str, Any]] = field(default_factory=dict)       # the field's skills by name, every revision attributed
     tool_drafts: Dict[str, Dict[str, Any]] = field(default_factory=dict)  # TOOL.md drafts by name, built in #tools / <name> (sketch 18)
     energy: List[Dict[str, Any]] = field(default_factory=list)   # each wake: when, who, what it cost, the places it acted in (the map)
+    tensions: Dict[int, Dict[str, Any]] = field(default_factory=dict)   # by entry: what pulls against what, who sees it too, who says not, when eased
     help_asks: Dict[int, Dict[str, Any]] = field(default_factory=dict)   # "could use help", by entry: its place, offers, and when met
     came_of: Dict[str, List[Dict[str, Any]]] = field(default_factory=dict)   # what came of an effort, by channel key ("d:<path>")
     journals: Dict[str, Dict[str, Any]] = field(default_factory=dict)     # presence id -> its entries, and whom it is open to
@@ -783,6 +784,40 @@ class RoomState:
         if p.get("came_of_it"):
             self.came_of.setdefault(self.channel_key(ev), []).append({"id": eid, "by": a, "ts": ts, "text": p.get("content") or ""})
 
+    def _tension_from(self, eid: int, a: str, ts: float, ev: Dict[str, Any]) -> None:
+        """A tension someone senses between two things the field holds: ordinary words in #commons, marked
+        ("tension": what pulls against what). Seeing it too, saying it is not one, and its having eased are said in
+        its thread. Nothing here decides anything: it is there to be talked through."""
+        p = ev["payload"]
+        if p.get("tension"):
+            self.tensions[eid] = {"id": eid, "by": a, "ts": ts, "between": list(p["tension"]), "seen": [], "not": [], "eased": None}
+        for mark in ("seen", "not", "eased"):
+            t = self.tensions.get(p.get("tension_" + mark) or -1)
+            if t is None:
+                continue
+            said = {"id": eid, "by": a, "ts": ts}
+            if mark == "eased":
+                t["eased"] = said
+                continue
+            for other in ("seen", "not"):                     # one's latest word on it stands
+                t[other] = [x for x in t[other] if x["by"] != a]
+            t[mark].append(said)
+
+    def tension_standing(self, t: Dict[str, Any]) -> str:
+        """suggested (one participant senses it), marked (someone else sees it too), talking (it is being talked
+        through in its thread), or eased."""
+        if t["eased"]:
+            return "eased"
+        marks = {x["id"] for x in t["seen"] + t["not"]} | {t["id"]}
+        if any(ev["payload"].get("target") in marks and eid not in marks for eid, ev in self.contributions.items()):
+            return "talking"
+        return "marked" if t["seen"] else "suggested"
+
+    def may_ease(self, t: Dict[str, Any], pid: str) -> bool:
+        """Whoever raised a tension says when it has eased; once they have left, anyone who saw it too may."""
+        by = self.presences.get(t["by"])
+        return pid == t["by"] or bool((by is None or by.state != IN) and pid in [x["by"] for x in t["seen"]])
+
     def in_place(self, pid: str, key: str) -> bool:
         """Whether someone is in a place: a circle's participant; for a domain, in it, or has written there.
         Everyone in the field is in #commons."""
@@ -861,6 +896,10 @@ class RoomState:
         p = src["payload"]
         self.post_versions.pop(entry, None)
         self.help_asks.pop(entry, None)
+        self.tensions.pop(entry, None)
+        for t in self.tensions.values():
+            t["seen"], t["not"] = ([x for x in t[m] if x["id"] != entry] for m in ("seen", "not"))
+            t["eased"] = None if t["eased"] and t["eased"]["id"] == entry else t["eased"]
         for key in list(self.came_of):
             self.came_of[key] = [x for x in self.came_of[key] if x["id"] != entry]
         if any(ev["payload"].get("target") == entry for ev in self.contributions.values()):
@@ -1517,6 +1556,7 @@ class RoomState:
                 if key.startswith("d:") and key != "d:" and c is None:
                     self._in_effort(key[2:], a, None)              # writing in a domain puts you in it, as joining does
                 self._help_from(eid, a, ts, ev)
+                self._tension_from(eid, a, ts, ev)
                 self._end_pauses(ev)
         elif k in FILE_KINDS:
             src, f = self.contributions.get(p.get("entry")), self.file_on(p.get("entry"), p.get("file"))
