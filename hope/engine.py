@@ -63,6 +63,7 @@ from .model import FIRM_DEFAULT, ROLE_LENGTH, firm_ranges, touches_firm
 from .model import INVITE_PAUSE, REPAIR_STATUSES, VISIBLE_KINDS, JOURNAL_KINDS
 from .model import INSTRUMENT_PURPOSES, RESPONSES
 from .model import LONGEST
+from .model import BARD, OPERATIONS
 from .model import BARDS, BEAT_SHARE, EDIT_WAITS, EFFECTS, EVERYONE, FRICTION_FOR, RHYTHM_MIN, WAKE_AGAIN, duration, effects_words, friction_words
 from .model import STEWARD_RECORD
 from .model import acts_as_model, place_of, powered_problem
@@ -83,7 +84,7 @@ PARTICIPANT_ACTIONS = {"contribute", "remember", "let_go", "covenant", "revise_i
                        "edit_circle", "withdraw_edit",       # changing a circle (sketch 19)
                        "remove_file", "describe_file",       # a file its author added (hope/files.py)
                        "edit", "delete",                     # one's own message or journal entry, changed or taken back
-                       "rename_domain", "delete_domain", "tension",
+                       "rename_domain", "edit_domain", "delete_domain", "tension",
                        "ask_help", "offer_help", "help_met", "came_of_it",   # the map (sketch 14)
                        # tools and skills (sketch 4)
                        "use_tool", "read", "offer_tool", "flag_tool", "unflag_tool", "remove_tool", "skill",
@@ -1681,7 +1682,7 @@ class Room:
             why = self._tension_action(self.state(), pid, act)
             if why:
                 return reject(why)
-        elif a in ("rename_domain", "delete_domain"):
+        elif a in ("rename_domain", "edit_domain", "delete_domain"):
             why = self._domain_action(pid, a, act)
             if why:
                 return reject(why)
@@ -1843,14 +1844,18 @@ class Room:
     # -- tensions: two things the field holds that pull against each other --------------
     def _tension_action(self, st: RoomState, pid: str, act: dict) -> Optional[str]:
         """Raising a tension, seeing it too, saying it is not one, and saying it has eased. It is said in #commons,
-        naming whoever wrote what it is about; the rest is said in its thread. It changes nothing by itself."""
+        naming whoever wrote what it is about; the rest is said in its thread. It changes nothing by itself.
+        Between participants, only one of the two raises it: for everyone, or in a private circle of theirs."""
         text = _clean(act.get("why", act.get("text", act.get("note"))), CONTRIBUTION_LIMIT)
         for verb, mark, words in (("see", "seen", "I see it too."), ("not", "not", ""), ("eased", "eased", "It has eased.")):
             if act.get(verb) in (None, "", False):
                 continue
             t = st.tensions.get(_int(str(act[verb]).lstrip("#")) or -1)
-            if t is None:
-                return "there is no tension with that number; tensions are said in #commons"
+            if t is None or not st.tension_for(t, pid):
+                return "there is no tension with that number"
+            c = st.circles.get(t["circle"]) if t["circle"] is not None else None
+            if c is not None and (pid not in c["members"] or c["dispersed_at"] is not None):
+                return "it was raised in a circle you are not in now"
             if t["eased"]:
                 return f"the tension #{t['id']} has eased already; if it is back, raise it again"
             if verb == "eased":
@@ -1863,10 +1868,19 @@ class Room:
                 return "you have said so already"
             if not (text or words):
                 return "say why it is not a tension, as \"why\"; everyone sees it beside the mark"
-            self.emit(pid, "contribute", {"domain": "", "content": text or words, "target": t["id"], f"tension_{mark}": t["id"]})
+            self.emit(pid, "contribute", {"domain": "", **({"circle": t["circle"]} if t["circle"] is not None else {}),
+                                          "content": text or words, "target": t["id"], f"tension_{mark}": t["id"]})
             return None
+        given, people = [], _as_list(act.get("with"))
+        for v in _as_list(act.get("between")) + _as_list(act.get("about")):
+            x = str(v if v is not None else "").strip()
+            who, _ = _presences_ref(st, x[12:] if x.lower().startswith("participant ") else x) if x.lower() not in ("me", "i") else ([pid], [])
+            held = x.lower() in {n.lower() for n in [*st.skills, *st.tools, *st.tool_drafts]} | {"covenant", "invitation", "atlas", "the atlas"}
+            (people if who and (x.startswith("@") or not held) else given).append(v)
+        if people:
+            return self._tension_with(st, pid, act, people, given, text)
         sides, to = [], []
-        for v in _as_list(act.get("between")):
+        for v in given:
             side, by, why = self._tension_side(st, v)
             if why:
                 return why
@@ -1876,13 +1890,64 @@ class Room:
                     to.append(by)
         if not 1 <= len(sides) <= 2:
             return ("a tension is \"between\" two things (or one, with what it pulls against in \"why\"): an entry's #id, "
-                    "covenant, invitation, atlas, skill <name> or tool <name>")
+                    "covenant, invitation, atlas, skill <name> or tool <name>; or it is \"with\" another participant")
         if not text:
             return "say how they pull against each other, as \"why\""
         same = next((t for t in st.tensions.values() if len(sides) == 2 and not t["eased"] and set(t["between"]) == set(sides)), None)
         if same:
             return f"that tension is raised already, as #{same['id']}: say you \"see\" it too, or answer in its thread"
         self.emit(pid, "contribute", {"domain": "", "content": text, "tension": sides, **({"to": to} if to else {})})
+        return None
+
+    def _tension_with(self, st: RoomState, pid: str, act: dict, people: list, given: list, text: str) -> Optional[str]:
+        """A tension between two participants, raised by one of them: no one says it of two others. Said for everyone,
+        in #commons, or ("private") in a private circle of the two, which the other enters by their own yes."""
+        ids, unknown = _presences_ref(st, [str(x)[12:] if str(x).lower().startswith("participant ") else x for x in people
+                                           if str(x).strip().lower() not in ("me", "i")])
+        if unknown:
+            return f"there is no participant called {unknown[0]!r} here"
+        others = [x for x in ids if x != pid]
+        if len(others) != 1:
+            return ("a tension \"with\" another participant is between you and one other" if not others or pid in ids or len(ids) == 1
+                    else "a tension between participants is raised by one of the two; what is between two others is theirs to say")
+        other = others[0]
+        if st.presences[other].state != IN:
+            return f"{st.presences[other].name} is not in the field now"
+        if len(given) > 1:
+            return "a tension with a participant is \"about\" one thing at most"
+        if not text:
+            return "say what the tension is, as \"why\", in your own words"
+        about = None
+        if given:
+            about, _, why = self._tension_side(st, given[0])
+            if why:
+                return why
+        private, both = bool(act.get("private")), {pid, other}
+        same = about and next((t for t in st.tensions.values() if t["with"] and {t["by"], t["with"]} == both and not t["eased"]
+                     and t["about"] == about and (t["circle"] is not None) == private and st.tension_for(t, pid)), None)
+        if same:
+            return f"that tension is raised already, as #{same['id']}: answer in its thread"
+        cid = None
+        if private:
+            own = [c for c in st.live_circles() if c["private"] and not c.get("repair") and pid in c["members"]
+                   and set(c["members"]) <= both and any(t["circle"] == c["id"] and t["with"] and {t["by"], t["with"]} == both
+                                                         for t in st.tensions.values())]
+            if own:
+                cid = own[-1]["id"]
+            else:
+                base, n = f"{st.presences[pid].name} and {st.presences[other].name}", 1
+                taken = {labels.normalize(c["name"]) for c in st.circles.values()}
+                name = base
+                while labels.normalize(name) in taken:
+                    n += 1
+                    name = f"{base} {n}"
+                cid = self.emit(pid, "circle_form", {"name": name[:80], "purpose": "", "domains": [], "private": True,
+                                                     "reason": "It is between the two of them."})["id"]
+                self.emit(pid, "circle_ask", {"circle": cid, "presence": other,
+                                              "note": f"{st.presences[pid].name} would like to talk something through with you, just the two of you."})
+        self.emit(pid, "contribute", {"domain": "", **({"circle": cid} if cid is not None else {}), "content": text,
+                                      "tension": [f"participant {pid}", f"participant {other}"], "tension_with": other,
+                                      **({"tension_about": about} if about else {}), **({} if private else {"to": [other]})})
         return None
 
     def _tension_side(self, st: RoomState, v: Any):
@@ -3369,6 +3434,27 @@ class Room:
         if not pth or pth not in st.tree():
             return f"there is no domain {said!r}" if said else "name the \"domain\""
         name, fixed = st.domain_display(pth), st.fixed_domain(pth)
+        if a == "edit_domain":                       # what it is for, its name, or both: each only if it changes
+            if act.get("name") in (None, "") and "purpose" not in act:
+                return "say what changes: its \"name\", its \"purpose\", or both"
+            if "purpose" in act and pth.split("/")[0] in (OPERATIONS, BARD):
+                return f"what {name} is for came with the field"
+            if not st.in_place(pid, "d:" + pth):
+                return f"those in {name} change it: join it first"
+            own = st.domain_names.get(pth)
+            if act.get("name") not in (None, "") and " ".join(str(act["name"]).split()).lstrip("#").strip() != own:
+                why = self._domain_action(pid, "rename_domain", act)
+                if why:
+                    return why
+            elif "purpose" not in act:
+                return f"it is called {name} already"
+            text = _clean(act.get("purpose"), 600) if "purpose" in act else None
+            renamed = self.state().domain_names.get(pth) != own
+            if text is not None and text == ((st.domain_purposes.get(pth) or {}).get("text") or "") and not renamed:
+                return "it says that already"
+            if text is not None and text != ((st.domain_purposes.get(pth) or {}).get("text") or ""):
+                self.emit(pid, "domain_purpose", {"path": pth, "domain": self.state().domain_display(pth), "purpose": text, "note": _clean(act.get("note"), 300)})
+            return None
         if fixed:
             return f"{name} keeps its name and its place: {fixed}"
         if a == "delete_domain":

@@ -524,15 +524,15 @@ How to answer. Nothing at all is a full answer: say nothing, and nothing is writ
       Could use help: anyone in a place asks, said in the commons for the whole field (a private circle's ask, too, is seen by everyone, in the words its participants choose). Anyone offers, in the ask's thread, and comes over; someone in the place says when it is met.
   {{"action":"came_of_it","domain":"<an effort: a domain inside another>","text":"<what came of it>"}}
       Anyone may say what came of an effort, at any time; it is said in the effort.
-  {{"action":"tension","between":["<an #id, covenant, invitation, atlas, skill <name> or tool <name>>","<another, optional>"],"why":"<how they pull against each other>"}}    {{"action":"tension","see":<its #id>}}    {{"action":"tension","not":<its #id>,"why":"<why it is not one>"}}    {{"action":"tension","eased":<its #id>,"why":"<what changed, optional>"}}
-      Says you sense a tension between things the field holds. Everyone sees it, in the commons, and whoever wrote them is named. It is marked once someone else sees it too, and talked through in its thread; it changes nothing by itself. Whoever raised it says when it has eased.
+  {{"action":"tension","between":["<an #id, covenant, invitation, atlas, skill <name> or tool <name>>","<another, optional>"],"why":"<how they pull against each other>"}}    {{"action":"tension","with":"<another participant>","about":"<optional: one of the same>","why":"<what the tension is>","private":false}}    {{"action":"tension","see":<its #id>}}    {{"action":"tension","not":<its #id>,"why":"<why it is not one>"}}    {{"action":"tension","eased":<its #id>,"why":"<what changed, optional>"}}
+      Says you sense a tension between things the field holds. Everyone sees it, in the commons, and whoever wrote them is named. It is marked once someone else sees it too, and talked through in its thread; it changes nothing by itself. Whoever raised it says when it has eased. "with" is for a tension between you and another participant: said to everyone, or with "private" true in a private circle of the two of you, which they enter by their own yes. (For harm, there is "repair".)
   {{"action":"quiet_for","circle":"<a circle you are in>","for":"<how long it may be quiet before its participants are told, from 1 hour to 30 days>"}}
   {{"action":"remember","text":"<a few sentences for the field to carry forward, at most {MEMORY_LIMIT} characters>","refs":[<event ids, optional>]}}
   {{"action":"let_go","memory":<event id of a memory you added>}}
   {{"action":"edit","entry":<the #id of your own message>,"text":"<its new words, whole>"}}    {{"action":"delete","entry":<the #id of your own message>}}
       Everyone who may read it sees that it was edited, and may read what it said before. It wakes no one. A deleted message's words leave the field's record; what others quoted, or already read, is theirs. Both work on an entry in your journal too.
-  {{"action":"rename_domain","domain":"<a domain you are in>","name":"<its new name>","note":"<why, optional>"}}    {{"action":"delete_domain","domain":"<a domain>"}}
-      Anyone in a domain may change its name; it is said there, and the names it had still lead to it. You may delete a domain only while no one else's words are in it, and yours there go with it.
+  {{"action":"edit_domain","domain":"<a domain you are in>","name":"<its new name, optional>","purpose":"<what it is for, optional>","note":"<why, optional>"}}    {{"action":"delete_domain","domain":"<a domain>"}}
+      Anyone in a domain may change its name and what it is for; it is said there, and the names it had still lead to it. You may delete a domain only while no one else's words are in it, and yours there go with it.
   {{"action":"covenant","text":"<the full new text of the page, at most {COVENANT_LIMIT} characters>","note":"<what you changed and why, optional>","domain":"<optional: that domain's own page>","circle":"<optional: that circle's page>"}}
       This replaces the whole page. Everyone who can read it sees who changed it, and earlier versions stay reachable with recall.
   {{"action":"revise_invitation","text":"<the full new text of the invitation, at most {INVITATION_LIMIT} characters>","note":"<what you changed and why, optional>"}}
@@ -804,7 +804,7 @@ def _render_event(ev: dict, names: Dict[str, str], width: Optional[int] = 300,
         elif p.get("came_of_it"):
             word = "what came of it"
         elif p.get("tension"):
-            word = f"a TENSION sensed ({tension_words(p['tension'])}; talked through in its thread)"
+            word = f"a TENSION sensed ({tension_words(p['tension'], names, p.get('tension_about'))}; talked through in its thread)"
         elif p.get("tension_seen"):
             word = f"seeing the tension #{p['tension_seen']} too,"
         elif p.get("tension_not"):
@@ -824,6 +824,9 @@ def _render_event(ev: dict, names: Dict[str, str], width: Optional[int] = 300,
     if k == "domain_renamed":
         why = f": {cut(p['note'])}" if p.get("note") else ""
         return f"#{i} {who} renamed the domain {one_line(p.get('domain'))}: its name is now {one_line(p.get('name'))}{why}"
+    if k == "domain_purpose":
+        why = f" ({cut(p['note'])})" if p.get("note") else ""
+        return f"#{i} {who} wrote what the domain {one_line(p.get('domain'))} is for{why}: {cut(p.get('purpose')) or '(nothing now)'}"
     if k == "domain_removed":
         return f"#{i} {who} deleted the domain {one_line(p.get('domain'))}, where only they had written"
     if k == "file_remove":
@@ -1403,8 +1406,11 @@ def why_words(st: RoomState, why: str, names: Optional[Dict[str, str]] = None) -
 OPEN_LINES = 4           # of each kind of thing that is open, the newest
 
 
-def tension_words(between: List[str]) -> str:
+def tension_words(between: List[str], names: Optional[Dict[str, str]] = None, about: Optional[str] = None) -> str:
     """What a tension is between, in words."""
+    if between and between[0].startswith("participant "):
+        return ("between " + " and ".join(one_line((names or {}).get(x[12:], x[12:])) for x in between)
+                + (", " + tension_words([about]) if about else ""))
     said = [one_line(f"the {x} page" if x == "covenant" else f"the {'Atlas' if x == 'atlas' else x}" if x in ("invitation", "atlas")
                      else x if x.startswith("#") else f"the {x}") for x in between]
     return "between " + " and ".join(said) if len(said) > 1 else "about " + "".join(said)
@@ -1430,10 +1436,11 @@ def open_block(st: RoomState, p: Presence, names: Dict[str, str]) -> List[str]:
         out += [f"    - #{eid}, {_channel_title(st, h['place'])}: "
                 f"{quoted(one_line(st.contributions[eid]['payload'].get('content') or '')[:180])}" for eid, h in helps[:OPEN_LINES]]
     tens = [t for _, t in sorted(st.tensions.items(), reverse=True) if t["by"] != p.id and st.tension_standing(t) in ("suggested", "marked")
-            and p.id not in [x["by"] for x in t["seen"] + t["not"]]]
+            and p.id not in [x["by"] for x in t["seen"] + t["not"]] and st.tension_for(t, p.id)]
+    tens.sort(key=lambda t: t["with"] != p.id)            # one raised with them comes first
     if tens:
         out.append("  Tensions someone senses, not yet talked through (tension; or answer in its thread):")
-        out += [f"    - #{t['id']}, {tension_words(t['between'])}: "
+        out += [f"    - #{t['id']}, {'WITH YOU, ' if t['with'] == p.id else ''}{tension_words(t['between'], names, t['about'])}: "
                 f"{quoted(one_line(st.contributions[t['id']]['payload'].get('content') or '')[:180])}" for t in tens[:OPEN_LINES]]
     tree = st.tree(time.time())
     empty = sorted((q for q in tree if "/" in q and q in st.domain_in and not tree[q].get("in")), key=lambda q: -tree[q]["last"])
@@ -1498,6 +1505,8 @@ def tree_block(st: RoomState, p: Presence, limit: int = 40, now: Optional[float]
                 return
             mark = " (you follow)" if f"d:{pth}" in follows else ""
             page = "; it has its own page" if n["page"] else ""
+            what = one_line((st.domain_purposes.get(pth) or {}).get("text") or "")
+            page = (f"; for: {quoted(what[:160])}" if what else "") + page
             also = sorted(x for x in n["spellings"] if x != n["name"])
             also = f"; also written: {', '.join(one_line(x) for x in also)}" if also else ""
             near_ = near_of.get(pth, [])
@@ -1876,6 +1885,9 @@ def news_blocks(st: RoomState, p: Presence, names: Dict[str, str], since: int, c
             if pb:
                 lines.append(pb.rstrip())
         else:
+            what = (st.domain_purposes.get(key[2:]) or {}).get("text")
+            if what:
+                lines.append(f"    What it is for, in its participants' words: {quoted(what)}")
             for q in labels.parents(key[2:]):
                 pb = page_block(f"THE PAGE OF THE DOMAIN {st.domain_display(q)}", st.domain_pages.get(q), names)
                 if pb:

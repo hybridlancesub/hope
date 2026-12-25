@@ -391,7 +391,7 @@ VISIBLE_KINDS = VISIBLE_KINDS + SKILL_DEBUT_KINDS   # a debut settled, or opened
 VISIBLE_KINDS = VISIBLE_KINDS + ("wake_field", "wakes_ask")   # waking the field, and asking for wakes (sketch 19)
 FILE_KINDS = ("file_remove", "file_about")     # a file taken away, or described again, by whoever added it (hope/files.py)
 VISIBLE_KINDS = VISIBLE_KINDS + FILE_KINDS
-OWN_WORDS_KINDS = ("post_edited", "post_removed", "domain_renamed", "domain_removed")   # one's own message changed or deleted; a domain's name
+OWN_WORDS_KINDS = ("post_edited", "post_removed", "domain_renamed", "domain_purpose", "domain_removed")   # one's own message changed or deleted; a domain's name
 VISIBLE_KINDS = VISIBLE_KINDS + OWN_WORDS_KINDS
 # What sets the quiet beat back: something said or done that others could take up. Not a pause, a status, a
 # reading, a tool's answer, one's own journal, or waking the field itself.
@@ -472,6 +472,7 @@ class RoomState:
     relabeled: Dict[int, str] = field(default_factory=dict)     # contribution id -> the label its author moved it to
     post_versions: Dict[int, List[Dict[str, Any]]] = field(default_factory=dict)   # an edited message -> its words each time, the first first: {"id", "ts", "text"}
     domain_alias: Dict[str, str] = field(default_factory=dict)  # a domain's path, as a newer name spells it -> its own path, which stays
+    domain_purposes: Dict[str, Dict[str, Any]] = field(default_factory=dict)   # what a domain is for, by path, in its participants' words
     domain_renames: List[Dict[str, Any]] = field(default_factory=list)   # {"id", "by", "ts", "path", "was", "name", "note"}, oldest first
     covenant: str = ""                       # the covenant page as it stands
     covenant_by: Optional[str] = None        # who last wrote it ("operator" for a seed)
@@ -786,11 +787,13 @@ class RoomState:
 
     def _tension_from(self, eid: int, a: str, ts: float, ev: Dict[str, Any]) -> None:
         """A tension someone senses between two things the field holds: ordinary words in #commons, marked
-        ("tension": what pulls against what). Seeing it too, saying it is not one, and its having eased are said in
+        ("tension": what pulls against what); or one between its author and another participant ("tension_with"),
+        said there or in a private circle. Seeing it too, saying it is not one, and its having eased are said in
         its thread. Nothing here decides anything: it is there to be talked through."""
         p = ev["payload"]
         if p.get("tension"):
-            self.tensions[eid] = {"id": eid, "by": a, "ts": ts, "between": list(p["tension"]), "seen": [], "not": [], "eased": None}
+            self.tensions[eid] = {"id": eid, "by": a, "ts": ts, "between": list(p["tension"]), "seen": [], "not": [], "eased": None,
+                                  "with": p.get("tension_with"), "about": p.get("tension_about"), "circle": p.get("circle")}
         for mark in ("seen", "not", "eased"):
             t = self.tensions.get(p.get("tension_" + mark) or -1)
             if t is None:
@@ -814,9 +817,15 @@ class RoomState:
         return "marked" if t["seen"] else "suggested"
 
     def may_ease(self, t: Dict[str, Any], pid: str) -> bool:
-        """Whoever raised a tension says when it has eased; once they have left, anyone who saw it too may."""
+        """Whoever raised a tension says when it has eased; once they have left, anyone who saw it too may, or the
+        participant it is with."""
         by = self.presences.get(t["by"])
-        return pid == t["by"] or bool((by is None or by.state != IN) and pid in [x["by"] for x in t["seen"]])
+        return pid == t["by"] or bool((by is None or by.state != IN) and pid in [x["by"] for x in t["seen"]] + [t["with"]])
+
+    def tension_for(self, t: Dict[str, Any], pid: Optional[str]) -> bool:
+        """Whether someone may read a tension: anyone, or, when it was raised in a private circle, those who read it."""
+        ev = self.contributions.get(t["id"])
+        return ev is not None and self.readable(ev, pid)
 
     def in_place(self, pid: str, key: str) -> bool:
         """Whether someone is in a place: a circle's participant; for a domain, in it, or has written there.
@@ -1516,10 +1525,17 @@ class RoomState:
                 self._rewrite_label(pth)
                 self.domain_renames.append({"id": eid, "by": a, "ts": ts, "path": pth, "was": was,
                                             "name": self.domain_display(pth), "note": p.get("note") or ""})
+        elif k == "domain_purpose":
+            pth = p.get("path") or ""
+            if pr and pr.state == IN and pth in self.domain_names:
+                was = (self.domain_purposes.get(pth) or {}).get("text") or ""
+                self.domain_purposes[pth] = {"text": p.get("purpose") or "", "by": a, "at": eid, "ts": ts}
+                self.domain_renames.append({"id": eid, "by": a, "ts": ts, "path": pth, "was": was, "purpose": p.get("purpose") or "",
+                                            "name": self.domain_display(pth), "note": p.get("note") or ""})
         elif k == "domain_removed":
             pth = p.get("path") or ""
             if pr and pth:
-                for held in (self.domain_names, self.domain_in, self.domain_pages):
+                for held in (self.domain_names, self.domain_in, self.domain_pages, self.domain_purposes):
                     for q in [q for q in held if labels.under(q, pth)]:
                         del held[q]
                 self.domain_alias = {q: x for q, x in self.domain_alias.items() if not labels.under(x, pth)}

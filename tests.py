@@ -10874,6 +10874,29 @@ class OwnWordsTest(unittest.TestCase):
         self.assertEqual(copy.get(gone)["payload"], {"erased": True, "domain": "garden"})
         self.assertTrue(copy.verify()["ok"], copy.verify()["problem"])
 
+    def test_those_in_a_domain_say_what_it_is_for_and_change_it_later(self):
+        self.say(self.a, "First.", domain="garden")
+        row = lambda pid: {x["key"]: x for x in portal.chat(self.st(), self.room.log, pid)["channels"]}["d:garden"]
+        self.assertTrue(row(self.a)["can_edit"] and not row(self.b)["can_edit"])
+        self.assertIn("join it first", self.why(self.b, action="edit_domain", domain="garden", purpose="Growing."))
+        self.assertTrue(self.do(self.a, action="edit_domain", domain="garden", purpose="Growing things, slowly.")["ok"])
+        self.assertEqual((row(self.b)["about"], row(self.b)["purpose"]), ("Growing things, slowly.",) * 2)
+        self.assertTrue(self.do(self.a, action="edit_domain", domain="garden", name="Orchard", purpose="Fruit.", note="It grew.")["ok"])
+        self.assertEqual((row(self.b)["name"], row(self.b)["purpose"]), ("Orchard", "Fruit."))
+        said = [m for m in portal.chat(self.st(), self.room.log, self.b)["messages"]["d:garden"] if m.get("line") == "renamed"]
+        self.assertEqual([m.get("purpose") or m["renamed"]["name"] for m in said], ["Growing things, slowly.", "Orchard", "Fruit."])
+        last = max(self.st().contributions)
+        self.assertIn("says that already", self.why(self.a, action="edit_domain", domain="orchard", name="Orchard", purpose="Fruit."))
+        self.assertEqual(max(self.st().contributions), last)
+        self.assertIn("say what changes", self.why(self.a, action="edit_domain", domain="orchard"))
+        self.assertIn("came with the field", self.why(self.a, action="edit_domain", domain="operations", purpose="x"))
+        self.assertIn("; for: Fruit.", "\n".join(prompts.tree_block(self.st(), self.st().presences[self.b], now=time.time())))
+        self.assertTrue(self.room.post(self.a, {"text": "domain orchard is for: plums and pears", "channel": "d:"})["ok"])
+        self.assertEqual(row(self.b)["purpose"], "plums and pears")
+        self.assertTrue(self.do(self.a, action="edit_domain", domain="orchard", purpose="")["ok"])
+        self.assertEqual((row(self.b)["purpose"], row(self.b)["about"][:14]), ("", "An open domain"))
+        self.checks()
+
     def test_anyone_in_a_domain_renames_it_and_its_old_names_still_lead_there(self):
         eid = self.say(self.a, "First.", domain="garden")
         sub = self.say(self.b, "Inside.", domain="garden / plums")
@@ -11015,6 +11038,49 @@ class TensionTest(unittest.TestCase):
         self.do(self.c, action="tension", eased=t)
         self.assertEqual(portal.field_map(self.st(), self.room.log, self.d)["tensions"], [])
 
+    def test_a_tension_between_two_participants_is_raised_by_one_of_them_for_everyone_or_just_the_two(self):
+        t = self.raised(self.a, ["@Mock 1", "covenant"], "We read the page differently.")
+        row = self.tens(self.b)[t]
+        self.assertEqual(([s["title"] for s in row["sides"]], row["about"]["title"], row["with"], row["place"]),
+                         (["Mock 0", "Mock 1"], "the covenant page", "mock-1", "d:"))
+        self.assertEqual(self.room.log.get(t)["payload"]["to"], ["mock-1"])
+        self.assertTrue(row["yours"] and not self.tens(self.c)[t]["yours"])
+        self.assertIn("raised already", self.why(self.b, action="tension", **{"with": "Mock 0"}, about="covenant", why="x"))
+        self.assertIn("theirs to say", self.why(self.c, action="tension", between=["Mock 0", "Mock 1"], why="They argue."))
+        self.assertIn("one other", self.why(self.a, action="tension", **{"with": "Mock 0"}, why="x"))
+        self.assertIn("no participant called", self.why(self.a, action="tension", **{"with": "Nobody"}, why="x"))
+        self.assertIn("WITH YOU", "\n".join(prompts.open_block(self.st(), self.st().presences[self.b], prompts.names_of(self.st()))))
+        self.assertTrue(self.do(self.b, action="tension", see=t)["ok"])
+        self.assertEqual(self.tens()[t]["standing"], "marked")
+        self.assertIn("whoever raised a tension", self.why(self.b, action="tension", eased=t))
+        self.do(self.a, action="withdraw")
+        self.assertTrue(self.do(self.b, action="tension", eased=t)["ok"], "the other of the two may, once its raiser has left")
+        self.checks()
+
+    def test_a_private_tension_is_read_only_by_the_two_and_the_other_enters_by_their_own_yes(self):
+        out = self.do(self.a, action="tension", **{"with": "Mock 1"}, why="HUSH-WORDS", private=True)
+        self.assertTrue(out["ok"], out)
+        t = max(self.st().tensions)
+        cid = self.st().tensions[t]["circle"]
+        self.assertTrue(self.st().circles[cid]["private"])
+        self.assertIn(t, self.tens(self.a))
+        for pid in (self.b, self.c, self.d):       # not even the other of the two, before their yes
+            self.assertNotIn(t, self.tens(pid))
+            seen = json.dumps(portal.chat(self.st(), self.room.log, pid), default=str) + prompts.field_view(self.st(), self.st().presences[pid], "news")
+            self.assertNotIn("HUSH-WORDS", seen)
+            self.assertNotIn("HUSH-WORDS", "\n".join(prompts.open_block(self.st(), self.st().presences[pid], prompts.names_of(self.st()))))
+        self.assertEqual(portal.field_map(self.st(), self.room.log, self.a)["tensions"], [], "and it is not on the map")
+        self.assertIn("no tension with that number", self.why(self.c, action="tension", see=t))
+        self.assertTrue(self.do(self.b, action="answer", to=max(e["id"] for e in self.room.log.iter(kind="circle_ask")), yes=True)["ok"])
+        self.assertTrue(self.do(self.b, action="tension", see=t)["ok"])
+        said = max(self.st().contributions)
+        self.assertEqual(self.st().contributions[said]["payload"].get("circle"), cid, "what is said of it stays there")
+        self.assertNotIn(said, [m["id"] for v in portal.chat(self.st(), self.room.log, self.c)["messages"].values() for m in v])
+        self.assertTrue(self.do(self.b, action="tension", **{"with": "Mock 0"}, why="Another.", private=True)["ok"])
+        self.assertEqual(self.st().tensions[max(self.st().tensions)]["circle"], cid, "the same circle holds the next one")
+        self.assertTrue(self.do(self.a, action="tension", eased=t)["ok"])
+        self.checks()
+
     def test_the_plain_words_for_a_tension_do_what_they_say(self):
         out = self.room.post(self.a, {"text": "tension covenant and the atlas: one is short, one is long", "channel": "d:"})
         t = out["recorded"][0]["id"]
@@ -11023,6 +11089,11 @@ class TensionTest(unittest.TestCase):
         self.assertTrue(self.room.post(self.c, {"text": f"not a tension #{t}: both can be true", "channel": "d:"})["ok"])
         self.assertTrue(self.room.post(self.a, {"text": f"tension #{t} eased: both can be true", "channel": "d:"})["ok"])
         self.assertEqual(self.tens()[t]["standing"], "eased")
+        out = self.room.post(self.a, {"text": "tension with Mock 1 about covenant: we read it differently", "channel": "d:"})
+        t = self.st().tensions[out["recorded"][0]["id"]]
+        self.assertEqual((t["with"], t["about"], t["circle"]), (self.b, "covenant", None))
+        self.assertTrue(self.room.post(self.a, {"text": "private tension with Mock 2: something small", "channel": "d:"})["ok"])
+        self.assertIsNotNone(self.st().tensions[max(self.st().tensions)]["circle"])
 
 
 class FilesTest(unittest.TestCase):
