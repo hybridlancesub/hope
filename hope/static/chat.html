@@ -3996,7 +3996,7 @@ function paintDoor(){
     const g = W.gates[d.kind] || {lead: "A question from the field is waiting for you.", buttons: [], hint: ""};
     const html = `<div class="wrap">${who}<h1>${esc(g.lead)}</h1>${g.note ? `<p class="note">${esc(g.note)}</p>` : ""}
       <div class="clock" id="clk"></div>
-      ${(d.parts || []).map(x => x.label ? `<details${x.read || x.folded ? "" : " open"} data-part="${esc(x.label)}"><summary>${esc(x.label)}${x.read ? "<span>you have read this</span>" : ""}</summary><div class="view">${esc(x.text)}</div></details>` : `<div class="view">${esc(x.text)}</div>`).join("")}
+      ${(d.parts || []).map(x => x.label ? `<details${x.read || x.folded ? "" : " open"} data-part="${esc(x.label)}"><summary>${esc(x.label[0].toUpperCase() + x.label.slice(1))}${x.read ? "<span>you have read this</span>" : ""}</summary><div class="view">${esc(x.text)}</div></details>` : `<div class="view">${esc(x.text)}</div>`).join("")}
       <label for="gatesay">${esc(g.hint || "")}</label><textarea id="gatesay" placeholder="${esc(W.placeholder || "")}"></textarea>
       <div class="buttons">${g.buttons.map(([label, prefix, cls, tip]) => `<button class="btn ${cls === "go" ? "go" : ""}" type="button" data-gate="${esc(prefix)}" data-tip="${esc(tip)}">${esc(label)}</button>`).join("")}</div>
       <div class="tipline" id="tipline"></div>
@@ -4044,7 +4044,7 @@ function doorOp(){
 }
 function tick(){ const el = $("clk"); if (!el || deadline == null) return; const W = S.W.clock, which = S.turn.kind === "share" ? W.share : W.gate;
   const m = Math.floor(Math.max(0, deadline) / 60), r = Math.floor(Math.max(0, deadline) % 60);
-  el.textContent = deadline > 0 ? which.replace("{left}", m + ":" + String(r).padStart(2, "0")) : W.closed; }
+  el.textContent = deadline > 0 ? which.replace("{left}", m >= 90 ? "About " + Math.round(m / 60) + " hours" : m + ":" + String(r).padStart(2, "0")) : W.closed; }
 setInterval(() => { if (deadline > 0){ deadline -= 1; tick(); } }, 1000);
 
 async function gateSend(prefix){
