@@ -24,4 +24,7 @@ this work private. Creative Commons itself advises against applying CC licenses 
 (no patent grant, unclear treatment of linking), which is why the code carries the AGPL.
 Together they achieve the intent: nothing built on this can be closed off.
 
+The icons in the pages (hope/static/icons.woff2) are Lucide's, under the ISC licence, with parts
+from Feather under the MIT licence. Both are kept with them, in hope/static/ICONS.txt.
+
 SPDX: CC-BY-SA-4.0 AND AGPL-3.0-or-later

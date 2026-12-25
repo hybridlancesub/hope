@@ -775,7 +775,7 @@ def make_console_handler(console: Console):
             if not os.path.isfile(path):
                 return self._json({"error": f"{name} is missing"}, 404)
             with open(path, "rb") as f:
-                self._send(200, f.read(), "text/html; charset=utf-8", headers)
+                self._send(200, f.read(), "font/woff2" if name.endswith(".woff2") else "text/html; charset=utf-8", headers)
 
         def _query_key(self) -> str:
             from urllib.parse import parse_qs, urlparse
@@ -926,6 +926,8 @@ def make_console_handler(console: Console):
                 if tail in ("", "/"):
                     # the field as a conversation (sketch 12): channels, what is said in each, one box to speak
                     return self._static("chat.html")
+                if tail == "/icons.woff2":
+                    return self._static("icons.woff2", {"Cache-Control": "private, max-age=86400"})
                 if tail == "/map":
                     # the map (sketch 14), shown inside the conversation's Map page
                     return self._static("map.html")

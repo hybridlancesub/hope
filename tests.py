@@ -7980,7 +7980,7 @@ class BringYourPlanTest(unittest.TestCase):
         page = os.path.join(os.path.dirname(prompts.__file__), "static", "chat.html")
         with open(page, encoding="utf-8") as f:
             html = f.read()
-        self.assertIn("🤖 Invite an agent", html, "offered in every participant's own menu, not tucked away")
+        self.assertIn("${ICON.bot} Invite an agent", html, "offered in every participant's own menu, not tucked away")
         self.assertIn('{action: "invite", own: name}', html, "the button makes a seat through their own seat")
         self.assertIn("data.private", html, "and shows the link to them alone")
         self.assertNotIn("Bring your plan", html, "its words live in prompts.SEAT_PAGE")
@@ -9374,6 +9374,26 @@ class SampleFieldTest(unittest.TestCase):
             self.assertGreaterEqual(again.log.last_id(), upto)
 
 
+class IconsTest(unittest.TestCase):
+    """The pages' icons are letters of one small font: every one a page names is in it, by the same letter."""
+
+    def test_every_icon_a_page_names_is_in_the_font(self):
+        static = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hope", "static")
+        with open(os.path.join(static, "ICONS.txt"), encoding="utf-8") as f:
+            listed = {n: c for c, n in re.findall(r"^(e1[0-9a-f]{2})  (\w+)", f.read(), re.M)}
+        with open(os.path.join(static, "icons.woff2"), "rb") as f:
+            self.assertEqual(f.read(4), b"wOF2")
+        for page in ("chat.html", "map.html"):
+            with open(os.path.join(static, page), encoding="utf-8") as f:
+                s = f.read()
+            table = dict(re.findall(r'(\w+): "\\u(e1[0-9a-f]{2})"', re.search(r"const ICON = \{(.*?)\};", s).group(1)))
+            self.assertTrue(table)
+            self.assertEqual({n: listed.get(n) for n in table}, table, page)
+            self.assertEqual(set(re.findall(r"\bICON\.(\w+)", s)) - set(table), set(), f"{page} names an icon it doesn't have")
+            for code in re.findall(r"&#x(e1[0-9a-f]{2});|\\(e1[0-9a-f]{2})\"", s):
+                self.assertIn(code[0] or code[1], listed.values())
+
+
 class PagesParseTest(unittest.TestCase):
     """Every page's script parses: a slip in one line (a comment that swallows the rest of it) blanks a
     whole page, and nothing else here runs the pages. Needs node; skipped without it."""
@@ -9618,9 +9638,12 @@ console.log(JSON.stringify(out));
     def board(self):
         here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hope", "static", "chat.html")
         with open(here, encoding="utf-8") as fh:
-            m = re.search(r"^const BOARD = \(\(\) => \{$.*?^\}\)\(\);$", fh.read(), re.S | re.M)
+            page = fh.read()
+        m = re.search(r"^const BOARD = \(\(\) => \{$.*?^\}\)\(\);$", page, re.S | re.M)
+        icons = re.search(r"^const ICON = \{.*?\};$", page, re.M)
         self.assertTrue(m, "the page has a board")
-        return m.group(0)
+        self.assertTrue(icons, "and the icons it draws with")
+        return icons.group(0) + "\n" + m.group(0)
 
     def test_the_only_thing_the_board_sends_is_a_reply(self):
         js = self.board()

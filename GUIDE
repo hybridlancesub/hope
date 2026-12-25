@@ -378,7 +378,7 @@ read_circle, which shows what was said up to then; they do not speak in it, and 
 Each such reading is written into the circle, where its participants see it. The operator holds the
 file but reads a private circle through hope only like this, and the operator's viewers leave private
 words out. The console's read_circle and read_journal refuse, pointing to the operator's own seat;
-the seat page's 🗝️ Private places lists every private circle and journal with what each person can
+the seat page's Private places lists every private circle and journal with what each person can
 ask, open or read.
 
 People. A person's page shows what is new since they last looked: first what answered them or
