@@ -527,6 +527,10 @@ How to answer. Nothing at all is a full answer: say nothing, and nothing is writ
   {{"action":"quiet_for","circle":"<a circle you are in>","for":"<how long it may be quiet before its participants are told, from 1 hour to 30 days>"}}
   {{"action":"remember","text":"<a few sentences for the field to carry forward, at most {MEMORY_LIMIT} characters>","refs":[<event ids, optional>]}}
   {{"action":"let_go","memory":<event id of a memory you added>}}
+  {{"action":"edit","entry":<the #id of your own message>,"text":"<its new words, whole>"}}    {{"action":"delete","entry":<the #id of your own message>}}
+      Everyone who may read it sees that it was edited, and may read what it said before. It wakes no one. A deleted message's words leave the field's record; what others quoted, or already read, is theirs. Both work on an entry in your journal too.
+  {{"action":"rename_domain","domain":"<a domain you are in>","name":"<its new name>","note":"<why, optional>"}}    {{"action":"delete_domain","domain":"<a domain>"}}
+      Anyone in a domain may change its name; it is said there, and the names it had still lead to it. You may delete a domain only while no one else's words are in it, and yours there go with it.
   {{"action":"covenant","text":"<the full new text of the page, at most {COVENANT_LIMIT} characters>","note":"<what you changed and why, optional>","domain":"<optional: that domain's own page>","circle":"<optional: that circle's page>"}}
       This replaces the whole page. Everyone who can read it sees who changed it, and earlier versions stay reachable with recall.
   {{"action":"revise_invitation","text":"<the full new text of the invitation, at most {INVITATION_LIMIT} characters>","note":"<what you changed and why, optional>"}}
@@ -767,6 +771,8 @@ def _render_event(ev: dict, names: Dict[str, str], width: Optional[int] = 300,
     cut = (lambda s: (s or "")[:width]) if width else (lambda s: s or "")
     circles = circles or {}
     circ = lambda cid: f"the circle {one_line(circles.get(cid, f'#{cid}'))}"
+    if k in ("contribute", "affirm", "challenge") and p.get("erased"):
+        return f"#{i} (a message, deleted by {who}, who wrote it; its words are gone)"
     if k in ("contribute", "affirm", "challenge"):
         tgt = f" -> #{p['target']}" if p.get("target") is not None else ""
         ttl = f" [{one_line(p['title'])}]" if p.get("title") else ""
@@ -799,6 +805,17 @@ def _render_event(ev: dict, names: Dict[str, str], width: Optional[int] = 300,
             where += ", for those brought in to hear it"
         added = "".join("\n" + files.words(f, n, width) for n, f in enumerate(p.get("files") or [], 1))
         return f"#{i} {word}{tgt} by {who}{to} @ {where}{ttl}: {cut(p.get('content'))}{added}"
+    if k == "post_edited":
+        if p.get("erased"):
+            return ""
+        return f"#{i} {who} edited their message #{p.get('entry')}, which says now: {cut(p.get('content'))}"
+    if k == "post_removed":
+        return f"#{i} {who} deleted their message #{p.get('entry')}"
+    if k == "domain_renamed":
+        why = f": {cut(p['note'])}" if p.get("note") else ""
+        return f"#{i} {who} renamed the domain {one_line(p.get('domain'))}: its name is now {one_line(p.get('name'))}{why}"
+    if k == "domain_removed":
+        return f"#{i} {who} deleted the domain {one_line(p.get('domain'))}, where only they had written"
     if k == "file_remove":
         return f"#{i} {who} removed file {p.get('file')} from #{p.get('entry')}"
     if k == "file_about":
@@ -939,6 +956,8 @@ def _render_event(ev: dict, names: Dict[str, str], width: Optional[int] = 300,
         return f"#{i} {who} now takes on: {rs}" if rs else f"#{i} {who} set down their roles"
     if k == "journal":
         return f"#{i} journal entry by {who}: {cut(p.get('text'))}" if p.get("text") else f"#{i} (a journal entry, erased by its author)"
+    if k == "journal_edit":
+        return "" if p.get("erased") else f"#{i} {who} edited journal entry #{p.get('entry')}: {cut(p.get('text'))}"
     if k == "journal_access":
         if p.get("everyone"):
             return f"#{i} {who} opened their journal to everyone"
@@ -1898,7 +1917,9 @@ def _also_new(st: RoomState, p: Presence, names: Dict[str, str], since: int) -> 
     circles = {cid: c["name"] for cid, c in st.circles.items()}
     out = []
     for ev in st.recent:
-        if ev["id"] <= since or ev["kind"] in ("contribute", "affirm", "challenge", "recall", "journal", "journal_erase") \
+        if ev["kind"] == "post_edited" and ((ev["payload"].get("entry") or 0) > since or ev["id"] != (st.post_versions.get(ev["payload"].get("entry")) or [{"id": 0}])[-1]["id"]):
+            continue                              # it is new itself, so it is shown as it stands; or it was edited again, or deleted
+        if ev["id"] <= since or ev["kind"] in ("contribute", "affirm", "challenge", "recall", "journal", "journal_edit", "journal_erase", "post_removed") \
                 + TOOL_ENTRY_KINDS or not st.readable(ev, p.id):
             continue
         if ev["kind"] == "rejected" and ev["actor"] != p.id:
@@ -2509,7 +2530,7 @@ def where_words_go(st: RoomState, p: Presence, key: Optional[str]) -> str:
             return key
     elif key and key.startswith("d:"):
         return key
-    return "d:" + labels.path(p.domain or "")
+    return "d:" + st.path(p.domain or "")
 
 
 def _closing_line(st: RoomState, p: Presence, where: Optional[str], person: bool) -> str:

@@ -65,7 +65,7 @@ from .model import INSTRUMENT_PURPOSES, RESPONSES
 from .model import LONGEST
 from .model import BARDS, BEAT_SHARE, EDIT_WAITS, EFFECTS, EVERYONE, FRICTION_FOR, RHYTHM_MIN, WAKE_AGAIN, duration, effects_words, friction_words
 from .model import STEWARD_RECORD
-from .model import acts_as_model, powered_problem
+from .model import acts_as_model, place_of, powered_problem
 from . import steward as stewardship
 
 OPERATOR = "operator"       # whoever runs the software, writing as its operator; they are a participant too, by their own seat
@@ -82,6 +82,8 @@ PARTICIPANT_ACTIONS = {"contribute", "remember", "let_go", "covenant", "revise_i
                        "ask_to_read", "open_to", "close_to", "read_circle",   # reading a private place, opened by its people
                        "edit_circle", "withdraw_edit",       # changing a circle (sketch 19)
                        "remove_file", "describe_file",       # a file its author added (hope/files.py)
+                       "edit", "delete",                     # one's own message or journal entry, changed or taken back
+                       "rename_domain", "delete_domain",
                        "ask_help", "offer_help", "help_met", "came_of_it",   # the map (sketch 14)
                        # tools and skills (sketch 4)
                        "use_tool", "read", "offer_tool", "flag_tool", "unflag_tool", "remove_tool", "skill",
@@ -194,6 +196,7 @@ class Room:
         self._ctx: Dict[str, Dict[str, Any]] = {}   # presence id -> this wake's (or post's) actions, steps, what came back
         # The stewards' links, in a file beside the transcript and never in it (hope/steward.py).
         self.links = stewardship.Links(log.path + ".stewards.json")
+        log.honor_removals()                     # one that stopped halfway, when the program did, is finished
         self.files = files.Store(log.path)       # what people add to their words, in a folder beside the transcript
         # The person who runs the field enters it as a participant, through the same gates, before
         # it goes live (the author, 2026-09-28). Tests of the engine alone turn this off.
@@ -1155,7 +1158,7 @@ class Room:
                 tools.append(q["tool"])
             if ev["kind"] in VISIBLE_KINDS and ev["kind"] not in JOURNAL_KINDS:
                 p = ev["payload"]
-                key = f"c:{p['circle']}" if p.get("circle") is not None else "d:" + labels.path(st.label_of(ev))
+                key = f"c:{p['circle']}" if p.get("circle") is not None else "d:" + st.path(st.label_of(ev))
                 if key not in places:
                     places.append(key)
         self.emit(ROOM, "energy", {"presence": pid, "usd": round(ctx["usd"], 6), "tokens": ctx["tokens"],
@@ -1646,11 +1649,21 @@ class Room:
                     return reject(why)
             if not payload["content"] and not picked:
                 return reject("empty content")
+            if payload["domain"]:
+                payload["domain"] = st.named(payload["domain"])       # by its name now, if it was called something else
             if picked:
                 payload["files"] = self.files.keep(picked)
             self.emit(pid, "contribute", payload)
         elif a in FILE_ACTIONS:
             why = self._file_action(pid, a, act)
+            if why:
+                return reject(why)
+        elif a in ("edit", "delete"):
+            why = self._own_words(pid, a, act)
+            if why:
+                return reject(why)
+        elif a in ("rename_domain", "delete_domain"):
+            why = self._domain_action(pid, a, act)
             if why:
                 return reject(why)
         elif a == "remember":
@@ -1668,8 +1681,7 @@ class Room:
                 return reject(f"no memory #{mid} is held")
             if m["by"] != pid:
                 return reject("only the participant who added a memory may let it go")
-            self.log.erase(mid)                # the words leave the file, not just the view
-            self.emit(pid, "let_go", {"memory": mid})
+            self._remove(pid, "let_go", {"memory": mid})      # the words leave the file, not just the view
         elif a == "covenant":
             body = act.get("text")
             if not isinstance(body, str):
@@ -1874,7 +1886,7 @@ class Room:
             # saying you are in a domain, or no longer: shown in it and in the domains above it.
             # Joining follows it, stepping away unfollows it; following alone stays quiet.
             d = _label(act.get("domain"), DOMAIN_LIMIT)
-            pth = labels.path(d.lstrip("#"))
+            pth = st.path(d.lstrip("#"))
             if not pth or d.lower().lstrip("#").strip() in ("the field", "field", "root"):
                 return "everyone is in the commons: it cannot be joined or stepped away from. Name a domain."
             inside = pid in st.in_domain(pth)
@@ -2403,9 +2415,7 @@ class Room:
                 j = st.journals.get(pid)
                 if not j or eid not in j["entries"]:
                     return "that is not an entry in your journal"
-                self.log.erase(eid)                  # the words leave the file, as a memory's do
-                self.emit(pid, "journal_erase", {"entry": eid})
-                return None
+                return self._own_words(pid, "delete", {"entry": eid})
             if act.get("close") is True or act.get("open_to") in ("no one", "nobody", "none", []) and "open_to" in act:
                 self.emit(pid, "journal_access", {"open_to": [], "everyone": False})
                 return None
@@ -3197,6 +3207,96 @@ class Room:
             self.files.forget(f["sha256"], live)
         return None
 
+    def _remove(self, pid: str, kind: str, payload: Dict[str, Any]) -> None:
+        """Someone removes words of their own: that they did is written, and then the words leave the file."""
+        at = self.emit(pid, kind, payload)["id"]
+        self.log.honor_removals(since=at - 1)
+
+    def _own_words(self, pid: str, a: str, act: dict) -> Optional[str]:
+        """Editing or deleting one's own message, or an entry in one's own journal. Everyone who may read a message
+        sees that it was edited, and what it said before; a deleted one's words leave the record. Returns why
+        nothing was done, or None."""
+        st = self.state()
+        eid = _int(str(act.get("entry", act.get("id")) or "").strip().lstrip("#"))
+        if eid is None:
+            return f"{a} takes \"entry\": the #id of a message you wrote, or of an entry in your journal"
+        text = str(act.get("text", act.get("content")) or "").strip()
+        j = st.journals.get(pid)
+        if j and eid in j["entries"]:
+            if a == "delete":
+                self._remove(pid, "journal_erase", {"entry": eid, "also": [x["id"] for x in j["edits"].get(eid, []) if x.get("id")]})
+            elif not text:
+                return "an edit needs the entry's new words, as \"text\"; delete takes it out of your journal"
+            elif len(text) > JOURNAL_LIMIT:
+                return f"a journal entry holds at most {JOURNAL_LIMIT} characters; this one has {len(text)}. Nothing was changed."
+            elif text != j["text"][eid]:
+                self.emit(pid, "journal_edit", {"entry": eid, "text": text})
+            return None
+        if (st.memories.get(eid) or {}).get("by") == pid:
+            return "that is a memory: let_go takes it back, and remember keeps new words"
+        ev = st.contributions.get(eid)
+        if ev is None or ev["kind"] not in CONTRIBUTION_KINDS or ev["payload"].get("erased") or not (ev["actor"] == pid or st.readable(ev, pid)):
+            return f"there is no message #{eid} to {a}: only messages and journal entries are edited or deleted, each by whoever wrote it"
+        if ev["actor"] != pid:
+            return f"only whoever wrote a message may {a} it"
+        p, place = ev["payload"], place_of(ev["payload"], st.label_of(ev))
+        if a == "delete":
+            shas = [f["sha256"] for f in p.get("files") or [] if f.get("sha256")]
+            self._remove(pid, "post_removed", {"entry": eid, "left": place, **{k: place[k] for k in ("domain", "circle", "harbor") if k in place},
+                                               "also": [x["id"] for x in st.post_versions.get(eid, [])[1:]]})
+            live = self.state().live_files()
+            for sha in shas:
+                if sha not in live:
+                    self.files.forget(sha, live)
+            return None
+        c = st.circles.get(p.get("circle")) if p.get("circle") is not None else None
+        if c is not None and (pid not in c["members"] or c["dispersed_at"] is not None):
+            return "you are not in that circle now, so your words there stay as they were; you may still delete them"
+        text = _clean(text, CONTRIBUTION_LIMIT)
+        if not text and not any(not f.get("gone") for f in p.get("files") or []):
+            return "an edit needs the message's new words, as \"text\"; delete takes it back"
+        if text != (p.get("content") or ""):
+            self.emit(pid, "post_edited", {"entry": eid, "content": text, **{k: place[k] for k in ("domain", "circle", "harbor") if k in place}})
+        return None
+
+    def _domain_action(self, pid: str, a: str, act: dict) -> Optional[str]:
+        """A domain's name is changed by anyone in it, and the names it had still lead to it. It is deleted by
+        someone whose words are the only ones there, and theirs go with it: no one deletes another's words."""
+        st = self.state()
+        said = _label(act.get("domain"), DOMAIN_LIMIT)
+        pth = st.path(said.lstrip("#"))
+        if not pth or pth not in st.tree():
+            return f"there is no domain {said!r}" if said else "name the \"domain\""
+        name, fixed = st.domain_display(pth), st.fixed_domain(pth)
+        if fixed:
+            return f"{name} keeps its name and its place: {fixed}"
+        if a == "delete_domain":
+            wrote = st.writers().get(pth, set())
+            if wrote - {pid}:
+                return f"others have written in {name}, and their words are theirs; you may delete your own messages, or step away"
+            if not wrote and pid not in st.in_domain(pth):
+                return f"you are not in {name}"
+            for eid in sorted((e for e, ev in st.contributions.items() if ev["payload"].get("circle") is None
+                               and ev["kind"] in CONTRIBUTION_KINDS and labels.under(st.path(st.label_of(ev)), pth)), reverse=True):
+                self._own_words(pid, "delete", {"entry": eid})
+            self.emit(pid, "domain_removed", {"path": pth, "domain": name})
+            return None
+        if not st.in_place(pid, "d:" + pth):
+            return f"those in {name} change its name: join it first"
+        new = " ".join(str(act.get("name") or "").split()).lstrip("#").strip()
+        if not new or "/" in new or not labels.segments(new):
+            return "a domain needs its new name, as \"name\": its own part only, without a /"
+        if len(new) > DOMAIN_LIMIT:
+            return f"a domain's name holds at most {DOMAIN_LIMIT} characters"
+        up = "/".join(pth.split("/")[:-1])
+        q = (up + "/" if up else "") + labels.normalize(new)
+        if new == st.domain_names.get(pth):
+            return f"it is called {name} already"
+        if st.domain_alias.get(q, q) != pth and (q in st.tree() or q in st.domain_alias):
+            return f"there is already a domain called {st.domain_display(st.domain_alias.get(q, q))}"
+        self.emit(pid, "domain_renamed", {"path": pth, "domain": name, "name": new, "note": _clean(act.get("note"), 300)})
+        return None
+
     def _open_file(self, st: RoomState, pid: str, act: dict, names: Dict[str, str]) -> Optional[str]:
         """A file on something someone said: a text file's words, in parts; a picture, shown to a model that takes
         pictures. What is in a file is what someone added, never the software speaking."""
@@ -3384,7 +3484,7 @@ class Room:
                 if ev["actor"] not in st.presences or not st.readable(ev, pid):
                     continue
                 line = prompts.render_event(st.current(ev), names, width=None)
-                if line and ev["kind"] not in ("note",):
+                if line and ev["kind"] not in ("note", "post_edited", "post_removed"):     # a message is found by what it says now
                     paras.append(line.strip())
             return _recall("\n\n".join(paras), q, RECALL_LIMIT, tag=False), "the field's transcript"
         if where == "covenant":
@@ -4144,7 +4244,7 @@ def _channel_key_ref(st: RoomState, act: dict, pid: Optional[str] = None):
     d = _label(d, DOMAIN_LIMIT)
     if d.lower().lstrip("#").strip() in ("the field", "field", "root", "/", "commons", "the commons"):
         d = ""
-    return "d:" + labels.path(d), None
+    return "d:" + st.path(d), None
 
 
 def _waiting_admission(st: RoomState, cid: int, pid: str) -> bool:

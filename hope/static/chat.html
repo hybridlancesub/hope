@@ -179,6 +179,17 @@
   .divider::before, .divider::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
   .divider.new { color: var(--warm); }
   /* what the software says of itself in #commons: one quiet line, never a message */
+  .words b, .words strong { font-weight: 700; } .words code { background: var(--deep); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; font: 13px/1.5 ui-monospace, "Cascadia Code", Consolas, monospace; }
+  .words pre { margin: 6px 0; padding: 10px 12px; background: var(--deep); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; white-space: pre; } .words pre code { background: none; border: 0; padding: 0; }
+  .words blockquote { margin: 4px 0; padding: 0 0 0 12px; border-left: 3px solid var(--line); color: var(--soft); } .words ul, .words ol { margin: 4px 0; padding-left: 24px; white-space: normal; } .words li { margin: 2px 0; } .words .h { font-weight: 700; font-size: 17px; margin: 6px 0 2px; }
+  .words > :first-child:is(pre, ul, ol, blockquote, .h) { margin-top: 0; } .words a.web { color: var(--accent); overflow-wrap: anywhere; }
+  .words.gone { color: var(--faint); font-style: italic; padding-top: 6px; } .av.gone { background: var(--raise); font-size: 16px; }
+  .edited { color: var(--faint); font-size: 12px; } .edited:not(:disabled):hover { color: var(--text); text-decoration: underline; }
+  .wasbox { margin: 6px 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--side); display: grid; gap: 8px; color: var(--soft); } .wasbox small { color: var(--faint); font-size: 12px; }
+  .msg:has(.edbox) .tools { display: none; } .edbox { margin: 4px 0; scroll-margin: 8px; } .edbox .box { background: var(--raise); } .edacts { display: flex; gap: 8px; margin-top: 8px; }
+  .delbox { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--raise); color: var(--soft); font-size: 14px; }
+  .fmtbar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 0 0 6px; } .fmtbar[hidden] { display: none; } .fmtbar button { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; color: var(--soft); font-size: 14px; line-height: 1; } .fmtbar button:hover { background: var(--hover); color: var(--text); }
+  .fmtbar .gap { width: 1px; height: 18px; background: var(--line); margin: 0 5px; } .aab { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 6px; color: var(--faint); font-size: 14px; line-height: 1; flex: none; } .aab:hover, .aab[aria-pressed="true"] { color: var(--text); }
   .sysline { display: flex; align-items: baseline; gap: 8px; margin: 8px 16px; color: var(--soft); font-size: 13.5px; }
   .sysline .e { width: 36px; text-align: center; flex: none; } .sysline time { color: var(--faint); font-size: 12px; white-space: nowrap; }
   .divider.new::before, .divider.new::after { border-color: #5b4a2a; }
@@ -673,10 +684,12 @@
       <div class="pop" id="pop" hidden></div>
       <div class="tray" id="tray" hidden></div>
       <div class="replying" id="replying" hidden></div>
+      <div class="fmtat" id="fmtat"></div>
       <div class="box">
         <button class="plus" id="plus" type="button" data-tip="Add a file, and everything else you can do here (or type /)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v11M2.5 8h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg></button>
         <label class="sr" for="text">Your words</label>
         <textarea id="text" rows="1"></textarea>
+        <button class="aab" type="button" data-fmtbar="text" aria-pressed="false" aria-label="Formatting" data-tip="Formatting"><span>Aa</span></button>
         <button class="sendb" id="sendb" type="button" data-tip="Send (Enter)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2.6 14 8 2 13.4 4.2 8.7 9.5 8 4.2 7.3Z" fill="currentColor"/></svg></button>
       </div>
       <div class="reach" id="reach"></div>
@@ -894,8 +907,97 @@ const dayOf = ts => ts ? new Date(ts * 1000).toDateString() : "";
 const dayLabel = ts => { const d = new Date(ts * 1000), n = new Date(); if (d.toDateString() === n.toDateString()) return "Today";
   const y = new Date(n); y.setDate(n.getDate() - 1); if (d.toDateString() === y.toDateString()) return "Yesterday";
   return d.toLocaleDateString([], {weekday: "long", month: "long", day: "numeric"}); };
+/* ---------- how words are drawn: a small part of Markdown, which people and models both write. Nothing in it is ever HTML from the words themselves */
+const HELD = "\uE002", HELD2 = "\uE003";
+function rich(text){
+  const kept = [], hold = h => HELD + (kept.push(h) - 1) + HELD2, back = h => h.replace(/\uE002(\d+)\uE003/g, (m, i) => kept[+i] || "");
+  const line = s => back(linkify(s
+      .replace(/`([^`\n]+)`/g, (m, c) => hold(`<code>${esc(c)}</code>`))
+      .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s()<>"]+)\)/g, (m, w, u) => hold(webLink(u, w)))
+      .replace(/https?:\/\/[^\s<>"\uE002]+/g, u => { const end = (u.match(/[.,;:!?'’”)\]*_~]+$/) || [""])[0], a = u.slice(0, u.length - end.length); return hold(webLink(a, a)) + end; }),
+    h => h.replace(/\*\*(?!\s)([^\n]+?)(?<!\s)\*\*/g, "<b>$1</b>")
+      .replace(/(?<![\p{L}\p{N}*])\*(?![\s*])([^*\n]+?)(?<!\s)\*(?![\p{L}\p{N}*])/gu, "<i>$1</i>")
+      .replace(/(?<![\p{L}\p{N}_])_(?![\s_])([^_\n]+?)(?<!\s)_(?![\p{L}\p{N}_])/gu, "<i>$1</i>")
+      .replace(/~~(?!\s)([^\n]+?)(?<!\s)~~/g, "<s>$1</s>")));
+  const block = src => {                                            // lines, gathered into quotes, lists, headings, and plain words
+    const ls = src.split("\n"), out = []; let i = 0, plain = [];
+    const flush = () => { while (plain.length && !plain[plain.length - 1].trim() && i < ls.length) plain.pop(); if (plain.length) out.push(["p", plain.map(line).join("\n")]); plain = []; };
+    const run = (re, make) => { flush(); const got = []; while (i < ls.length && re.test(ls[i])) got.push(ls[i++].replace(re, "")); out.push(["b", make(got)]); while (i < ls.length && !ls[i].trim()) i++; };
+    while (i < ls.length){
+      const l = ls[i], n = l.match(/^\s{0,3}(\d{1,3})[.)]\s+\S/), h = l.match(/^#{1,3}\s+(\S.*)$/);
+      if (/^\s{0,3}>\s?/.test(l)) run(/^\s{0,3}>\s?/, g => `<blockquote>${block(g.join("\n"))}</blockquote>`);
+      else if (/^\s{0,3}[-*•]\s+\S/.test(l)) run(/^\s{0,3}[-*•]\s+(?=\S)/, g => `<ul>${g.map(x => `<li>${line(x)}</li>`).join("")}</ul>`);
+      else if (n) run(/^\s{0,3}\d{1,3}[.)]\s+(?=\S)/, g => `<ol start="${n[1]}">${g.map(x => `<li>${line(x)}</li>`).join("")}</ol>`);
+      else if (h){ flush(); out.push(["b", `<div class="h">${line(h[1])}</div>`]); i++; }
+      else { plain.push(l); i++; }
+    }
+    flush(); return out.map(([k, x]) => x).join("");
+  };
+  return String(text || "").replace(/[\uE000-\uE003]/g, "").split(/(```[\s\S]*?(?:```|$))/).map(x => {
+    if (!x.startsWith("```")) return x.trim() || !x ? block(x.replace(/^\n/, "").replace(/\n$/, "")) : "";
+    const m = x.match(/^```(?:[\w+#.-]*\n)?([\s\S]*?)(?:```)?$/); return `<pre><code>${esc(m[1].replace(/\n$/, ""))}</code></pre>`; }).join("");
+}
+const webLink = (u, w) => `<a class="web" href="${esc(u)}" target="_blank" rel="noopener noreferrer"${w === u ? "" : ` data-tip="${esc(u)}"`}>${esc(w)}</a>`;
+const unmark = s => String(s || "").replace(/```[\w+#.-]*\n?/g, "").replace(/\*\*|~~|`/g, "").replace(/(^|\s)[*_](\S[^*_\n]*?)[*_](?=\s|[.,;:!?]|$)/g, "$1$2").replace(/^\s*(?:>|[-*•]|#{1,3})\s+/gm, "").replace(/\[([^\]\n]+)\]\(https?:[^\s)]+\)/g, "$1");
+
+/* the buttons above a message box, and their keys: they wrap what is selected, or unwrap it */
+const FMTS = {bold: ["<b>B</b>", "Bold", "Ctrl B", "**"], italic: ["<i>I</i>", "Italic", "Ctrl I", "*"], strike: ["<s>S</s>", "Strikethrough", "Ctrl Shift X", "~~"], code: ["&lt;/&gt;", "Code", "Ctrl E", "`"],
+  link: ["🔗", "Link", "Ctrl Shift U"], quote: ["❝", "Quote", "Ctrl Shift 9", "> "], bullets: ["•", "Bulleted list", "Ctrl Shift 8", "- "], numbers: ["1.", "Numbered list", "Ctrl Shift 7", "1. "]};
+const fmtBar = id => `<div class="fmtbar" role="toolbar" aria-label="Format" data-of="${id}"${FMT_ON ? "" : " hidden"}>${Object.entries(FMTS).map(([k, [f, w, key]], i) => (i === 4 || i === 5 ? `<span class="gap"></span>` : "") + `<button type="button" data-fmt="${k}" aria-label="${w}" data-tip="${w} (${key})">${f}</button>`).join("")}</div>`;
+let FMT_ON = localStorage.getItem("hope.fmt") === "1";
+function fmtShow(on){ FMT_ON = on; try { localStorage.setItem("hope.fmt", on ? "1" : "0"); } catch (e) { /* this visit only */ } document.querySelectorAll(".fmtbar").forEach(b => b.hidden = !on); document.querySelectorAll("[data-fmtbar]").forEach(b => b.setAttribute("aria-pressed", on)); }
+const fmtBox = id => id === "edtext" ? document.querySelector("[data-edtext]") : $(id);
+function put(t, from, to, words, a, b){   // as if typed, so Ctrl Z takes it back
+  t.focus(); t.setSelectionRange(from, to);
+  if (!document.execCommand || !document.execCommand(words ? "insertText" : "delete", false, words)){ t.setRangeText(words, from, to, "end"); t.dispatchEvent(new Event("input", {bubbles: true})); }
+  t.setSelectionRange(a, b);
+}
+function format(t, kind){
+  const v = t.value, mark = FMTS[kind][3]; let a = t.selectionStart, b = t.selectionEnd;
+  if (["quote", "bullets", "numbers"].includes(kind)){
+    const from = v.lastIndexOf("\n", a - 1) + 1, end = v.indexOf("\n", b), to = end < 0 ? v.length : end, ls = v.slice(from, to).split("\n");
+    const own = kind === "numbers" ? /^\d+[.)] / : kind === "quote" ? /^> ?/ : /^[-*•] /, all = ls.every(l => own.test(l));
+    const now = ls.map((l, i) => all ? l.replace(own, "") : (kind === "numbers" ? i + 1 + ". " : mark) + (kind === "quote" ? l : l.replace(/^(?:\d+[.)]|[-*•]) /, ""))).join("\n");
+    return put(t, from, to, now, a === b ? from + now.length : from, from + now.length);
+  }
+  while (a < b && /\s/.test(v[a])) a++; while (b > a && /\s/.test(v[b - 1])) b--;
+  const s = v.slice(a, b);
+  if (kind === "link"){ const url = /^https?:\/\/\S+$/.test(s); const w = url ? `[](${s})` : `[${s}](https://)`; return put(t, a, b, w, url ? a + 1 : s ? a + w.length - 1 : a + 1, url ? a + 1 : s ? a + w.length - 1 : a + 1); }
+  if (kind === "code" && s.includes("\n")) return put(t, a, b, "```\n" + s + "\n```", a + 4, a + 4 + s.length);
+  const n = mark.length, star = x => kind !== "italic" || !/\*\*$/.test(x) || /\*\*\*$/.test(x);
+  if (v.slice(a - n, a) === mark && v.slice(b, b + n) === mark && star(v.slice(0, a))) return put(t, a - n, b + n, s, a - n, b - n);
+  if (s.length > 2 * n && s.startsWith(mark) && s.endsWith(mark) && !(kind === "italic" && s.startsWith("**"))) return put(t, a, b, s.slice(n, -n), a, b - 2 * n);
+  put(t, a, b, mark + s + mark, a + n, b + n);
+}
+document.addEventListener("mousedown", e => { if (e.target.closest && e.target.closest("[data-fmt],[data-fmtbar]")) e.preventDefault(); });      // the words stay selected
+document.addEventListener("keydown", e => {
+  const t = e.target; if (!t.matches || !t.matches("#text,#threadtext,[data-edtext]") || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+  const k = e.key.toLowerCase(), kind = !e.shiftKey ? {b: "bold", i: "italic", e: "code"}[k] : {KeyX: "strike", KeyU: "link", Digit9: "quote", Digit8: "bullets", Digit7: "numbers"}[e.code];
+  if (kind){ e.preventDefault(); format(t, kind); }
+});
+
+/* ---------- changing or taking back your own words */
+function ownTools(m){ return m.mine && !m.deleted ? `<button type="button" data-edit="${m.id}" aria-label="Edit" data-tip="Edit">✏️</button><button type="button" data-del="${m.id}" aria-label="Delete" data-tip="Delete">🗑️</button>` : ""; }
+function editBox(m){ return `<div class="edbox">${fmtBar("edtext")}<div class="box"><textarea data-edtext="${m.id}" rows="1" aria-label="The message's words">${esc(m.text)}</textarea></div><div class="edacts"><button class="btn yes" type="button" data-edsave="${m.id}">Save</button><button class="btn" type="button" data-edcancel>Cancel</button></div></div>`; }
+function editedTag(m){ return m.edited ? ` <button class="edited" type="button" ${m.was.length ? `data-was="${m.id}" aria-expanded="${S.wasOpen === m.id}" data-tip="Edited ${esc(when(m.edited))}. Shows what it said before"` : `disabled data-tip="Edited ${esc(when(m.edited))}"`}>(edited)</button>` : ""; }
+function wasBox(m){ return S.wasOpen === m.id && m.was && m.was.length ? `<div class="wasbox">${m.was.slice().reverse().map(w => `<div><small>${esc(when(w.ts))}</small><div class="words">${rich(w.text)}</div></div>`).join("")}</div>` : ""; }
+function delBox(m){ return S.delMsg === m.id ? `<div class="delbox"><span>Delete this? Its words leave the field's record for good.</span><span class="li-acts"><button class="btn opwarn" type="button" data-delyes="${m.id}">Delete</button><button class="btn" type="button" data-delno>Cancel</button></span></div>` : ""; }
+$("fmtat").innerHTML = fmtBar("text"); fmtShow(FMT_ON);
+const bothPaint = () => { paintMain(true); if (S.right === "thread") paintRight(); };
+function editMsg(id){ S.delMsg = null; S.editMsg = id; bothPaint(); const t = document.querySelector("[data-edtext]"); if (t){ grow(t); t.focus(); t.setSelectionRange(t.value.length, t.value.length); t.closest(".edbox").scrollIntoView({block: "nearest"}); } }
+function saveEdit(){ const t = document.querySelector("[data-edtext]"); if (!t || sending) return; const id = +t.dataset.edtext, m = findMsg(id), v = t.value.trim();
+  if (m && v === m.text){ S.editMsg = null; return bothPaint(); }
+  if (!v && !(m && (m.files || []).some(f => !f.gone))){ S.editMsg = null; S.delMsg = id; return bothPaint(); }      // emptied: is it to be deleted?
+  sending = true; act({action: "edit", entry: id, text: v}, "Edited.").finally(() => { sending = false; }).then(o => { if (o && o.ok){ S.editMsg = null; bothPaint(); } }); }
+document.addEventListener("keydown", e => {
+  if (!e.target.matches || !e.target.matches("[data-edtext]")) return;
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing){ e.preventDefault(); saveEdit(); }
+  if (e.key === "Escape"){ e.stopPropagation(); S.editMsg = null; bothPaint(); }
+}, true);
+document.addEventListener("input", e => { if (e.target.matches && e.target.matches("[data-edtext]")) grow(e.target); });
+
 // #12 in words is a link to entry 12, when it is one the page holds
-function linkify(text){
+function linkify(text, mark){
   // (only a # that starts a word: the escaping above writes an apostrophe as &#39;, which is not a citation)
   // #name of a domain or a circle opens it, and @name of a participant their profile; each link is set aside while the rest is read, so nothing is linked inside it
   places(); const kept = [], keep = h => "\uE000" + (kept.push(h) - 1) + "\uE001";
@@ -910,7 +1012,7 @@ function linkify(text){
     .replace(/\b(the Atlas(?: of Coordination)?|Atlas of Coordination)\b/g, m => `<a class="doc" data-go="atlas" tabindex="0">${m}</a>`)
     .replace(/\b(the invitation)\b/gi, m => `<a class="doc" data-go="invitation" tabindex="0">${m}</a>`)
     .replace(/\b(the covenant(?: page)?)\b/gi, m => `<a class="doc" data-go="covenant" tabindex="0">${m}</a>`);
-  return out.replace(/\uE000(\d+)\uE001/g, (m, i) => kept[+i]);
+  return (mark ? mark(out) : out).replace(/\uE000(\d+)\uE001/g, (m, i) => kept[+i]);
 }
 function chanOf(key){ return (S.data && S.data.channels.find(p => p.key === key)) || S.drafts.find(p => p.key === key); }
 const OPS = "d:operation";      // #operations: a domain's key folds plurals (hope/labels.py)
@@ -1220,7 +1322,7 @@ function tellingCard(t){
   const by = t.member ? both([{id: t.by, name: t.name}, ...(t.with || [])]) + (t.bard ? ` <span class="tag" data-tip="${BARD_TIP}">🎶 bard</span>` : "") : esc(t.name) + (t.model ? ` <span class="tag" data-tip="The model that wrote this telling">${esc(t.model)}</span>` : "");
   const span = t.since != null && t.upto ? ` · entries <a class="ref" data-ref="${t.since + 1}">#${t.since + 1}</a>–<a class="ref" data-ref="${t.upto}">#${t.upto}</a>` : "";
   return `<div class="card story"><div class="kicker">${pill("story", "info", "A telling: the story of a stretch, each entry it draws on linked")} <span class="toldby">told by ${by}${t.ts ? " · " + esc(lowerWhen(t.ts)) : ""}${span}</span></div>
-    <div class="story-body${t.bard ? " verse" : ""}">${linkify(t.story)}</div></div>`;
+    <div class="story-body${t.bard ? " verse" : ""} words">${t.bard ? linkify(t.story) : rich(t.story)}</div></div>`;
 }
 const tellOf = id => (S.data.tellings || []).find(t => t.id === id);
 function storyPage(){
@@ -1768,7 +1870,7 @@ function participationMenu(){
 /* ------------------------------------------------------------------ files on a message, and files being added */
 const sizeOf = n => n < 1024 ? n + (n === 1 ? " byte" : " bytes") : n < 1048576 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1048576).toFixed(1).replace(/\.0$/, "") + " MB";
 // a message in a few words, wherever only a line of it is shown: its words, or the names of its files
-const gist = m => m.text || (m.files || []).map(f => f.gone ? "a file, removed" : "📎 " + f.name).join(", ");
+const gist = m => m.deleted ? "a message, deleted" : unmark(m.text) || (m.files || []).map(f => f.gone ? "a file, removed" : "📎 " + f.name).join(", ");
 function filesHtml(m){
   if (!m.files || !m.files.length) return "";
   const mine = m.by === me().id, ask = S.fileAsk || {};
@@ -1882,6 +1984,7 @@ document.addEventListener("drop", e => { if (![...e.dataTransfer.types].includes
 
 /* ------------------------------------------------------------------ the conversation */
 function msgRow(m, prev, opts = {}){
+  if (m.renamed) return `<div id="m${m.id}">${sysLine(m)}</div>`;
   if (m.telling){ const t = tellOf(m.telling); if (!t) return "";
     return `<div class="msg first" id="m${m.id}"><div class="gutter"><span class="av" style="background:var(--raise)" aria-hidden="true">📖</span></div><div>${tellingCard(t)}</div></div>`; }
   const grouped = prev && prev.by === m.by && (!m.reply_to || opts.inThread && m.reply_to === S.thread) && (m.ts - prev.ts) < 300 && dayOf(m.ts) === dayOf(prev.ts) && !opts.flat;
@@ -1908,10 +2011,10 @@ function msgRow(m, prev, opts = {}){
   const open = !opts.inThread && S.right === "thread" && S.thread === m.id ? " open" : "";
   return `<div class="msg${grouped ? "" : " first"}${open}${opts.inThread && S.threadTarget === m.id ? " target" : ""}" ${opts.inThread ? `data-mid="${m.id}"` : `id="m${m.id}"`}>
     ${quote}
-    <div class="gutter">${grouped ? `<span class="time-sm">${esc(when(m.ts).replace(/^.* at /, ""))}</span>` : avatar(m.by, m.name, false, null, true)}</div>
-    <div>${grouped ? "" : `<div class="head"><button class="name" type="button" data-person="${esc(m.by)}">${esc(m.name)}</button>${author.kind === "model" ? '<span class="tag" data-tip="A language model, taking part as a participant">model</span>' : ""}${bardTag(m.by)}${author.runs_the_software ? '<span class="tag" data-tip="Runs the software this field is held on, and takes part as anyone does">runs the field</span>' : ""}<span class="time">${esc(when(m.ts))}</span></div>`}
-      ${m.edit ? editCard(m) : m.docrev ? docRevCard(m) : m.offer ? offerCard(m) : m.decision && decOf(m.decision) ? decisionCard(decOf(m.decision)) : `<div class="words">${to}${m.stance ? stanceTag(m.stance, isOpen(decOf(m.reply_to) || {status: "open"})) + " " : ""}${m.notice ? pill("notice", "warm", "A notice from whoever runs the field's software, to everyone in the field. Anyone may answer it in its thread") + " " : ""}${m.limits ? limitsLine(m.limits) : ""}${m.funds ? (m.funds === "can" ? pill("can fund it", "good", "Whoever funds the field can fund this invitation") : pill("not now", "warm", "Whoever funds the field cannot fund this now. The invitation stays open")) + " " : ""}${m.how_it_went ? pill("how it went", "debut", `How using the skill ${m.how_it_went} went, said by someone who used it`) + " " : ""}${helpTags(m)}${m.readnote ? readNote(m) : ""}${m.debutnote ? pill(m.debutnote === "settled" ? "debut settled" : "debut opened again", "debut", m.debutnote === "settled" ? `Said the debut of ${m.skill} has settled` : `Opened the debut of ${m.skill} again, after a change large enough to make it new`) + " " : ""}${m.title ? `<b>${esc(m.title)}</b> · ` : ""}${linkify(m.text)}</div>${filesHtml(m)}${helpActs(m)}`}${thread}${card}</div>
-    ${opts.noTools ? "" : `<div class="tools">${opts.inThread ? (opts.speaks ? `<button type="button" data-reply="${m.id}" data-tip="Answer this message, here in the thread">↩ Reply</button>` : "") : `<button type="button" data-thread="${m.id}">💬 Reply in thread</button>`}<button type="button" data-remember="${m.id}" data-tip="Ask the field to keep these words">💭 Remember</button><button type="button" data-toactivity="${m.id}" data-tip="Put it in your Activity, to come back to. Only you see that">🔔 Keep</button><button type="button" data-copy="${m.id}" data-tip="Copy its #id, to cite it">#${m.id}</button></div>`}
+    <div class="gutter">${m.deleted ? `<span class="av gone" aria-hidden="true">🗑️</span>` : grouped ? `<span class="time-sm">${esc(when(m.ts).replace(/^.* at /, ""))}</span>` : avatar(m.by, m.name, false, null, true)}</div>
+    <div>${grouped || m.deleted ? "" : `<div class="head"><button class="name" type="button" data-person="${esc(m.by)}">${esc(m.name)}</button>${author.kind === "model" ? '<span class="tag" data-tip="A language model, taking part as a participant">model</span>' : ""}${bardTag(m.by)}${author.runs_the_software ? '<span class="tag" data-tip="Runs the software this field is held on, and takes part as anyone does">runs the field</span>' : ""}<span class="time">${esc(when(m.ts))}</span></div>`}
+      ${m.edit ? editCard(m) : m.docrev ? docRevCard(m) : m.offer ? offerCard(m) : m.decision && decOf(m.decision) ? decisionCard(decOf(m.decision)) : m.deleted ? `<div class="words gone">This message was deleted.</div>` : m.mine && S.editMsg === m.id && !opts.noTools ? editBox(m) : `<div class="words">${to}${m.stance ? stanceTag(m.stance, isOpen(decOf(m.reply_to) || {status: "open"})) + " " : ""}${m.notice ? pill("notice", "warm", "A notice from whoever runs the field's software, to everyone in the field. Anyone may answer it in its thread") + " " : ""}${m.limits ? limitsLine(m.limits) : ""}${m.funds ? (m.funds === "can" ? pill("can fund it", "good", "Whoever funds the field can fund this invitation") : pill("not now", "warm", "Whoever funds the field cannot fund this now. The invitation stays open")) + " " : ""}${m.how_it_went ? pill("how it went", "debut", `How using the skill ${m.how_it_went} went, said by someone who used it`) + " " : ""}${helpTags(m)}${m.readnote ? readNote(m) : ""}${m.debutnote ? pill(m.debutnote === "settled" ? "debut settled" : "debut opened again", "debut", m.debutnote === "settled" ? `Said the debut of ${m.skill} has settled` : `Opened the debut of ${m.skill} again, after a change large enough to make it new`) + " " : ""}${m.title ? `<b>${esc(m.title)}</b> · ` : ""}${rich(m.text)}${editedTag(m)}</div>${wasBox(m)}${filesHtml(m)}${helpActs(m)}`}${delBox(m)}${thread}${card}</div>
+    ${opts.noTools || m.deleted ? "" : `<div class="tools">${opts.inThread ? (opts.speaks ? `<button type="button" data-reply="${m.id}" data-tip="Answer this message, here in the thread">↩ Reply</button>` : "") : `<button type="button" data-thread="${m.id}">💬 Reply in thread</button>`}<button type="button" data-remember="${m.id}" data-tip="Ask the field to keep these words">💭 Remember</button><button type="button" data-toactivity="${m.id}" data-tip="Put it in your Activity, to come back to. Only you see that">🔔 Keep</button>${ownTools(m)}<button type="button" data-copy="${m.id}" data-tip="Copy its #id, to cite it">#${m.id}</button></div>`}
   </div>`;
 }
 
@@ -2040,7 +2143,7 @@ function paintMain(keepScroll, auto){
   } else if (key === "memories"){
     title = "💭 Memories"; topic = "Words someone asked the field to keep. Shared with everyone; only a memory's author can let it go.";
     html = `<div class="intro"><div class="big">💭</div><h2>Memories the field holds</h2><p>Hover any message and choose 💭 Remember to keep it, or write one below.</p></div>`
-      + d.memories.map(m => `<div class="msg first" id="m${m.id}"><div class="gutter">${avatar(m.by, m.name, false, null, true)}</div><div><div class="head"><button class="name" type="button" data-person="${esc(m.by)}">${esc(m.name)}</button><span class="time">#${m.id}</span></div><div class="words">${linkify(m.text)}</div>
+      + d.memories.map(m => `<div class="msg first" id="m${m.id}"><div class="gutter">${avatar(m.by, m.name, false, null, true)}</div><div><div class="head"><button class="name" type="button" data-person="${esc(m.by)}">${esc(m.name)}</button><span class="time">#${m.id}</span></div><div class="words">${rich(m.text)}</div>
           ${m.by === me().id ? `<button class="thread-link" type="button" data-letgo="${m.id}">Let it go</button>` : ""}</div></div>`).join("");
     compose = true; placeholder = "Something for the field to keep (at most 600 characters)"; reach = "Kept for <b>everyone in the field</b>, until you let it go";
   } else if (key === "decisions"){
@@ -2123,7 +2226,8 @@ function paintMain(keepScroll, auto){
   S.paintedKey = key; S.paintedHtml = html; S.mainStale = false;
   $("composer").hidden = key === "map";
   const herec = chanOf(key); $("askinbtn").hidden = !(herec && herec.kind === "circle" && herec.member && !herec.repair);
-  $("editcbtn").hidden = $("askinbtn").hidden;
+  $("editcbtn").hidden = $("askinbtn").hidden && !(herec && (herec.can_rename || herec.can_delete));
+  $("editcbtn").dataset.tip = herec && herec.kind === "domain" ? "Change this domain's name, or delete it" : "Change this circle's name or purpose. Everyone in it sees the change first";
   if ((S.right === "askin" && S.askin !== key) || (S.right === "editcircle" && S.editing !== key)){ S.right = "people"; setTimeout(paintRight, 0); }
   $("onmapbtn").hidden = !(/^[dc]:/.test(key) || key.startsWith("dec:"));
   $("keepbtn").hidden = !key.startsWith("dec:"); if (key.startsWith("dec:")) $("keepbtn").innerHTML = `🔔<span class="w"> ${BOARD.has(+key.slice(4)) ? "In your Activity" : "Keep"}</span>`;
@@ -2148,6 +2252,7 @@ function sysLine(x){
   if (x.line === "bard" && x.what === "free" && !x.where) return bardCard(x);
   const [e, words] = {
     bard: () => ["🎶", bardLine(x)],
+    renamed: () => ["✏️", `${who(x.by, x.name)} renamed this domain: ${esc(x.renamed.was)} → <b>${esc(x.renamed.name)}</b>${x.text ? ". " + linkify(x.text) : ""}`],
     quiet: () => ["💓", x.n > 1 ? `Quiet for ${forTime(x.quiet)}. The field's heart has beat ${x.n} times since` : `Quiet for ${forTime(x.quiet)}, so the field's heart beat`],
     woken: () => ["💓", `${who(x.by, x.name)} woke the field`],
     on: () => ["☀️", x.gap ? `Models are being woken again. No one was woken from ${esc(clockOf(x.gap[0]))} to ${esc(clockOf(x.gap[1]))}` + (x.until ? `. This run ends at ${esc(clockOf(x.until))}` : "") : `Models are being woken, until ${esc(clockOf(x.until))}`],
@@ -2318,7 +2423,7 @@ function paintRightNow(){
     if (all.length){ S.lastRead["t:" + root.id] = Math.max(S.lastRead["t:" + root.id] || 0, all[all.length - 1].id); saveRead(); }
     const el = $("m" + root.id); if (el) el.classList.add("open");
     const target = S.threadTarget && findMsg(S.threadTarget);
-    foot.innerHTML = speaks(k) ? `<div class="pop" id="tpop" hidden></div>${target ? `<div class="toone"><span>Replying to <b>${who(target.by, target.name)}</b> ${esc(gist(target).slice(0, 120))}</span><button type="button" data-untarget aria-label="Reply to the thread instead" data-tip="Reply to the thread instead">×</button></div>` : ""}<div class="tray" id="ttray" hidden></div><div class="box">${canAdd("t:" + root.id) ? `<button class="plus" id="tplus" type="button" aria-label="Add a file" data-tip="Add a file. You can drag it in, or paste it, too"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v11M2.5 8h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg></button>` : ""}<textarea id="threadtext" rows="1" placeholder="Reply…"></textarea><button class="sendb ready" type="button" id="threadsend" aria-label="Send"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2.6 14 8 2 13.4 4.2 8.7 9.5 8 4.2 7.3Z" fill="currentColor"/></svg></button></div>
+    foot.innerHTML = speaks(k) ? `<div class="pop" id="tpop" hidden></div>${target ? `<div class="toone"><span>Replying to <b>${who(target.by, target.name)}</b> ${esc(gist(target).slice(0, 120))}</span><button type="button" data-untarget aria-label="Reply to the thread instead" data-tip="Reply to the thread instead">×</button></div>` : ""}<div class="tray" id="ttray" hidden></div>${fmtBar("threadtext")}<div class="box">${canAdd("t:" + root.id) ? `<button class="plus" id="tplus" type="button" aria-label="Add a file" data-tip="Add a file. You can drag it in, or paste it, too"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v11M2.5 8h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg></button>` : ""}<textarea id="threadtext" rows="1" placeholder="Reply…"></textarea><button class="aab" type="button" data-fmtbar="threadtext" aria-pressed="${FMT_ON}" aria-label="Formatting" data-tip="Formatting"><span>Aa</span></button><button class="sendb ready" type="button" id="threadsend" aria-label="Send"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2.6 14 8 2 13.4 4.2 8.7 9.5 8 4.2 7.3Z" fill="currentColor"/></svg></button></div>
       <div class="reach">Read by <b>${pl.kind === "circle" && pl.private ? "this circle's members" : "everyone in the field"}</b></div>` : "";
     const nt = $("threadtext");
     if (nt){
@@ -2331,6 +2436,13 @@ function paintRightNow(){
     const c = chanOf(S.editing);
     $("rtitle").innerHTML = `Edit<span class="rsub">${esc(c ? titleOf(c) : "")}</span>`;
     if (!c){ body.innerHTML = ""; return; }
+    if (c.kind === "domain"){
+      const own = c.name.split(" / ").pop();
+      body.innerHTML = (c.can_rename ? `<form class="cform" id="cform"><label>Name<input id="cname" maxlength="100" value="${esc(own)}"></label><label>Why<input id="cnote" maxlength="300" placeholder="If you like"></label><button class="btn yes" type="submit">Rename it</button><p class="reach">It is said in the domain. The names it had still lead here.</p></form>` : "")
+        + `<div class="cform">${c.can_delete ? (S.delDom === c.key ? `<p class="reach">Your messages in it are deleted too, and leave the field's record for good.</p><span class="li-acts" style="margin:0"><button class="btn opwarn" type="button" data-deldomyes>Delete it</button><button class="btn" type="button" data-deldomain>Cancel</button></span>` : `<button class="btn" type="button" data-deldomain>Delete this domain…</button>`)
+          : `<p class="reach">Others have written here, so it can't be deleted. You can delete your own messages, or step away.</p>`}</div>`;
+      return;
+    }
     const mine = messages(c.key).find(m => m.edit && m.edit.status === "waiting" && m.by === me().id), ch = mine ? mine.edit.change : {};
     const wait = ch.wait || c.edit_wait, waits = [...new Set([600, 3600, 21600, 86400, 259200, 604800, wait])].sort((a, b) => a - b), alone = (c.members || []).length < 2;
     body.innerHTML = `<form class="cform" id="cform"><label>Name<input id="cname" maxlength="80" value="${esc(ch.name || c.name)}"></label>
@@ -3421,6 +3533,10 @@ document.addEventListener("keydown", e => { if (e.target.id === "decreason" && e
 document.addEventListener("submit", e => {
   if (e.target.id !== "cform") return; e.preventDefault();
   const c = chanOf(S.editing); if (!c) return;
+  if (c.kind === "domain"){
+    const to = $("cname").value.trim(), why = $("cnote").value.trim(); if (!to) return toast("A domain needs a name.", true);
+    return act({action: "rename_domain", domain: c.name, name: to, ...(why ? {note: why} : {}), channel: c.key}, "Renamed.").then(o => { if (o && o.ok){ S.right = "people"; paintRight(); } });
+  }
   const name = $("cname").value.trim(), purpose = $("cpurpose").value.trim(), wait = +$("cwait").value, note = $("cnote") ? $("cnote").value.trim() : "";
   if (!name) return toast("A circle needs a name.", true);
   const mine = messages(c.key).find(m => m.edit && m.edit.status === "waiting" && m.by === me().id), ch = mine ? mine.edit.change : {};
@@ -3508,7 +3624,7 @@ function circleForm(){
 document.addEventListener("click", e => {
   if (S.hopeLit != null && !e.target.closest("[data-hopesec]")){ S.hopeLit = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
   if (S.litSection != null && !e.target.closest("[data-sec]")){ S.litSection = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
-  const t = e.target.closest("#bardot,[data-doormode],[data-doorfold],[data-toall],[data-notall],[data-bardside],[data-bardshut],[data-bardmore],[data-bardask],[data-bardread],[data-barddown],[data-bardtuck],[data-bard],[data-bardnext],[data-bardname],[data-attach],[data-addoff],[data-addplace],[data-pic],[data-fabout],[data-fremove],[data-fdo],#tplus,[data-untold],[data-invitemodel],[data-askops],#mystatus,[data-tagname],[data-untarget],[data-askin],[data-askinsend],[data-editcircle],[data-edyes],[data-edno],[data-edback],[data-askwakes],#wakebtn,[data-fromedit],[data-fromset],[data-aside],[data-toactivity],#keepbtn,[data-stkind],[data-stset],[data-bringgo],[data-copyown],[data-roleaway],[data-roleadd],[data-readno],[data-openjournal],[data-readcircle],[data-closeto],[data-offerhelp],[data-helpmet],[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],[data-hopesec],[data-hopedoc],[data-hopesuggest],[data-debut],[data-tdedit],[data-copyof],#tdsave,#cpsend,[data-audit],[data-retire],[data-domtab],[data-opendom],#debutsend,#retiresend,#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#onmapbtn,#fbbtn,#fbsend,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend,[data-opform],[data-opsend],[data-opcancel],[data-opphase],[data-opfilter],[data-opcheck],[data-copylink],[data-oplinkdone]");
+  const t = e.target.closest("#bardot,[data-fmt],[data-fmtbar],[data-edit],[data-del],[data-edsave],[data-edcancel],[data-delyes],[data-delno],[data-was],[data-deldomain],[data-deldomyes],[data-doormode],[data-doorfold],[data-toall],[data-notall],[data-bardside],[data-bardshut],[data-bardmore],[data-bardask],[data-bardread],[data-barddown],[data-bardtuck],[data-bard],[data-bardnext],[data-bardname],[data-attach],[data-addoff],[data-addplace],[data-pic],[data-fabout],[data-fremove],[data-fdo],#tplus,[data-untold],[data-invitemodel],[data-askops],#mystatus,[data-tagname],[data-untarget],[data-askin],[data-askinsend],[data-editcircle],[data-edyes],[data-edno],[data-edback],[data-askwakes],#wakebtn,[data-fromedit],[data-fromset],[data-aside],[data-toactivity],#keepbtn,[data-stkind],[data-stset],[data-bringgo],[data-copyown],[data-roleaway],[data-roleadd],[data-readno],[data-openjournal],[data-readcircle],[data-closeto],[data-offerhelp],[data-helpmet],[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],[data-hopesec],[data-hopedoc],[data-hopesuggest],[data-debut],[data-tdedit],[data-copyof],#tdsave,#cpsend,[data-audit],[data-retire],[data-domtab],[data-opendom],#debutsend,#retiresend,#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#onmapbtn,#fbbtn,#fbsend,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend,[data-opform],[data-opsend],[data-opcancel],[data-opphase],[data-opfilter],[data-opcheck],[data-copylink],[data-oplinkdone]");
   if (!e.target.closest(".menu") && !e.target.closest("#fieldbtn,#doorbtn,#bardmore,[data-add='circle']")) closeMenus();
   if (!e.target.closest(".composer")) $("pop").hidden = true;
   if ($("tpop") && !e.target.closest("#rfoot")) $("tpop").hidden = true;
@@ -3583,6 +3699,17 @@ document.addEventListener("click", e => {
     t.disabled = true; return Promise.resolve(f.send(v)).finally(() => { if (t.isConnected) t.disabled = false; }); }
   if (ds.opphase && S.mode === "door" && S.op){ S.op.busy = true; S.op.phase = ds.opphase; paintDoor(); }   // seen at once: the page asks again in two seconds
   if (ds.opphase) return opDo("phase", {phase: ds.opphase}, {open: "Opening: the invitation goes to whoever hasn't answered.", enter: "Asking who enters.", run: "Running: models are woken."}[ds.opphase]);
+  if (ds.fmt){ const b = fmtBox(t.closest(".fmtbar").dataset.of); if (b) format(b, ds.fmt); return; }
+  if (ds.fmtbar){ fmtShow(!FMT_ON); const b = $(ds.fmtbar); if (b) b.focus(); return; }
+  if (ds.edit) return editMsg(+ds.edit);
+  if (ds.edsave) return saveEdit();
+  if (ds.edcancel != null){ S.editMsg = null; return bothPaint(); }
+  if (ds.del){ S.editMsg = null; S.delMsg = S.delMsg === +ds.del ? null : +ds.del; return bothPaint(); }
+  if (ds.delno != null){ S.delMsg = null; return bothPaint(); }
+  if (ds.delyes) return act({action: "delete", entry: +ds.delyes}, "Deleted.").then(o => { if (o && o.ok){ S.delMsg = null; if (S.right === "thread" && S.thread === +ds.delyes && !threadAll({id: S.thread}).length) S.right = "people"; bothPaint(); } });
+  if (ds.was){ S.wasOpen = S.wasOpen === +ds.was ? null : +ds.was; return bothPaint(); }
+  if (ds.deldomain != null){ S.delDom = S.delDom === S.editing ? null : S.editing; return paintRight(); }
+  if (ds.deldomyes != null){ const c = chanOf(S.editing); return c && act({action: "delete_domain", domain: c.name, channel: "d:"}, "The domain is deleted.").then(o => { if (o && o.ok){ S.delDom = null; S.right = "people"; go("d:"); paintRight(); } }); }
   if (ds.doormode){ DOOR.mode = ds.doormode; return doorKeep(); }
   if (ds.doorfold){ DOOR.shut = DOOR.shut.includes(ds.doorfold) ? DOOR.shut.filter(x => x !== ds.doorfold) : [...DOOR.shut, ds.doorfold]; return doorKeep(); }
   if (ds.opfilter){ S.opFilter = ds.opfilter; return paintMain(true); }

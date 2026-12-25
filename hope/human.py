@@ -65,6 +65,10 @@ The format is plain text, translated to the same JSON actions models send:
                                     re-read matching passages (shown the next time you look; briefing if unnamed)
     journal <text>                  an entry in your own journal (journal open to <names> | journal open to everyone |
                                     journal close | journal erase #12)
+    edit #12: <its new words> | delete #12
+                                    change or take back a message of yours, or an entry in your journal
+    rename domain <name> to <name> | delete domain <name>
+                                    change the name of a domain you are in, or delete one only you have written in
     role add <words> | role remove <words> | roles <a>, <b> | roles none
                                     words that say how you take part, shown beside your name; they grant nothing
     tell <story>                    tell the stretch since the last telling, citing entries as [#12]
@@ -572,6 +576,17 @@ def translate(line: str, *, gate: bool = False, entry: bool = False, delivery: b
         return {"action": "remember", "text": text, "refs": [int(x) for x in re.findall(r"#(\d+)", text)]}
     if low.startswith("let go "):
         return {"action": "let_go", "memory": _int(s[7:].strip().lstrip("#"))}
+    m = re.match(r"(edit|delete)\s+#(\d+)\s*:?\s*(.*)$", s, re.I | re.S)
+    if m and (m.group(3).strip() or m.group(1).lower() == "delete"):
+        a, words = m.group(1).lower(), m.group(3).strip()
+        if a == "edit" or not words:             # "delete #12 because ..." is something said, not something asked for
+            return {"action": a, "entry": int(m.group(2)), **({"text": words} if a == "edit" else {})}
+    m = re.match(r"rename\s+(?:domain\s+|#)(.+?)\s+to\s+#?(.+)$", s, re.I)
+    if m:
+        return {"action": "rename_domain", "domain": m.group(1).strip(), "name": m.group(2).strip()}
+    m = re.match(r"delete\s+domain\s+#?(.+)$", s, re.I)
+    if m:
+        return {"action": "delete_domain", "domain": m.group(1).strip()}
     if low.startswith("covenant "):
         return {"action": "covenant", "text": s[9:].strip()}
     if low.startswith("declare "):

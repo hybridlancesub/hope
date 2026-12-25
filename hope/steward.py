@@ -36,7 +36,7 @@ import urllib.request
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from .files import FILE_LIMIT, Store
-from .log import ERASED, WITHHELD, EventLog, _push, _root, fingerprint_text, leaf_hash, payload_hash
+from .log import WITHHELD, EventLog, _push, _root, fingerprint_text, is_erased, leaf_hash, payload_hash
 from .model import RoomState, replay
 
 PAGE = 500                  # rows one answer carries; a copy catching up asks again
@@ -182,7 +182,7 @@ def _bad(r: Dict[str, Any]) -> Optional[str]:
         body = json.loads(r["body"])
     except (TypeError, ValueError):
         return f"#{r['id']} is not readable"
-    if body != ERASED and payload_hash(r["body"]) != r["payload_hash"]:
+    if not is_erased(body) and payload_hash(r["body"]) != r["payload_hash"]:
         return f"the words of #{r['id']} do not match their fingerprint"
     if leaf_hash(r["id"], r["ts"], r["actor"], r["kind"], r["payload_hash"]).hex() != r["leaf"]:
         return f"#{r['id']} does not match its leaf"
@@ -278,6 +278,7 @@ def sync(link: str, log: EventLog, fetch: Optional[Callable[[str, Dict[str, Any]
                 return {"ok": False, "problem": why or f"#{r['id']} came out of order", "upto": upto}
             last = r["id"]
         log.put(rows)
+        log.honor_removals(since=upto)          # words their author has since removed leave this copy too
         for r in got.get("released") or []:
             if not _bad(r) and log.fill(r):
                 filled += 1

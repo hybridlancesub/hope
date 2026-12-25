@@ -10627,6 +10627,243 @@ def _jpeg(turn=1, after=b""):
             + b"\x12\xff\x00\x34\xff\xd0\x56" + b"\xff\xd9" + after)
 
 
+from hope import human, model, report
+
+
+class OwnWordsTest(unittest.TestCase):
+    """Changing or taking back one's own words, and a domain's name (after the second live field): an edit
+    is seen as one and keeps what was said before; a deleted message's words leave the record, and the record
+    still checks; no one edits or deletes another's words."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.maxDiff = None
+        self.room = r = Room(EventLog(os.path.join(self.tmp, "own.db")), [PeopleMock(4)], alert_fn=lambda m: None, parallel=2)
+        r.invite_all(); r.invite_text(INVITE); r.run_invitation(); r.brief(BRIEF); r.run_delivery(); r.run_opt_in()
+        r.name_operator("mock-0")
+        self.a, self.b, self.c, self.d = "mock-0", "mock-1", "mock-2", "mock-3"
+
+    def st(self):
+        return self.room.state()
+
+    def do(self, pid, **action):
+        return self.room.post(pid, action)
+
+    def why(self, pid, **action):
+        out = self.do(pid, **action)
+        self.assertFalse(out["ok"], out)
+        return [e for e in self.room.log.iter(kind="rejected")][-1]["payload"]["why"]
+
+    def say(self, pid, text, **kw):
+        out = self.do(pid, action="contribute", content=text, **kw)
+        self.assertTrue(out["ok"], out)
+        return next(e["id"] for e in out["recorded"] if e["kind"] == "contribute")
+
+    def page(self, pid, key="d:garden"):
+        return {m["id"]: m for m in portal.chat(self.st(), self.room.log, pid)["messages"].get(key, [])}
+
+    def on_disk(self, words):
+        self.room.log.conn.execute("pragma wal_checkpoint(TRUNCATE)")
+        self.room.log.conn.execute("vacuum")
+        return any(words.encode() in open(os.path.join(self.tmp, f), "rb").read() for f in os.listdir(self.tmp)
+                   if os.path.isfile(os.path.join(self.tmp, f)))
+
+    def checks(self):
+        v = self.room.log.verify()
+        self.assertTrue(v["ok"], v["problem"])
+        return v
+
+    def test_an_edit_is_seen_as_one_and_keeps_what_was_said_before(self):
+        self.do(self.c, action="follow", domain="garden")
+        eid = self.say(self.a, "We plant on Mondy.", domain="garden")
+        before = self.room.log.last_id()
+        self.assertTrue(self.do(self.a, action="edit", entry=eid, text="We plant on Monday.")["ok"])
+        self.do(self.a, action="edit", entry=f"#{eid}", text="We plant on Tuesday.")
+        m = self.page(self.b)[eid]
+        self.assertEqual(m["text"], "We plant on Tuesday.")
+        self.assertEqual([w["text"] for w in m["was"]], ["We plant on Mondy.", "We plant on Monday."])
+        self.assertTrue(m["edited"])
+        self.assertEqual(self.do(self.b, action="read", entry=eid)["ok"], True)
+        found, _ = self.room._recall_from(self.st(), "transcript", "plant Mondy Monday Tuesday", self.b)
+        self.assertIn("Tuesday", found)
+        self.assertNotIn("Mondy", found)                 # found by what it says now
+        view = prompts.field_view(self.st(), self.st().presences[self.c], "news")
+        self.assertIn("We plant on Tuesday.", view)
+        # someone who had read it already is told once what it says now, not each edit
+        told = "\n".join(prompts._also_new(self.st(), self.st().presences[self.c], prompts.names_of(self.st()), before))
+        self.assertEqual(told.count("edited their message"), 1, told)
+        self.assertIn("which says now: We plant on Tuesday.", told)
+        self.checks()
+
+    def test_only_its_author_edits_or_deletes_and_only_messages(self):
+        eid = self.say(self.a, "Mine.", domain="garden")
+        self.assertIn("only whoever wrote a message", self.why(self.b, action="edit", entry=eid, text="Theirs."))
+        self.assertIn("only whoever wrote a message", self.why(self.b, action="delete", entry=eid))
+        self.assertIn("needs the message's new words", self.why(self.a, action="edit", entry=eid, text="  "))
+        self.assertIn("there is no message #1 ", self.why(self.a, action="delete", entry=1))
+        self.do(self.a, action="remember", text="Rest matters.")
+        mem = max(self.st().memories)
+        self.assertIn("let_go takes it back", self.why(self.a, action="delete", entry=mem))
+        self.assertEqual(self.page(self.c)[eid]["text"], "Mine.")
+        n = self.room.log.last_id()
+        self.do(self.a, action="edit", entry=eid, text="Mine.")
+        self.assertEqual(self.room.log.last_id(), n)      # the same words again are no edit
+
+    def test_a_deleted_message_leaves_the_record_with_its_edits_and_files_and_the_record_still_checks(self):
+        up = self.room.files.add(self.a, "plan.png", _png(), self.room.files_total(self.st()))
+        eid = self.say(self.a, "marmalade-one", domain="garden", files=[{"ref": up["ref"], "about": "a plan"}])
+        self.do(self.a, action="edit", entry=eid, text="marmalade-two")
+        self.assertTrue(self.on_disk("marmalade-one") and self.on_disk("marmalade-two"))
+        self.assertTrue(self.do(self.a, action="delete", entry=eid)["ok"])
+        self.assertFalse(self.on_disk("marmalade"))
+        self.assertEqual([f for f in os.listdir(self.room.files.folder) if f != "waiting"], [])
+        self.assertNotIn(eid, self.page(self.b))
+        self.assertNotIn(eid, self.st().contributions)
+        self.assertEqual(len(self.checks()["erased"]), 2)
+        self.assertNotIn("marmalade", report.record_text(self.room.log, everything=True))
+        self.assertIn("there is no message", self.why(self.a, action="delete", entry=eid))
+
+    def test_replies_to_a_deleted_message_keep_their_place(self):
+        eid = self.say(self.a, "A question about plums?", domain="garden")
+        reply = self.say(self.b, "Yes, in autumn.", domain="garden", reply_to=eid)
+        self.do(self.a, action="delete", entry=eid)
+        rows = self.page(self.c)
+        self.assertEqual((rows[eid]["deleted"], rows[eid]["text"]), (True, ""))
+        self.assertEqual((rows[reply]["text"], rows[reply]["reply_to"]), ("Yes, in autumn.", eid))
+        self.assertNotIn("plums", prompts.field_view(self.st(), self.st().presences[self.c], "news"))
+        self.do(self.b, action="delete", entry=reply)     # the last reply gone, the place kept for it goes too
+        self.assertEqual(self.page(self.c), {})
+        self.checks()
+
+    def test_words_that_vanish_without_their_author_asking_are_still_found(self):
+        eid = self.say(self.a, "Kept.", domain="garden")
+        other = self.say(self.b, "Also kept.", domain="garden")
+        self.room.log.erase(eid)
+        self.assertIn(f"the words of #{eid} are gone", self.room.log.verify()["problem"])
+        self.room.emit(self.a, "post_removed", {"entry": other, "left": {"domain": "garden"}})      # another's words: named, not honoured
+        self.assertNotIn(other, self.room.log.honor_removals())
+        self.assertEqual(self.page(self.c)[other]["text"], "Also kept.")
+        # and a removal leaves only what it said it would
+        mine = self.say(self.a, "Gone.", domain="garden")
+        self.do(self.a, action="delete", entry=mine)
+        self.room.log.erase(mine, {"erased": True, "domain": "elsewhere"})
+        self.assertIn(f"the words of #{eid} are gone", self.room.log.verify()["problem"])
+
+    def test_a_removal_the_program_stopped_halfway_through_is_finished_when_the_field_starts_again(self):
+        eid = self.say(self.a, "half-gone", domain="garden")
+        self.room.emit(self.a, "post_removed", {"entry": eid, "left": {"domain": "garden"}})
+        self.assertNotIn(eid, self.page(self.b))
+        self.assertTrue(self.on_disk("half-gone"))
+        Room(self.room.log, [PeopleMock(4)], alert_fn=lambda m: None)
+        self.assertFalse(self.on_disk("half-gone"))
+        self.checks()
+
+    def test_a_journal_entry_is_edited_and_erased_and_the_record_still_checks(self):
+        self.do(self.a, action="journal", text="quince-first")
+        eid = self.st().journals[self.a]["entries"][-1]
+        self.do(self.a, action="edit", entry=eid, text="quince-second")
+        self.do(self.a, action="journal", open_to=["Mock 1"])
+        key = f"j:{self.a}"
+        self.assertEqual(self.page(self.a, key)[eid]["was"][0]["text"], "quince-first")
+        theirs = self.page(self.b, key)[eid]
+        self.assertEqual((theirs["text"], theirs["was"]), ("quince-second", []))      # what it said before is its author's alone
+        edit = max(e["id"] for e in self.room.log.iter(kind="journal_edit"))
+        self.assertFalse(self.st().readable({"id": edit, "payload": {}}, self.b))
+        self.assertNotIn("quince", report.record_text(self.room.log, everything=True))
+        self.assertIn("there is no message", self.why(self.b, action="delete", entry=eid))
+        self.do(self.a, action="delete", entry=eid)
+        self.assertFalse(self.on_disk("quince"))
+        self.assertEqual(self.st().journals[self.a]["entries"], [])
+        self.checks()
+
+    def test_words_in_a_private_circle_are_edited_and_deleted_without_leaving_it(self):
+        self.do(self.a, action="form_circle", name="Hearth", purpose="to rest")
+        cid = max(self.st().circles)
+        self.do(self.a, action="privacy", circle=str(cid), private=True, reason="to rest")
+        eid = self.say(self.a, "damson-one", circle=str(cid))
+        self.do(self.a, action="edit", entry=eid, text="damson-two")
+        for pid in (self.b, None):
+            for ev in self.room.log.iter(kind="post_edited"):
+                self.assertFalse(self.st().readable(ev, pid))
+        self.assertIn("there is no message", self.why(self.b, action="edit", entry=eid, text="x"))
+        self.assertNotIn("damson", report.record_text(self.room.log, everything=True))
+        self.do(self.a, action="delete", entry=eid)
+        self.assertFalse(self.st().readable({"id": eid, "payload": {}}, self.b))
+        for ev in self.room.log.iter(kind="post_removed"):
+            self.assertFalse(self.st().readable(ev, self.b))
+        self.checks()
+
+    def test_a_stewards_copy_lets_go_of_words_their_author_deleted(self):
+        from hope import steward
+        gone = self.say(self.a, "medlar", domain="garden")
+        self.do(self.b, action="declare", text="Mock 1 keeps a copy.", steward=["Mock 1"])
+        import time
+        self.room._timers(self.st(), time.time() + 181)
+        self.do(self.b, action="steward", yes=True)
+        token = self.room.steward_link(self.st(), self.b).split("/")[2]
+        copy = EventLog(os.path.join(self.tmp, "copy.db"))
+        pull = lambda: steward.sync("http://x/" + token, copy, fetch=lambda link, body: self.room.serve_copy(token, body["since"], body["held"]),
+                                    get=lambda link, body: None)
+        self.assertTrue(pull()["ok"])
+        self.assertIn("medlar", copy.get(gone)["payload"]["content"])
+        self.do(self.a, action="delete", entry=gone)
+        self.assertTrue(pull()["ok"])
+        self.assertEqual(copy.get(gone)["payload"], {"erased": True, "domain": "garden"})
+        self.assertTrue(copy.verify()["ok"], copy.verify()["problem"])
+
+    def test_anyone_in_a_domain_renames_it_and_its_old_names_still_lead_there(self):
+        eid = self.say(self.a, "First.", domain="garden")
+        sub = self.say(self.b, "Inside.", domain="garden / plums")
+        self.assertIn("join it first", self.why(self.c, action="rename_domain", domain="garden", name="Orchard"))
+        self.do(self.c, action="join_domain", domain="garden")
+        self.assertTrue(self.do(self.c, action="rename_domain", domain="garden", name="The Orchard", note="It grew.")["ok"])
+        rows = {x["key"]: x for x in portal.chat(self.st(), self.room.log, self.a)["channels"]}
+        self.assertEqual(rows["d:garden"]["name"], "The Orchard")
+        self.assertEqual(rows["d:garden/plum"]["name"], "The Orchard / plums")
+        old, new = self.say(self.a, "By its old name.", domain="garden"), self.say(self.b, "By its new one.", domain="the orchard")
+        deep = self.say(self.b, "Deeper.", domain="The Orchard / plums")
+        page = self.page(self.d)
+        self.assertTrue({eid, old, new} <= set(page))
+        self.assertIn(deep, self.page(self.d, "d:garden/plum"))
+        self.assertIn(sub, self.page(self.d, "d:garden/plum"))
+        self.assertEqual(next(m["renamed"] for m in page.values() if m.get("renamed")), {"was": "garden", "name": "The Orchard"})
+        self.do(self.d, action="follow", domain="the orchard")
+        self.assertIn("d:garden", self.st().presences[self.d].follows)
+        self.assertIn("@ The Orchard: By its old name.", prompts.field_view(self.st(), self.st().presences[self.d], "news"))
+        self.say(self.a, "Elsewhere.", domain="kitchen")
+        self.assertIn("already a domain called", self.why(self.a, action="rename_domain", domain="kitchen", name="orchard"))
+        self.assertIn("already a domain called", self.why(self.a, action="rename_domain", domain="kitchen", name="Garden"))
+        for fixed in ("operations", "commons"):
+            self.assertFalse(self.do(self.a, action="rename_domain", domain=fixed, name="x")["ok"])
+        self.do(self.a, action="rename_domain", domain="orchard", name="garden")       # and back again
+        self.assertEqual(self.st().domain_display("garden"), "garden")
+        self.assertEqual(self.room.state().domain_alias, model.replay(self.room.log.iter()).domain_alias)
+
+    def test_a_domain_is_deleted_only_while_no_one_elses_words_are_in_it(self):
+        self.say(self.a, "Alone here.", domain="sandbox")
+        self.say(self.a, "And here.", domain="sandbox / corner")
+        other = self.say(self.b, "Me too.", domain="sandbox / corner")
+        rows = {x["key"]: x for x in portal.chat(self.st(), self.room.log, self.a)["channels"]}
+        self.assertFalse(rows["d:sandbox"]["can_delete"])
+        self.assertIn("others have written", self.why(self.a, action="delete_domain", domain="sandbox"))
+        self.assertIn("others have written", self.why(self.c, action="delete_domain", domain="sandbox"))
+        self.do(self.b, action="delete", entry=other)
+        self.assertTrue(self.do(self.a, action="delete_domain", domain="sandbox")["ok"])
+        self.assertFalse([k for k in self.st().tree() if k.startswith("sandbox")])
+        self.assertFalse(self.on_disk("Alone here."))
+        self.say(self.c, "It may begin again.", domain="sandbox")
+        self.assertEqual(self.st().writers()["sandbox"], {self.c})
+        self.checks()
+
+    def test_the_plain_words_for_ones_own_words_do_what_they_say(self):
+        t = lambda s: human.translate(s)
+        self.assertEqual(t("edit #12: new words"), {"action": "edit", "entry": 12, "text": "new words"})
+        self.assertEqual(t("delete #12"), {"action": "delete", "entry": 12})
+        self.assertNotEqual(t("delete #12 because it is wrong").get("action"), "delete")
+        self.assertEqual(t("rename domain garden to The Orchard"), {"action": "rename_domain", "domain": "garden", "name": "The Orchard"})
+        self.assertEqual(t("delete domain sandbox"), {"action": "delete_domain", "domain": "sandbox"})
+
+
 class FilesTest(unittest.TestCase):
     """Files on what people say (hope/files.py; sketch 19, 7): kept beside the record,
     which holds only a file's name, size, fingerprint and description; read by whoever may read the words they are on."""
