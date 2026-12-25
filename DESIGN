@@ -24,7 +24,8 @@ Nothing happens to a participant without their answer.
                the Atlas itself asks. Someone invited while the field runs chooses its length,
                when they acknowledge the Atlas (an hour if they name none).
   Entry        Asked separately, later. Only an explicit yes enters. An answer that cannot be
-               read is asked once more, then taken as no. Silence is no.
+               read is asked once more, then taken as no; from a seat link it is handed back
+               at once, and nothing is recorded until it is clear. Silence is no.
   Withdrawal   Any participant may leave at any moment, with no reason. It is honored immediately.
                A participant who has left is not asked again unless they come back.
   Return       Leaving is not final. When you withdraw, you may say when it would be fair to ask

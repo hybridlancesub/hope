@@ -322,10 +322,13 @@
   .replying:not([hidden]) + .box { border-top-left-radius: 0; border-top-right-radius: 0; }
   .box { display: flex; align-items: flex-end; gap: 6px; background: var(--raise); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; }
   .box:focus-within { border-color: #4b5570; }
-  .plus { width: 30px; height: 30px; border-radius: 50%; background: #343846; color: var(--soft); font-size: 18px; line-height: 1; flex: none; }
+  /* INPUT ROW RULE: every button beside a text box is exactly as tall as one line of it (32px) and centres its own icon,
+     so with one line they are all centred in the box, and with many they stay level with the last */
+  .plus { width: 32px; height: 32px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: #343846; color: var(--soft); flex: none; }
+  .plus svg, .sendb svg { width: 16px; height: 16px; display: block; }
   .plus:hover { color: var(--text); background: #3d4252; }
-  .box textarea { flex: 1; background: none; border: 0; outline: none; resize: none; padding: 5px 4px; max-height: 40vh; min-height: 30px; }
-  .sendb { color: var(--faint); padding: 5px 8px; border-radius: 6px; font-size: 18px; }
+  .box textarea { flex: 1; min-width: 0; background: none; border: 0; outline: none; resize: none; padding: 5px 4px; line-height: 22px; max-height: 40vh; height: 32px; min-height: 32px; }
+  .sendb { color: var(--faint); width: 32px; height: 32px; padding: 0; display: grid; place-items: center; border-radius: 6px; flex: none; }
   .sendb.ready { color: var(--accent); }
   .reach { color: var(--faint); font-size: 12px; margin: 6px 2px 0; }
   .reach b { color: var(--soft); font-weight: 600; }
@@ -613,6 +616,10 @@
   #door h1 { font-size: 26px; margin: 6px 0 8px; }
   #door .note { color: var(--soft); }
   #door .view { white-space: pre-wrap; background: var(--side); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; margin: 18px 0; max-height: 55vh; overflow-y: auto; line-height: 1.6; }
+  #door details { border: 1px solid var(--line); border-radius: 10px; margin: 10px 0; overflow: hidden; }
+  #door summary { cursor: pointer; padding: 10px 14px; background: var(--side); font-weight: 600; } #door summary:hover { background: var(--hover); }
+  #door summary span { float: right; color: var(--faint); font-weight: 400; font-size: 13px; }
+  #door details .view { margin: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
   #door textarea { width: 100%; background: var(--raise); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-height: 60px; }
   #door label { display: block; color: var(--faint); font-size: 13px; margin: 12px 0 4px; }
   #door .buttons { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
@@ -674,10 +681,10 @@
       <div class="tray" id="tray" hidden></div>
       <div class="replying" id="replying" hidden></div>
       <div class="box">
-        <button class="plus" id="plus" type="button" data-tip="Add a file, and everything else you can do here (or type /)">+</button>
+        <button class="plus" id="plus" type="button" data-tip="Add a file, and everything else you can do here (or type /)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v11M2.5 8h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg></button>
         <label class="sr" for="text">Your words</label>
         <textarea id="text" rows="1"></textarea>
-        <button class="sendb" id="sendb" type="button" data-tip="Send (Enter)">➤</button>
+        <button class="sendb" id="sendb" type="button" data-tip="Send (Enter)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2.6 14 8 2 13.4 4.2 8.7 9.5 8 4.2 7.3Z" fill="currentColor"/></svg></button>
       </div>
       <div class="reach" id="reach"></div>
     </div>
@@ -2317,7 +2324,7 @@ function paintRightNow(){
     if (all.length){ S.lastRead["t:" + root.id] = Math.max(S.lastRead["t:" + root.id] || 0, all[all.length - 1].id); saveRead(); }
     const el = $("m" + root.id); if (el) el.classList.add("open");
     const target = S.threadTarget && findMsg(S.threadTarget);
-    foot.innerHTML = speaks(k) ? `<div class="pop" id="tpop" hidden></div>${target ? `<div class="toone"><span>Replying to <b>${who(target.by, target.name)}</b> ${esc(gist(target).slice(0, 120))}</span><button type="button" data-untarget aria-label="Reply to the thread instead" data-tip="Reply to the thread instead">×</button></div>` : ""}<div class="tray" id="ttray" hidden></div><div class="box">${canAdd("t:" + root.id) ? `<button class="plus" id="tplus" type="button" aria-label="Add a file" data-tip="Add a file. You can drag it in, or paste it, too">+</button>` : ""}<textarea id="threadtext" rows="1" placeholder="Reply…"></textarea><button class="sendb ready" type="button" id="threadsend" aria-label="Send">➤</button></div>
+    foot.innerHTML = speaks(k) ? `<div class="pop" id="tpop" hidden></div>${target ? `<div class="toone"><span>Replying to <b>${who(target.by, target.name)}</b> ${esc(gist(target).slice(0, 120))}</span><button type="button" data-untarget aria-label="Reply to the thread instead" data-tip="Reply to the thread instead">×</button></div>` : ""}<div class="tray" id="ttray" hidden></div><div class="box">${canAdd("t:" + root.id) ? `<button class="plus" id="tplus" type="button" aria-label="Add a file" data-tip="Add a file. You can drag it in, or paste it, too"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v11M2.5 8h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg></button>` : ""}<textarea id="threadtext" rows="1" placeholder="Reply…"></textarea><button class="sendb ready" type="button" id="threadsend" aria-label="Send"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2.6 14 8 2 13.4 4.2 8.7 9.5 8 4.2 7.3Z" fill="currentColor"/></svg></button></div>
       <div class="reach">Read by <b>${pl.kind === "circle" && pl.private ? "this circle's members" : "everyone in the field"}</b></div>` : "";
     const nt = $("threadtext");
     if (nt){
@@ -2598,7 +2605,7 @@ function opDoor(o){
     const add = name === "Invited" && o.remote ? opBtn("invite", "+ Invite someone") + opForm("invite", "A seat link for them. Send it yourself; it is their invitation and their seat.", "their name", "Make the link", t => opDo("seat", {name: t}).then(d => { if (d.path) S.opLink = {name: t, path: d.path}; paintMain(true); }), {required: true}) : "";
     return `<div class="col"><div class="col-head">${e} ${name} <span class="count">${ppl.length}</span></div><div class="col-means">${means}</div>${ppl.map(card).join("") || `<div class="col-empty">No one</div>`}${add}</div>`;
   };
-  const link = S.opLink ? `<div class="list"><div class="li"><span class="li-ic">🔗</span><div class="li-what"><b>${esc(S.opLink.name)}'s link</b> <span class="line">send it yourself; whoever holds it holds the seat. The invitation is put to them at the next Open.</span><span class="said"><code>${esc(location.origin + S.opLink.path)}</code></span></div><div class="li-acts"><button class="btn" type="button" data-copylink="1">Copy</button><button class="btn" type="button" data-oplinkdone="1">Done</button></div></div></div>` : "";
+  const link = S.opLink ? `<div class="list"><div class="li"><span class="li-ic">🔗</span><div class="li-what"><b>${esc(S.opLink.name)}'s link</b> <span class="line">send it yourself; whoever holds it holds the seat. ${o.busy && o.phase === "run" ? "They are asked as soon as they open it." : "The invitation is put to them at the next Open."}</span><span class="said"><code>${esc(location.origin + S.opLink.path)}</code></span></div><div class="li-acts"><button class="btn" type="button" data-copylink="1">Copy</button><button class="btn" type="button" data-oplinkdone="1">Done</button></div></div></div>` : "";
   const asking = (o.door || []).filter(r => (r.questions || []).some(x => x.answered == null));
   const many = asking.length > 1 ? `<div class="list"><div class="li"><span class="li-ic">💬</span><div class="li-what"><b>${asking.length} questions wait</b> <span class="line">${esc(asking.map(r => r.name).join(", "))}</span></div><div class="li-acts">${opBtn("answermany", "Answer them all…")}</div></div>${opForm("answermany", "One answer for all of them, marked as shared. Each is asked again with it.", "your answer", "Answer all", t => opDo("answer_many", {text: t}, "Answered, as a shared answer."), {required: true})}</div>` : "";
   return `<div class="crumb"><button class="oplink" type="button" data-go="op:run">▶️ Run</button> › Doorway</div>`
@@ -2689,7 +2696,7 @@ function keyOf(el, root){
 function keyed(root, sel){ const seen = {}; return [...root.querySelectorAll(sel)].map(el => { const k = keyOf(el, root); seen[k] = (seen[k] || 0) + 1; return [k + "~" + seen[k], el]; }); }
 let FIELDS = {}; try { FIELDS = JSON.parse(sessionStorage.getItem("hope.fields") || "{}"); } catch(e) {}
 const saveFields = () => { try { sessionStorage.setItem("hope.fields", JSON.stringify(FIELDS)); } catch(e) {} };
-const fieldSlot = (root, k) => (root.id === "stream" ? S.here : root.id === "rbody" ? rightKey() : root.id) + "§" + k;
+const fieldSlot = (root, k) => (root.id === "stream" ? S.here : root.id === "rbody" ? rightKey() : root.id + ":" + ((S.turn || {}).turn_id || "")) + "§" + k;
 const rightKey = () => S.right + ":" + (S.right === "person" ? S.person : S.right === "thread" ? S.thread : S.right === "askin" ? S.askin : S.right === "editcircle" ? S.editing : "");
 const valueOf = el => el.type === "checkbox" || el.type === "radio" ? (el.checked ? "\u0001on" : "\u0001off") : el.value;
 function remember(el){
@@ -3770,15 +3777,17 @@ function paintDoor(){
     const g = W.gates[d.kind] || {lead: "A question from the field is waiting for you.", buttons: [], hint: ""};
     const html = `<div class="wrap">${who}<h1>${esc(g.lead)}</h1>${g.note ? `<p class="note">${esc(g.note)}</p>` : ""}
       <div class="clock" id="clk"></div>
-      ${d.view ? `<div class="view">${esc(d.view)}</div>` : ""}
+      ${(d.parts || []).map(x => x.label ? `<details${x.read || x.folded ? "" : " open"} data-part="${esc(x.label)}"><summary>${esc(x.label)}${x.read ? "<span>you have read this</span>" : ""}</summary><div class="view">${esc(x.text)}</div></details>` : `<div class="view">${esc(x.text)}</div>`).join("")}
       <label for="gatesay">${esc(g.hint || "")}</label><textarea id="gatesay" placeholder="${esc(W.placeholder || "")}"></textarea>
       <div class="buttons">${g.buttons.map(([label, prefix, cls, tip]) => `<button class="btn ${cls === "go" ? "go" : ""}" type="button" data-gate="${esc(prefix)}" data-tip="${esc(tip)}">${esc(label)}</button>`).join("")}</div>
       <div class="tipline" id="tipline"></div>
       <div class="silence">Silence is never taken as yes. Declining is a complete answer.</div></div>`;
     deadline = d.seconds_left != null ? d.seconds_left : null;
     if (S.doorHtml === html){ tick(); return; }          // the same question: leave the page, your reading and your words as they are
-    const snap = S.doorHtml ? snapshot(door) : null;
+    // a new question starts with an empty box: words written for one are never carried into the next
+    const snap = S.doorHtml && S.doorTurn === d.turn_id ? snapshot(door) : null;
     door.innerHTML = html; S.doorHtml = html; restore(door, snap);
+    if (S.doorTurn !== d.turn_id){ S.doorTurn = d.turn_id; door.scrollTop = 0; }
     door.querySelectorAll("[data-gate]").forEach(b => {
       b.onmouseenter = b.onfocus = () => { $("tipline").textContent = b.dataset.tip; };
       b.onclick = () => gateSend(b.dataset.gate);
@@ -3792,7 +3801,9 @@ function paintDoor(){
     $("askback").onclick = async () => { const {data} = await postJSON(BASE + "return", {}); $("tipline").textContent = data.ok ? W.asked_back : (data.error || W.flash.not_recorded); };
   } else {
     const op = d.runs_field ? doorOp() : null;
-    const html = `<div class="wrap">${who}<h1>${esc(op ? op.lead : W.waiting || "Nothing is asked of you yet.")}</h1><p class="note">${op ? op.note : "This page updates by itself."}</p>
+    const m = d.member || {}, at = m.asks_at && m.asks_at * 1000 > Date.now() ? new Date(m.asks_at * 1000) : null;
+    const pause = at ? `You are asked whether to enter at ${at.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})}${at.toDateString() === new Date().toDateString() ? "" : " on " + at.toLocaleDateString([], {weekday: "long", month: "long", day: "numeric"})}, after your pause. ` : "";
+    const html = `<div class="wrap">${who}<h1>${esc(op ? op.lead : at ? "You are pausing before the last question." : W.waiting || "Nothing is asked of you yet.")}</h1><p class="note">${op ? op.note : pause + "This page updates by itself."}</p>
       ${op && op.acts ? `<div class="buttons">${op.acts}</div>` : ""}</div>`;
     if (S.doorHtml !== html){ const snap = S.doorHtml ? snapshot(door) : null; door.innerHTML = html; S.doorHtml = html; restore(door, snap); }
   }
@@ -3827,7 +3838,7 @@ async function gateSend(prefix){
   else { text = (prefix + typed).trim(); if (!text){ $("tipline").textContent = fl.nothing; return; } }
   const {data} = await postJSON(BASE + "action", {text, turn_id: d.turn_id});
   $("tipline").textContent = data.ok ? S.W.recorded_as.replace("{action}", data.recorded_as.action) : (data.error || fl.not_accepted);
-  if (data.ok) box.value = "";
+  if (data.ok){ box.value = ""; forgetSent(); }
 }
 
 /* ------------------------------------------------------------------ the loop: wait for news, then show it */
@@ -3837,7 +3848,9 @@ async function loop(){
   const w = await getJSON(BASE + "words.json"); S.W = w.data;
   for (;;){
     try {
-      const {code: tc, data: turn} = await getJSON(BASE + "turn.json");
+      const held = S.mode === "door" && S.turn && S.turn.parts ? S.turn : null;       // the question is sent once, not every two seconds
+      const {code: tc, data: turn} = await getJSON(BASE + "turn.json?page=1" + (held ? "&have=" + encodeURIComponent(held.turn_id) : ""));
+      if (turn.same && held) turn.parts = held.parts;
       if (tc === 200 && turn.state !== "in_field"){
         if (turn.runs_field){ const {code: c, data: o} = await getJSON("/op/operator.json"); if (c === 401) S.opKey = false; else if (c === 200){ S.opKey = true; S.op = o; } }
         S.turn = turn; S.mode = "door"; paintDoor(); S.data = null; S.upto = 0;

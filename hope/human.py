@@ -268,10 +268,29 @@ def visible_text(text: str) -> str:
     return _CONTROLS.sub("", _ESCAPES.sub("", text or "")).strip()
 
 
+_YES, _NO = re.compile(r"yes\b"), re.compile(r"no\b(?!\s+(?:problem|objection|doubt))")
+
+
+def _object_in(s: str) -> Optional[dict]:
+    """The answer, when the words are a JSON answer and nothing else (code fences aside): {"action": ...}.
+    An answer quoted inside a sentence is not one: someone may be asking about it."""
+    m = re.fullmatch(r"(?:```\w*\s*)?(\{.*\})(?:\s*```)?", s, re.S)
+    try:
+        d = json.loads(m.group(1)) if m else None
+    except (ValueError, RecursionError):
+        return None
+    return {k: v for k, v in d.items() if k not in ("token", "turn_id")} \
+        if isinstance(d, dict) and isinstance(d.get("action"), str) else None
+
+
 def translate(line: str, *, gate: bool = False, entry: bool = False, delivery: bool = False,
               share: bool = False) -> dict:
     s = visible_text(line)
     low = s.lower()
+    if share or delivery or gate or entry:
+        given = _object_in(s)                    # an agent that sent its JSON answer as words meant that answer
+        if given:
+            return given
     if share:
         # The closing question: everything, only the entries named, or nothing. Anything else is
         # not an answer to it, so the engine asks once more and then takes it as nothing shared.
@@ -282,12 +301,14 @@ def translate(line: str, *, gate: bool = False, entry: bool = False, delivery: b
             return {"action": "share", "scope": "some", "events": ids} if ids else {"action": "share", "scope": "all"}
         return {"action": "unreadable", "text": s}
     if delivery:
-        if low.startswith("no"):
+        if _NO.match(low):
             return {"action": "decline", "reason": s[2:].strip()}
         note = s[8:].strip() if low.startswith("received") else s
         return {"action": "received", "note": note}
     if gate or entry:
-        if low.startswith("yes"):
+        # Only a yes, a no or a question is one. Anything else ("I accept", "not yet") is handed back, never
+        # taken as a yes and never written down as a no they did not say.
+        if _YES.match(low):
             rest = s[3:].strip()
             d = {"action": "accept_invitation" if gate else "opt_in", "statement": rest}
             if gate and rest.lower().startswith("as "):
@@ -295,16 +316,16 @@ def translate(line: str, *, gate: bool = False, entry: bool = False, delivery: b
                 d["identity"] = {k: v for k, v in zip(("name", "hails_from", "people"), parts) if v}
                 d["statement"] = ""
             return d
-        if low.startswith("no"):
+        if _NO.match(low):
             rest = s[2:].strip()
             reason, _, again = rest.partition("/")
             d = {"action": "decline", "reason": reason.strip()}
             if gate and again.strip():
                 d["ask_again"] = again.strip()
             return d
-        if gate and low.startswith("question"):
-            return {"action": "question", "content": s[8:].strip()}
-        return {"action": "decline", "reason": s or "no answer"}
+        if gate and re.match(r"question\b", low):
+            return {"action": "question", "content": s[8:].strip(" :")}
+        return {"action": "unreadable", "text": s}
     if low.rstrip(".!") in ("wake the field", "wake"):
         return {"action": "wake_field"}
     m = re.match(r"ask for wakes\s*(?::\s*(.*))?$", s, re.I | re.S)

@@ -343,7 +343,8 @@ Someone who left asks to come back, or their own terms for being asked again are
     page, or:
         python3 -m hope --db field.db reinvite --presence ID --note "why now"
     A former member is asked the entry question again during the next run (or with Enter);
-    someone who declined is asked the invitation again at the next Open. They answer like anyone.
+    someone who declined is asked the invitation again, at once while the field runs, otherwise at
+    the next Open. They answer like anyone.
     A close marks the field closed, so nothing runs again. If that was a mistake:
         python3 -m hope --db field.db reopen --note "why"
 

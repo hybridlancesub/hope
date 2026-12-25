@@ -180,6 +180,8 @@ class Room:
         self._late: Dict[str, Any] = {}          # presence id -> a model's answer still on its way
         self._busy: set = set()                  # models being woken now
         self._asking_back: set = set()           # former members being asked the entry question now
+        self._gating: set = set()                # those at a gate beside the running field now
+        self._gate_tried: Dict[str, float] = {}  # who was asked which gate, and when
         self._listening: set = set()             # people at a terminal whose lines are being read
         self._wake_costs: List[float] = []       # what recent wakes cost, for the runway
         self._ceiling_log: List[float] = []      # when recent wakes began, for the wake ceiling
@@ -764,7 +766,7 @@ class Room:
         return self._gate(pending, prompts.SYSTEM_DELIVERY,
                           lambda p: prompts.delivery_user(st.briefing, p, st.documentation or "", st.briefing_page or "",
                                                           revisions=len(st.briefing_history), title=st.briefing_title or "",
-                                                          beside=bool(p.invited_by or p.returning)),
+                                                          beside=only is not None or bool(p.invited_by)),
                           DELIVERY_ACTIONS, "received", "delivery", "no acknowledgement of the briefing received",
                           yes_field="note")
 
@@ -3088,48 +3090,55 @@ class Room:
 
     # -- the gates, beside the field ----------------------------------------------------------------------
     def _gates_beside(self) -> None:
-        """After genesis, anyone a participant invited, or anyone asked back, goes through the gates while
-        the field runs: the invitation, the briefing, the pause they chose, then the entry question."""
-        if getattr(self, "_gating", False):
-            return
-        st = self.state()
-        now = time.time()
-        tried = getattr(self, "_gate_tried", {})
-        self._gate_tried = tried
-        todo = {"invite": set(), "deliver": set(), "enter": set()}
+        """After genesis, anyone not yet in the field goes through the gates while it runs, whoever invited them:
+        the invitation, the briefing, the pause they chose, then the entry question. Each is asked by themselves,
+        so someone reading for an hour holds up no one else. Whoever holds a seat link is asked once, and again
+        each time their page (or their agent's program) is there to be asked; anyone else again after GATE_RETRY."""
+        st, now, tried = self.state(), time.time(), self._gate_tried
+        alone, together = [], {}
         for p in st.presences.values():
-            if p.id not in self.seat_of or not (p.invited_by or p.returning):
+            if p.id not in self.seat_of or p.id in self._gating:
                 continue
-            if now - tried.get(f"{p.id}:{p.state}", 0) < GATE_RETRY:
-                continue                              # this gate was tried for them a moment ago
             if p.state == INVITED and not any(ans is None for _, ans in p.questions):
-                todo["invite"].add(p.id)
-            elif p.state in (ACCEPTED, BRIEFED):
-                todo["deliver"].add(p.id)
-            elif p.state == RECEIVED and not p.returning and                     now - p.received_ts >= (INVITE_PAUSE if p.pause_wanted is None else p.pause_wanted):
-                todo["enter"].add(p.id)                # after the pause they chose, or an hour
-        if not any(todo.values()):
-            return
-        self._gating = True
-        st_now = self.state()
-        for ids in todo.values():
-            for x in ids:
-                tried[f"{x}:{st_now.presences[x].state}"] = now
+                step = "invite"
+            elif p.state in (ACCEPTED, BRIEFED) and st.briefing is not None:
+                step = "deliver"
+            elif p.state == RECEIVED and not (p.returning and p.joined_at is not None) and now >= self.asks_at(p):
+                step = "enter"                 # after the pause they chose, or an hour (a former member: _ask_returners)
+            else:
+                continue
+            key = f"{p.id}:{p.state}:{len(p.questions)}"
+            looking = getattr(self.seat_of[p.id][0], "looking", None)
+            if key in tried and not (looking(p.id) if looking else now - tried[key] >= GATE_RETRY):
+                continue
+            tried[key] = now
+            self._gating.add(p.id)
+            if looking:
+                alone.append((step, {p.id}))
+            else:
+                together.setdefault(step, set()).add(p.id)
 
-        def go():
+        def go(step, ids):
             try:
-                if todo["invite"]:
-                    self.run_invitation(only=todo["invite"])
-                if todo["deliver"]:
-                    for x in todo["deliver"]:
+                if step == "invite":
+                    self.run_invitation(only=ids)
+                elif step == "deliver":
+                    for x in ids:
                         if self.state().presences[x].state == ACCEPTED:
                             self.emit(ROOM, "briefed", {"presence": x})
-                    self.run_delivery(only=todo["deliver"])
-                if todo["enter"]:
-                    self.run_opt_in(only=todo["enter"])
+                    self.run_delivery(only=ids)
+                else:
+                    self.run_opt_in(only=ids)
             finally:
-                self._gating = False
-        threading.Thread(target=go, daemon=True, name="field-gates-beside").start()
+                self._gating -= ids
+        for step, ids in alone + list(together.items()):
+            threading.Thread(target=go, args=(step, ids), daemon=True, name="field-gates-beside").start()
+
+    @staticmethod
+    def asks_at(p) -> float:
+        """When someone who has acknowledged the briefing is asked whether they enter, while the field runs:
+        after the pause they chose, or an hour if they named none."""
+        return p.received_ts + (INVITE_PAUSE if p.pause_wanted is None else p.pause_wanted)
 
     def _rebind_invited(self) -> None:
         """When the software starts again, reach again those participants invited: their models and agents."""
@@ -3741,11 +3750,11 @@ class Room:
     def _ask_returners(self) -> None:
         """Former participants who have been asked back are asked the entry question now, beside
         everything else, so the field need not stop for them. (Someone who declined and is asked
-        back goes through the invitation and the briefing again, with the pause between, when the
-        operator opens the gates.)"""
+        back goes through the invitation and the briefing again, with the pause they choose between:
+        _gates_beside.)"""
         st = self.state()
         ids = {p.id for p in st.presences.values()
-               if p.returning and p.state == RECEIVED and p.id in self.seat_of} - self._asking_back
+               if p.returning and p.joined_at is not None and p.state == RECEIVED and p.id in self.seat_of} - self._asking_back
         if not ids:
             return
         self._asking_back |= ids

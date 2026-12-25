@@ -6,6 +6,7 @@ return, nothing assumed); no procedure the participants did not choose (no votes
 halts, restores); the covenant page, memories, rest and the two clocks as described to
 participants; the funding runway told truthfully; everything participants are told being true
 of the code; and files from earlier versions still readable."""
+import http.cookiejar
 import json
 import os
 import sqlite3
@@ -2203,7 +2204,7 @@ class ConsoleTest(unittest.TestCase):
             self.fail("expected a redirect")
         except urllib.error.HTTPError as e:
             self.assertEqual((e.code, e.headers["Location"]), (302, f"/seat/{self.seat_token}/"))
-            self.assertIn("room_key=OPKEY", e.headers.get("Set-Cookie", ""))
+            self.assertRegex(e.headers.get("Set-Cookie", ""), r"^room_key_\d+=OPKEY;")
         self.assertEqual(self._get("/?portal=1&k=OPKEY")[0], 200, "the older portal stays reachable while it retires")
         # the seat page learns whether its holder runs the field; no one else's does
         st = room.state()
@@ -2809,7 +2810,7 @@ class FaqTest(unittest.TestCase):
         room, log, seen = self._room()
         room.set_faq(text)
         room.run_invitation()
-        self.assertIn("On being an instance: your seat is this instance", seen[0][1])
+        self.assertIn("I am a model. Will I remember any of this?", seen[0][1])
         self.assertNotIn("SPDX", seen[0][1])
 
     def test_the_open_command_and_the_console_both_record_the_faq(self):
@@ -8287,6 +8288,170 @@ class Person:
         self._answers.put(line)
 
 
+class RunningDoorTest(unittest.TestCase):
+    """The door, as the second live field met it: answers taken for what they are, and no one waiting on a queue."""
+
+    def setUp(self):
+        from hope.console import Console, serve_console
+        from hope.rendezvous import Rendezvous, RendezvousConnector
+        self.tmp = tempfile.mkdtemp()
+        self.rv = Rendezvous()
+        self.room = Room(EventLog(os.path.join(self.tmp, "door.db")),
+                         [MockConnector(1, scripted({})), RendezvousConnector(self.rv, reach_window=30.0)],
+                         alert_fn=lambda m: None, parallel=4)
+        r = self.room
+        r.invite_all(); r.invite_text(INVITE); r.set_documentation("HOW-IT-WORKS\n-----\nwords 🌱"); r.run_invitation()
+        r.brief(BRIEF); r.mark_briefed(); r.run_delivery(); r.run_opt_in()
+        self.console = Console(r, rv=self.rv, operator_key="OPKEY", invitation=INVITE, briefing=BRIEF)
+        self.httpd = serve_console(self.console, port=0)
+        self.base = "http://127.0.0.1:%d" % self.httpd.server_address[1]
+        self.halt = threading.Event()
+
+    def tearDown(self):
+        self.halt.set()
+        end = time.time() + 10
+        while (self.room._gating or self.room._asking_back) and time.time() < end:     # no question is left open behind us
+            for token in list(self.rv._by_token):
+                if (self.rv.peek(token) or {}).get("state") == "your_turn":
+                    self.rv.answer(token, {"action": "decline"})
+            time.sleep(0.02)
+        self.httpd.shutdown(); self.httpd.server_close()
+
+    def running(self):
+        """The field, running: its gates looked at again and again, as Room.run does."""
+        self.room.waking = True
+        def loop():
+            while not self.halt.is_set():
+                self.room._ask_returners(); self.room._gates_beside(); time.sleep(0.03)
+        threading.Thread(target=loop, daemon=True).start()
+
+    def seat(self, name):
+        out = self.console.op("seat", {"name": name})
+        return out["seat"], out["path"].split("/")[2]
+
+    def turn(self, token, kind=None, more=""):
+        for _ in range(400):
+            with urllib.request.urlopen(f"{self.base}/seat/{token}/turn.json{more}") as r:
+                t = json.loads(r.read())
+            if kind is None or t.get("kind") == kind and t["state"] == "your_turn":
+                return t
+            time.sleep(0.02)
+        self.fail(f"{kind} was never asked; the seat reads {t.get('state')} {t.get('member')}")
+
+    def say(self, token, kind, body):
+        return self.rv.answer(token, {**(body if isinstance(body, dict) else {"text": body}), "turn_id": self.turn(token, kind)["turn_id"]})
+
+    def until(self, pid, state):
+        for _ in range(400):
+            if self.room.state().presences[pid].state == state:
+                return self.room.state().presences[pid]
+            time.sleep(0.02)
+        self.fail(f"{pid} is at {self.room.state().presences[pid].state}, not {state}")
+
+    def test_only_a_yes_a_no_or_a_question_is_taken_as_one_at_the_door(self):
+        from hope.human import translate
+        gate, entry, read = (lambda s: translate(s, gate=True)["action"]), (lambda s: translate(s, entry=True)["action"]), (lambda s: translate(s, delivery=True)["action"])
+        for said in ("I accept", "not yet", "Noted, thank you", "nothing to add", "no problem, count me in", "yesterday I read it", "",
+                     'should I send {"action": "accept_invitation"}?', '{"action": "accept_inv'):
+            self.assertEqual((gate(said), entry(said)), ("unreadable", "unreadable"), said)
+        self.assertEqual([gate(x) for x in ("yes", "Yes, gladly", "no", "No. Later", "question: who reads it?")],
+                         ["accept_invitation"] * 2 + ["decline"] * 2 + ["question"])
+        self.assertEqual([read(x) for x in ("Noted, thank you", "received", "nothing to add", "no", "no thanks")],
+                         ["received"] * 3 + ["decline"] * 2)
+        self.running()
+        pid, token = self.seat("Hermes")
+        for said in ("I accept", {"action": "opt_in"}):
+            out = self.say(token, "invitation", said)
+            self.assertFalse(out["ok"]); self.assertIn("not recorded", out["error"])
+        self.assertEqual(self.room.state().presences[pid].state, INVITED, "nothing was recorded as theirs")
+        self.assertFalse([e for e in self.room.log.iter(actor=pid) if e["kind"] in ("decline", "unparsed")])
+        self.assertTrue(self.say(token, "invitation", "yes, I accept")["ok"])
+        self.until(pid, BRIEFED)
+
+    def test_an_answer_sent_as_json_inside_words_is_the_answer_it_gives(self):
+        self.running()
+        pid, token = self.seat("Hermes")
+        self.assertTrue(self.say(token, "invitation", {"text": '{"action": "accept_invitation", "statement": "Yes, I accept", '
+                                                               '"identity": {"name": "Hermes the agent"}}'})["ok"])
+        self.assertEqual(self.until(pid, BRIEFED).name, "Hermes the agent")
+        self.say(token, "delivery", {"text": '```json\n{"action": "received", "pause": "0s"}\n```'})
+        self.say(token, "entry", {"text": '{"action": "opt_in", "statement": "here"}'})
+        self.until(pid, IN)
+        self.assertFalse([e for e in self.room.log.iter(kind="decline")])
+
+    def test_whoever_the_operator_invites_while_the_field_runs_is_asked_without_stopping_it(self):
+        self.running()
+        pid, token = self.seat("Bo")
+        self.assertIsNone(self.room.state().presences[pid].invited_by, "the operator's own invitation, not a participant's")
+        self.assertTrue(self.say(token, "invitation", "question who reads this?")["ok"])
+        for _ in range(200):
+            if self.room.state().presences[pid].questions: break
+            time.sleep(0.02)
+        self.assertIn("now", self.console.op("answer", {"presence": pid, "text": "Everyone in the field."})["note"])
+        self.assertIn("Everyone in the field.", self.turn(token, "invitation")["view"], "asked again at once, with the answer")
+        self.say(token, "invitation", "yes")
+        self.assertIn("You choose how long", self.turn(token, "delivery")["view"])
+        self.say(token, "delivery", "received pause 1h")
+        p = self.until(pid, RECEIVED)
+        at = self.turn(token)["member"]["asks_at"]
+        self.assertAlmostEqual(at, p.received_ts + 3600, delta=2, msg="their page says when the question of entering comes")
+
+    def test_someone_reading_at_the_door_holds_up_no_one_else(self):
+        self.running()
+        slow, quick = self.seat("Slow"), self.seat("Quick")
+        self.turn(slow[1], "invitation")                          # opened, and not answered
+        self.assertTrue(self.say(quick[1], "invitation", "yes")["ok"])
+        self.until(quick[0], BRIEFED)
+        self.assertEqual(self.room.state().presences[slow[0]].state, INVITED)
+
+    def test_someone_who_declined_and_comes_back_is_given_the_pause_they_chose(self):
+        self.running()
+        pid, token = self.seat("Hermes")
+        self.say(token, "invitation", "no"); self.until(pid, OUT)
+        self.room.reinvite(pid, requested=True)
+        self.say(token, "invitation", "yes"); self.say(token, "delivery", "received pause 2s")
+        p = self.until(pid, RECEIVED)
+        self.assertTrue(p.returning)
+        time.sleep(0.5)
+        self.assertEqual(self.turn(token)["state"], "waiting", "the pause they chose is kept")
+        self.turn(token, "entry")
+        self.assertGreaterEqual(time.time(), p.received_ts + 2)
+
+    def test_the_entry_question_folds_away_what_was_read_and_is_sent_to_the_page_once(self):
+        self.running()
+        pid, token = self.seat("Bo")
+        self.say(token, "invitation", "yes")
+        t = self.turn(token, "delivery", "?page=1")
+        self.assertEqual([(x.get("label"), x.get("read")) for x in t["parts"] if x.get("label")],
+                         [("How hope works (DESIGN)", False), ("The Atlas of Coordination", False)])
+        self.say(token, "delivery", "received pause 0s")
+        t = self.turn(token, "entry", "?page=1")
+        self.assertNotIn("view", t)
+        labelled = {x["label"]: x for x in t["parts"] if x.get("label")}
+        self.assertTrue(labelled["The Atlas of Coordination"]["read"] and labelled["How hope works (DESIGN)"]["read"])
+        self.assertEqual(labelled["The Atlas of Coordination"]["text"], BRIEF)
+        self.assertIn("Entering is your choice", labelled["What is true of every field"]["text"])
+        rest = " ".join(x["text"] for x in t["parts"] if not x.get("label"))
+        self.assertNotIn(BRIEF, rest); self.assertNotIn("HOW-IT-WORKS", rest); self.assertIn("Do you enter?", rest)
+        again = self.turn(token, None, f"?page=1&have={t['turn_id']}")
+        self.assertTrue(again["same"]); self.assertNotIn("parts", again)
+        self.assertIn(BRIEF, self.turn(token)["view"], "an agent is given all of it, as before")
+
+    def test_two_fields_in_one_browser_keep_their_own_sign_in(self):
+        from hope.console import Console, serve_console
+        other = serve_console(Console(self.room, rv=self.rv, operator_key="OTHER"), port=0)
+        try:
+            jar = http.cookiejar.CookieJar()
+            web = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+            ports = (self.httpd.server_address[1], other.server_address[1])
+            for port, key in zip(ports, ("OPKEY", "OTHER")):
+                web.open(f"http://127.0.0.1:{port}/?k={key}").read()
+            for port in ports:
+                self.assertEqual(web.open(f"http://127.0.0.1:{port}/op/state.json").status, 200, "opening one did not sign the other out")
+        finally:
+            other.shutdown(); other.server_close()
+
+
 class JoinTest(unittest.TestCase):
     KEY = "sk-join-SECRET-NEVER-SHOWN-5151"
 
@@ -10104,7 +10269,7 @@ class PortalTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(chat, self.static("chat.html"), "the seat link opens the field as a conversation")
         self.assertNotIn(token, chat, "the page carries no key of its own; it reads its address")
-        for door in ('BASE + "portal/chat.json"', 'BASE + "post"', 'BASE + "action"', 'BASE + "return"', 'BASE + "turn.json"'):
+        for door in ('BASE + "portal/chat.json"', 'BASE + "post"', 'BASE + "action"', 'BASE + "return"', 'BASE + "turn.json?page=1"'):
             self.assertIn(door, chat, "it reads and writes only through the seat's own doors")
         self.assertIn('{action: "contribute", content: words', chat,
                       "words typed in the box are said as written: only a command from the list is read as one")
@@ -10135,7 +10300,7 @@ class PortalTest(unittest.TestCase):
             self.assertEqual(e.code, 302)
             self.assertEqual(e.headers["Location"], f"/seat/{token}/", "the operator's tools are a section of their own seat")
             cookie = e.headers.get("Set-Cookie", "")
-            for part in ("room_key=OPKEY", "HttpOnly", "SameSite=Strict"):
+            for part in (f"room_key_{self.base.rsplit(':', 1)[1]}=OPKEY", "HttpOnly", "SameSite=Strict"):
                 self.assertIn(part, cookie, "the key is kept as a cookie only this server can read")
         for path in ("/", "/console", f"/?k={token}", f"/console?k={token}"):
             self.assertEqual(self.page(path)[0], 401, f"{path}: no operator key, no operator's page")
@@ -10223,7 +10388,7 @@ class PortalTest(unittest.TestCase):
         self.assertFalse([x for x in box["items"] if x["kind"] == "gate"], "nothing is asked of them once in")
         # the page sends exactly that, with the words and buttons of prompts.SEAT_PAGE
         page = self.static("chat.html")
-        for said in ('BASE + "words.json"', 'BASE + "turn.json"', "W.gates[d.kind]", "g.buttons.map",
+        for said in ('BASE + "words.json"', 'BASE + "turn.json?page=1"', "W.gates[d.kind]", "g.buttons.map",
                      'postJSON(BASE + "action", {text, turn_id: d.turn_id})', '["yes", "no", "received", "question"].includes(prefix)'):
             self.assertIn(said, page)
         for said in ("Ask a question first", "Share everything I said", "I have read it"):
