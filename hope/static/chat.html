@@ -68,7 +68,7 @@
   .doortop { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin: 12px 0; } .doortop .btools { margin-left: auto; } .doortop .btn { line-height: 20px; } .doortop .crumb { margin: 0; }
   .doorpage .info { margin: 0 0 12px; } .doorpage > .list { margin-bottom: 12px; }
   .doorpage .gh { position: static; } .doorpage .li-confirm { padding-left: 58px; }
-  .tenpage .chips { margin: 0; } .tenmeta { display: block; color: var(--faint); font-size: 13px; margin-top: 2px; } .tenmeta > span + span::before { content: " "; } .tenmeta > span { display: block; }
+  .tenpage .chips { margin: 0; } .tenmeta { display: block; color: var(--faint); font-size: 13px; margin-top: 2px; } .tenmeta > span { display: block; } .abt { color: var(--soft); font-weight: 400; }
   .tenkind { display: flex; margin-bottom: 4px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; } .tenkind button { flex: 1; padding: 6px 8px; font-size: 13px; color: var(--soft); } .tenkind button + button { border-left: 1px solid var(--line); } .tenkind button[aria-pressed="true"] { background: var(--hover); color: var(--text); font-weight: 600; } .tenwho { border: 0; padding: 0; margin: 4px 0 0; display: grid; gap: 8px; } .tenwho legend { color: var(--soft); font-size: 13px; padding: 0 0 6px; }
   .fbform .tenwho label { display: flex; gap: 8px; align-items: flex-start; color: var(--text); font-size: 14px; } .tenwho input { margin: 3px 0 0; flex: none; } .tenwho small { display: block; color: var(--faint); font-size: 12px; }
   .doorpage .asks { color: var(--op); font-weight: 600; }
@@ -1257,7 +1257,7 @@ const TEN = {suggested: ["suggested", "", "One participant senses it. It is mark
   talking: ["being talked through", "info", "In its thread"], eased: ["eased", "good", "Whoever raised it says it has eased"]};
 const tenSide = s => s.kind === "participant" ? `<button class="inlink" type="button" data-person="${esc(s.id)}">${esc(s.id === me().id ? "You" : s.title)}</button>`
   : `<button class="inlink" type="button" data-tengo="${esc(s.go)}">${esc(s.title)}</button>${s.name ? ` <span class="line">(${esc(s.name)})</span>` : ""}`;
-const tenName = t => t.sides.map(tenSide).join(" ↔ ") + (t.about ? ` <span class="line">about</span> ${tenSide(t.about)}` : "");
+const tenName = t => t.sides.map(tenSide).join(" ↔ ") + (t.about ? ` <span class="abt">about</span> ${tenSide(t.about)}` : "");
 const tenShut = t => t.place !== "d:";                      // raised in a private circle: only its two read it
 const tensForMe = () => ((S.data && S.data.tensions) || []).filter(t => t.with === me().id && t.can_see && t.can_not && t.standing !== "eased");
 function tenActs(t, at){   // `at`: where it is shown, so a form opens only there

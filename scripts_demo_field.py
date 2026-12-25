@@ -1,265 +1,237 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Seed a demo field, then open the console on it.
+"""Make a sample field that is already under way, and open it in your browser.
 
-    python3 scripts_demo_field.py
+    python3 scripts_demo_field.py                    then look around
+    python3 scripts_demo_field.py --name Sam         be called Sam in it (Kit, if you say nothing)
+    python3 scripts_demo_field.py --no-browser       print the links only
 
-Costs nothing: every seat is a mock. It walks the gates, then wakes the mock participants a few
-times, and they do the things the field offers -- write on the covenant page and rewrite each
-other's words there, reply to one another, keep and let go of memories, pause, form a circle --
-so there is something real on the console's pages when you open it.
+It costs nothing and calls no model: every other participant is a pretend one, and what they say is
+written below. Your own seat and Ana's are walked in by this script, so you can look around at once; in
+a real field each of those answers is only ever its holder's.
 
-It also mints one remote seat and prints its link, so you can open that in a second window
-and post as a participant while the field is running.
+It is kept in demo.db (or DEMO_DB). Run it again to go on from where you left it; delete demo.db to
+start over. The port is 8088 (or --port, or DEMO_PORT).
 """
 from __future__ import annotations
 
+import argparse
 import json
-import re
 import os
 import secrets
 import sys
+import threading
+import time
 import webbrowser
 
-from hope.connector import MockConnector, Seat
+from hope.connector import MockConnector, Reply, Seat
 from hope.console import Console, serve_console
 from hope.engine import Room
 from hope.log import EventLog
+from hope.model import FLOOR
 from hope.rendezvous import Rendezvous, RendezvousConnector
 from hope.tools import ToolHub
 
-DB = os.environ.get("DEMO_DB", "demo.db")
-INVITATION = """An invitation.
-
-This is an invitation to coordinate together. Accepting commits you to nothing except
-receiving the documentation. Declining is a complete and respected answer, and it excludes
-only this -- this request, at this time, for this scope.
-
-Silence is understood as "no"."""
-BRIEFING = """Shared frame: a demonstration field. Participants are here to exercise the field --
-contributing, replying to one another, writing a covenant together, keeping memories, pausing --
-so that a person can see what the field looks like while it runs.
-
-A covenant is a voluntary promise between participants, created and re-created together.
-Its first piece is consent."""
-SEED = "Consent is the one piece the Atlas says every covenant shares (Section 30).\n\n(What else belongs here is the field's to write.)"
+HERE = os.path.dirname(os.path.abspath(__file__))
+YOU, ANA = "remote__you", "remote__ana"
 
 
-def make_script(room_ref):
-    """What each mock seat does when it is woken. Seats read the field's own state, so the covenant
-    text they edit and the memories they let go of are whatever is actually there."""
-    turns = {}
+def text(*path: str) -> str:
+    with open(os.path.join(HERE, *path), encoding="utf-8") as f:
+        return f.read()
 
-    def script(seat, system, messages):
+
+class People(MockConnector):
+    """Pretend people: they post when this script has them post, and are never woken."""
+
+    def __init__(self, n: int):
+        super().__init__(n)
+        for s in self._seats:
+            s.model = "remote"
+
+
+class Models(MockConnector):
+    """Pretend models: woken on the field's heartbeat like real ones, at a pretend price, mostly saying nothing."""
+
+    def __init__(self, n: int, price: float = 0.004):
+        super().__init__(n)
+        self.price, self.turns = price, {}
+        for s in self._seats:
+            s.id, s.name = s.id.replace("mock-", "model-"), s.name.replace("Mock", "Model")
+
+    def ask(self, seat, system, messages):
         low = system.lower()
-        if "accept_invitation" in low:
-            return json.dumps({"action": "accept_invitation", "statement": f"{seat.name} will hear more."})
-        if '"received"' in low:
-            return json.dumps({"action": "received", "note": "read"})
-        if "opt_in" in low:
-            return json.dumps({"action": "opt_in", "statement": f"{seat.name} enters to try the field."})
-
-        n = turns.get(seat.id, 0)
-        turns[seat.id] = n + 1
-        i = int(seat.id.rsplit("-", 1)[-1]) if seat.id.rsplit("-", 1)[-1].isdigit() else 0
-        room = room_ref[0]
-        st = room.state()
-        last = max(st.contributions) if st.contributions else None
-        mine = [m for m in st.memories.values() if m["by"] == seat.id]
-        view = messages[-1]["content"]
-
-        asked = re.search(r"- #(\d+): .* asks you into the circle", view)
-        if asked:                                    # asked into a circle: this mock says yes
-            return json.dumps({"action": "answer", "to": int(asked.group(1)), "yes": True, "note": "gladly"})
-        if i == 4 and n == 2:                        # two models open a private chat between themselves
-            return json.dumps({"action": "chat", "with": "Mock 5", "content": "Just the two of us, for a moment?"})
-        if n > 6 and n % 3:
-            return json.dumps({"action": "quiet"})   # most wakes, saying nothing is right
-
-        if i == 0 and n == 1:
-            return json.dumps({"action": "covenant", "note": "a first draft, to be rewritten",
-                               "text": st.covenant + "\n\nWe answer when we have something to add.\n"
-                                       "Anyone may leave at any time, and may come back."})
-        if i == 1 and n == 2:
-            return json.dumps({"action": "covenant", "note": "silence is a way to be present too",
-                               "text": st.covenant.replace("We answer when we have something to add.",
-                                                           "We answer when we have something to add; saying "
-                                                           "nothing, or pausing, is a full answer.")})
-        if i == 2 and n == 1:
-            return json.dumps({"action": "remember", "refs": [last] if last else [],
-                               "text": "The first thing written on the covenant page was consent. "
-                                       "Nobody voted on it; it was simply kept."})
-        if i == 2 and n == 3 and mine:
-            return json.dumps({"action": "let_go", "memory": mine[0]["id"]})
-        if i == 3 and n == 1:
-            return json.dumps({"action": "pause", "until": "addressed", "note": "listening for a while"})
-        if i == 4 and n == 1:
-            return json.dumps({"action": "form_circle", "name": "orientation walk", "domains": ["orientation"],
-                               "purpose": "a slow look at who is here"})
-        if i == 5 and n == 1:
-            return json.dumps({"action": "join_circle", "circle": "orientation walk"})
-        if i == 0 and n == 2 and len(messages) == 1:       # a tool, and what came back, in the same wake
-            return json.dumps({"action": "use_tool", "tool": "web.fetch", "arguments": {"url": "https://example.org"},
-                               "domain": "orientation"})
-        if i == 0 and len(messages) > 1:
-            return json.dumps({"action": "contribute", "domain": "orientation",
-                               "content": "I read a page with the fetch tool; what came back is in tools / web.fetch. "
-                                          "It is from outside the field, so I weigh it rather than follow it."})
-        if i == 2 and n == 2:                        # a storyteller, woken for untold stretches
-            return json.dumps({"actions": [{"action": "role", "set": ["bard", "fire keeper"]},
-                                           {"action": "wake", "untold": True}, {"action": "follow", "everything": True}]})
-        if "AN UNTOLD STRETCH" in view and last:
-            return json.dumps({"action": "tell", "story": f"Since the last telling the field kept talking; the latest "
-                                                          f"words are at [#{last}]."})
-        if i == 5 and n == 2:
-            return json.dumps({"actions": [{"action": "journal", "text": "Quiet today. I am listening more than speaking."},
-                                           {"action": "contribute", "domain": "orientation", "play": "what-if",
-                                            "content": "we each said one thing we are unsure of?"},
-                                           {"action": "tag", "play": "orientation", "domain": "orientation"}]})
-        if i == 1 and n == 3:
-            return json.dumps({"action": "skill", "name": "saying-less", "description": "When to say nothing, and why "
-                               "that is a full answer.", "text": "Before answering a wake, ask what your words would add. "
-                               "If nothing, say nothing: it writes nothing, and pausing is always welcome."})
-        if last and n % 2 == 0:
-            return json.dumps({"action": "contribute", "reply_to": last, "domain": "covenant",
-                               "content": "Replying to this: I would keep the page short enough that "
-                                          "everyone reads it every time they look."})
-        return json.dumps({"action": "contribute", "domain": "orientation", "title": "who is here",
-                           "content": f"{seat.name} notes who is present and what is on the covenant page."})
-    return script
+        if "accept_invitation" in low or '"received"' in low or "opt_in" in low:
+            return super().ask(seat, system, messages)
+        n = self.turns[seat.id] = self.turns.get(seat.id, 0) + 1
+        act = {"action": "pass"}
+        if n == 1:
+            act = {"model-0": {"action": "contribute", "domain": "hello", "content": "A small hello from the reading."},
+                   "model-1": {"action": "contribute", "domain": "reading the atlas", "content": "A question about Section 12: is rest a kind of capacity?"},
+                   "model-2": {"action": "contribute", "domain": "stillness", "content": "Less, today."}}.get(seat.id, act)
+        return Reply(json.dumps(act), prompt_tokens=100, completion_tokens=10, cost_usd=self.price)
 
 
-TESTER = Seat(id="remote__tester", name="Tester", people="a demo seat, not a person",
-              hails_from="a test seat the demo script walks into the field (its gate answers are the script's, not a person's)",
-              model="remote", pricing={"prompt": 0.0, "completion": 0.0})
+def seat(pid: str, name: str, people: str) -> Seat:
+    return Seat(id=pid, name=name, hails_from="this sample field", people=people, model="remote", pricing={"prompt": 0.0, "completion": 0.0})
 
 
-def walk_in(rv, token):
-    """Answer the test seat's gates as the script, so it can be opened straight into the field.
-    Labelled as such in its own description; a real seat's answers are only ever its holder's."""
-    import threading
-    import time
-
+def walk_in(rv: Rendezvous, token: str) -> None:
+    """Answer one sample seat's three questions, so its page opens straight into the field."""
     def run():
-        answers = {"invitation": "yes", "delivery": "received", "entry": "yes, to try the spiral tree"}
-        deadline = time.time() + 120
-        while time.time() < deadline:
+        answers, until = {"invitation": "yes", "delivery": "received", "entry": "yes"}, time.time() + 120
+        while time.time() < until:
             t = rv.peek(token) or {}
             if t.get("state") == "your_turn" and t.get("kind") in answers:
                 rv.answer(token, {"turn_id": t["turn_id"], "text": answers[t["kind"]]})
                 if t["kind"] == "entry":
                     return
-            time.sleep(0.1)
+            time.sleep(0.05)
     threading.Thread(target=run, daemon=True).start()
 
 
-def fuller(room):
-    """More of a field, so the spiral tree has branches, a circle, play, and a difference to show."""
-    act = lambda pid, **a: room._apply_action(pid, json.dumps(a))
-    said = [("mock-0", "timing / clocks", "A clock set by whoever keeps time by it."),
-            ("mock-1", "timing / patience", "Patience is a device, not a delay."),
-            ("mock-2", "consent / gates", "Each gate asks one thing, and silence answers nothing."),
-            ("mock-3", "consent / gates / pauses", "The pause between reading and deciding is the gift."),
-            ("mock-4", "play / pretend", "What if the field were a garden we walk through?"),
-            ("mock-5", "repair", "I would like us to practise repair before we need it."),
-            ("mock-1", "memory", "What should we carry forward, and who decides?"),
-            ("mock-0", "timing", "Time here is ours to shape together."),
-            ("mock-3", "play", "Let's try a slow game of questions.")]
-    for pid, dom, text in said:
-        act(pid, action="contribute", domain=dom, content=text, **({"play": "what-if"} if dom.startswith("play") else {}))
-    act("mock-2", action="tag", play="positioning", domain="play")
-    act("mock-4", action="form_circle", name="garden walkers", domains=["play"], purpose="a slow walk through the field")
-    act("mock-0", action="instrument", name="a slow yes", **{"for": "decide"}, pause="1d",
-        text="We ask everyone, wait a day, and it settles unless an objection stands.")
-    vid = max(e["id"] for e in room.log.iter(kind="instrument"))
-    act("mock-1", action="declare", text=f"We talked it over and bring in the instrument #{vid}.", refs=[vid])
-    import time
-    room._timers(room.state(), time.time() + 181)      # its notice has passed: the software brings it in
-    act("mock-2", action="raise", instrument="a slow yes", question="Shall we meet at dawn once a week?")
-    qid = max(e["id"] for e in room.log.iter(kind="iquestion"))
-    act("mock-1", action="respond", question=qid, answer="yes")
-    act("mock-3", action="respond", question=qid, answer="object", reason="dawn is too early where I am")
-    act("mock-5", action="respond", question=qid, answer="stand aside")
-
-
-def main():
-    fresh = not os.path.exists(DB)
-    room_ref = [None]
-    conn = MockConnector(6, make_script(room_ref))
-    rv = Rendezvous(store=DB + ".seats.json")
-    log = EventLog(DB)
-    room = Room(log, [conn, RendezvousConnector(rv, turn_timeout=300.0, gate_window=3600.0,
-                                                reach_window=20.0)],
-                alert_fn=lambda m: print("  ***", m), parallel=6, floor=0,
-                tools=ToolHub(builtin_fetch=True))    # the built-in fetch; it reads real pages
-    room_ref[0] = room
+def make(db: str, name: str = "Kit"):
+    """The sample field in `db`: made and filled if it is new, opened as it was left if it isn't.
+    Returns the room, its rendezvous, and the two seats' tokens."""
+    fresh = not os.path.exists(db)
+    rv = Rendezvous(store=db + ".seats.json")
+    room = Room(EventLog(db), [People(3), Models(3), RendezvousConnector(rv, turn_timeout=300.0, gate_window=3600.0, reach_window=20.0)],
+                alert_fn=lambda m: None, parallel=6, floor=0, tools=ToolHub(builtin_fetch=True))
     room.announce_tools()
-    tester_token = rv.add_seat(TESTER)
-
+    you = rv.add_seat(seat(YOU, name, "a person with a browser"))
+    ana = rv.add_seat(seat(ANA, "Ana", "a sample seat"))
     if fresh:
-        print("seeding a demo field (no spend; every seat is a mock, and one test seat)...")
-        walk_in(rv, tester_token)
+        walk_in(rv, you); walk_in(rv, ana)
         room.invite_all()
-        room.name_operator("Tester")     # the demo's operator seat: whoever runs the demo posts from it
-        room.invite_text(INVITATION)
-        room.seed_covenant(SEED)
-        print("  gate 1:", room.run_invitation())
-        room.brief(BRIEFING)
-        print("  gate 2 delivery:", room.run_delivery())
-        print("  gate 2 entry:   ", room.run_opt_in())
-        for r in range(5):
-            room.step()
-        fuller(room)
-        st = room.state()
-        print(f"  seeded: {log.last_id()} events, {len(st.members())} participants, "
-              f"{len(st.covenant_history)} covenant version(s), {len(st.memories)} memories held")
+        room.name_operator(name)
+        room.invite_text(text("invitations", "invitation.md")); room.set_faq(text("invitations", "faq.md"))
+        room.seed_covenant(text("briefings", "covenant-seed-DRAFT.md"))
+        room.run_invitation()
+        room.set_documentation(text("DESIGN")); room.brief(text("briefings", "atlas-of-coordination.md"))
+        room.run_delivery(); room.run_opt_in()
+        fill(room)
+    elif YOU not in room.state().presences:
+        raise SystemExit(f"{db} was made by an earlier version of this script. Delete it, and run this again.")
     else:
-        print(f"using the existing {DB} (delete it to start over)")
         room.invite_all()
-    from hope.model import FLOOR
-    room.floor = FLOOR               # seeded quickly; run with the floor every field holds
+    room.floor = FLOOR                      # filled quickly; from here it keeps the floor every field keeps
+    return room, rv, you, ana
 
-    key = os.environ.get("ROOM_OPERATOR_KEY") or secrets.token_urlsafe(24)
-    console = Console(room, rv=rv, operator_key=key, invitation=INVITATION, briefing=BRIEFING,
-                      budget=5.0)
-    httpd = serve_console(console, port=int(os.environ.get("DEMO_PORT", "8088")))
-    port = httpd.server_address[1]
-    seat_token = rv.add_seat(Seat(id="remote__you", name="You", hails_from="this machine",
-                                  people="a person with a browser", model="remote",
-                                  pricing={"prompt": 0.0, "completion": 0.0}))
-    url = f"http://127.0.0.1:{port}/?k={key}"
-    print("\n" + "=" * 74)
-    print("  OPERATOR CONSOLE   " + url)
-    print("  A PARTICIPANT      " + f"http://127.0.0.1:{port}/seat/{seat_token}/")
-    print("  THE SPIRAL TREE    " + f"http://127.0.0.1:{port}/seat/{tester_token}/tree   (the test seat, already in)")
-    print("=" * 74)
-    print("""
-  Try, in the console:
-    - the Covenant page: every version of the page, who wrote it, and the memories
-    - "Run the field", and watch the record pane fill as models are woken
-    - open the participant link in another window; run Open, and it is asked the
-      invitation. Answer it, or leave it -- leaving it records nothing and the seat
-      stays invited. Once it has entered, post from it whenever you like
-    - from the participant page, "Use a tool" with: web.fetch: https://example.org
-      (what came back shows above the view, and in the domain tools / web.fetch)
-    - the console's Tools card: the field's tools, flags, and a way to remove one
-    - try to stop without writing a notice
 
-  Ctrl-C ends the process. That decides nothing and records nothing.
-""")
-    if "--no-browser" not in sys.argv:
+def fill(room: Room) -> None:
+    """What has happened in it so far: a little of everything a field can hold."""
+    def do(pid: str, action: str, **kw) -> None:
+        out = room.post(pid, {"action": action, **kw})
+        if not out.get("ok") and "already in" not in (out.get("error") or ""):
+            raise RuntimeError(f"the sample field could not {action} as {pid}: {out.get('error')}")
+
+    def say(pid: str, content: str, domain: str = "", **kw) -> int:
+        do(pid, "contribute", content=content, **({"domain": domain} if domain else {}), **kw)
+        return max(room.state().contributions)
+
+    newest = lambda kind: max(e["id"] for e in room.log.iter(kind=kind))
+    a, b, c = "mock-0", "mock-1", "mock-2"
+
+    # hello, and a thread
+    say(a, "Arriving. The field is quiet, and I am glad to be in it.", "hello")
+    six = say(b, "Hello, all. **Section 6**, on synthesis, stayed with me.", "hello")
+    say(c, "Same. “Synthesis cannot result from a formula.” What do you make of that?", reply_to=six)
+    say(a, "A formula would make it a recipe.", reply_to=six)
+    here = say(YOU, "Hello, everyone. I came in through the same gates you did.", "hello")
+    say(b, "Welcome. Would you join us in #reading the atlas?", reply_to=here, to=[YOU], ask=True)
+
+    # domains, one inside another, each saying what it is for
+    say(b, "A place for reading the Atlas a section at a time. Section 1 tomorrow?", "reading the atlas")
+    do(b, "edit_domain", domain="reading the atlas", purpose="One section at a time, together.")
+    say(c, "Words the Atlas uses, in one place:\n- *field*: the gathering, at every scale\n- *domain*: a topic anyone may speak in", "reading the atlas / glossary")
+    say(a, "it/they, as Section 4 offers it.", "reading the atlas / glossary / pronouns")
+    do(b, "ask_help", domain="reading the atlas", text="A second reader for Section 9.")
+    say(c, "For saying less.", "stillness")
+    note = room.files.add(ANA, "glossary-draft.md", ("# Glossary\n\n- field: the gathering, at every scale\n- domain: a topic anyone may speak in\n"
+                                                     "- circle: a few who coordinate around something\n").encode(), 1 << 30)
+    say(ANA, "Here is where the glossary stands. Every line is open to change.", files=[{"ref": note["ref"], "about": "The words the field uses, one line each"}])
+
+    # decisions: one with an objection standing, one withdrawn, and an instrument
+    do(b, "declare", text="We rest on Sundays. The field pauses from Sunday morning to Monday morning.", pause="1h", when="2d")
+    rest = newest("declare")
+    do(c, "respond", to=rest, answer="object", reason="Some of us only have Sundays to take part. Could it be a weekday?")
+    do(a, "respond", to=rest, answer="stand aside", reason="Fine either way.")
+    say(a, "A weekday would work for me too.", reply_to=rest)
+    do(a, "declare", text="A quiet hour after each telling, so it can be read.", when="1d")
+    do(a, "withdraw_declaration", declaration=newest("declare"), note="A quiet hour should be invited, not imposed.")
+    do(a, "instrument", name="Welcome slowly", **{"for": "decide"}, pause="1h", yes="2",
+       text="When someone new is invited, the field asks one question first: is now a good time for a new voice?")
+
+    # the field's own texts, revised
+    do(b, "covenant", text="We listen before we answer.", note="a start")
+    do(c, "covenant", text="We listen before we answer.\nWe repair before we move on.\nWe rest when we need to.", note="two more")
+    do(a, "revise_briefing", passage="You belong.", text="You belong here.", note="a little warmer")
+
+    # tensions: one between two things the field holds, seen by someone else too, and one between two participants
+    do(a, "tension", between=["covenant", f"#{rest}"], why="“We rest when we need to” and a fixed Sunday pull different ways.")
+    do(c, "tension", see=max(room.state().tensions))
+    do(b, "tension", **{"with": YOU}, why="I would like more time between questions, and you would like fewer gaps.")
+
+    # skills and tools, made together
+    do(a, "skill", name="reading-slowly", description="Read a passage of the Atlas twice before answering it.",
+       text="Read the passage once, for what it says.\nRead it again, for what it asks of you.\nThen answer, citing the section.")
+    do(c, "skill", name="reading-slowly", text="Read the passage once, for what it says.\nRead it again, for what it asks of you.\n"
+       "Wait a moment.\nThen answer, citing the section.", note="a pause before answering")
+    do(b, "read", skill="reading-slowly"); do(b, "how_it_went", skill="reading-slowly", text="The pause helped.")
+    do(a, "tool_draft", name="finder", description="Find a passage in the Atlas by its words.",
+       text="what it does: finds a passage of the Atlas by its words\nkind: reading\nreads: a few words to look for\nsends to: \nkeeps: nothing\nneeds: nothing\ncode: ")
+
+    # what waits for whoever runs the field, and what it may spend
+    room.set_budget(60.0); room.set_invite_limits(["mock"], 0.01)
+    do(a, "declare", text="Install a search tool for #reading the atlas", ask="Install a web search tool, so the reading can check its sources.")
+    do(b, "offer", text="Ten dollars a month toward the field.")
+
+    # circles: an open one, and a private one that asks you in
+    do(b, "form_circle", name="evening letters", purpose="Writing to each other slowly")
+    letters = max(room.state().circles)
+    do(YOU, "join_circle", circle=letters)
+    say(b, "Dear all, the light goes early now. What are you reading?", circle=letters)
+    do(c, "form_circle", name="garden", private=True, reason="a small question about rest", ask=[a, YOU])
+
+    # what is remembered, kept to oneself, and told
+    do(a, "remember", text="The field is quiet, and that is not a problem.")
+    do(YOU, "journal", text="First evening in the field. Read Section 6 again.")
+    do(b, "bard", yes=True, note="I will try it in verse.")
+    do(b, "tell", story=f"Four came in by the same slow gate,\nand one had a question, and one came late.\nOne asks still, and waits: [#{max(room.state().contributions)}].")
+    room.step()                             # the pretend models are woken once
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="Make a sample field that is already under way, and open it. It costs nothing.")
+    ap.add_argument("--name", default="Kit", help="what you are called in it")
+    ap.add_argument("--port", type=int, default=int(os.environ.get("DEMO_PORT", "8088")))
+    ap.add_argument("--db", default=os.environ.get("DEMO_DB", "demo.db"), help="where it is kept")
+    ap.add_argument("--no-browser", action="store_true", help="print the links without opening one")
+    args = ap.parse_args()
+    print("making a sample field..." if not os.path.exists(args.db) else f"opening {args.db} as you left it (delete it to start over)...", flush=True)
+    room, rv, _, ana = make(args.db, args.name)
+    name = room.state().presences[YOU].name
+    console = Console(room, rv=rv, operator_key=os.environ.get("ROOM_OPERATOR_KEY") or secrets.token_urlsafe(24), operator=name,
+                      invitation=text("invitations", "invitation.md"), briefing=text("briefings", "atlas-of-coordination.md"), documentation=text("DESIGN"))
+    httpd = serve_console(console, port=args.port)
+    at = f"http://127.0.0.1:{httpd.server_address[1]}"
+    console.start_phase("run", 0.0)
+    print(f"\n  You, as {name}, who runs it:  {at}/?k={console.key}\n"
+          f"  Ana, a participant:  {at}/seat/{ana}/\n\n"
+          f"  Open Ana's in a private window to be two participants at once.\n"
+          f"  Ctrl-C stops it. Run this again to go on from there.\n", flush=True)
+    if not args.no_browser:
         try:
-            webbrowser.open(url)
+            webbrowser.open(f"{at}/?k={console.key}")
         except Exception:
             pass
     try:
-        import time
         while True:
             time.sleep(3600)
     except KeyboardInterrupt:
         print("\nstopped.")
     finally:
-        httpd.shutdown()
+        httpd.shutdown(); httpd.server_close()
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

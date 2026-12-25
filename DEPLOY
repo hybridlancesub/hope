@@ -70,11 +70,11 @@ software expects, and you want to know that now rather than with participants wa
 -----------------------------------------
     python3 scripts_demo_field.py
 
-This seeds a demonstration field with mock participants and opens it in your browser. It prints
-two links: the operator's, and one participant's seat. Open both — the seat in a
+This makes a sample field with pretend participants and opens it in your browser. It prints
+two links: yours, as whoever runs it, and one participant's. Open both — the second in a
 private window, so you are two people at once.
 
-Delete demo.db to start it over.
+Run it again to go on from there. Delete demo.db to start it over.
 
 Nothing in this step touches a provider, spends anything, or reaches the network.
 

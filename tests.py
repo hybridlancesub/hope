@@ -9355,6 +9355,25 @@ class OddThingsTest(unittest.TestCase):
         self.assertEqual([], went)
 
 
+class SampleFieldTest(unittest.TestCase):
+    """The sample field people look around in first (scripts_demo_field.py) is made by the software as it is now:
+    when something it does is renamed or refused, this fails, so what it shows never falls behind."""
+
+    def test_the_sample_field_can_be_made_and_opened_again_as_it_was_left(self):
+        import scripts_demo_field as sample
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            db = os.path.join(d, "sample.db")
+            room, _, you, ana = sample.make(db, "Sam")
+            st = room.state()
+            self.assertEqual((st.presences[sample.YOU].name, st.presences[sample.YOU].state, st.presences[sample.ANA].state), ("Sam", IN, IN))
+            self.assertTrue(st.tensions and st.circles and st.memories and st.contributions)
+            upto = room.log.last_id()
+            again, _, you2, ana2 = sample.make(db, "Sam")
+            self.assertEqual((you2, ana2), (you, ana), "their links stay the same")
+            self.assertEqual(max(again.state().contributions), max(st.contributions))
+            self.assertGreaterEqual(again.log.last_id(), upto)
+
+
 class PagesParseTest(unittest.TestCase):
     """Every page's script parses: a slip in one line (a comment that swallows the rest of it) blanks a
     whole page, and nothing else here runs the pages. Needs node; skipped without it."""
