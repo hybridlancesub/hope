@@ -135,6 +135,8 @@
   .me .door:hover { color: var(--text); border-color: var(--soft); }
   .stedit { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; padding: 10px 16px; }
   .stedit .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .stedit .stconn { display: inline-flex; align-items: center; gap: 8px; padding-top: 4px; font-size: 13px; color: var(--soft); cursor: pointer; }
+  .stedit .stconn input { width: 16px; height: 16px; margin: 0; accent-color: var(--warm); }
   .stedit .seg button { padding: 5px 10px; font-size: 13px; color: var(--soft); }
   .stedit .seg button[aria-pressed="true"] { background: var(--hover); color: var(--text); font-weight: 600; }
   .stedit input { width: 100%; background: var(--deep); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 14px; color: var(--text); outline: none; }
@@ -145,7 +147,7 @@
   .av.sm { width: 28px; height: 28px; font-size: 11px; }
   .av .st { position: absolute; right: -2px; bottom: -2px; width: 11px; height: 11px; border-radius: 50%; background: var(--here); border: 2px solid var(--side); }
   .av .st.pausing { background: var(--faint); }
-  .av .st.away { background: var(--side); box-shadow: inset 0 0 0 2px var(--soft); }
+  .av .st.away, .av .st.off { background: var(--side); box-shadow: inset 0 0 0 2px var(--soft); }
 
   .menu { position: absolute; z-index: 20; background: var(--side); border: 1px solid var(--line); border-radius: 10px; padding: 6px; box-shadow: 0 14px 34px #0009; min-width: 240px; }
   .menu button, .menu a { display: block; width: 100%; text-align: left; padding: 7px 10px; border-radius: 6px; color: var(--text); text-decoration: none; font-size: 14px; }
@@ -495,7 +497,7 @@
   .member:hover { background: var(--hover); }
   .member .n { font-size: 14px; line-height: 1.25; min-width: 0; }
   .member .n small { display: block; color: var(--faint); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
-  .member.pausing, .member.away { opacity: .6; }
+  .member.pausing, .member.away, .member.off { opacity: .6; }
   .hit { padding: 6px 16px; cursor: pointer; font-size: 14px; }
   .hit:hover { background: var(--hover); }
   .hit small { display: block; color: var(--faint); }
@@ -611,7 +613,7 @@
   .keyrow .i { text-align: left; white-space: nowrap; }
   .keyrow .v small { display: block; color: var(--faint); font-size: 12px; }
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--here); vertical-align: middle; }
-  .dot.pausing { background: var(--faint); } .dot.away { background: transparent; box-shadow: inset 0 0 0 2px var(--soft); }
+  .dot.pausing { background: var(--faint); } .dot.away, .dot.off { background: transparent; box-shadow: inset 0 0 0 2px var(--soft); }
 
   /* ---------- the doorway: the gates, before entering ---------- */
   #door { height: 100%; overflow-y: auto; display: flex; justify-content: center; padding: 48px 20px; }
@@ -837,6 +839,8 @@ function privatePage(){
     + `<h3>Journals</h3>` + (list(journals.map(journalRow)) || `<p class="none">None with anything in them.</p>`)
     + (isOp() ? `<p class="none">ℹ️ The record on your machine still holds every word. hope can't stop other tools opening that file, and can't record it if they do.</p>` : "") + `</div>`;
 }
+// someone named, or replied to, whose page or program isn't there now: the words wait for them
+const waitsFor = names => `${names.join(", ")} ${names.length === 1 ? "isn't" : "aren't"} connected now. ${names.length === 1 ? "They'll" : "They'll each"} see this when they return.`;
 async function act(body, okWords){
   const {data} = await postJSON(BASE + "post", {...body, channel: body.channel || (/^[dc]:/.test(S.here) ? S.here : undefined)});
   const rec = (data.recorded || [])[0] || {};
@@ -850,6 +854,7 @@ async function act(body, okWords){
   if (data.private) toast(data.private);
   else if (data.ok && rec.to_unknown && rec.to_unknown.length)
     toast(`No one here is named ${rec.to_unknown.join(", ")}` + (body.ask && rec.ask ? `; the others were asked.` : body.ask ? `; it was posted as ordinary words, not a request.` : `.`), true);
+  else if (data.ok && rec.not_connected && rec.not_connected.length) toast(waitsFor(rec.not_connected));
   else if (data.ok && okWords && !stays) toast(okWords);
   else if (!data.ok && !data.needs) toast(data.error || "Nothing was recorded.", true);
   if (told && !stays) toast(told.slice(0, 600));
@@ -962,7 +967,7 @@ function format(t, kind){
   }
   while (a < b && /\s/.test(v[a])) a++; while (b > a && /\s/.test(v[b - 1])) b--;
   const s = v.slice(a, b);
-  if (kind === "link"){ const url = /^https?:\/\/\S+$/.test(s); const w = url ? `[](${s})` : `[${s}](https://)`; return put(t, a, b, w, url ? a + 1 : s ? a + w.length - 1 : a + 1, url ? a + 1 : s ? a + w.length - 1 : a + 1); }
+  if (kind === "link"){ const url = /^https?:\/\/\S+$/.test(s); const w = url ? `[](${s})` : `[${s}](${"https:" + "//"})`; return put(t, a, b, w, url ? a + 1 : s ? a + w.length - 1 : a + 1, url ? a + 1 : s ? a + w.length - 1 : a + 1); }
   if (kind === "code" && s.includes("\n")) return put(t, a, b, "```\n" + s + "\n```", a + 4, a + 4 + s.length);
   const n = mark.length, star = x => kind !== "italic" || !/\*\*$/.test(x) || /\*\*\*$/.test(x);
   if (v.slice(a - n, a) === mark && v.slice(b, b + n) === mark && star(v.slice(0, a))) return put(t, a - n, b + n, s, a - n, b - n);
@@ -1824,7 +1829,7 @@ function paintSide(){
 
 function statusOf(x){   // the words for someone's status: here, away, pausing with its note, or their own words
   const st = x.presence || "here";
-  return st === "pausing" ? "Pausing" + (x.pause_note ? ": " + x.pause_note : "") : st === "away" ? "Away" + (x.status_words ? ": " + x.status_words : "") : x.status_words || "Here";
+  return st === "pausing" ? "Pausing" + (x.pause_note ? ": " + x.pause_note : "") : st === "away" || st === "off" ? (st === "off" ? "Not connected" : "Away") + (x.status_words ? ": " + x.status_words : "") : x.status_words || "Here";
 }
 function paintMe(){
   const v = me(), p = (S.data.people || []).find(x => x.id === v.id) || {}, st = p.presence || "here";
@@ -1840,8 +1845,11 @@ function statusEditor(x){   // on your own profile: here, away, pausing (with a 
   const box = kind === "pausing" ? `<input id="stwords" maxlength="600" placeholder="A note for the field, if you like" value="${esc(now)}">`
     : `<input id="stwords" maxlength="60" placeholder="${kind === "away" ? "Words of your own, if you like (back in an hour)" : kind === "words" ? "What are you doing? (📖 Reading)" : "Words of your own, if you like"}" value="${esc(now)}">`;
   return `<div class="stedit"><span class="seg">${seg}</span>${box ? `<div class="row">${box}</div>` : ""}
-    <div class="row"><button class="btn yes" type="button" data-stset="${kind}">Set status</button></div></div>`;
+    <div class="row"><button class="btn yes" type="button" data-stset="${kind}">Set status</button></div>
+    <label class="stconn"><input type="checkbox" id="stconn"${x.hides_connection ? "" : " checked"}>Show others when I'm not connected</label></div>`;
 }
+document.addEventListener("change", e => { if (e.target.id !== "stconn") return;
+  act({action: "status", connection: e.target.checked ? "show" : "hide"}, e.target.checked ? "Others see when you're not connected." : "Others no longer see whether you're connected.").then(kick); });
 async function setStatus(kind){
   const v = ($("stwords") || {}).value, words = (v || "").trim(), cur = person(me().id) || {};
   let r;
@@ -2406,7 +2414,7 @@ function paintRightNow(){
     const inCircle = p && p.kind === "circle" && p.members ? new Set(p.members) : null;
     const list = inCircle ? people.filter(x => inCircle.has(x.name)) : people;
     $("rtitle").textContent = inCircle ? "In this circle" : "Participants";
-    body.innerHTML = [["Here", "here"], ["Pausing", "pausing"], ["Away", "away"]].map(([label, st]) => {
+    body.innerHTML = [["Here", "here"], ["Pausing", "pausing"], ["Away", "away"], ["Not connected", "off"]].map(([label, st]) => {
       const g = list.filter(x => x.presence === st); if (!g.length) return "";
       return `<div class="mgroup">${label} — ${g.length}</div>` + g.map(x => `<div class="member ${st}" data-person="${esc(x.id)}">${avatar(x.id, x.name, true, st)}
         <div class="n">${esc(x.name)}${x.id === me().id ? " (you)" : ""} ${bardTag(x.id)}<small>${esc(st === "pausing" && x.pause_note ? "“" + x.pause_note + "”" : x.status_words ? x.status_words :
@@ -3996,6 +4004,7 @@ async function loop(){
       if (code !== 200 && code !== -1) throw new Error("offline");
       if (code === 200){
         const first = S.mode !== "chat";
+        (data.people || []).forEach(x => { if (x.connected === false && x.presence === "here") x.presence = "off"; });
         S.data = data; S.upto = data.upto; S.mode = "chat"; S.readUpto = 0; indexThreads(); BOARD.sync();
         if (first){
           // where to open: the channel in the address, or else the liveliest channel there is

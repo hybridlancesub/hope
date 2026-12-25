@@ -56,7 +56,7 @@ from .human import visible_text
 from .log import EventLog
 from .map import digest
 from .narrator import mechanical_story
-from .model import (ACCEPTED, BRIEFED, RECEIVED, IN, INVITED, OUT, CONTRIBUTION_KINDS,
+from .model import (connected, ACCEPTED, BRIEFED, RECEIVED, IN, INVITED, OUT, CONTRIBUTION_KINDS,
                     COVENANT_LIMIT, INVITATION_LIMIT, DECISIONS, MEMORY_LIMIT, STATEMENT_LIMIT, RoomState, replay)
 from .model import FLOOR, PRIVACY_EVERY, WAKE_ACTIONS
 from .model import FIRM_DEFAULT, ROLE_LENGTH, firm_ranges, touches_firm
@@ -141,6 +141,7 @@ class Room:
         # and where they say it is published. Declared at entry before anyone is asked (announce_witnessing).
         self.publish_checkpoints = publish_checkpoints or ""
         self.published_at = (published_at or ("a file the operator publishes" if publish_checkpoints else "")).strip()
+        self.link_use: Optional[Callable[[], Dict[str, float]]] = None   # when each seat link was last used, if the console holds them
         self.window = float(window)             # how long a woken model has to answer; a later answer still counts
         # No model is woken more often than this: a floor the software holds, so models answering
         # each other cannot loop at machine speed. Tests lower it; nothing a member does can.
@@ -1285,6 +1286,9 @@ class Room:
             said = payload.get("text") or ""
             bare = re.sub(r"\s+/\s*to everyone\s*$", "", said, flags=re.I)
             act = translate(said) if said.strip() or not payload.get("files") else {"action": "contribute", "content": ""}
+            if said.lstrip().startswith("@") and _at_names(st, said.lstrip().splitlines()[0]) \
+                    and isinstance(act, dict) and act.get("plain") and act.get("domain") and st.path(act["domain"]) not in {st.path(d) for d in st.domains()}:
+                act = {"action": "contribute", "domain": None, "content": said.strip(), "plain": True}   # a participant, not a domain
             if isinstance(act, dict) and act.get("action") in ("declare", "raise"):
                 # "/ to everyone": they mean it for everyone, though they write it in a private circle
                 if bare != said:
@@ -1326,6 +1330,14 @@ class Room:
         done = [{"id": e["id"], "kind": e["kind"],
                  **{k: e["payload"][k] for k in ("to", "ask", "to_unknown") if k in e["payload"]}}
                 for e in mine if e["kind"] != "rejected"]
+        st, links, now = self.state(), self.link_use() if self.link_use else None, time.time()
+        away = [q for q in st.members() if q.id != pid and connected(q, links, now) is False]
+        for r, e in zip(done, [e for e in mine if e["kind"] != "rejected"]):
+            # named or replied to, with nothing on their link now: the words wait, and whoever wrote them is told so
+            off = [q.name for q in away if e["kind"] in CONTRIBUTION_KINDS and st.readable(e, q.id)
+                   and (st.naming([e], q.id) or st.replying([e], q.id))]
+            if off:
+                r["not_connected"] = off
         res = {"ok": bool(done) and not why, "recorded": done,
                "error": why[0] if why else (None if done else "nothing to record")}
         needs = next((e["payload"]["needs"] for e in mine if e["kind"] == "rejected" and e["payload"].get("needs")), None)
@@ -1619,6 +1631,9 @@ class Room:
                     payload["to"] = to
                 if unknown:
                     payload["to_unknown"] = unknown[:10]    # kept, so the author can see who was not found
+            at = [x for x in _at_names(st, act.get("content")) if x != pid and x not in payload.get("to", [])]
+            if at:
+                payload["to"] = payload.get("to", []) + at      # "@Name" in one's words names them, as "to" does
             if act.get("ask") is True and payload.get("to"):
                 # A request: it stays in the inbox and the view of each participant named until they reply. It holds up no one,
                 # the one who asked least of all; no, not now, or nothing are answers too, and a reply wakes
@@ -2466,6 +2481,15 @@ class Room:
             # here, away, or a few words of one's own ("📖 Reading"), shown beside one's name; it decides nothing,
             # and wakes no one. Pausing is its own action (pause), with its note as its status.
             # "set" may carry its own words beside here or away: away, "back after dinner"
+            shows = act.get("connection")
+            if shows not in (None, "show", "hide"):
+                return "\"connection\" is \"show\" or \"hide\": whether others see that nothing of yours is on your seat link"
+            if shows and (shows == "hide") != st.presences[pid].hides_connection:
+                self.emit(pid, "status", {"connection": shows})
+            elif shows and not any(k in act for k in ("set", "status", "words")):
+                return "that is already so"
+            if shows and not any(k in act for k in ("set", "status", "words")):
+                return None
             v = act.get("set", act.get("status", act.get("words")))
             word = " ".join(str(v or "").split())[:STATUS_LENGTH]
             extra = " ".join(str(act.get("words") or "").split())[:STATUS_LENGTH] if "set" in act or "status" in act else ""
@@ -4206,6 +4230,20 @@ def _presences_ref_any(st: RoomState, v: Any):
         hit = [x] if x in st.presences else [p.id for p in st.presences.values() if p.name.lower() == x.lower()]
         (found.append(hit[-1]) if hit else unknown.append(x[:80]))
     return found, unknown
+
+
+def _at_names(st: RoomState, text: str) -> List[str]:
+    """The participants named as @Name in someone's words, outside anything quoted as code: ids, in order."""
+    text = re.sub(r"```.*?(?:```|\Z)|`[^`\n]*`", " ", str(text or ""), flags=re.S)
+    if "@" not in text:
+        return []
+    ids: Dict[str, List[str]] = {}
+    for p in st.members():
+        if p.name.strip():
+            ids.setdefault(p.name.lower(), []).append(p.id)
+    names = "|".join(re.escape(n) for n in sorted(ids, key=len, reverse=True))
+    hit = re.findall(rf"(?<![\w&@])@({names})(?![\w-])", text, flags=re.I) if names else []
+    return list(dict.fromkeys(ids[n.lower()][0] for n in hit if len(ids[n.lower()]) == 1))[:20]
 
 
 def _presences_ref(st: RoomState, v: Any):

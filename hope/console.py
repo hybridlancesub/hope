@@ -131,6 +131,8 @@ class Console:
                  public_url: Optional[str] = None):
         self.room = room
         self.rv = rv
+        if rv is not None:
+            room.link_use = rv.polled       # when each seat link was last used, so words to someone not connected can say so
         # The field's public address, if the operator gave one (--public-url): then a participant who brings
         # an agent of their own is given its seat link whole. Without it, they are told where it comes from.
         self.public_url = public_url
@@ -621,8 +623,9 @@ class Console:
             return portal.field_map(st, log, viewer)
         if tab == "chat":
             if seat is None:
-                return portal.chat(st, log, viewer, wakes=self.room.wakes_now(st, None, dollars=True))
-            return portal.chat(st, log, viewer, gate=self.rv.pending(seat.id),
+                return portal.chat(st, log, viewer, wakes=self.room.wakes_now(st, None, dollars=True),
+                                   polled=self.rv.polled() if self.rv is not None else None)
+            return portal.chat(st, log, viewer, gate=self.rv.pending(seat.id), polled=self.rv.polled(),
                                private=self.room.private_words(seat.id),
                                wakes=self.room.wakes_now(st, seat.id, dollars=seat.id == st.operator_presence))
         return portal.activity(log, st, viewer, days=days)

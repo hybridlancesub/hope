@@ -202,6 +202,18 @@ def acts_as_model(p) -> bool:
                 and (p.powered.get("acts") in POWER_ACTS or p.powered.get("by")))
 
 
+CONNECTED_FOR = 180.0    # seconds: a seat link used this recently has a page or a program of its holder's on it
+
+
+def connected(p, links: Optional[Dict[str, float]], now: float) -> Optional[bool]:
+    """Whether a page or a program is on this participant's seat link now: True or False, or None when there is
+    nothing to say (no seat link, or they chose not to show it). `links` is when each link was last used
+    (rendezvous.polled). It says that the link is in use, never that anyone looked, was woken or was silent."""
+    if p is None or p.state != IN or p.hides_connection or not links or p.id not in links:
+        return None
+    return now - links[p.id] < CONNECTED_FOR
+
+
 def place_of(p: Dict[str, Any], domain: Optional[str] = None) -> Dict[str, Any]:
     """Where a message stands: its domain or circle, and what it answers."""
     p = p if domain is None else {**p, "domain": domain}
@@ -428,6 +440,7 @@ class Presence:
     roles: List[str] = field(default_factory=list)   # words it took on to describe itself (observer, bard...); grant nothing
     status: Optional[str] = None             # "away", or "words" (status_words): shown beside its name; decides nothing
     status_words: str = ""
+    hides_connection: bool = False           # it chose not to show whether its seat link is in use
     invited_by: Optional[str] = None         # the member who invited it, if one did: lineage, never rank
     invite: Optional[Dict[str, Any]] = None  # how it was invited by a member: kind, note, and what reaches it again
     received_ts: float = 0.0                 # when it acknowledged the briefing
@@ -1860,7 +1873,9 @@ class RoomState:
                     and not (tgt.powered or {}).get("route"):
                 tgt.powered, tgt.powered_at = pw, eid
         elif k == "status":
-            if pr and pr.state == IN:
+            if pr and pr.state == IN and p.get("connection"):
+                pr.hides_connection = p["connection"] == "hide"
+            if pr and pr.state == IN and p.get("set"):
                 pr.status = None if p.get("set") == "here" else p.get("set")
                 pr.status_words = _line(p.get("words") or "")[:60] if p.get("set") in ("words", "away") else ""
         elif k == "hails_from":

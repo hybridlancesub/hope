@@ -215,9 +215,9 @@ class Rendezvous:
                     slot.first_seen = slot.last_seen
 
     def polled(self) -> Dict[str, float]:
-        """When each seat's link was last used, by seat id (this process's memory only)."""
+        """When each seat's link was last used, by seat id (this process's memory only); 0.0 if not since it began."""
         with self._lock:
-            return {sid: s.last_seen for sid, s in self._slots.items() if s.last_seen}
+            return {sid: s.last_seen or 0.0 for sid, s in self._slots.items()}
 
     # -- the engine side --------------------------------------------------------
     def park(self, seat: Seat, system: str, user: str, timeout: Optional[float],

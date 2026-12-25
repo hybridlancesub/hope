@@ -44,7 +44,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from . import files, labels, prompts
 from .log import EventLog
-from .model import CONTRIBUTION_KINDS, ACTED_KINDS, BARD, IN, OPERATIONS, OUT, RoomState, a_turn, acts_as_model, effects_words, price_words
+from .model import CONTRIBUTION_KINDS, ACTED_KINDS, BARD, IN, OPERATIONS, OUT, RoomState, a_turn, acts_as_model, connected, effects_words, price_words
 
 OPERATOR = "operator"
 TABS = ("inbox", "agents", "runtime", "activity", "chat", "docs", "hope", "map")
@@ -56,7 +56,9 @@ OWN_ROUTES = ("own-key", "own-plan", "free-tier", "local")
 GATE_ORDER = ("INVITED", "ACCEPTED", "BRIEFED", "RECEIVED", "IN", "OUT")
 
 KEPT_NOTE = ("Everyone in the field sees only whether a participant is here, pausing (with the note they left; a pause "
-             "without a note is written nowhere anyone reads, so to anyone else it shows as here) or away. Whether it "
+             "without a note is written nowhere anyone reads, so to anyone else it shows as here) or away; and, of someone "
+             "who holds a seat link, whether a page or a program of theirs is connected (used the link in the last three "
+             "minutes), unless they chose not to show it. Whether it "
              "is awake, answering or active right now, when and why it was woken, when it was last shown the field or "
              "used its seat link, what it follows, what may wake it, its late answers, and how many calls it took and "
              "how large they were are notes the software keeps for itself. No participant reads another's: they are "
@@ -493,12 +495,15 @@ def agents(st: RoomState, log: EventLog, viewer: Optional[str], *, polled: Optio
             "runs_the_software": p.id == st.operator_presence, "steward": p.id in st.stewards,
             "presence": "away" if p.state != IN or (p.status == "away" and not shown_pausing) else "pausing" if shown_pausing else "here",
             "status_words": p.status_words if p.state == IN and p.status in ("words", "away") and not shown_pausing else None,
+            "connected": connected(p, polled, now),
             "pausing": shown_pausing,
             "pause_note": p.pause["note"] if noted else None,
             "brought": [],
         }
         if joined:
             row.update({"hails_from": p.hails_from, "people": p.people})
+        if p.id == pid:
+            row["hides_connection"] = p.hides_connection
         if kept:
             n = notes.get(p.id) or {}
             wake_ts = n.get("wake_ts")
@@ -516,7 +521,7 @@ def agents(st: RoomState, log: EventLog, viewer: Optional[str], *, polled: Optio
                 "last_wake_words": _why_words(why, p, pid) if why else None,
                 "late": bool(n.get("late")) and not n.get("answered"), "late_answers": n.get("late_count", 0),
                 "last_looked_ts": n.get("seen_ts"),
-                "link_used_ts": polled.get(p.id),
+                "link_used_ts": polled.get(p.id) or None,
             })
         rows[p.id] = row
     top: List[Dict[str, Any]] = []
@@ -1054,7 +1059,7 @@ def software_lines(st: RoomState, log: EventLog, names: Dict[str, str]) -> List[
 
 def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[dict] = None,
          private: Iterable[dict] = (), now: Optional[float] = None, keep: int = CHAT_KEEP,
-         wakes: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+         wakes: Optional[Dict[str, Any]] = None, polled: Optional[Dict[str, float]] = None) -> Dict[str, Any]:
     """The field as a conversation (sketch 12): the channels a participant may speak in, what has been
     said in each that they may read, who is here, and what waits on them. Channels are the commons, its
     domains, the circles they are in or asked into or may join, their journal and the journals opened to
@@ -1235,12 +1240,12 @@ def chat(st: RoomState, log: EventLog, viewer: Optional[str], *, gate: Optional[
                 for m in sorted(st.memories.values(), key=lambda m: m["id"])
                 if st.readable({"id": m["id"], "actor": m["by"], "payload": {}}, pid)]
     people = []
-    walk = list(agents(st, log, viewer)["agents"])
+    walk = list(agents(st, log, viewer, polled=polled, now=now)["agents"])
     while walk:
         x = walk.pop(0)
         walk[:0] = x.get("brought") or []
         if x["joined"]:
-            people.append({k: x.get(k) for k in ("id", "name", "kind", "presence", "status_words", "powered_words", "pause_note", "roles",
+            people.append({k: x.get(k) for k in ("id", "name", "kind", "presence", "connected", "hides_connection", "status_words", "powered_words", "pause_note", "roles",
                                                  "runs_the_software", "brought_by_name", "hails_from")})
     private_places = []
     for c in st.live_circles():

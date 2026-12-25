@@ -3887,7 +3887,7 @@ class WitnessTest(unittest.TestCase):
         self.assertEqual(r["erased"], [mid])
         self.assertTrue(room.log.check(seen["upto"], seen["fingerprint"])["matches"], "a consented erasure changes no fingerprint")
         room.log.conn.execute("update events set payload = ? where id = 3", (json.dumps({"erased": True}),))
-        self.assertIn("no let_go by its author", room.log.verify()["problem"], "an erasure nobody asked for is named")
+        self.assertIn("no removal by its author names it", room.log.verify()["problem"], "an erasure nobody asked for is named")
 
     def test_every_view_ends_with_the_fingerprint_in_plain_words(self):
         room = self._field()
@@ -9581,7 +9581,7 @@ const S = {here: "d:", readUpto: 0, data: {me: {id: "p1"}, upto: 90, waiting: [
   {kind: "request", entry: 41, by: "p2", ts: 11, what: "An older question about lanterns"},
   {kind: "for_you_alone", entry: null, ts: 12, text: "a lantern, for you alone"}], decisions: [], participants: [], circles: [], domains: []}};
 S.children = {};
-const gist = m => m.text;
+const gist = m => m.text, CHEVRON = "";
 const said = {40: "Would you read the lantern page?", 41: "An older question about lanterns"}, findMsg = i => said[i] ? {id: i, by: "p2", name: "Ana", text: said[i]} : null;
 const plainWhat = x => x.text || x.what || "", person = () => null, decOf = () => null, chanOf = () => null, whereOf = () => "d:", inThread = () => false, me = () => S.data.me;
 __BOARD__
@@ -9725,6 +9725,64 @@ class PortalTest(unittest.TestCase):
             th.join(30)
         self.assertEqual(self.room.state().presences[slot.seat.id].state, IN)
         return slot.seat.id, slot.token
+
+    # -- after the second live field: an agent that was not running was named, and no one could tell ---------------
+    def test_at_and_a_name_in_ones_words_names_them(self):
+        self.field()
+        r = self.room
+        def said(pid, **payload):
+            out = r.post(pid, payload)
+            self.assertTrue(out["ok"], out)
+            return r.log.get(next(e["id"] for e in out["recorded"] if e["kind"] == "contribute"))["payload"]
+        p = said("mock-0", action="contribute", domain="garden", content="Is @Mock 1 here? And @mock 2, or @Mock 0?")
+        self.assertEqual(p["to"], ["mock-1", "mock-2"], "each named, whatever the capitals, and never oneself")
+        self.assertNotIn("to", said("mock-0", action="contribute", content="write `@Mock 1` or a@Mock 1, or @Mock 12"),
+                         "not in code, not inside another word, and not a longer name")
+        self.assertEqual(said("mock-0", action="contribute", content="@Mock 1 again", to=["mock-1"])["to"], ["mock-1"], "once")
+        p = said("mock-0", text="@Mock 1 do you see this?", channel="d:garden")
+        self.assertEqual((p["to"], p["content"], p.get("domain")), (["mock-1"], "@Mock 1 do you see this?", "garden"),
+                         "words that begin with a participant's name are said where one is, not in a new domain")
+        self.assertEqual(said("mock-0", text="@orchard the trees are in")["domain"], "orchard", "as a domain's still are")
+        self.assertEqual(r.wake_for(r.state(), r.state().presences["model-0"], time.time() + 1e6)["why"], "entered")
+        r.emit("room", "wake", {"presence": "model-0", "why": "entered", "upto": r.state().last_event})
+        said("mock-0", action="contribute", domain="far-away", content="@" + r.state().presences["model-0"].name + ", are you there?")
+        self.assertEqual(r.wake_for(r.state(), r.state().presences["model-0"], time.time() + 1e6)["why"], "addressed",
+                         "and naming a model wakes it")
+
+    def test_words_to_someone_whose_link_is_not_in_use_say_that_they_wait(self):
+        self.field()
+        ana, token = self.person("Ana")
+        r, now = self.room, time.time()
+        slot = self.rv._slots[ana]
+        row = lambda viewer: next(p for p in portal.chat(r.state(), r.log, viewer, polled=self.rv.polled())["people"] if p["id"] == ana)
+        named = lambda: r.post("mock-0", {"action": "contribute", "content": "@Ana, are you there?"})["recorded"][0].get("not_connected")
+        self.rv.saw(token)
+        self.assertTrue(row("mock-1")["connected"])
+        self.assertIsNone(named(), "a page of theirs is there: nothing to say")
+        slot.last_seen = now - 3600
+        self.assertIs(row("mock-1")["connected"], False)
+        self.assertEqual(row("mock-1")["presence"], "here", "their own status stays theirs: the software changes no one's")
+        self.assertEqual(named(), ["Ana"], "whoever names them is told their words wait")
+        eid = r.post(ana, {"action": "contribute", "content": "Back for a moment."})["recorded"][0]["id"]
+        slot.last_seen = now - 3600
+        out = r.post("mock-1", {"action": "contribute", "content": "Welcome.", "reply_to": eid})["recorded"][0]
+        self.assertEqual(out["not_connected"], ["Ana"], "and whoever replies to them")
+        self.assertNotIn("not_connected", r.log.get(out["id"])["payload"], "it is told, never written in the record")
+        for who in ("mock-0", "model-0"):
+            self.assertIsNone(next(p for p in portal.chat(r.state(), r.log, "mock-1", polled=self.rv.polled())["people"]
+                                   if p["id"] == who)["connected"], "nothing is said of anyone who holds no link")
+        slot.last_seen = None
+        self.assertIs(row("mock-1")["connected"], False, "nor used since hope was opened")
+        self.assertTrue(r.post(ana, {"action": "status", "connection": "hide"})["ok"])
+        self.assertIsNone(row("mock-1")["connected"], "they may choose not to show it")
+        self.assertIsNone(row("mock-1").get("hides_connection"), "and no one is told that they did")
+        self.assertTrue(row(ana)["hides_connection"])
+        self.assertIsNone(named())
+        self.assertFalse(r.post(ana, {"action": "status", "connection": "hide"})["ok"])
+        self.assertEqual(r.state().presences[ana].status, None, "and it is not their status")
+        self.assertTrue(r.post(ana, {"action": "status", "connection": "show"})["ok"])
+        slot.last_seen = now - 3600
+        self.assertEqual(named(), ["Ana"])
 
     # -- each tab shows a participant only what they may read ----------------------------------------------------
     def test_the_conversation_shows_a_participant_only_what_they_may_read(self):
