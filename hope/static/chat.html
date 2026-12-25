@@ -63,23 +63,16 @@
   .tl-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
   .tl-now { margin: 8px 0 0; color: var(--op); }
   .timeline > .list { margin: -4px 0 14px 44px; }
-  .board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 12px 0 8px; }
-  .col { background: var(--side); border: 1px solid var(--line); border-radius: 10px; padding: 10px; min-height: 160px; }
-  .col-head { font-weight: 650; font-size: 14px; display: flex; gap: 6px; align-items: center; }
-  .col-head .count { margin-left: auto; color: var(--faint); font-weight: 400; font-size: 12px; }
-  .col-means { color: var(--faint); font-size: 12px; margin: 2px 0 10px; }
-  .col-empty { color: var(--faint); font-size: 12px; text-align: center; padding: 12px 0; }
-  .col > .btn { width: 100%; margin-top: 4px; }
-  .pcard { background: var(--raise); border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin-bottom: 6px; font-size: 13px; }
-  .pcard.needs { border-color: var(--op); }
-  .pc-top { display: flex; gap: 8px; align-items: center; }
-  .pc-what { min-width: 0; overflow-wrap: anywhere; }
-  .pc-what small { display: block; color: var(--faint); font-size: 11px; }
-  .pcard.needs .pc-what small { color: var(--op); }
-  .pc-ask i { display: block; color: var(--soft); margin: 6px 0; }
-  .pcard > .btn, .pc-ask .btn { margin-top: 6px; font-size: 13px; padding: 3px 10px; }
-  .pcard .li-confirm, .col .li-confirm { grid-template-columns: minmax(0, 1fr); padding: 8px 0 0; background: none; border: 0; }
-  .pcard .li-confirm .li-acts, .col .li-confirm .li-acts { flex-wrap: wrap; }
+  /* the Doorway: Activity's groups, each gate one, as a list or as columns */
+  .page.doorpage { max-width: none; }
+  .doortop { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin: 12px 0; } .doortop .btools { margin-left: auto; } .doortop .btn { line-height: 20px; } .doortop .crumb { margin: 0; }
+  .doorpage .info { margin: 0 0 12px; } .doorpage > .list { margin-bottom: 12px; }
+  .doorpage .gh { position: static; } .doorpage .li-confirm { padding-left: 58px; }
+  .doorpage .asks { color: var(--op); font-weight: 600; }
+  .doorcols { overflow-x: auto; padding-bottom: 12px; } .doorcols .btree.cols { height: auto; align-items: stretch; } .doorcols .bgrp { min-height: 200px; } .doorcols .gh { cursor: default; } .doorcols .gh:hover { background: var(--side); }
+  .doorcols .li, .doorcols .li:first-child { border: 1px solid var(--line); border-radius: 8px; background: #1b1e25; padding: 10px; gap: 8px 10px; } .doorcols .li-acts { margin-left: 0; flex: 1 0 100%; }
+  .doorcols .li-what { flex: 1 1 120px; } .doorcols .li-what .line { display: block; font-size: 13px; }
+  .doorcols .li-confirm { grid-template-columns: minmax(0, 1fr); padding: 0 2px 8px; background: none; border: 0; } .doorcols .nobody { color: var(--faint); font-size: 14px; padding: 6px; }
   .card .li-confirm { padding: 10px 0 0; background: none; border: 0; }
   .li-confirm .checks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; }
   .li-confirm .checks label { display: inline-flex; align-items: center; gap: 6px; }
@@ -1999,7 +1992,7 @@ function askCard(x){
 function paintMain(keepScroll, auto){
   if (auto && busyIn($("stream"))){ S.mainStale = true; return; }
   const s = $("stream"), atBottom = s.scrollHeight - s.scrollTop - s.clientHeight < 80, before = s.scrollTop;
-  const key = S.here, d = S.data;
+  const key = S.here, d = S.data, wasKey = S.paintedKey;
   let html = "", title = "", topic = "", reach = null, compose = false, placeholder = "";
 
   showMap(key === "map"); $("boardwrap").hidden = key !== "activity"; if (key === "activity") $("stream").hidden = true;
@@ -2143,7 +2136,8 @@ function paintMain(keepScroll, auto){
   $("reach").innerHTML = compose ? tip + (reach || "") + (reach ? " · " : "") + "Enter to send, Shift+Enter for a new line, / for everything else" : (reach || "");
   paintReplying(); $("tray").hidden = !compose || !ADDED[key]; if (compose) paintTray(key);
   if (same) return;
-  if (keepScroll && !atBottom) s.scrollTop = before; else s.scrollTop = s.scrollHeight;
+  if (!/^(d:|c:|j:|draft:|memories$)/.test(key)) s.scrollTop = key === wasKey ? before : 0;   // a page opens at its top and keeps its place; only a conversation follows its newest
+  else if (keepScroll && !atBottom) s.scrollTop = before; else s.scrollTop = s.scrollHeight;
 }
 
 /* whether anyone is being woken (sketch 19): waking the field, from #commons; and, above the message box, that no one is */
@@ -2552,7 +2546,7 @@ function lasts(sec){
 function opPage(key){
   if (S.opKey === false) return `<div class="page"><p class="info">ℹ️ This browser doesn't hold the operator key. Open the operator link hope printed when it started, once, in this browser; it brings you back here.</p></div>`;
   const o = S.op; if (!o) return `<div class="page"><p class="info">Loading…</p></div>`;
-  return `<div class="page oppage">` + ({"op:run": opRun, "op:door": opDoor, "op:needs": opNeeds, "op:spend": opSpend, "op:record": opRecord}[key] || (() => ""))(o) + `</div>`;
+  return `<div class="page oppage${key === "op:door" ? " doorpage" : ""}">` + ({"op:run": opRun, "op:door": opDoor, "op:needs": opNeeds, "op:spend": opSpend, "op:record": opRecord}[key] || (() => ""))(o) + `</div>`;
 }
 function opRun(o){
   const L = o.life, running = o.busy && o.phase === "run";
@@ -2589,28 +2583,37 @@ function opRun(o){
 }
 const STAGE_COLS = [["✉️", "Invited", ["INVITED"], "deciding on the invitation"], ["📖", "Reading", ["ACCEPTED", "BRIEFED"], "the Atlas, before deciding"],
   ["🚪", "Deciding to enter", ["RECEIVED"], "asked whether they enter"], ["✅", "In", ["IN"], "came in by their own yes"], ["🚶", "Left or declined", ["OUT"], "honored at once"]];
+const CHEVRON = `<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const DOORK = "hope.door." + BASE;
+let DOOR = {mode: "list", shut: []}; try { DOOR = {...DOOR, ...JSON.parse(localStorage.getItem(DOORK) || "{}")}; } catch (e) { /* as it comes */ }
+const doorKeep = () => { try { localStorage.setItem(DOORK, JSON.stringify(DOOR)); } catch (e) { /* only this visit */ } paintMain(true); };
 function opDoor(o){
-  const col = ([e, name, stages, means]) => {
-    const ppl = o.door.filter(r => stages.includes(r.stage));
-    const card = r => {
-      const q = r.questions.find(x => x.answered == null), mine = r.id === o.operator;
-      const note = mine ? "you" : q ? "asked you a question" : r.stage === "OUT" ? (r.left_reason ? esc(String(r.left_reason).slice(0, 60)) : "left") : r.seat && r.seat.held_by ? "brought by " + esc(r.seat.held_by) : "";
-      const k = "door:" + r.id, back = "back:" + r.id, relink = "relink:" + r.id;
-      return `<div class="pcard${q ? " needs" : ""}"><div class="pc-top">${avatar(r.id, r.name, true)}<div class="pc-what"><b>${esc(r.name)}</b>${note ? `<small>${note}</small>` : ""}</div></div>`
-        + (q ? `<div class="pc-ask"><i>“${esc(q.asked)}”</i>${opBtn(k, "Answer…", true)}</div>` + opForm(k, "Your answer is attributed to you. They are asked again with it.", "your answer", "Answer", t => opDo("answer", {presence: r.id, text: t}), {required: true}) : "")
-        + (r.stage === "OUT" ? opBtn(back, "Ask back…") + opForm(back, `${esc(r.name)} is asked again, by their own terms for being asked.`, "a note for them (optional)", "Ask them back", t => opDo("reinvite", {presence: r.id, note: t})) : "")
-        + (r.seat && !r.seat.held_by && r.stage !== "OUT" && !mine ? opBtn(relink, "New link…") + opForm(relink, "Their old link stops working. Nothing they said is affected.", "why (kept in your notes only)", "Replace the link", t => opDo("reseat", {seat: r.id, note: t}).then(d => { if (d.path) S.opLink = {name: r.name, path: d.path}; paintMain(true); })) : "")
-        + `</div>`;
-    };
-    const add = name === "Invited" && o.remote ? opBtn("invite", "+ Invite someone") + opForm("invite", "A seat link for them. Send it yourself; it is their invitation and their seat.", "their name", "Make the link", t => opDo("seat", {name: t}).then(d => { if (d.path) S.opLink = {name: t, path: d.path}; paintMain(true); }), {required: true}) : "";
-    return `<div class="col"><div class="col-head">${e} ${name} <span class="count">${ppl.length}</span></div><div class="col-means">${means}</div>${ppl.map(card).join("") || `<div class="col-empty">No one</div>`}${add}</div>`;
+  const cols = DOOR.mode === "board";
+  const row = r => {
+    const q = r.questions.find(x => x.answered == null), mine = r.id === o.operator, k = "door:" + r.id, back = "back:" + r.id, relink = "relink:" + r.id;
+    const note = mine ? "you" : q ? `<span class="asks">asks you a question</span>` : r.stage === "OUT" ? esc(r.left_reason || "left") : r.seat && r.seat.held_by ? "invited by " + esc(r.seat.held_by) : "";
+    const canLink = r.seat && !r.seat.held_by && r.stage !== "OUT" && !mine;
+    return li({av: r.id, avName: r.name, name: esc(r.name), line: note, said: q ? `“${esc(q.asked)}”` : "", attrs: ` data-seat="${esc(r.id)}"`,
+      acts: (q ? opBtn(k, "Answer…", true) : "") + (r.stage === "OUT" ? opBtn(back, "Ask back…") : "") + (canLink ? opBtn(relink, "New link…") : ""),
+      below: (q ? opForm(k, "Your answer is attributed to you. They are asked again with it.", "your answer", "Answer", t => opDo("answer", {presence: r.id, text: t}), {required: true}) : "")
+        + (r.stage === "OUT" ? opForm(back, `${esc(r.name)} is asked again, by their own terms for being asked.`, "a note for them (optional)", "Ask them back", t => opDo("reinvite", {presence: r.id, note: t})) : "")
+        + (canLink ? opForm(relink, "Their old link stops working. Nothing they said is affected.", "why (kept in your notes only)", "Replace the link", t => opDo("reseat", {seat: r.id, note: t}).then(d => { if (d.path) S.opLink = {name: r.name, path: d.path}; paintMain(true); })) : "")});
+  };
+  const group = ([e, name, stages, means]) => {
+    const l = o.door.filter(r => stages.includes(r.stage)), shut = !cols && l.length && DOOR.shut.includes(name);
+    const head = `<span class="brole" aria-hidden="true">${e}</span><span class="gn">${name}</span><span class="bn">${l.length}</span>`;
+    return `<section class="bgrp" aria-label="${name}, ${l.length}">`
+      + (cols || !l.length ? `<div class="gh${l.length ? "" : " none"}" data-tip="${esc(means)}">${head}</div>` : `<button class="gh" type="button" data-doorfold="${esc(name)}" data-shut="${!!shut}" aria-expanded="${!shut}" data-tip="${esc(means)}">${head}<span class="chev">${CHEVRON}</span></button>`)
+      + (l.length ? shut ? "" : list(l.map(row)) : cols ? `<div class="list"><div class="nobody">No one</div></div>` : "") + `</section>`;
   };
   const link = S.opLink ? `<div class="list"><div class="li"><span class="li-ic">🔗</span><div class="li-what"><b>${esc(S.opLink.name)}'s link</b> <span class="line">send it yourself; whoever holds it holds the seat. ${o.busy && o.phase === "run" ? "They are asked as soon as they open it." : "The invitation is put to them at the next Open."}</span><span class="said"><code>${esc(location.origin + S.opLink.path)}</code></span></div><div class="li-acts"><button class="btn" type="button" data-copylink="1">Copy</button><button class="btn" type="button" data-oplinkdone="1">Done</button></div></div></div>` : "";
   const asking = (o.door || []).filter(r => (r.questions || []).some(x => x.answered == null));
   const many = asking.length > 1 ? `<div class="list"><div class="li"><span class="li-ic">💬</span><div class="li-what"><b>${asking.length} questions wait</b> <span class="line">${esc(asking.map(r => r.name).join(", "))}</span></div><div class="li-acts">${opBtn("answermany", "Answer them all…")}</div></div>${opForm("answermany", "One answer for all of them, marked as shared. Each is asked again with it.", "your answer", "Answer all", t => opDo("answer_many", {text: t}, "Answered, as a shared answer."), {required: true})}</div>` : "";
-  return `<div class="crumb"><button class="oplink" type="button" data-go="op:run">▶️ Run</button> › Doorway</div>`
-    + many + `<p class="info">ℹ️ Your part: invite people, answer what they ask before deciding, and ask back anyone who left. Not your part: moving anyone through a gate. Each opens only by that person's own yes.</p>`
-    + link + `<div class="board">${STAGE_COLS.map(col).join("")}</div>`;
+  const invite = opForm("invite", "A seat link for them. Send it yourself; it is their invitation and their seat.", "their name", "Make the link", t => opDo("seat", {name: t}).then(d => { if (d.path) S.opLink = {name: t, path: d.path}; paintMain(true); }), {required: true});
+  return `<div class="doortop"><div class="crumb"><button class="oplink" type="button" data-go="op:run">▶️ Run</button> › Doorway</div><div class="btools">${o.remote ? opBtn("invite", "+ Invite someone") : ""}<span class="bseg" role="group" aria-label="Show as">${[["list", "📋 List"], ["board", "🗂️ Board"]].map(([m, w]) => `<button type="button" data-doormode="${m}" aria-pressed="${DOOR.mode === m}">${w}</button>`).join("")}</span></div></div>`
+    + (o.remote && invite ? `<div class="list">${invite}</div>` : "") + link + many
+    + `<p class="info">ℹ️ Your part: invite people, answer what they ask before deciding, and ask back anyone who left. Not your part: moving anyone through a gate. Each opens only by that person's own yes.</p>`
+    + (cols ? `<div class="doorcols"><div class="btree cols">${STAGE_COLS.map(group).join("")}</div></div>` : STAGE_COLS.map(group).join(""));
 }
 function opNeeds(o){
   const f = S.opFilter || "all", count = g => o.needs.filter(x => g === "all" || needGroup(x.kind) === g).length;
@@ -2829,7 +2832,7 @@ const BOARD = (() => {
     circle_question: ["❓", "A question to a circle"], declaration: ["⚖️", "A declaration"], revision: ["⚖️", "A revision to the Atlas"], question: ["⚖️", "A question under an instrument"], steward: ["🗄️", "An ask to keep the record"], host: ["🗄️", "An ask to host the field"], bard_next: ["🎶", "The field names you its bard"], bard_tell: ["🎶", "A stretch to tell"], moving: ["🚚", "The field's move"],
     invitee_question: ["✉️", "A question from someone you invited"], not_done: ["⚠️", "What could not be done"], for_you_alone: ["🔔", "Words for you alone"]};
   const TELLS = ["for_you_alone", "not_done", "circle_edit", "edit_held"], TALK = ["request", "named", "reply", "message"];
-  const CHEV = `<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const CHEV = CHEVRON;
   const GRIP = `<svg width="8" height="14" viewBox="0 0 8 14" aria-hidden="true" fill="currentColor"><circle cx="2" cy="2" r="1.2"/><circle cx="6" cy="2" r="1.2"/><circle cx="2" cy="7" r="1.2"/><circle cx="6" cy="7" r="1.2"/><circle cx="2" cy="12" r="1.2"/><circle cx="6" cy="12" r="1.2"/></svg>`;
   const TICK = `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4l2.4 2.4 4.6-5.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`, DOTS = `<svg width="16" height="4" viewBox="0 0 16 4" aria-hidden="true" fill="currentColor"><circle cx="2" cy="2" r="1.5"/><circle cx="8" cy="2" r="1.5"/><circle cx="14" cy="2" r="1.5"/></svg>`;
 
@@ -3505,7 +3508,7 @@ function circleForm(){
 document.addEventListener("click", e => {
   if (S.hopeLit != null && !e.target.closest("[data-hopesec]")){ S.hopeLit = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
   if (S.litSection != null && !e.target.closest("[data-sec]")){ S.litSection = null; document.querySelectorAll("#stream .ln.lit").forEach(x => x.classList.remove("lit")); }
-  const t = e.target.closest("#bardot,[data-toall],[data-notall],[data-bardside],[data-bardshut],[data-bardmore],[data-bardask],[data-bardread],[data-barddown],[data-bardtuck],[data-bard],[data-bardnext],[data-bardname],[data-attach],[data-addoff],[data-addplace],[data-pic],[data-fabout],[data-fremove],[data-fdo],#tplus,[data-untold],[data-invitemodel],[data-askops],#mystatus,[data-tagname],[data-untarget],[data-askin],[data-askinsend],[data-editcircle],[data-edyes],[data-edno],[data-edback],[data-askwakes],#wakebtn,[data-fromedit],[data-fromset],[data-aside],[data-toactivity],#keepbtn,[data-stkind],[data-stset],[data-bringgo],[data-copyown],[data-roleaway],[data-roleadd],[data-readno],[data-openjournal],[data-readcircle],[data-closeto],[data-offerhelp],[data-helpmet],[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],[data-hopesec],[data-hopedoc],[data-hopesuggest],[data-debut],[data-tdedit],[data-copyof],#tdsave,#cpsend,[data-audit],[data-retire],[data-domtab],[data-opendom],#debutsend,#retiresend,#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#onmapbtn,#fbbtn,#fbsend,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend,[data-opform],[data-opsend],[data-opcancel],[data-opphase],[data-opfilter],[data-opcheck],[data-copylink],[data-oplinkdone]");
+  const t = e.target.closest("#bardot,[data-doormode],[data-doorfold],[data-toall],[data-notall],[data-bardside],[data-bardshut],[data-bardmore],[data-bardask],[data-bardread],[data-barddown],[data-bardtuck],[data-bard],[data-bardnext],[data-bardname],[data-attach],[data-addoff],[data-addplace],[data-pic],[data-fabout],[data-fremove],[data-fdo],#tplus,[data-untold],[data-invitemodel],[data-askops],#mystatus,[data-tagname],[data-untarget],[data-askin],[data-askinsend],[data-editcircle],[data-edyes],[data-edno],[data-edback],[data-askwakes],#wakebtn,[data-fromedit],[data-fromset],[data-aside],[data-toactivity],#keepbtn,[data-stkind],[data-stset],[data-bringgo],[data-copyown],[data-roleaway],[data-roleadd],[data-readno],[data-openjournal],[data-readcircle],[data-closeto],[data-offerhelp],[data-helpmet],[data-skilledit],[data-flag],[data-unflag],[data-removetool],[data-shelfview],[data-shelffilter],[data-shelfopen],[data-sec],[data-docver],[data-dochit],[data-doccopy],[data-docsave],[data-docshow],[data-revise],[data-revlist],[data-decyes],[data-decask],[data-decsend],[data-deccancel],[data-decagain],[data-dectalk],[data-decreply],[data-propose],[data-facet],[data-go],[data-toggle],[data-add],[data-reply],[data-notnow],[data-thread],[data-remember],[data-copy],[data-ref],[data-goto],[data-yes],[data-no],[data-respond],[data-object],[data-textanswer],[data-join],[data-joindom],[data-awaydom],[data-letgo],[data-cmd],[data-person],[data-ask],[data-fold],[data-hopesec],[data-hopedoc],[data-hopesuggest],[data-debut],[data-tdedit],[data-copyof],#tdsave,#cpsend,[data-audit],[data-retire],[data-domtab],[data-opendom],#debutsend,#retiresend,#fieldbtn,#doorbtn,#peoplebtn,#keybtn,#onmapbtn,#fbbtn,#fbsend,#rclose,#cancelreply,#plus,#sendb,#covedit,#covsave,#covcancel,#sksave,#flagsend,#removesend,#shelfcancel,#invedit,#invsave,#invcancel,#revsend,#revcancel,#threadsend,[data-opform],[data-opsend],[data-opcancel],[data-opphase],[data-opfilter],[data-opcheck],[data-copylink],[data-oplinkdone]");
   if (!e.target.closest(".menu") && !e.target.closest("#fieldbtn,#doorbtn,#bardmore,[data-add='circle']")) closeMenus();
   if (!e.target.closest(".composer")) $("pop").hidden = true;
   if ($("tpop") && !e.target.closest("#rfoot")) $("tpop").hidden = true;
@@ -3580,6 +3583,8 @@ document.addEventListener("click", e => {
     t.disabled = true; return Promise.resolve(f.send(v)).finally(() => { if (t.isConnected) t.disabled = false; }); }
   if (ds.opphase && S.mode === "door" && S.op){ S.op.busy = true; S.op.phase = ds.opphase; paintDoor(); }   // seen at once: the page asks again in two seconds
   if (ds.opphase) return opDo("phase", {phase: ds.opphase}, {open: "Opening: the invitation goes to whoever hasn't answered.", enter: "Asking who enters.", run: "Running: models are woken."}[ds.opphase]);
+  if (ds.doormode){ DOOR.mode = ds.doormode; return doorKeep(); }
+  if (ds.doorfold){ DOOR.shut = DOOR.shut.includes(ds.doorfold) ? DOOR.shut.filter(x => x !== ds.doorfold) : [...DOOR.shut, ds.doorfold]; return doorKeep(); }
   if (ds.opfilter){ S.opFilter = ds.opfilter; return paintMain(true); }
   if (ds.opcheck) return getJSON("/op/witness.json").then(({data}) => { S.opCheck = data; paintMain(true); });
   if (ds.copylink){ navigator.clipboard.writeText(location.origin + S.opLink.path).then(() => toast("Copied. Send it to them yourself.")); return; }
